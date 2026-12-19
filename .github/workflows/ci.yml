@@ -12,9 +12,9 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -26,3 +26,7 @@ jobs:
 
       - name: Test
         run: dotnet test BookStudio.slnx --configuration Release --no-build --verbosity normal
+
+      # The deploy scripts run as root on the VPS, so lint them on every pull request.
+      - name: Check the deploy scripts
+        run: shellcheck deploy/*.sh

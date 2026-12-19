@@ -24,3 +24,7 @@ dotnet run --project src/BookStudio.Worker   # logs "worker started"
 ```
 
 Every pull request runs the build and tests on GitHub Actions (`.github/workflows/ci.yml`).
+
+## Deploy
+
+Every merge to `main` deploys to `https://studio.zouba.in` (`.github/workflows/deploy.yml`). The one-time VPS setup and how deploys work are in [`docs/DEPLOY.md`](docs/DEPLOY.md).

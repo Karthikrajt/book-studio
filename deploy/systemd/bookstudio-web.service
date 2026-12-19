@@ -1,0 +1,30 @@
+[Unit]
+Description=Book Studio web app (Blazor)
+Wants=postgresql.service
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=bookstudio
+Group=bookstudio
+WorkingDirectory=/opt/bookstudio/current/web
+ExecStart=/usr/bin/dotnet /opt/bookstudio/current/web/BookStudio.Web.dll
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=DOTNET_NOLOGO=1
+# Secrets and per-server settings (connection string, allowed hosts). Never committed.
+EnvironmentFile=/etc/bookstudio/bookstudio.env
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=bookstudio-web
+
+# Hardening: read-only system, writable only under /var/bookstudio.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/bookstudio
+
+[Install]
+WantedBy=multi-user.target
