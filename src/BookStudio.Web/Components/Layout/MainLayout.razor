@@ -1,0 +1,41 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z" /><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z" /></svg>
+            </span>
+            <span class="brand-name">Book Studio</span>
+        </a>
+        <nav aria-label="Main" class="side-nav">
+            @foreach (var item in MainMenu.Items)
+            {
+                <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.IconPath" /></svg>
+                    @item.Label
+                </NavLink>
+            }
+        </nav>
+    </aside>
+
+    <main class="content">
+        @Body
+    </main>
+
+    <nav aria-label="Main" class="bottom-nav">
+        @foreach (var item in MainMenu.Items.Where(i => i.ShowOnPhone))
+        {
+            <NavLink class="bottom-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.IconPath" /></svg>
+                <span>@item.Label</span>
+            </NavLink>
+        }
+    </nav>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong.
+    <a href="." class="reload">Reload</a>
+    <button type="button" class="dismiss" aria-label="Dismiss">×</button>
+</div>

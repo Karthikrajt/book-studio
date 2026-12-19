@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BookStudio.Core/BookStudio.Core.csproj" />
+    <Project Path="src/BookStudio.Infrastructure/BookStudio.Infrastructure.csproj" />
+    <Project Path="src/BookStudio.Web/BookStudio.Web.csproj" />
+    <Project Path="src/BookStudio.Worker/BookStudio.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BookStudio.Tests/BookStudio.Tests.csproj" />
+  </Folder>
+</Solution>

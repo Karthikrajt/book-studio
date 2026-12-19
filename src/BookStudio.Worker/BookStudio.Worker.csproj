@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>dotnet-BookStudio.Worker-c7d5c961-bea3-43b9-9ae3-27ac7858c2d4</UserSecretsId>
+  </PropertyGroup>
+
+  <!-- Uses the ASP.NET Core shared framework for hosting, so no extra package is needed. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BookStudio.Core\BookStudio.Core.csproj" />
+    <ProjectReference Include="..\BookStudio.Infrastructure\BookStudio.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

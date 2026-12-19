@@ -1,0 +1,105 @@
+# Book Studio
+
+Book Studio is a private web app that turns a one-line idea into a sale-ready children's book. It makes colouring books first, then picture story books and story collections. A human (the owner) approves every book at three gates before anything is published. One person uses it, mostly from a phone.
+
+## What the app does
+
+1. **Idea** – the owner types an idea or picks an AI suggestion (type, theme, age range, series, page count).
+2. **Gate 1: idea approval** – the owner sees a sample page, the page list and the estimated AI cost, then chooses Approve, Redo (with a note) or Reject.
+3. **Generation** – overnight jobs write the text, make the images, run the quality checks and lay out the files.
+4. **Gate 2: draft review** – the owner goes through the book page by page. They can redo one page with a note, edit text or lock a page. Flagged pages are highlighted.
+5. **Gate 3: listing approval** – cover, description, 7 keywords, categories, prices per store, AI-disclosure answers and the publish slot.
+6. **Publishing** – KDP has no API: the app builds a "KDP upload pack" (copy-ready fields plus files) and the owner pastes it into KDP. Etsy draft listings are created through the Etsy Open API v3.
+7. **Tracking** – sales, AI cost per book, the publishing calendar and the spending guards.
+
+## Tech stack
+
+- .NET 10 (LTS), C#, nullable enabled, warnings as errors.
+- **Web**: ASP.NET Core with Blazor (interactive server). Mobile-first, plus a desktop layout with a side menu.
+- **Worker**: a .NET worker service running Hangfire, with Hangfire's storage in PostgreSQL.
+- **Database**: PostgreSQL with EF Core (Npgsql). Migrations live in Infrastructure.
+- **Files**: the local disk on the VPS under `/var/bookstudio/files`, behind an `IFileStore` interface.
+- **PDF**: QuestPDF. **Images**: ImageSharp. **EPUB**: a small EPUB writer or Pandoc. Check each library's licence before adding it.
+- **Auth**: ASP.NET Core Identity with a single owner account and a required TOTP authenticator code. There is no public sign-up.
+- **Hosting**: one Hostinger VPS (Ubuntu) running Nginx as a reverse proxy, HTTPS from Let's Encrypt, and two systemd services (web and worker). The site is at `studio.zouba.in`.
+- **CI/CD**: GitHub Actions builds and tests every pull request, and a merge to `main` deploys over SSH.
+
+## Solution layout
+
+```
+src/BookStudio.Core            domain entities, enums, interfaces, rules (no outside dependencies)
+src/BookStudio.Infrastructure  EF Core, AI clients, file store, PDF/EPUB/image code, store clients
+src/BookStudio.Web             Blazor UI, API endpoints, auth
+src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
+tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
+deploy/                        VPS setup script, systemd units, nginx config
+.github/workflows/             ci.yml (PR build and test), deploy.yml (main → VPS)
+```
+
+## Domain model
+
+- **Book**: Id, Type (Colouring, PictureStory, StoryCollection, Activity), Title, Subtitle, SeriesId, SeriesNumber, AgeRange, Language, PenName, Status, CreatedAt.
+- **Book status** moves only along these paths, enforced by `BookStatusRules` in Core and covered by tests:
+  - Main path: `Idea → IdeaApproved → Generating → DraftReady → DraftApproved → ListingReady → ListingApproved → Queued → Publishing → InStoreReview → Live → Retired`.
+  - Loops: `Generating → ChecksFailed → Generating` when automatic checks fail; `DraftReady → Generating` when the owner asks for redos.
+  - Rejection: the owner can reject at `Idea`, `DraftReady` or `ListingReady`, and a store can reject at `InStoreReview`. Each of these moves the book to `Rejected`, which can only move on to `Retired`.
+  - Nothing reaches `Queued` without passing all three approvals.
+- **BookVersion**: every regeneration or edit creates a new version. Old versions are never overwritten.
+- **Page**: number, text, image asset, a Locked flag and check results.
+- **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
+- **Character**: reference image and description, reused across a series.
+- **Approval**: gate (1, 2 or 3), decision, note, who and when.
+- **HumanEdit**: before, after and seconds spent. This is evidence of human creative input.
+- **Listing**: per store: price, currency, description, keywords, categories, AI-disclosure answers.
+- **PublishJob** and **PlatformQuota**: the scheduled slot, the status, and the weekly cap used.
+- **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
+
+## Hard rules (never break these)
+
+1. **Nothing is published without the owner's approval at all three gates.** No code path may skip a gate.
+2. **Spending guards** are checked before every paid AI call:
+   - Monthly AI limit (default ₹9,500): paid generation stops at the limit and alerts the owner.
+   - Limit per book (default ₹150 for colouring, ₹300 for story): above it, the book waits for the owner's OK.
+   - At most 3 redos per page.
+   - Every paid call writes a **Cost** row before the result is used.
+3. **Store rules are configuration, not code.** For example, the KDP cap of 2 new titles per format per week resets Sunday 00:00 UTC. The scheduler must never exceed a cap.
+4. **AI disclosure** answers are stored for each book and format, and are always included in the listing and the KDP pack.
+5. **Children's content safety**: no violence, scary or romantic content; no known characters, brands, logos or real people. Text and images are checked before Gate 2.
+6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. Never commit them, never log them.
+7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
+8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
+
+## UI design
+
+The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 px and wider).
+
+- **Colours**: background `#F6F4EF`, surface `#FFFFFF`, border `#E3DFD6`, text `#1B1A17`, muted text `#5E5A52`, primary `#0E6B66` (hover `#0A4F4B`, tint `#E3F0EE`), dark panel `#10312F`.
+- **Status colours** (background / text): In review `#FCEFD9 / #8A4B00`, Listing `#E3F0EE / #0A4F4B`, Live `#E5F2E8 / #1F6B3A`, Making `#E6EEF8 / #1D4E89`, Rejected `#F8E3E0 / #A32A1E`.
+- **Fonts**: Space Grotesk for headings and numbers, Inter for everything else.
+- **Shape**: cards with a 16 px radius and a 1 px border; buttons at least 44 px high with a 12 px radius; primary actions sit at the bottom of the phone screen.
+- **Mobile navigation**: a bottom bar with Today, Ideas, Books and Money.
+- **Desktop navigation**: a left sidebar with Today, Ideas, Books, Calendar, Money and Settings, plus the AI-spend meter.
+- **Screens**:
+  - Sign in (with TOTP)
+  - Today
+  - New idea
+  - Gate 1 idea
+  - Gate 2 draft review (colouring)
+  - Gate 2 story page
+  - Gate 3 listing
+  - KDP upload pack
+  - Books list
+  - Book detail
+  - Publishing calendar
+  - Money
+  - Settings
+- **Accessibility**: real `<button>`, `<a>`, `<label>` and `<input>` elements; text contrast at least 4.5:1; `aria-label` on every icon-only button.
+
+## How to work in this repo
+
+- Keep each change small enough to review on a phone: one task, one pull request.
+- Before opening a pull request, run `dotnet build` and `dotnet test`. Both must pass.
+- Add or update tests for every rule and status transition you touch.
+- Write a pull request description in plain words: what changed, how to test it on the phone, and anything left open.
+- Don't add a new package, service or paid API without saying why in the pull request.
+- If something in this file is unclear or conflicts with the task, ask in the pull request instead of guessing.
