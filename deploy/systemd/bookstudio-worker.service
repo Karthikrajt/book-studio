@@ -1,0 +1,30 @@
+[Unit]
+Description=Book Studio worker (background jobs)
+Wants=postgresql.service
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=bookstudio
+Group=bookstudio
+WorkingDirectory=/opt/bookstudio/current/worker
+ExecStart=/usr/bin/dotnet /opt/bookstudio/current/worker/BookStudio.Worker.dll
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=DOTNET_NOLOGO=1
+# Secrets and per-server settings (connection string). Never committed.
+EnvironmentFile=/etc/bookstudio/bookstudio.env
+Restart=always
+RestartSec=5
+# Gives running jobs time to stop cleanly.
+TimeoutStopSec=60
+SyslogIdentifier=bookstudio-worker
+
+# Hardening: read-only system, writable only under /var/bookstudio.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/bookstudio
+
+[Install]
+WantedBy=multi-user.target

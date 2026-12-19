@@ -45,3 +45,14 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 
 - NuGet was blocked in the environment that built task 1, so the web project and the xUnit tests were first built by GitHub Actions. Check the CI result on the pull request.
 - The Worker uses the ASP.NET Core shared framework for hosting, so it needs no extra package.
+
+## Notes from task 2
+
+- The VPS must run Ubuntu 24.04 or newer: its own packages have the .NET 10 runtime (`aspnetcore-runtime-10.0`), so security updates come through `unattended-upgrades`. Releases are framework-dependent, not self-contained.
+- `deploy/setup-vps.sh` sets up the server once; `docs/DEPLOY.md` has the phone steps (DNS record, script, three GitHub secrets).
+- GitHub Actions signs in as a `deploy` user that may only run `/usr/local/bin/bookstudio-deploy`. The apps run as `bookstudio` and can't change their own code.
+- A failed health check after a deploy rolls back to the previous release automatically.
+- PostgreSQL is installed and an empty `bookstudio` database is created; its connection string is in `/etc/bookstudio/bookstudio.env` as `ConnectionStrings__Default`. Task 4 adds migrations; they will need a step in the deploy.
+- Data-protection keys are kept in `/var/bookstudio/keys`, so the task 3 sign-in survives deploys.
+- `/version` shows the running commit.
+- The GitHub repository is public. That's fine as long as no secret is ever committed.
