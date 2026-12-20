@@ -28,6 +28,32 @@ else
 
         <Notice Error="@Error" Message="@Message" />
 
+        @if (quality is not null)
+        {
+            var level = quality.Overall;
+            <details class="card quality-report">
+                <summary>
+                    Quality report:
+                    <span class="chip @(level switch { QualityLevel.Pass => "chip-live", QualityLevel.Warning => "chip-review", _ => "chip-rejected" })">@level</span>
+                    <span class="muted small">@quality.Count(QualityLevel.Pass) passed · @quality.Count(QualityLevel.Warning) warnings · @quality.Count(QualityLevel.Failed) failed</span>
+                </summary>
+                <ul class="check-list">
+                    @foreach (var item in quality.Items.OrderByDescending(i => i.Level))
+                    {
+                        <li class="@(item.Level == QualityLevel.Pass ? "check-ok" : "check-bad")">
+                            <strong>@item.Name</strong>
+                            @if (item.Page is { } n)
+                            {
+                                <a href="books/@book.Id/pages/@n"> · page @n</a>
+                            }
+                            <span class="muted small"> · @item.Area · @item.Detail</span>
+                        </li>
+                    }
+                </ul>
+                <p class="muted small">Open a page to redraw it, or to accept a failed check with a note. Safety checks can't be accepted.</p>
+            </details>
+        }
+
         @if (book.Status == BookStatus.Generating)
         {
             <ProgressBar Book="book" />
@@ -191,6 +217,7 @@ else
     private readonly HashSet<int> selected = [];
     private string? groupNote;
     private decimal pagePrice;
+    private QualityReport? quality;
 
     protected override async Task OnInitializedAsync()
     {
@@ -210,6 +237,7 @@ else
         }
 
         await using var scope = ScopeFactory.CreateAsyncScope();
+        quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
         pagePrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateRedrawInr(1, references.PerPage);
     }

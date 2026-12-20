@@ -433,6 +433,39 @@ public sealed class DraftEditor(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>The owner accepts a failed automatic check on a page, with a note. The contents don't change, so no
+    /// new version; the decision is logged as a <see cref="HumanEdit"/>. Children's-safety checks can't be accepted.</summary>
+    public async Task OverrideCheckAsync(Guid bookId, int pageNumber, string checkName, string note, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        note = note.Trim();
+        if (note.Length == 0)
+        {
+            throw new InvalidOperationException("Say in a few words why the page is fine as it is.");
+        }
+
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var page = PageOf(version, pageNumber);
+        var check = page.Checks.FirstOrDefault(c => c.Name == checkName && !c.Passed)
+            ?? throw new InvalidOperationException("That check didn't fail on this page.");
+        if (!check.CanOverride)
+        {
+            throw new InvalidOperationException("Children's-safety checks can't be accepted. Redraw the page instead.");
+        }
+
+        if (check.Overridden)
+        {
+            return;
+        }
+
+        var checks = page.Checks.Select(c => c with { }).ToList();
+        var copy = checks.First(c => c.Name == checkName && !c.Passed);
+        copy.Overridden = true;
+        copy.OverrideNote = Truncate(note, 300);
+        page.Checks = checks;
+        Edit(book, version, page, $"Check accepted: {checkName}", check.Detail ?? "Failed", copy.OverrideNote, by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Lays out the current draft's files again, for example after a new logo was uploaded.</summary>
     public async Task RebuildFilesAsync(Guid bookId, CancellationToken cancellationToken = default)
     {

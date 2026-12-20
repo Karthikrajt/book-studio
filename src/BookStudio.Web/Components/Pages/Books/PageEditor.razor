@@ -192,11 +192,23 @@ else
                 </section>
 
                 <details class="card" open="@current.Flagged">
-                    <summary>Automatic checks @(current.Flagged ? $"· {current.Checks.Count(c => !c.Passed)} to look at" : "· all passed")</summary>
+                    <summary>Automatic checks @(current.Flagged ? $"· {current.Checks.Count(c => c.Failed)} to look at" : "· all passed")</summary>
                     <ul class="check-list">
                         @foreach (var check in current.Checks)
                         {
-                            <li class="@(check.Passed ? "check-ok" : "check-bad")">@check.Name<span class="muted small"> · @check.Detail</span></li>
+                            <li class="@(check.Passed || check.Overridden ? "check-ok" : "check-bad")">@check.Name<span class="muted small"> · @check.Detail</span>
+                                @if (check.Overridden)
+                                {
+                                    <span class="muted small"> · Accepted by you: @check.OverrideNote</span>
+                                }
+                                else if (check.CanOverride && !current.Locked)
+                                {
+                                    <span class="row">
+                                        <input class="input" aria-label="Why @check.Name is fine" placeholder="Why it's fine (for the record)" value="@overrideNotes.GetValueOrDefault(check.Name)" @onchange="@(e => overrideNotes[check.Name] = e.Value?.ToString() ?? "")" />
+                                        <button type="button" class="button button-secondary" @onclick="() => AcceptCheckAsync(check.Name)">Accept as it is</button>
+                                    </span>
+                                }
+                            </li>
                         }
                     </ul>
                 </details>
@@ -212,6 +224,7 @@ else
     private Book? book;
     private BookVersion? version;
     private Page? current;
+    private readonly Dictionary<string, string> overrideNotes = new();
     private string mode = "prompt";
     private string subject = "";
     private string prompt = "";
@@ -270,6 +283,14 @@ else
         var by = await UserNameAsync();
         var (assetId, seconds) = (compareWith!.Asset.Id, Seconds);
         await ActAsync(sp => sp.GetRequiredService<DraftEditor>().UseEarlierDrawingAsync(Id, Number, assetId, by, seconds), "The earlier drawing is back on the page. Nothing was charged.");
+        await LoadAsync();
+    }
+
+    private async Task AcceptCheckAsync(string name)
+    {
+        var by = await UserNameAsync();
+        var (note, seconds) = (overrideNotes.GetValueOrDefault(name) ?? "", Seconds);
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().OverrideCheckAsync(Id, Number, name, note, by, seconds), "Accepted. Your note is kept with the book.");
         await LoadAsync();
     }
 

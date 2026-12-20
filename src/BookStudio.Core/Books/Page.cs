@@ -48,7 +48,7 @@ public sealed class Page
     public const int MaxRedos = 3;
 
     /// <summary>True when any automatic check failed.</summary>
-    public bool Flagged => Checks.Any(c => !c.Passed);
+    public bool Flagged => Checks.Any(c => c.Failed);
 
     /// <summary>True when the page isn't locked and has redraws left under <paramref name="maxRedos"/>
     /// (the Settings value, which is capped at <see cref="MaxRedos"/>).</summary>
@@ -77,4 +77,16 @@ public sealed record PageCheck
     public string Name { get; set; } = "";
     public bool Passed { get; set; }
     public string? Detail { get; set; }
+
+    /// <summary>The owner accepted a failed check at Gate 2 (logged as a HumanEdit). A redraw makes fresh checks,
+    /// so an override never carries over to a new drawing.</summary>
+    public bool Overridden { get; set; }
+
+    public string? OverrideNote { get; set; }
+
+    /// <summary>Children's-safety checks can never be accepted by an override (hard rule 5).</summary>
+    public bool CanOverride => !Passed && Name is not ("Safe subject" or "The brand's heroes");
+
+    /// <summary>Failed and not accepted by the owner.</summary>
+    public bool Failed => !Passed && !Overridden;
 }
