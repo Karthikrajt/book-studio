@@ -86,9 +86,14 @@ public sealed class ColouringGenerator(
             ApplySubjectChecks(version);
             await db.SaveChangesAsync(cancellationToken);
 
-            // One sample drawing so the owner can judge the style before paying for the rest.
-            await DrawPageAsync(book, version.Pages[0], note: null, cancellationToken);
-            version.Pages[0].Checks = [.. version.Pages[0].Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. await CheckImageAsync(book, version.Pages[0], cancellationToken)];
+            // Optionally one sample drawing so the owner can judge the style before paying for the rest.
+            // Off by default (Settings → Page style): then nothing is drawn until the idea is approved.
+            if ((await defaults.GetAsync(cancellationToken)).SampleAtGate1)
+            {
+                await DrawPageAsync(book, version.Pages[0], note: null, cancellationToken);
+                version.Pages[0].Checks = [.. version.Pages[0].Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. await CheckImageAsync(book, version.Pages[0], cancellationToken)];
+            }
+
             book.StatusNote = null;
             await db.SaveChangesAsync(cancellationToken);
         }
