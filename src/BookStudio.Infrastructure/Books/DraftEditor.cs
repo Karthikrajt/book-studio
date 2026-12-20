@@ -17,6 +17,7 @@ public sealed class DraftEditor(
     ContentSafety safety,
     IFileStore files,
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
+    Hangfire.IBackgroundJobClient jobs,
     TimeProvider clock)
 {
     public const int MaxUploadBytes = 15 * 1024 * 1024;
@@ -170,6 +171,43 @@ public sealed class DraftEditor(
         await generator.LayoutAsync(book, version, cancellationToken);
     }
 
+    /// <summary>Asks for one more colour cover picture, with the owner's wish (may be empty). It is painted by
+    /// the worker and offered in the cover editor; the cover only changes when the owner picks it.</summary>
+    public async Task RequestCoverOptionAsync(Guid bookId, string? wish, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        wish = string.IsNullOrWhiteSpace(wish) ? null : wish.Trim();
+        if (wish?.Length > 500)
+        {
+            throw new InvalidOperationException("Keep the wish for the cover to 500 characters.");
+        }
+
+        if (wish is not null && safety.Check(wish) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That wish can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var made = await db.Assets.CountAsync(a => a.BookId == book.Id && a.Kind == AssetKind.Cover, cancellationToken);
+        if (made >= 1 + CoverRules.MaxExtraCoverPictures)
+        {
+            throw new InvalidOperationException($"This book already has {made} cover pictures, the most allowed. Pick one of them, or a page drawing.");
+        }
+
+        if (CoverOptionPending(book))
+        {
+            throw new InvalidOperationException("A cover picture is already being painted. Wait for it first.");
+        }
+
+        Edit(book, version, null, "Cover picture wish", "", wish ?? "(another option)", by, seconds);
+        book.StatusNote = PaintingNote;
+        await db.SaveChangesAsync(cancellationToken);
+        Hangfire.BackgroundJobClientExtensions.Enqueue<BookStudio.Infrastructure.Jobs.BookJobs>(jobs, j => j.DrawCoverOption(bookId, wish));
+    }
+
+    public const string PaintingNote = "Painting a new cover option…";
+
+    public static bool CoverOptionPending(Book book) => book.StatusNote == PaintingNote;
+
     /// <summary>Saves the owner's cover changes and lays the files out again. Title and subtitle belong to
     /// the book; the colour, cover picture and back text belong to a new version.</summary>
     public async Task SaveCoverAsync(Guid bookId, CoverEdit edit, string by, int seconds, CancellationToken cancellationToken = default)
@@ -188,15 +226,31 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("That text can't be used in a children's book: " + string.Join("; ", problems));
         }
 
-        var coverArtPicked = edit.CoverPageNumber == BookVersion.CoverArtPage && current.CoverArtAssetId is not null;
-        if (!coverArtPicked && current.Pages.All(p => p.Number != edit.CoverPageNumber))
+        Guid? art = null;
+        if (edit.CoverPageNumber == BookVersion.CoverArtPage)
+        {
+            art = edit.CoverArtId ?? current.CoverArtAssetId;
+            var asset = art is { } artId ? await db.Assets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == artId && a.BookId == book.Id && a.Kind == AssetKind.Cover, cancellationToken) : null;
+            if (asset is null)
+            {
+                throw new InvalidOperationException("Pick one of the book's cover pictures or pages.");
+            }
+
+            if (asset.CheckPassed == false)
+            {
+                throw new InvalidOperationException("That cover picture failed its check, so it can't go on the cover.");
+            }
+        }
+        else if (current.Pages.All(p => p.Number != edit.CoverPageNumber))
         {
             throw new InvalidOperationException("Pick one of the book's pages for the cover.");
         }
 
         var colour = CoverColours.All.Any(c => c.Hex == edit.CoverColour) ? edit.CoverColour : null;
         var currentBack = current.BackCoverText ?? (await defaults.GetAsync(cancellationToken)).BackCoverText(current.Pages.Count, book.Theme, book.AgeRange);
-        var versionChanged = edit.CoverPageNumber != (CoverNumber(current))
+        var artChanged = art is not null && art != current.CoverArtAssetId;
+        var versionChanged = edit.CoverPageNumber != CoverNumber(current)
+            || artChanged
             || colour != CoverColours.For(current.CoverColour, book.Title)
             || (back is not null && back != currentBack);
 
@@ -215,7 +269,7 @@ public sealed class DraftEditor(
 
         if (versionChanged)
         {
-            if (edit.CoverPageNumber != (CoverNumber(current)))
+            if (edit.CoverPageNumber != CoverNumber(current) || artChanged)
             {
                 Edit(book, version, null, "Cover picture", $"page {CoverNumber(current)}", $"page {edit.CoverPageNumber}", by, seconds);
             }
@@ -232,6 +286,10 @@ public sealed class DraftEditor(
             }
 
             version.CoverPageNumber = edit.CoverPageNumber;
+            if (art is not null)
+            {
+                version.CoverArtAssetId = art;
+            }
             version.CoverColour = colour ?? version.CoverColour;
         }
 
@@ -300,4 +358,6 @@ public sealed class DraftEditor(
 }
 
 /// <summary>The cover fields the owner can change at Gate 2.</summary>
-public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour);
+/// <param name="CoverArtId">Which colour cover picture, when <paramref name="CoverPageNumber"/> is
+/// <see cref="BookVersion.CoverArtPage"/>. Null keeps the current one.</param>
+public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour, Guid? CoverArtId = null);

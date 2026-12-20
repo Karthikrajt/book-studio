@@ -73,6 +73,7 @@ public sealed class ColouringGenerator(
                 Notes = string.IsNullOrWhiteSpace(note) ? "Page list for Gate 1" : $"New page list: {note}",
                 ManuscriptJson = result.Text,
                 Hero = plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
+                BackCoverText = plan.Blurb is null ? null : Truncate(plan.Blurb, 1000),
                 Pages = plan.Pages.Select((p, i) => new Page
                 {
                     Number = i + 1,
@@ -100,6 +101,10 @@ public sealed class ColouringGenerator(
         catch (SpendLimitException ex)
         {
             await NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
         }
     }
 
@@ -132,7 +137,20 @@ public sealed class ColouringGenerator(
             if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
             {
                 book.StatusNote = "Painting the colour cover picture";
-                await DrawCoverArtAsync(book, version, cancellationToken);
+                var art = await PaintCoverAsync(book, version, null, cancellationToken);
+                version.CoverArtAssetId = art.Id;
+                if (art.CheckPassed == false)
+                {
+                    version.CoverPageNumber ??= 1;
+                    db.Alerts.Add(new Alert
+                    {
+                        Level = AlertLevel.Warning,
+                        BookId = book.Id,
+                        At = clock.GetUtcNow(),
+                        Message = $"The colour cover picture for \"{book.Title}\" failed its check ({art.CheckNotes}). Page 1 is on the cover for now; make another cover option in the cover editor.",
+                    });
+                }
+
                 await db.SaveChangesAsync(cancellationToken);
             }
 
@@ -164,6 +182,10 @@ public sealed class ColouringGenerator(
         catch (SpendLimitException ex)
         {
             await NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
         }
     }
 
@@ -219,6 +241,10 @@ public sealed class ColouringGenerator(
         {
             await NoteAsync(book, ex.Message, cancellationToken);
         }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
     }
 
     /// <summary>Lays out the print interior, full cover, front-cover image and printable PDF for a version.</summary>
@@ -229,7 +255,10 @@ public sealed class ColouringGenerator(
         byte[]? coverArt = null;
         if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
         {
+            // KDP wants 300 DPI: a smaller picture is enlarged smoothly for print.
             coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
+            var (w, h) = ColourPicture.Size(coverArt);
+            coverArt = ColourPicture.Enlarge(coverArt, CoverRules.UpscaleFactor(w, h), CoverRules.PrintDpi);
         }
 
         var coverIndex = 0;
@@ -274,12 +303,14 @@ public sealed class ColouringGenerator(
             Pages = words,
             BlankBacks = settings.BlankBacks,
             CoverArt = coverArt,
+            BackBullets = settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange),
         };
 
         var interior = ColouringBookLayout.Interior(layoutBook);
         var cover = ColouringBookLayout.Cover(layoutBook);
         var front = ColouringBookLayout.FrontCoverImage(layoutBook);
         var printable = ColouringBookLayout.Printable(layoutBook, front);
+        var preview = ColouringBookLayout.FullCoverImage(layoutBook);
 
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
         version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
@@ -288,6 +319,7 @@ public sealed class ColouringGenerator(
         await files.SaveAsync(version.CoverPdfPath, cover, cancellationToken);
         await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), front, cancellationToken);
         await files.SaveAsync(version.PrintablePdfPath, printable, cancellationToken);
+        await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), preview, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -330,9 +362,58 @@ public sealed class ColouringGenerator(
         logger.LogInformation("Drew page {Page} of book {BookId}", page.Number, book.Id);
     }
 
-    /// <summary>The colour front-cover picture: one paid picture and one check. A picture that fails the check
-    /// is kept for the record but not used; page 1 goes on the cover and the owner is told.</summary>
-    private async Task DrawCoverArtAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    /// <summary>At Gate 2, paints one more cover picture for the owner to choose from, following their wish.
+    /// The book stays at Gate 2; the picture is only offered, never put on the cover by itself.</summary>
+    public async Task DrawCoverOptionAsync(Guid bookId, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var version = book.CurrentVersion;
+        if (book.Status != BookStatus.DraftReady || version is null)
+        {
+            return;
+        }
+
+        var made = await db.Assets.CountAsync(a => a.BookId == book.Id && a.Kind == AssetKind.Cover, cancellationToken);
+        if (made >= 1 + CoverRules.MaxExtraCoverPictures)
+        {
+            book.StatusNote = "This book already has the most cover pictures allowed.";
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        try
+        {
+            var art = await PaintCoverAsync(book, version, note, cancellationToken);
+            book.StatusNote = art.CheckPassed == false
+                ? $"The new cover picture failed its check ({art.CheckNotes}), so it can't be used."
+                : "A new cover option is ready. Pick it under \"Picture on the front\" in the cover editor.";
+            db.Alerts.Add(new Alert
+            {
+                Level = art.CheckPassed == false ? AlertLevel.Warning : AlertLevel.Info,
+                BookId = book.Id,
+                At = clock.GetUtcNow(),
+                Message = $"{book.StatusNote} ({book.Title})",
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not AiServiceException)
+        {
+            // Don't leave the cover editor waiting for ever; the job queue may still retry once.
+            await NoteAsync(book, "the cover picture could not be painted. Try again.", cancellationToken);
+            throw;
+        }
+    }
+
+    /// <summary>One colour cover picture: one paid picture and one check, with the result kept on the picture.</summary>
+    private async Task<Asset> PaintCoverAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)
     {
         var template = await prompts.GetAsync("colouring.cover-art", cancellationToken);
         var subjects = version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
@@ -343,11 +424,12 @@ public sealed class ColouringGenerator(
             ["title"] = book.Title,
             ["hero"] = string.IsNullOrWhiteSpace(version.Hero) ? "a happy scene" : version.Hero,
             ["subjects"] = string.Join(", ", subjects),
+            ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
         };
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
-        var size = GreyBitmap.FromImageBytes(result.Png);
+        var size = ColourPicture.Size(result.Png);
         var asset = new Asset
         {
             BookId = book.Id,
@@ -359,28 +441,21 @@ public sealed class ColouringGenerator(
             Seed = result.Seed,
             Width = size.Width,
             Height = size.Height,
-            Dpi = 150,
+            Dpi = CoverRules.EffectiveDpi(size.Width, size.Height),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.CoverArt(book.Id, asset.Id);
         await files.SaveAsync(asset.FilePath, result.Png, cancellationToken);
         db.Assets.Add(asset);
-        version.CoverArtAssetId = asset.Id;
 
         var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
         var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme };
         var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
-        if (!vision.Passed)
-        {
-            version.CoverPageNumber ??= 1;
-            db.Alerts.Add(new Alert
-            {
-                Level = AlertLevel.Warning,
-                BookId = book.Id,
-                At = clock.GetUtcNow(),
-                Message = $"The colour cover picture for \"{book.Title}\" failed its check ({Truncate(vision.Notes, 200)}). Page 1 is on the cover for now; you can still look at it in the cover editor.",
-            });
-        }
+        var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
+        asset.CheckPassed = vision.Passed && sharpEnough;
+        asset.CheckNotes = vision.Passed && !sharpEnough ? "the picture is too small to print sharply" : Truncate(vision.Notes, 300);
+
+        return asset;
     }
 
     private string? Hero(Book book) => book.CurrentVersion?.Hero;
@@ -395,7 +470,7 @@ public sealed class ColouringGenerator(
         }
 
         // Book-level text: the title and subtitle must be safe too.
-        var titleProblems = safety.Check($"{book.Title} {book.Subtitle}");
+        var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText}");
         if (titleProblems.Count > 0)
         {
             db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Check the title of \"{book.Title}\": {string.Join("; ", titleProblems)}" });
@@ -447,6 +522,22 @@ public sealed class ColouringGenerator(
     private static bool ImageCheckFailed(Page page) =>
         page.Checks.Any(c => !c.Passed && c.Name is not ("Safe subject" or "Not a repeat"));
 
+    /// <summary>The AI service refused or failed a call. The step stops (no automatic retries of paid calls),
+    /// and the owner sees the provider's own reason on the book and in the updates.</summary>
+    private async Task StopAsync(Book book, AiServiceException ex, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var fresh = await db.Books.FirstAsync(b => b.Id == book.Id, cancellationToken);
+        fresh.StatusNote = StoppedNote(ex.Message);
+        db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"\"{fresh.Title}\" stopped: {Truncate(ex.Message, 400)}" });
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogWarning("AI call failed for book {BookId}: {Reason}", book.Id, ex.Message);
+    }
+
+    /// <summary>The note shown on a book whose step stopped because the AI service failed.</summary>
+    public static string StoppedNote(string reason) =>
+        $"Stopped: {Truncate(reason, 500)} Nothing was charged for the failed call. Fix it (in Settings → AI service, where Test shows which call fails, or on the provider's site), then try again.";
+
     private async Task NoteAsync(Book book, string message, CancellationToken cancellationToken)
     {
         // The spending guard stopped a call. Nothing more is spent; the owner sees why on the book.
@@ -479,7 +570,7 @@ public sealed class ColouringGenerator(
             throw new JsonException("The page list has no pages.");
         }
 
-        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), pages);
+        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), Text(node["blurb"]), pages);
     }
 
     /// <summary>A string value, trimmed, or null when it is missing, empty or not a string.</summary>
@@ -488,7 +579,7 @@ public sealed class ColouringGenerator(
 
     internal sealed record PlannedPage(string Subject, string? Name, string? Fact);
 
-    internal sealed record PlannedBook(string? Title, string? Subtitle, string? Hero, List<PlannedPage> Pages);
+    internal sealed record PlannedBook(string? Title, string? Subtitle, string? Hero, string? Blurb, List<PlannedPage> Pages);
 
     private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
 }

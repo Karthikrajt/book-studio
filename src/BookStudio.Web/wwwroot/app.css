@@ -1671,3 +1671,24 @@ fieldset.stack { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Text for screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* The whole paperback cover (back, spine, front) is wider than a page. */
+.sheet-view.cover-wide {
+    padding: 0;
+    overflow: hidden;
+}
+
+.sheet-view.cover-wide img {
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+
+/* A cover picture that failed its check can be seen but not picked. */
+.pick-bad {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.pick-bad span {
+    color: #A32A1E;
+}

@@ -35,7 +35,11 @@ else
             <p>@NowText(book)</p>
             @if (book.StatusNote is { Length: > 0 } statusNote)
             {
-                <p class="@(statusNote.StartsWith("Waiting:") ? "form-error" : "")">@statusNote</p>
+                <p class="@(statusNote.StartsWith("Waiting:") || statusNote.StartsWith("Stopped:") ? "form-error" : "")">@statusNote</p>
+                @if (statusNote.StartsWith("Stopped:"))
+                {
+                    <p><a href="settings#ai">Open Settings → AI service</a></p>
+                }
             }
             <div class="row">
                 @switch (book.Status)

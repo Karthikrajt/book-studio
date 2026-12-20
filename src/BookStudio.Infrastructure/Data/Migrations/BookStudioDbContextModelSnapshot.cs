@@ -73,6 +73,12 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("BookId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CheckNotes")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("CheckPassed")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

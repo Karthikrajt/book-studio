@@ -221,6 +221,72 @@ public sealed class DraftEditorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Owner_can_ask_for_more_cover_pictures_and_pick_one()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        Guid firstArt;
+        using (var scope = services.Scope())
+        {
+            var version = (await Load(services, scope, bookId)).CurrentVersion!;
+            firstArt = version.CoverArtAssetId!.Value;
+            // The AI wrote the back-cover blurb with the page plan.
+            Assert.StartsWith("Stand-in blurb", version.BackCoverText);
+
+            var editor = services.Get<DraftEditor>(scope);
+            await editor.RequestCoverOptionAsync(bookId, "the cow flying a kite", "owner", 15);
+            Assert.Contains("DrawCoverOption", services.Jobs.Names);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => editor.RequestCoverOptionAsync(bookId, null, "owner", 5));
+        }
+
+        using (var scope = services.Scope())
+        {
+            await services.Get<ColouringGenerator>(scope).DrawCoverOptionAsync(bookId, "the cow flying a kite");
+        }
+
+        Guid newArt;
+        using (var scope = services.Scope())
+        {
+            var db = services.Db(scope);
+            var options = await db.Assets.Where(a => a.BookId == bookId && a.Kind == AssetKind.Cover).OrderBy(a => a.CreatedAt).ToListAsync();
+            Assert.Equal(2, options.Count);
+            Assert.True(options[1].CheckPassed);
+            Assert.Contains("the cow flying a kite", options[1].Prompt);
+            newArt = options[1].Id;
+
+            // Offered, not used: the cover only changes when the owner picks it.
+            var book = await Load(services, scope, bookId);
+            Assert.Equal(firstArt, book.CurrentVersion!.CoverArtAssetId);
+            Assert.Contains("ready", book.StatusNote);
+            Assert.Contains("colour cover picture", await db.Costs.Where(c => c.BookId == bookId).Select(c => c.Purpose).ToListAsync());
+
+            await services.Get<DraftEditor>(scope).SaveCoverAsync(bookId,
+                new CoverEdit(book.Title, book.Subtitle, null, BookVersion.CoverArtPage, "#2F6B3A", newArt), "owner", 10);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            Assert.Equal(newArt, book.CurrentVersion!.CoverArtAssetId);
+            Assert.True(book.CurrentVersion.UsesCoverArt);
+            Assert.True(File.Exists(Path.Combine(services.FilesRoot, BookFiles.CoverPreview(bookId, book.CurrentVersion.Number))));
+
+            // Two more are allowed (1 + 3 in all), then the editor says no.
+            var db = services.Db(scope);
+            for (var i = 0; i < 2; i++)
+            {
+                db.Assets.Add(new Asset { BookId = bookId, Kind = AssetKind.Cover, FilePath = $"x{i}.png" });
+            }
+
+            await db.SaveChangesAsync();
+            book.StatusNote = null;
+            await db.SaveChangesAsync();
+            var problem = await Assert.ThrowsAsync<InvalidOperationException>(() => services.Get<DraftEditor>(scope).RequestCoverOptionAsync(bookId, null, "owner", 5));
+            Assert.Contains("most allowed", problem.Message);
+        }
+    }
+
+    [Fact]
     public async Task Pages_can_only_be_changed_at_gate_2()
     {
         await using var services = new TestServices(database);

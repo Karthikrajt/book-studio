@@ -10,7 +10,7 @@ namespace BookStudio.Tests.Ai;
 /// <summary>The real client, talking to a stand-in HTTP handler: no network, no key.</summary>
 public sealed class OpenAiClientTests
 {
-    private sealed class Handler(string body) : HttpMessageHandler
+    private sealed class Handler(string body, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public HttpRequestMessage? Last { get; private set; }
         public string? LastBody { get; private set; }
@@ -19,7 +19,7 @@ public sealed class OpenAiClientTests
         {
             Last = request;
             LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -56,10 +56,27 @@ public sealed class OpenAiClientTests
     public async Task Missing_key_fails_before_any_request()
     {
         var handler = new Handler("{}");
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<AiServiceException>(() =>
             Client(handler, key: "").CompleteAsync(new TextRequest("k", "Hello", new Dictionary<string, string>())));
         Assert.Null(handler.Last);
     }
+
+    [Fact]
+    public async Task A_refused_call_gives_the_providers_own_reason_without_the_key()
+    {
+        var handler = new Handler("""{"error":{"message":"Your organization must be verified to use the model gpt-image-1-mini.","type":"invalid_request_error"}}""", HttpStatusCode.Forbidden);
+        var problem = await Assert.ThrowsAsync<AiServiceException>(() =>
+            ((IImageModel)Client(handler, key: "sk-secret-1234")).GenerateAsync(new ImageRequest("k", "a cow", 1024, 1024)));
+
+        Assert.Contains("403", problem.Message);
+        Assert.Contains("must be verified", problem.Message);
+        Assert.DoesNotContain("invalid_request_error", problem.Message);
+        Assert.DoesNotContain("sk-secret", problem.Message);
+    }
+
+    [Fact]
+    public void An_error_body_that_is_not_json_is_shown_as_text() =>
+        Assert.Equal("Bad gateway", OpenAiClient.ErrorMessage("Bad gateway"));
 
     [Theory]
     [InlineData(1024, 1536, "1024x1536")]

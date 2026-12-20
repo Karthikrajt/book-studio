@@ -6,10 +6,11 @@
   },
   {
     "key": "colouring.page-list",
-    "notes": "Turns an approved idea into the book's own main character and a list of distinct drawing subjects, each with a page name and a fun fact.",
-    "text": "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. If the theme suits a main character, invent one original, friendly character (a child or an animal) and describe their look in one sentence (kind, age, hair or fur, clothes and colours) so every page can draw them the same way, and put them in most pages. Otherwise leave hero empty. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. For each page also give a name: 1 to 4 cheerful words that will be printed as the page heading, such as \"Busy Bee\". And give one fact: a single true, simple sentence of at most 20 words that a child of that age would enjoy, about what the picture shows. Only facts you are sure are true. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"pages\": [{\"subject\": string, \"name\": string, \"fact\": string}]}.",
+    "notes": "Turns an approved idea into the book's own main character, the back-cover blurb, and a list of distinct drawing subjects, each with a page name and a fun fact.",
+    "text": "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. If the theme suits a main character, invent one original, friendly character (a child or an animal) and describe their look in one sentence (kind, age, hair or fur, clothes and colours) so every page can draw them the same way, and put them in most pages. Otherwise leave hero empty. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. For each page also give a name: 1 to 4 cheerful words that will be printed as the page heading, such as \"Busy Bee\". And give one fact: a single true, simple sentence of at most 20 words that a child of that age would enjoy, about what the picture shows. Only facts you are sure are true. Also write the back-cover blurb: 2 or 3 warm, honest sentences (40 to 70 words) that tell a parent what is inside and why a child will enjoy it, with no promises you can't keep and no prices. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"blurb\": string, \"pages\": [{\"subject\": string, \"name\": string, \"fact\": string}]}.",
     "replaces": [
-      "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"pages\": [{\"subject\": string}]}."
+      "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"pages\": [{\"subject\": string}]}.",
+      "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. If the theme suits a main character, invent one original, friendly character (a child or an animal) and describe their look in one sentence (kind, age, hair or fur, clothes and colours) so every page can draw them the same way, and put them in most pages. Otherwise leave hero empty. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. For each page also give a name: 1 to 4 cheerful words that will be printed as the page heading, such as \"Busy Bee\". And give one fact: a single true, simple sentence of at most 20 words that a child of that age would enjoy, about what the picture shows. Only facts you are sure are true. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"pages\": [{\"subject\": string, \"name\": string, \"fact\": string}]}."
     ]
   },
   {
@@ -22,8 +23,11 @@
   },
   {
     "key": "colouring.cover-art",
-    "notes": "The full-colour picture on the front cover, made once per book after Gate 1 (one extra AI picture).",
-    "text": "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary."
+    "notes": "The full-colour picture on the front cover: one made after Gate 1, and more when the owner asks for another cover option ({note} holds their wish).",
+    "text": "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note}",
+    "replaces": [
+      "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary."
+    ]
   },
   {
     "key": "colouring.vision-check",
@@ -49,5 +53,15 @@
     "key": "colouring.auto-redraw",
     "text": "Keep it simpler, with thick closed outlines and plenty of white space.",
     "notes": "Added to the line-art prompt when a page fails the automatic checks and is redrawn once without asking."
+  },
+  {
+    "key": "ai.test-text",
+    "notes": "Settings → AI service → Test: the tiny text call.",
+    "text": "Reply with the single word: ready"
+  },
+  {
+    "key": "ai.test-picture",
+    "notes": "Settings → AI service → Test: the small, low-quality picture.",
+    "text": "A simple black outline of a smiling sun on a white background, for a children's colouring book. No text."
   }
 ]

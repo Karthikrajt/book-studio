@@ -8,6 +8,7 @@ public static class BookFiles
     public static string CoverArt(Guid bookId, Guid assetId) => $"books/{bookId:N}/cover-art/{assetId:N}.png";
     public static string Interior(Guid bookId, int version) => $"books/{bookId:N}/v{version}/interior.pdf";
     public static string Cover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover.pdf";
+    public static string CoverPreview(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-full.png";
     public static string FrontCover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-front.png";
     public static string Printable(Guid bookId, int version) => $"books/{bookId:N}/v{version}/printable.pdf";
 }

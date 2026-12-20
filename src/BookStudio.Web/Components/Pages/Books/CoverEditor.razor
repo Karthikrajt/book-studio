@@ -14,7 +14,9 @@ else
 {
     var pages = version.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null).ToList();
     var canEdit = book.Status == BookStatus.DraftReady;
-    var preview = version.InteriorPdfPath is null ? null : BookFiles.FrontCover(book.Id, version.Number);
+    var preview = version.InteriorPdfPath is null ? null : showFull ? BookFiles.CoverPreview(book.Id, version.Number) : BookFiles.FrontCover(book.Id, version.Number);
+    var extraLeft = 1 + CoverRules.MaxExtraCoverPictures - coverOptions.Count;
+    var painting = DraftEditor.CoverOptionPending(book);
 
     <div class="page">
         <a class="back-link" href="books/@book.Id/review">‹ All pages</a>
@@ -27,10 +29,14 @@ else
 
         <div class="editor">
             <div class="editor-sticky">
-                <div class="sheet-view cover-view">
+                <div class="mode-switch" role="group" aria-label="Which view">
+                    <button type="button" class="@(showFull ? "" : "active")" aria-pressed="@(!showFull)" @onclick="@(() => showFull = false)">Front</button>
+                    <button type="button" class="@(showFull ? "active" : "")" aria-pressed="@showFull" @onclick="@(() => showFull = true)">Back, spine and front</button>
+                </div>
+                <div class="sheet-view @(showFull ? "cover-wide" : "cover-view")">
                     @if (preview is not null)
                     {
-                        <img src="@Ui.FileUrl(preview)" alt="Front cover of @book.Title" />
+                        <img src="@Ui.FileUrl(preview)" alt="@(showFull ? "Full cover" : "Front cover") of @book.Title" />
                     }
                     else
                     {
@@ -63,7 +69,33 @@ else
                     <label class="field">
                         <span>Back cover text</span>
                         <textarea rows="4" @bind="backText" maxlength="1000" disabled="@(!canEdit)"></textarea>
+                        <span class="field-hint">Written by the AI for this book. The "What's inside" checklist under it comes from <a href="settings#books">Settings</a>.</span>
                     </label>
+                </section>
+
+                <section class="card" aria-labelledby="more-heading">
+                    <h2 id="more-heading">Make another cover picture</h2>
+                    @if (painting)
+                    {
+                        <p class="form-ok">@DraftEditor.PaintingNote This page updates by itself.</p>
+                    }
+                    else if (extraLeft <= 0)
+                    {
+                        <p>This book has @coverOptions.Count cover pictures, the most allowed. Pick one above, or a page drawing.</p>
+                    }
+                    else
+                    {
+                        <label class="field">
+                            <span>What should it show? (optional)</span>
+                            <textarea rows="2" @bind="wish" maxlength="500" placeholder="for example: the girl flying a red kite on a hill, bright morning sky" disabled="@(!canEdit)"></textarea>
+                        </label>
+                        <button type="button" class="button button-secondary" @onclick="MakeAnotherAsync" disabled="@(Busy || !canEdit)">Make another cover picture</button>
+                        <p class="small">One paid AI picture (about ₹1.5) and a safety check. @extraLeft more allowed for this book. Your current cover stays until you pick the new one.</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(book.StatusNote) && !painting && (book.StatusNote.Contains("cover", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <p class="muted small">@book.StatusNote</p>
+                    }
                 </section>
 
                 <section class="card">
@@ -82,12 +114,16 @@ else
 
                     <fieldset class="pick-grid" disabled="@(!canEdit)">
                         <legend>Picture on the front</legend>
-                        @if (coverArtPath is not null)
+                        @foreach (var (option, i) in coverOptions.Select((o, i) => (o, i)))
                         {
-                            <label class="pick">
-                                <input type="radio" name="cover-page" value="0" checked="@(coverPage == BookVersion.CoverArtPage)" @onchange="() => coverPage = BookVersion.CoverArtPage" aria-label="The colour cover picture" />
-                                <img src="@Ui.FileUrl(coverArtPath)" alt="" loading="lazy" />
-                                <span>Colour</span>
+                            var id = option.Id;
+                            var usable = option.CheckPassed != false;
+                            var label = $"Colour cover picture {i + 1}" + (usable ? "" : ", failed its check");
+                            <label class="pick @(usable ? "" : "pick-bad")" title="@(usable ? option.Prompt : option.CheckNotes)">
+                                <input type="radio" name="cover-page" value="art-@id" checked="@(coverPage == BookVersion.CoverArtPage && coverArtId == id)" disabled="@(!usable)"
+                                       @onchange="() => { coverPage = BookVersion.CoverArtPage; coverArtId = id; }" aria-label="@label" />
+                                <img src="@Ui.FileUrl(option.FilePath)" alt="" loading="lazy" />
+                                <span>@(usable ? $"Colour {i + 1}" : "Failed")</span>
                             </label>
                         }
                         @foreach (var p in pages)
@@ -101,6 +137,16 @@ else
                         }
                     </fieldset>
                 </section>
+
+                <details class="card" open="@(checks.Any(c => !c.Passed))">
+                    <summary>KDP cover check @(checks.Any(c => !c.Passed) ? $"· {checks.Count(c => !c.Passed)} to fix" : "· all passed")</summary>
+                    <ul class="check-list">
+                        @foreach (var check in checks)
+                        {
+                            <li class="@(check.Passed ? "check-ok" : "check-bad")">@check.Name<span class="muted small"> · @check.Detail</span></li>
+                        }
+                    </ul>
+                </details>
 
                 <section class="card">
                     <h2>Logo</h2>
@@ -136,7 +182,11 @@ else
     private string? backText;
     private string colour = "";
     private int coverPage = 1;
-    private string? coverArtPath;
+    private Guid? coverArtId;
+    private List<Asset> coverOptions = [];
+    private List<PageCheck> checks = [];
+    private bool showFull;
+    private string? wish;
     private bool hasLogo;
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
 
@@ -152,7 +202,8 @@ else
             backText = version.BackCoverText ?? defaults.BackCoverText(version.Pages.Count, book.Theme, book.AgeRange);
             colour = CoverColours.For(version.CoverColour, book.Title);
             coverPage = DraftEditor.CoverNumber(version);
-            coverArtPath = version.CoverArtAssetId is { } artId ? (await QueryAsync(db => db.Assets.FirstOrDefaultAsync(a => a.Id == artId)))?.FilePath : null;
+            coverArtId = version.CoverArtAssetId;
+            PollWhile(() => book is not null && DraftEditor.CoverOptionPending(book), LoadAsync);
         }
 
         await using var scope = ScopeFactory.CreateAsyncScope();
@@ -167,6 +218,30 @@ else
         if (book is null)
         {
             Navigation.NavigateTo("books");
+            return;
+        }
+
+        var bookId = book.Id;
+        coverOptions = await QueryAsync(db => db.Assets.Where(a => a.BookId == bookId && a.Kind == AssetKind.Cover).OrderBy(a => a.CreatedAt).ToListAsync());
+        if (version is not null)
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var blankBacks = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).BlankBacks;
+            var drawn = version.Pages.Count(p => p.ImageAssetId is not null);
+            var art = version.UsesCoverArt ? coverOptions.FirstOrDefault(a => a.Id == version.CoverArtAssetId) : null;
+            checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks), art?.Width, art?.Height);
+        }
+    }
+
+    private async Task MakeAnotherAsync()
+    {
+        var by = await UserNameAsync();
+        var (w, seconds) = (wish, (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds));
+        if (await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RequestCoverOptionAsync(Id, w, by, seconds)))
+        {
+            wish = null;
+            await LoadAsync();
+            PollWhile(() => book is not null && DraftEditor.CoverOptionPending(book), LoadAsync);
         }
     }
 
@@ -174,7 +249,7 @@ else
     {
         var by = await UserNameAsync();
         var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);
-        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour);
+        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour, coverPage == BookVersion.CoverArtPage ? coverArtId : null);
         await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SaveCoverAsync(Id, edit, by, seconds), "Cover saved. The files were laid out again.");
         await LoadAsync();
     }

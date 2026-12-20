@@ -63,7 +63,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         };
         var json = await PostAsync("images/generations", body, cancellationToken);
         var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
-            ?? throw new InvalidOperationException("The image service returned no image.");
+            ?? throw new AiServiceException("The image service returned no image.");
         return new ImageResult(Convert.FromBase64String(b64), Settings.ImageModel, request.Seed,
             new AiUsage(0, 0, 1, EstimateCostUsd(request)));
     }
@@ -124,7 +124,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     {
         if (string.IsNullOrWhiteSpace(Settings.ApiKey))
         {
-            throw new InvalidOperationException("No AI key is set. Add it in Settings, under AI service.");
+            throw new AiServiceException("No AI key is set. Add it in Settings, under AI service.");
         }
 
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(Settings.BaseUrl), path))
@@ -132,15 +132,56 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             Content = JsonContent.Create(body),
         };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Settings.ApiKey);
-        using var response = await http.SendAsync(message, cancellationToken);
-        var text = await response.Content.ReadAsStringAsync(cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        HttpResponseMessage response;
+        try
         {
-            // The body holds the provider's error message; it never contains our key.
-            throw new HttpRequestException($"AI service answered {(int)response.StatusCode}: {Truncate(text, 500)}");
+            response = await http.SendAsync(message, cancellationToken);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AiServiceException($"The AI service took longer than {Settings.TimeoutSeconds} seconds to answer ({path}).", ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiServiceException($"Could not reach the AI service at {Settings.BaseUrl}: {ex.Message}", ex);
         }
 
-        return JsonNode.Parse(text) ?? throw new InvalidOperationException("The AI service returned an empty answer.");
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                // The body holds the provider's error message; it never contains our key.
+                throw new AiServiceException($"The AI service answered {(int)response.StatusCode} for {path}: {ErrorMessage(text)}");
+            }
+
+            try
+            {
+                return JsonNode.Parse(text) ?? throw new AiServiceException("The AI service returned an empty answer.");
+            }
+            catch (JsonException ex)
+            {
+                throw new AiServiceException($"The AI service's answer could not be read: {Truncate(text, 200)}", ex);
+            }
+        }
+    }
+
+    /// <summary>The provider's own error message when the body is OpenAI-style JSON, otherwise the start of the body.</summary>
+    internal static string ErrorMessage(string body)
+    {
+        try
+        {
+            if (JsonNode.Parse(body)?["error"]?["message"]?.GetValue<string>() is { Length: > 0 } message)
+            {
+                return Truncate(message, 400);
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON: fall through to the raw text.
+        }
+
+        return Truncate(body, 400);
     }
 
     private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length] + "…";

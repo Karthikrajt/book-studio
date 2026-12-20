@@ -21,9 +21,14 @@
             <label class="field"><span>KDP story paperback</span><input type="number" min="0.99" step="0.01" @bind="form.StoryPaperbackPriceUsd" /></label>
         </div>
         <label class="field">
-            <span>Back cover text</span>
+            <span>Back cover text (when the AI wrote none)</span>
             <textarea rows="3" @bind="form.BackCoverTemplate" maxlength="1000"></textarea>
-            <span class="field-hint">{count}, {theme} and {ageRange} are filled in for each book.</span>
+            <span class="field-hint">Each new book gets its own blurb from the AI; this text is used only when there isn't one. {count}, {theme} and {ageRange} are filled in.</span>
+        </label>
+        <label class="field">
+            <span>Back cover checklist ("What's inside")</span>
+            <textarea rows="4" @bind="backBullets"></textarea>
+            <span class="field-hint">One line each, up to 6, each with a tick on the back cover. {count}, {theme} and {ageRange} are filled in.</span>
         </label>
         <label class="field">
             <span>Quick prompts in the page editor</span>
@@ -113,6 +118,7 @@
 @code {
     private BookDefaults? form;
     private string quickPrompts = "";
+    private string backBullets = "";
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -123,6 +129,7 @@
         // Edit a copy, so nothing changes until Save.
         form = System.Text.Json.JsonSerializer.Deserialize<BookDefaults>(System.Text.Json.JsonSerializer.Serialize(saved))!;
         quickPrompts = string.Join("\n", form.QuickPrompts);
+        backBullets = string.Join("\n", form.BackBullets);
     }
 
     private RenderFragment UseSelect(AiUse value, Action<AiUse> set) => __builder =>
@@ -138,6 +145,7 @@
     private async Task SaveAsync()
     {
         form!.QuickPrompts = quickPrompts.Split('\n').ToList();
+        form.BackBullets = backBullets.Split('\n').ToList();
         string? problem = null;
         await ActAsync(async sp => problem = await sp.GetRequiredService<BookDefaultsStore>().SaveAsync(form));
         Error = problem;

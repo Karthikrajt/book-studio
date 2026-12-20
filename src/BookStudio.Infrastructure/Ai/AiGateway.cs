@@ -25,6 +25,12 @@ public sealed class AiGateway(
     TimeProvider clock,
     ILogger<AiGateway> logger)
 {
+    /// <summary>The text model in use now, for showing to the owner.</summary>
+    public string TextModel => textModel.Model;
+
+    /// <summary>The drawing model in use now, for showing to the owner.</summary>
+    public string ImageModel => imageModel.Model;
+
     public async Task<TextResult> TextAsync(Guid? bookId, string purpose, TextRequest request, CancellationToken cancellationToken = default)
     {
         await GuardAsync(bookId, textModel.EstimateCostUsd(request), purpose, cancellationToken);

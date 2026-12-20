@@ -27,6 +27,21 @@ public sealed record BookDefaults
     public string BackCoverTemplate { get; set; } =
         "{count} original pictures about {theme}, each on its own page with a blank back. Thick, clear outlines and big spaces make colouring easy and fun.";
 
+    /// <summary>The "What's inside" checklist on the back cover, one line each. {count}, {theme} and {ageRange}
+    /// are filled in for each book.</summary>
+    public List<string> BackBullets { get; set; } =
+        ["{count} original pictures, each on its own page", "Big 8.5 × 11 inch pages", "Thick, clear lines for little hands", "Made for ages {ageRange}"];
+
+    /// <summary>The checklist lines with the book's values filled in.</summary>
+    public List<string> BackBulletsFor(int count, string theme, string ageRange) =>
+        BackBullets.Select(b => Fill(b, count, theme, ageRange)).Where(b => b.Length > 0).ToList();
+
+    private static string Fill(string text, int count, string theme, string ageRange) =>
+        text.Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{theme}", theme, StringComparison.Ordinal)
+            .Replace("{ageRange}", ageRange, StringComparison.Ordinal)
+            .Trim();
+
     /// <summary>Quick additions offered under the prompt box in the page editor, one per line.</summary>
     public List<string> QuickPrompts { get; set; } = ["make it simpler", "thicker lines", "bigger", "fewer small details", "add a happy face", "more space to colour"];
 
@@ -50,10 +65,8 @@ public sealed record BookDefaults
 
     public BookTexts Texts { get; set; } = new();
 
-    public string BackCoverText(int count, string theme, string ageRange) =>
-        BackCoverTemplate.Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("{theme}", theme, StringComparison.Ordinal)
-            .Replace("{ageRange}", ageRange, StringComparison.Ordinal);
+    /// <summary>The back-cover text for books without their own blurb.</summary>
+    public string BackCoverText(int count, string theme, string ageRange) => Fill(BackCoverTemplate, count, theme, ageRange);
 
     /// <summary>Checks the values. Returns a problem in plain words, or null.</summary>
     public string? Problem()
@@ -81,6 +94,11 @@ public sealed record BookDefaults
         if (BackCoverTemplate.Length is 0 or > 1000)
         {
             return "The back-cover text needs 1 to 1,000 characters.";
+        }
+
+        if (BackBullets.Count > 6 || BackBullets.Any(b => b.Length > 120))
+        {
+            return "The back-cover checklist can have up to 6 lines of up to 120 characters.";
         }
 
         if (EtsyDownloadNote.Length > 500)
@@ -180,6 +198,7 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
             PenName = value.PenName.Trim(),
             AgeRange = value.AgeRange.Trim(),
             QuickPrompts = value.QuickPrompts.Select(p => p.Trim()).Where(p => p.Length > 0).Distinct().Take(12).ToList(),
+            BackBullets = value.BackBullets.Select(p => p.Trim()).Where(p => p.Length > 0).ToList(),
         };
         if (cleaned.Problem() is { } problem)
         {
