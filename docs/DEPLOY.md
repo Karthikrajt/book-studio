@@ -1,29 +1,25 @@
 # Deploying Book Studio
 
-The app runs on one VPS at `https://studio.zouba.in`. Every merge to `main` is built, tested and deployed by GitHub Actions (`.github/workflows/deploy.yml`). Everything below can be done from a phone.
+The app runs on one VPS and is reached at `https://<server IP>`; there is no domain name. Every merge to `main` is built, tested and deployed by GitHub Actions (`.github/workflows/deploy.yml`). Everything below can be done from a phone.
+
+HTTPS uses a Let's Encrypt certificate for the IP address. These last only 6 days, so the server renews it automatically twice a day. If you want a name later, point a DNS `A` record at the server and run the setup script again with `--domain NAME`, then set the `SITE_URL` repository variable to `https://NAME`.
 
 ## One-time setup
 
-### 1. DNS record
+### 1. Check the VPS
 
-Where `zouba.in`'s DNS is managed (Hostinger: **Domains → zouba.in → DNS / Nameservers**), add:
-
-| Type | Name | Points to | TTL |
-| --- | --- | --- | --- |
-| A | `studio` | the VPS's IPv4 address (Hostinger: **VPS → Overview**) | default |
-
-If the VPS has an IPv6 address you can also add an `AAAA` record for `studio`. It can take a few minutes to start working.
+The VPS needs **Ubuntu 24.04 or newer**, and ports 80 and 443 open. If your VPS provider has its own firewall in its panel, allow TCP 22, 80 and 443 there. The script sets up the server's own firewall.
 
 ### 2. Run the setup script on the VPS
 
-The VPS needs **Ubuntu 24.04 or newer**. Open a terminal on it (Hostinger: **VPS → Browser terminal**, signed in as root) and run:
+Open a terminal on it (your provider's web console or SSH, signed in as root) and run:
 
 ```bash
 git clone https://github.com/Karthikrajt/book-studio.git
-sudo bash book-studio/deploy/setup-vps.sh --email YOUR-EMAIL
+sudo bash book-studio/deploy/setup-vps.sh
 ```
 
-Use the email you want Let's Encrypt's certificate expiry notices sent to. The script takes a few minutes. It is safe to run again: if the certificate step fails because the DNS record isn't ready yet, wait a few minutes and run the same command again.
+The script finds the server's public IP address itself. If it says the address is private, run it again with `--ip YOUR-PUBLIC-IP` (shown in the provider's panel). It takes a few minutes and is safe to run again.
 
 At the end it prints three values: **VPS_HOST**, **VPS_HOST_KEY** and **VPS_SSH_KEY**.
 
@@ -39,7 +35,7 @@ sudo rm /root/bookstudio-deploy-key /root/bookstudio-deploy-key.pub
 
 ### 4. First deploy
 
-On GitHub: **Actions → Deploy → Run workflow** (on `main`). When it is green, open `https://studio.zouba.in`. `https://studio.zouba.in/version` shows which commit is running.
+On GitHub: **Actions → Deploy → Run workflow** (on `main`). When it is green, open `https://<server IP>`. `https://<server IP>/version` shows which commit is running.
 
 ## What is where on the VPS
 
@@ -60,7 +56,7 @@ Services: `bookstudio-web` (listens on `127.0.0.1:5000`, behind Nginx) and `book
 2. It copies the archive to the VPS over SSH (the server's host key is pinned by `VPS_HOST_KEY`).
 3. `bookstudio-deploy` unpacks it into a new release folder, switches `current` to it and restarts both services.
 4. It checks `/health` and that the worker is running. If either fails, it switches back to the previous release and the workflow fails.
-5. The workflow checks `https://studio.zouba.in/health` from outside.
+5. The workflow checks `https://<VPS_HOST>/health` from outside (or the `SITE_URL` repository variable, if set).
 
 Until the three secrets are saved, the Deploy workflow builds and tests but skips the deploy, with a warning.
 
@@ -81,4 +77,4 @@ sudo ln -sfn /opt/bookstudio/releases/<older-commit> /opt/bookstudio/current
 sudo systemctl restart bookstudio-web bookstudio-worker
 ```
 
-The certificate renews automatically (certbot's timer), and Nginx reloads after a renewal. Ubuntu security updates install automatically.
+The certificate renews automatically (`/etc/cron.d/certbot-renew`, twice a day), and Nginx reloads after a renewal. Ubuntu security updates install automatically.

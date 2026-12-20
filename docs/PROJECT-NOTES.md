@@ -19,15 +19,15 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 | Budget | ₹15,000 a month in total; plan spends about ₹11,450 | Owner's limit |
 | AI spend limit | ₹9,500 a month; ₹150 per colouring book, ₹300 per story book | Stay inside the budget |
 | AI models | Paid APIs (no GPU available): cheap image model for line art, better model for covers and story art, cheap text model | Owner has no laptop or GPU |
-| Hosting | One Hostinger VPS KVM 2 (2 vCPU, 8 GB RAM, 100 GB) at about ₹779 a month, running web, worker and database | Shared hosting (zouba.in) can't run long jobs |
-| Domain | studio.zouba.in (a subdomain of the owner's existing domain) | No new domain cost |
+| Hosting | One Square Brothers VPS, Lite-IN plan (2 vCPU, 4 GB RAM, 50 GB, India, Ubuntu 24.04), running web, worker and database | Cheaper than Hostinger's VPS; shared hosting can't run long jobs |
+| Address | No domain name: the site is reached at `https://<server IP>` with a Let's Encrypt IP-address certificate (6-day, renewed automatically) | Only the owner uses it. `setup-vps.sh --domain` still works if a name is wanted later |
 | Building | Claude Code from the phone; one small task per pull request | Owner works from a phone |
 | KDP upload | App builds a copy-ready "upload pack"; owner pastes it into KDP and presses Publish | KDP has no upload API |
 
 ## Phase 1 tasks (one Claude Code session each)
 
 1. [x] Solution skeleton, status rules, CI (branch `task-1-skeleton`)
-2. [ ] VPS setup script and deploy pipeline; test page live on studio.zouba.in with HTTPS
+2. [ ] VPS setup script and deploy pipeline; test page live at the server's IP with HTTPS
 3. [ ] Login with 2-factor; only the owner can sign in
 4. [ ] Data model and migrations (books, versions, pages, assets, approvals, jobs, costs)
 5. [ ] Job queue, cost tracking and the monthly spend guard
@@ -49,7 +49,8 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 ## Notes from task 2
 
 - The VPS must run Ubuntu 24.04 or newer: its own packages have the .NET 10 runtime (`aspnetcore-runtime-10.0`), so security updates come through `unattended-upgrades`. Releases are framework-dependent, not self-contained.
-- `deploy/setup-vps.sh` sets up the server once; `docs/DEPLOY.md` has the phone steps (DNS record, script, three GitHub secrets).
+- `deploy/setup-vps.sh` sets up the server once; `docs/DEPLOY.md` has the phone steps (script, three GitHub secrets).
+- Without `--domain`, the site uses the server's IP with a 6-day Let's Encrypt IP certificate. Ubuntu's certbot is too old for that, so certbot 5.4+ is installed from PyPI in `/opt/certbot` and renewed by `/etc/cron.d/certbot-renew` twice a day.
 - GitHub Actions signs in as a `deploy` user that may only run `/usr/local/bin/bookstudio-deploy`. The apps run as `bookstudio` and can't change their own code.
 - A failed health check after a deploy rolls back to the previous release automatically.
 - PostgreSQL is installed and an empty `bookstudio` database is created; its connection string is in `/etc/bookstudio/bookstudio.env` as `ConnectionStrings__Default`. Task 4 adds migrations; they will need a step in the deploy.
