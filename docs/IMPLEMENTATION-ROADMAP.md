@@ -23,7 +23,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | --- | --- | --- | --- | --- |
 | 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
-| 2 | Centralised prompt management | **Spec, plan and tasks drafted – waiting for the owner's approval** | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
+| 2 | Centralised prompt management | **In progress** (approved 2026-12-20; Part 1 of 3 built) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | Not started | – | M |
 | 4 | Character references | Not started | – | L |
 | 5 | Page illustration engine | Not started | – | M |
@@ -75,10 +75,14 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
 
 ### Phase 2 – Centralised prompt management
 
-- **Status:** spec, plan and tasks drafted in [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md),
-  waiting for "approve Phase 2". Planned as 3 pull requests: structured prompts and checked answers; Try it and
-  compare in Settings; the Language field. Two clarifications are open in the spec (Tamil now or later; retry an
-  invalid answer once or stop).
+- **Status:** in progress. Approved 2026-12-20 with both recommended answers (English only until the Tamil font;
+  retry a bad answer once). Spec: [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md).
+- **Part 1 (built):** structured prompt fields (migration `AddPromptStructure`, 7 nullable columns), `{{Name}}`
+  fill-ins, `JsonAnswerChecker`, `AiGateway.PromptJsonAsync` (check, retry once, stop with a clear note) used by
+  the page list, the listing and idea suggestions; system part and temperature sent only when set; built-in
+  categories, schemas and sample fill-ins (added as a new version only to prompts still on built-in wording).
+  Tests: 166 → 194, all passing.
+- **Next:** Part 2 (Try it and compare in Settings), Part 3 (Language field, record).
 - **Outside the roadmap:** a picture-story-books change was built on 2026-12-20 before this roadmap was seen, and is
   kept as a patch (not merged). Picture stories stay planned for after Phases 3–7, unless the owner asks otherwise.
 

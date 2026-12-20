@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using BookStudio.Core.Prompts;
 using BookStudio.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -51,10 +52,19 @@ public sealed class PromptLibrary(BookStudioDbContext db)
         return (name, LoadDefaults().FirstOrDefault(d => d.Key == key)?.Notes ?? "");
     }
 
-    /// <summary>Saves new wording as the next version and makes it the active one.</summary>
-    public async Task<PromptTemplate> SaveNewVersionAsync(string key, string text, string? notes, CancellationToken cancellationToken = default)
+    /// <summary>Saves new wording as the next version and makes it the active one. The prompt's other settings
+    /// (category, system part, model settings, expected answer, sample fill-ins) carry over from the active version,
+    /// unless <paramref name="settings"/> gives new ones.</summary>
+    public async Task<PromptTemplate> SaveNewVersionAsync(string key, string text, string? notes, CancellationToken cancellationToken = default, PromptSettings? settings = null)
     {
+        if (settings?.JsonSchema is { Length: > 0 } schema && JsonAnswerChecker.SchemaProblem(schema) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
         var versions = await db.PromptTemplates.Where(p => p.Key == key).ToListAsync(cancellationToken);
+        var current = versions.Where(v => v.Active).OrderByDescending(v => v.Version).FirstOrDefault()
+            ?? versions.OrderByDescending(v => v.Version).FirstOrDefault();
         foreach (var old in versions)
         {
             old.Active = false;
@@ -67,15 +77,28 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             Text = text,
             Notes = notes,
             Active = true,
+            Category = current?.Category,
+            OutputFormat = current?.OutputFormat,
+            SampleValues = current?.SampleValues,
+            SystemText = settings is null ? current?.SystemText : Blank(settings.SystemText),
+            Temperature = settings is null ? current?.Temperature : settings.Temperature,
+            MaxOutputTokens = settings is null ? current?.MaxOutputTokens : settings.MaxOutputTokens,
+            JsonSchema = settings is null ? current?.JsonSchema : Blank(settings.JsonSchema),
         };
         db.PromptTemplates.Add(next);
         await db.SaveChangesAsync(cancellationToken);
         return next;
     }
 
+    /// <summary>Checks a JSON answer against the prompt's expected answer. Empty when it fits, or when the prompt
+    /// has no expected answer.</summary>
+    public static List<string> Validate(PromptTemplate template, string answer) =>
+        string.IsNullOrWhiteSpace(template.JsonSchema) ? [] : JsonAnswerChecker.Check(template.JsonSchema, answer);
+
     /// <summary>Adds any starting prompt whose key isn't in the database yet. A prompt the owner never edited
     /// (its active wording is an older built-in one, listed under "replaces") gets the new built-in wording as
-    /// its next version. Prompts the owner edited are never changed.</summary>
+    /// its next version. A prompt still on today's built-in wording but without its structure (category,
+    /// expected answer, sample fill-ins) gets them as a new version. Prompts the owner edited are never changed.</summary>
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var all = await db.PromptTemplates.ToListAsync(cancellationToken);
@@ -84,22 +107,17 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             var versions = all.Where(p => p.Key == seed.Key).ToList();
             if (versions.Count == 0)
             {
-                db.PromptTemplates.Add(new PromptTemplate { Key = seed.Key, Version = 1, Text = seed.Text, Notes = seed.Notes, Active = true });
+                db.PromptTemplates.Add(seed.ToTemplate(1));
                 continue;
             }
 
             var active = versions.Where(v => v.Active).OrderByDescending(v => v.Version).FirstOrDefault();
-            if (active is not null && seed.Replaces?.Contains(active.Text.Trim()) == true)
+            var oldBuiltIn = active is not null && seed.Replaces?.Contains(active.Text.Trim()) == true;
+            var missingStructure = active is not null && active.Text.Trim() == seed.Text.Trim() && seed.HasStructure && !HasStructure(active);
+            if (oldBuiltIn || missingStructure)
             {
-                active.Active = false;
-                db.PromptTemplates.Add(new PromptTemplate
-                {
-                    Key = seed.Key,
-                    Version = versions.Max(v => v.Version) + 1,
-                    Text = seed.Text,
-                    Notes = seed.Notes,
-                    Active = true,
-                });
+                active!.Active = false;
+                db.PromptTemplates.Add(seed.ToTemplate(versions.Max(v => v.Version) + 1));
             }
         }
 
@@ -113,6 +131,42 @@ public sealed class PromptLibrary(BookStudioDbContext db)
         return JsonSerializer.Deserialize<List<SeedPrompt>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
     }
 
+    private static bool HasStructure(PromptTemplate template) =>
+        template.Category is not null || template.OutputFormat is not null || template.JsonSchema is not null || template.SampleValues is not null;
+
+    private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
     /// <param name="Replaces">Older built-in wordings this one updates, when the owner never changed them.</param>
-    public sealed record SeedPrompt(string Key, string Text, string? Notes, IReadOnlyList<string>? Replaces = null);
+    /// <param name="Schema">The expected answer (JSON Schema subset), for JSON prompts.</param>
+    /// <param name="Samples">Example fill-ins for "Try it".</param>
+    public sealed record SeedPrompt(
+        string Key,
+        string Text,
+        string? Notes,
+        IReadOnlyList<string>? Replaces = null,
+        string? Category = null,
+        string? OutputFormat = null,
+        string? System = null,
+        JsonObject? Schema = null,
+        JsonObject? Samples = null)
+    {
+        public bool HasStructure => Category is not null || OutputFormat is not null || Schema is not null || Samples is not null;
+
+        public PromptTemplate ToTemplate(int version) => new()
+        {
+            Key = Key,
+            Version = version,
+            Text = Text,
+            Notes = Notes,
+            Active = true,
+            Category = Category,
+            OutputFormat = OutputFormat,
+            SystemText = System,
+            JsonSchema = Schema?.ToJsonString(),
+            SampleValues = Samples?.ToJsonString(),
+        };
+    }
 }
+
+/// <summary>The settings of a prompt the owner can change with its wording in Settings.</summary>
+public sealed record PromptSettings(string? SystemText, decimal? Temperature, int? MaxOutputTokens, string? JsonSchema);

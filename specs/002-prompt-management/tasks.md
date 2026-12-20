@@ -1,24 +1,24 @@
 # Tasks: Centralised prompt management (Phase 2)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Draft, waiting for the owner's approval
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Part 1 built
 
 Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different files). Each part is one pull request.
 
 ## Part 1 – Structured prompts and checked answers (US1, US4) – PR 1
 
-- [ ] T001 [US4] Tests first: `PromptTemplateTests` for `{{Name}}` (case-insensitive), `{name}` unchanged, both in one
+- [x] T001 [US4] Tests first: `PromptTemplateTests` for `{{Name}}` (case-insensitive), `{name}` unchanged, both in one
   prompt, unknown fill-ins left in place
-- [ ] T002 [US4] `PromptTemplate`: new nullable fields and `Render`/`Placeholders` changes
-- [ ] T003 [US4] Migration `AddPromptStructure` (additive) and column lengths in `BookStudioDbContext`
-- [ ] T004 [P] [US1] Tests first: `JsonAnswerCheckerTests` (types, required, nested lists, sizes, lengths, enum, not
+- [x] T002 [US4] `PromptTemplate`: new nullable fields and `Render`/`Placeholders` changes
+- [x] T003 [US4] Migration `AddPromptStructure` (additive) and column lengths in `BookStudioDbContext`
+- [x] T004 [P] [US1] Tests first: `JsonAnswerCheckerTests` (types, required, nested lists, sizes, lengths, enum, not
   JSON)
-- [ ] T005 [P] [US1] `JsonAnswerChecker` and `PromptLibrary.Validate`
-- [ ] T006 [US4] `TextRequest` system text and temperature; `OpenAiClient` sends them only when set (tests with a fake
+- [x] T005 [P] [US1] `JsonAnswerChecker` and `PromptLibrary.Validate`
+- [x] T006 [US4] `TextRequest` system text and temperature; `OpenAiClient` sends them only when set (tests with a fake
   `HttpMessageHandler`: request body unchanged when empty)
-- [ ] T007 [US1] Tests first: `PromptJsonTests` – bad then good answer (2 cost rows, book continues); bad twice (book
+- [x] T007 [US1] Tests first: `PromptJsonTests` – bad then good answer (2 cost rows, book continues); bad twice (book
   stops with the note, nothing saved); good answer (1 call, as today)
-- [ ] T008 [US1] `AiGateway.PromptJsonAsync`; switch `PrepareIdeaAsync`, `ListingBuilder`, idea suggestions to it
-- [ ] T009 [US1, US4] Seed data: categories, output formats, schemas for `colouring.page-list`, `listing.write`,
+- [x] T008 [US1] `AiGateway.PromptJsonAsync`; switch `PrepareIdeaAsync`, `ListingBuilder`, idea suggestions to it
+- [x] T009 [US1, US4] Seed data: categories, output formats, schemas for `colouring.page-list`, `listing.write`,
   `ideas.suggest`, `check.text-safety`; sample fill-ins for every prompt; test that every built-in schema accepts the
   fake answers and that edited prompts are left alone
 

@@ -42,6 +42,27 @@ public sealed class OpenAiClientTests
     }
 
     [Fact]
+    public async Task System_part_and_temperature_are_sent_only_when_the_prompt_has_them()
+    {
+        const string answer = """{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""";
+        var plain = new Handler(answer);
+        await Client(plain).CompleteAsync(new TextRequest("k", "Hello", new Dictionary<string, string>()));
+        var body = System.Text.Json.Nodes.JsonNode.Parse(plain.LastBody!)!;
+        Assert.Single(body["messages"]!.AsArray());
+        Assert.Null(body["temperature"]);
+
+        var structured = new Handler(answer);
+        await Client(structured).CompleteAsync(new TextRequest("k", "Hello", new Dictionary<string, string>(), System: "You plan children's books.", Temperature: 0.4m));
+        body = System.Text.Json.Nodes.JsonNode.Parse(structured.LastBody!)!;
+        var messages = body["messages"]!.AsArray();
+        Assert.Equal(2, messages.Count);
+        Assert.Equal("system", messages[0]!["role"]!.GetValue<string>());
+        Assert.Equal("You plan children's books.", messages[0]!["content"]!.GetValue<string>());
+        Assert.Equal("user", messages[1]!["role"]!.GetValue<string>());
+        Assert.Equal(0.4m, body["temperature"]!.GetValue<decimal>());
+    }
+
+    [Fact]
     public async Task Image_call_returns_the_png_bytes()
     {
         var png = Convert.ToBase64String([1, 2, 3]);

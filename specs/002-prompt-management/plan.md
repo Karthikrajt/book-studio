@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/002-prompt-management` | **Date**: 2026-12-20 | **Spec**: [spec.md](spec.md)
 
-**Status**: Draft, waiting for the owner's approval.
+**Status**: Approved 2026-12-20. Part 1 built.
 
 ## Summary
 

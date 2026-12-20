@@ -57,7 +57,7 @@ public sealed class ColouringGenerator(
                 ["ageRange"] = book.AgeRange,
                 ["count"] = book.PageCount.ToString(),
             };
-            var result = await ai.TextAsync(book.Id, "page list", new TextRequest(template.Key, template.Render(values), values), cancellationToken);
+            var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = ParsePageList(result.Text, book.PageCount);
 
             if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(plan.Title))
@@ -560,7 +560,9 @@ public sealed class ColouringGenerator(
     }
 
     /// <summary>The note shown on a book whose step stopped because the AI service failed.</summary>
-    public static string StoppedNote(AiServiceException ex) => ex.Transient
+    public static string StoppedNote(AiServiceException ex) => ex.BadAnswer
+        ? $"Stopped: {Truncate(ex.Message, 500)} Both answers were charged as normal calls. Try again; if it keeps happening, check this prompt's wording in Settings → AI prompts."
+        : ex.Transient
         ? $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed calls. The service is usually back within minutes: try again later."
         : $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed call. Fix it (in Settings → AI service, where Test shows which call fails, or on the provider's site), then try again.";
 

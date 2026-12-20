@@ -46,12 +46,11 @@ public sealed class ListingBuilder(
             ["pageCount"] = pages.Count.ToString(),
             ["subjects"] = string.Join("; ", pages.Take(40).Select(p => p.Subject)),
         };
-        var prompt = template.Render(values) + (string.IsNullOrWhiteSpace(note) ? "" : $"\nOwner's note: {note}");
 
         JsonNode answer;
         try
         {
-            var result = await ai.TextAsync(book.Id, "listing text", new TextRequest(template.Key, prompt, values), cancellationToken);
+            var result = await ai.PromptJsonAsync(book.Id, "listing text", template, values, string.IsNullOrWhiteSpace(note) ? null : $"\nOwner's note: {note}", cancellationToken);
             answer = JsonNode.Parse(result.Text) ?? new JsonObject();
         }
         catch (SpendLimitException ex)

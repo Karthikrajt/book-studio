@@ -5,9 +5,14 @@ namespace BookStudio.Core.Ai;
 /// is the provider's own explanation in plain words, and never contains the key. Nothing was charged.</summary>
 /// <param name="transient">True when the error is short-lived (the service was busy, answered with a server error,
 /// timed out or couldn't be reached), so the same call may work if tried again a little later.</param>
-public sealed class AiServiceException(string message, Exception? inner = null, bool transient = false)
+/// <param name="badAnswer">True when the service answered (and charged) but the answer didn't have the expected
+/// shape, even after one more try.</param>
+public sealed class AiServiceException(string message, Exception? inner = null, bool transient = false, bool badAnswer = false)
     : InvalidOperationException(message, inner)
 {
     /// <summary>True for short-lived errors that are worth trying again; false for refusals that need a fix.</summary>
     public bool Transient { get; } = transient;
+
+    /// <summary>True when the calls were made and charged, but their answers couldn't be used.</summary>
+    public bool BadAnswer { get; } = badAnswer;
 }

@@ -1,13 +1,164 @@
 [
   {
     "key": "ideas.suggest",
+    "category": "Ideas",
+    "outputFormat": "json",
     "notes": "Suggests book ideas on the New idea screen.",
-    "text": "You help a small publisher of children's books choose what to make next. Suggest 5 book ideas. Book types allowed: {types}. Prefer themes children and parents search for that are not crowded, including Indian festivals and everyday Indian life. Never use known characters, brands, logos or real people. Nothing scary, violent or romantic. Return JSON: {\"ideas\": [{\"title\": string, \"type\": \"Colouring\"|\"PictureStory\"|\"StoryCollection\"|\"Activity\", \"theme\": string, \"ageRange\": string, \"pageCount\": number, \"series\": string, \"why\": string}]}. The owner's hint (may be empty): {hint}"
+    "text": "You help a small publisher of children's books choose what to make next. Suggest 5 book ideas. Book types allowed: {types}. Prefer themes children and parents search for that are not crowded, including Indian festivals and everyday Indian life. Never use known characters, brands, logos or real people. Nothing scary, violent or romantic. Return JSON: {\"ideas\": [{\"title\": string, \"type\": \"Colouring\"|\"PictureStory\"|\"StoryCollection\"|\"Activity\", \"theme\": string, \"ageRange\": string, \"pageCount\": number, \"series\": string, \"why\": string}]}. The owner's hint (may be empty): {hint}",
+    "schema": {
+      "type": "object",
+      "required": [
+        "ideas"
+      ],
+      "properties": {
+        "ideas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "theme": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ageRange": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pageCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "series": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "why": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "types": "Colouring",
+      "hint": "Indian festivals"
+    }
   },
   {
     "key": "colouring.page-list",
+    "category": "Planning",
+    "outputFormat": "json",
     "notes": "Turns an approved idea into the page plan: title, the heroes (the brand's own from Settings, or one the AI invents), the back-cover blurb, what the book helps children with, and the pages, each with a name and a fun fact.",
     "text": "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes and appear in every book: put them in most pages, use their names in the page subjects, names, facts and blurb where it fits, and return their description unchanged as hero. If it says none and the theme suits a main character, invent one original, friendly character (a child or an animal) and describe their look in one sentence (kind, age, hair or fur, clothes and colours) so every page can draw them the same way, and put them in most pages; otherwise leave hero empty. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. For each page also give a name: 1 to 4 cheerful words that will be printed as the page heading, such as \"Busy Bee\". And give one fact: a single true, simple sentence of at most 20 words that a child of that age would enjoy, about what the picture shows. Only facts you are sure are true. Also write the back-cover blurb: 2 or 3 warm, honest sentences (40 to 70 words) that tell a parent what is inside and why a child will enjoy it; if the book has named heroes, start by inviting the child to join them, as in \"Join <names> in a fun-filled <theme> adventure!\". No promises you can't keep and no prices. Also write helps: exactly 4 short lines (3 to 7 words each) on what this book helps children do, such as \"Explore Onam traditions\", \"Learn family values\" or \"Develop creativity through colouring\". Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"blurb\": string, \"helps\": [string], \"pages\": [{\"subject\": string, \"name\": string, \"fact\": string}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "pages"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hero": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": [
+              "object",
+              "string"
+            ],
+            "required": [
+              "subject"
+            ],
+            "properties": {
+              "subject": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fact": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-6",
+      "theme": "farm animals",
+      "idea": "Farm animals doing everyday things",
+      "heroes": "none",
+      "count": "10"
+    },
     "replaces": [
       "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"pages\": [{\"subject\": string}]}.",
       "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. If the theme suits a main character, invent one original, friendly character (a child or an animal) and describe their look in one sentence (kind, age, hair or fur, clothes and colours) so every page can draw them the same way, and put them in most pages. Otherwise leave hero empty. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. For each page also give a name: 1 to 4 cheerful words that will be printed as the page heading, such as \"Busy Bee\". And give one fact: a single true, simple sentence of at most 20 words that a child of that age would enjoy, about what the picture shows. Only facts you are sure are true. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"pages\": [{\"subject\": string, \"name\": string, \"fact\": string}]}.",
@@ -16,16 +167,34 @@
   },
   {
     "key": "colouring.line-art",
+    "category": "Drawing",
+    "outputFormat": "image",
     "notes": "One line-art drawing per page. The style part stays fixed so pages match; {character} keeps the book's hero the same on every page.",
     "text": "Black and white line art colouring page for children aged {ageRange}, in a cute cartoon style: {subject}. {character} Bold, thick, clean black outlines of even weight, every shape closed, no shading, no grey, no hatching, no fill, pure white background. The main subject is big and centred, with a simple friendly scene behind it (a ground line, a few clouds, plants or a room) and large open spaces to colour. Friendly faces with big eyes and smiles. Leave white margins. No text, letters, numbers, signature or frame. Original design only: no known characters, brands or logos. {note}",
+    "samples": {
+      "ageRange": "3-6",
+      "subject": "a happy cow in a meadow",
+      "character": "",
+      "note": ""
+    },
     "replaces": [
       "Black and white line art colouring page for children aged {ageRange}: {subject}. Thick clean black outlines, closed shapes, no shading, no grey, no fill, pure white background, simple large shapes, centred with empty margins, no text, no letters, no numbers, no signature, no frame. {note}"
     ]
   },
   {
     "key": "colouring.cover-art",
+    "category": "Covers",
+    "outputFormat": "image",
     "notes": "The full-colour front-cover picture, made after Gate 1, and more when the owner asks for another cover option ({note} holds their wish). It fills the whole front, with the title on cards over the top third.",
     "text": "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} in a happy scene from the book, with a few of these things: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours and happy faces with big eyes. The picture fills the whole frame edge to edge with a colourful, detailed setting (no plain or white background). Keep the top third simple, such as sky, clouds and treetops, because the title goes there; put the characters large in the lower two-thirds, away from the left and right edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note}",
+    "samples": {
+      "ageRange": "3-6",
+      "theme": "farm animals",
+      "hero": "a cheerful little cow with round eyes",
+      "subjects": "cow, barn, hen, tractor",
+      "note": "",
+      "title": "Farm Friends"
+    },
     "replaces": [
       "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary.",
       "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note}"
@@ -33,37 +202,132 @@
   },
   {
     "key": "colouring.vision-check",
+    "category": "Checks",
+    "outputFormat": "vision",
     "notes": "Asks a vision model whether a page is usable.",
-    "text": "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe, and it clearly shows the subject?"
+    "text": "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe, and it clearly shows the subject?",
+    "samples": {
+      "ageRange": "3-6",
+      "subject": "a happy cow in a meadow"
+    }
   },
   {
     "key": "colouring.cover-check",
+    "category": "Checks",
+    "outputFormat": "vision",
     "notes": "Asks a vision model whether the colour cover picture is safe to use.",
-    "text": "This should be a full-colour front-cover picture for a children's book for ages {ageRange} about {theme}. Does it pass ALL of these: cheerful and safe for young children, nothing scary, violent or romantic, no text or letters, no known characters, brands, logos or real people?"
+    "text": "This should be a full-colour front-cover picture for a children's book for ages {ageRange} about {theme}. Does it pass ALL of these: cheerful and safe for young children, nothing scary, violent or romantic, no text or letters, no known characters, brands, logos or real people?",
+    "samples": {
+      "ageRange": "3-6",
+      "theme": "farm animals"
+    }
   },
   {
     "key": "check.text-safety",
+    "category": "Checks",
+    "outputFormat": "json",
     "notes": "Checks titles and page text for children's safety and trademarks.",
-    "text": "Check this text from a children's book for ages {ageRange}. Flag anything violent, scary, romantic or unsafe, any known character, brand, logo or real person, and any spelling mistakes. Return JSON: {\"safe\": boolean, \"issues\": [string]}. Text: {text}"
+    "text": "Check this text from a children's book for ages {ageRange}. Flag anything violent, scary, romantic or unsafe, any known character, brand, logo or real person, and any spelling mistakes. Return JSON: {\"safe\": boolean, \"issues\": [string]}. Text: {text}",
+    "schema": {
+      "type": "object",
+      "required": [
+        "safe"
+      ],
+      "properties": {
+        "safe": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-6",
+      "text": "The little cow says moo and runs to the barn."
+    }
   },
   {
     "key": "listing.write",
+    "category": "Listings",
+    "outputFormat": "json",
     "notes": "Writes the store description, keywords and categories for Gate 3.",
-    "text": "Write a store listing for a children's book. Title: {title}. Type: {type}. Theme: {theme}. Ages: {ageRange}. Pages: {pageCount}. Page subjects: {subjects}. The description is 150 to 300 words, honest and matching the content exactly, with short paragraphs and a short bullet list. Give exactly 7 keywords (no brand or author names, no misleading words), 2 KDP categories, and 13 Etsy tags of at most 20 characters each. Return JSON: {\"description\": string, \"keywords\": [string], \"categories\": [string], \"etsyTags\": [string]}."
+    "text": "Write a store listing for a children's book. Title: {title}. Type: {type}. Theme: {theme}. Ages: {ageRange}. Pages: {pageCount}. Page subjects: {subjects}. The description is 150 to 300 words, honest and matching the content exactly, with short paragraphs and a short bullet list. Give exactly 7 keywords (no brand or author names, no misleading words), 2 KDP categories, and 13 Etsy tags of at most 20 characters each. Return JSON: {\"description\": string, \"keywords\": [string], \"categories\": [string], \"etsyTags\": [string]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "description",
+        "keywords"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 50
+        },
+        "keywords": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "categories": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "etsyTags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "samples": {
+      "title": "Farm Friends Colouring Book",
+      "type": "Colouring book",
+      "theme": "farm animals",
+      "ageRange": "3-6",
+      "pageCount": "30",
+      "subjects": "a cow in a meadow; a hen by the barn; a pig in the mud"
+    }
   },
   {
     "key": "colouring.auto-redraw",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the line-art prompt when a page fails the automatic checks and is redrawn once without asking.",
     "text": "Keep it simpler, with thick closed outlines and plenty of white space.",
-    "notes": "Added to the line-art prompt when a page fails the automatic checks and is redrawn once without asking."
+    "samples": {}
   },
   {
     "key": "ai.test-text",
+    "category": "Service tests",
+    "outputFormat": "text",
     "notes": "Settings → AI service → Test: the tiny text call.",
-    "text": "Reply with the single word: ready"
+    "text": "Reply with the single word: ready",
+    "samples": {}
   },
   {
     "key": "ai.test-picture",
+    "category": "Service tests",
+    "outputFormat": "image",
     "notes": "Settings → AI service → Test: one low-quality picture at the book's portrait size.",
-    "text": "A simple black outline of a smiling sun on a white background, for a children's colouring book. No text."
+    "text": "A simple black outline of a smiling sun on a white background, for a children's colouring book. No text.",
+    "samples": {}
   }
 ]

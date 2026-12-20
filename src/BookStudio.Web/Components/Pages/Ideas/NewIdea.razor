@@ -133,7 +133,7 @@
             var values = new Dictionary<string, string> { ["types"] = "Colouring", ["hint"] = hint ?? "" };
             try
             {
-                var result = await sp.GetRequiredService<AiGateway>().TextAsync(null, "idea suggestions", new TextRequest(template.Key, template.Render(values), values));
+                var result = await sp.GetRequiredService<AiGateway>().PromptJsonAsync(null, "idea suggestions", template, values);
                 suggestions = (JsonNode.Parse(result.Text)?["ideas"] as JsonArray ?? [])
                     .Select(n => n.Deserialize<Suggestion>(new JsonSerializerOptions(JsonSerializerDefaults.Web)))
                     .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Title))

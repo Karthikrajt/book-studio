@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft, waiting for the owner's approval ("approve Phase 2")
+**Status**: Approved 2026-12-20 ("go ahead", with both recommended answers)
 
 **Input**: Phase 2 of `docs/IMPLEMENTATION-ROADMAP.md`: extend `PromptTemplate` (not a new prompt system) with a
 category, system and user text, model settings, an output format and JSON schema, `{{Variable}}` fill-ins next to
@@ -162,7 +162,7 @@ the Tamil font that Phases 6–7 add (see Clarifications).
 
 ## Clarifications
 
-Questions for the owner before or at approval (the plan assumes the recommended answer):
+Answered by the owner on 2026-12-20: both recommended answers (1a and 2a).
 
 1. **Tamil in this phase**: (a) *recommended*: the Language field is added and wired, but only English is offered
    until Phases 6–7 add the Tamil font; (b) offer Tamil now for the text and Gate 1, knowing the print files will
