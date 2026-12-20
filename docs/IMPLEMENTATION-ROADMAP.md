@@ -22,8 +22,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | Phase | Name | Status | Spec folder | Complexity |
 | --- | --- | --- | --- | --- |
 | 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
-| 1 | Architecture and technical foundation | **Built – waiting for the owner to review and merge** | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
-| 2 | Centralised prompt management | Not started | – | M |
+| 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
+| 2 | Centralised prompt management | **Spec, plan and tasks drafted – waiting for the owner's approval** | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | Not started | – | M |
 | 4 | Character references | Not started | – | L |
 | 5 | Page illustration engine | Not started | – | M |
@@ -53,7 +53,7 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
 
 ### Phase 1 – Architecture and technical foundation
 
-- **Status:** Built, waiting for the owner to review and merge. Approved 2026-12-20 (decision card).
+- **Status:** Done. Approved 2026-12-20 (decision card), merged in PR #14.
 - **Approved scope:** [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md): retry
   short-lived AI errors, reserve the cost before each paid call, lock book jobs per book, log scopes, doc fixes.
 - **Completed:** all tasks T001–T014 (see `tasks.md`). How it works: [`architecture/RELIABILITY.md`](architecture/RELIABILITY.md).
@@ -74,6 +74,13 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
 - **Next recommended phase:** Phase 2, centralised prompt management.
 
 ### Phase 2 – Centralised prompt management
+
+- **Status:** spec, plan and tasks drafted in [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md),
+  waiting for "approve Phase 2". Planned as 3 pull requests: structured prompts and checked answers; Try it and
+  compare in Settings; the Language field. Two clarifications are open in the spec (Tamil now or later; retry an
+  invalid answer once or stop).
+- **Outside the roadmap:** a picture-story-books change was built on 2026-12-20 before this roadmap was seen, and is
+  kept as a patch (not merged). Picture stories stay planned for after Phases 3–7, unless the owner asks otherwise.
 
 Extend `PromptTemplate` (not a new prompt system): category, system and user text, model settings, output format and
 a JSON schema, `{{Variable}}` fill-ins alongside today's `{name}` ones, an answer validator in `PromptLibrary`, a
