@@ -102,6 +102,10 @@ public sealed class ColouringGenerator(
         {
             await NoteAsync(book, ex.Message, cancellationToken);
         }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
     }
 
     /// <summary>After Gate 1: draws every page, checks them, redraws failures once, lays out the files,
@@ -179,6 +183,10 @@ public sealed class ColouringGenerator(
         {
             await NoteAsync(book, ex.Message, cancellationToken);
         }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
     }
 
     /// <summary>After a Gate 2 redo: makes a new version and redraws the pages the owner asked for, using their notes.</summary>
@@ -232,6 +240,10 @@ public sealed class ColouringGenerator(
         catch (SpendLimitException ex)
         {
             await NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
         }
     }
 
@@ -388,7 +400,11 @@ public sealed class ColouringGenerator(
         {
             await NoteAsync(book, ex.Message, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not AiServiceException)
         {
             // Don't leave the cover editor waiting for ever; the job queue may still retry once.
             await NoteAsync(book, "the cover picture could not be painted. Try again.", cancellationToken);
@@ -505,6 +521,22 @@ public sealed class ColouringGenerator(
 
     private static bool ImageCheckFailed(Page page) =>
         page.Checks.Any(c => !c.Passed && c.Name is not ("Safe subject" or "Not a repeat"));
+
+    /// <summary>The AI service refused or failed a call. The step stops (no automatic retries of paid calls),
+    /// and the owner sees the provider's own reason on the book and in the updates.</summary>
+    private async Task StopAsync(Book book, AiServiceException ex, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var fresh = await db.Books.FirstAsync(b => b.Id == book.Id, cancellationToken);
+        fresh.StatusNote = StoppedNote(ex.Message);
+        db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"\"{fresh.Title}\" stopped: {Truncate(ex.Message, 400)}" });
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogWarning("AI call failed for book {BookId}: {Reason}", book.Id, ex.Message);
+    }
+
+    /// <summary>The note shown on a book whose step stopped because the AI service failed.</summary>
+    public static string StoppedNote(string reason) =>
+        $"Stopped: {Truncate(reason, 500)} Nothing was charged for the failed call. Fix it (in Settings → AI service, where Test shows which call fails, or on the provider's site), then try again.";
 
     private async Task NoteAsync(Book book, string message, CancellationToken cancellationToken)
     {

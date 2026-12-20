@@ -53,5 +53,15 @@
     "key": "colouring.auto-redraw",
     "text": "Keep it simpler, with thick closed outlines and plenty of white space.",
     "notes": "Added to the line-art prompt when a page fails the automatic checks and is redrawn once without asking."
+  },
+  {
+    "key": "ai.test-text",
+    "notes": "Settings → AI service → Test: the tiny text call.",
+    "text": "Reply with the single word: ready"
+  },
+  {
+    "key": "ai.test-picture",
+    "notes": "Settings → AI service → Test: the small, low-quality picture.",
+    "text": "A simple black outline of a smiling sun on a white background, for a children's colouring book. No text."
   }
 ]

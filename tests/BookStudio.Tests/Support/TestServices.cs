@@ -21,7 +21,7 @@ public sealed class TestServices : IAsyncDisposable
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero));
     public string FilesRoot { get; } = Directory.CreateTempSubdirectory("bookstudio-files").FullName;
 
-    public TestServices(TestDatabase database, Dictionary<string, string?>? settings = null)
+    public TestServices(TestDatabase database, Dictionary<string, string?>? settings = null, Action<IServiceCollection>? configure = null)
     {
         var values = new Dictionary<string, string?>
         {
@@ -49,6 +49,7 @@ public sealed class TestServices : IAsyncDisposable
         services.AddBookStudioServices(configuration);
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IBackgroundJobClient>(Jobs);
+        configure?.Invoke(services);
         Provider = services.BuildServiceProvider();
     }
 

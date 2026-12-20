@@ -60,6 +60,12 @@ public sealed class ListingBuilder(
             await db.SaveChangesAsync(cancellationToken);
             return;
         }
+        catch (AiServiceException ex)
+        {
+            book.StatusNote = BookStudio.Infrastructure.Colouring.ColouringGenerator.StoppedNote(ex.Message);
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
 
         var description = answer["description"]?.GetValue<string>() ?? "";
         var keywords = Strings(answer["keywords"]).Take(7).ToList();

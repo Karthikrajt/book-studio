@@ -84,6 +84,26 @@
                     }
                 </div>
             </fieldset>
+
+            @if (!view.Settings.UsesFake)
+            {
+                <div class="stack" aria-live="polite">
+                    <p class="small muted">Test the saved settings with one tiny text call and one small, low-quality picture (about ₹1 to ₹2 in all, counted in Money).</p>
+                    <button type="button" class="button button-secondary" disabled="@(Busy || testing)" @onclick="TestAsync">@(testing ? "Testing…" : "Test the AI service")</button>
+                    @if (testLines is not null)
+                    {
+                        <ul class="check-list">
+                            @foreach (var line in testLines)
+                            {
+                                <li class="@(line.Passed ? "check-ok" : "check-bad")">
+                                    <strong>@line.Name (@line.Model): @(line.Passed ? "works" : "failed")</strong><br />
+                                    <span class="small">@line.Detail</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
         }
         <Notice Error="@Error" Message="@Message" />
     }
@@ -95,6 +115,29 @@
     private bool isAdmin;
     private string newKey = "";
     private bool removeKey;
+    private bool testing;
+    private List<AiTestLine>? testLines;
+
+    private async Task TestAsync()
+    {
+        testing = true;
+        testLines = null;
+        Error = null;
+        Message = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            testLines = await scope.ServiceProvider.GetRequiredService<AiServiceTester>().RunAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Error = ex.Message;
+        }
+        finally
+        {
+            testing = false;
+        }
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
