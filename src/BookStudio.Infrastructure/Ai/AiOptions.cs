@@ -44,8 +44,12 @@ public sealed class OpenAiOptions
     /// Failed calls are not charged by the provider. 0 turns retries off.</summary>
     public int Retries { get; set; } = 3;
 
-    /// <summary>Seconds to wait before each retry; the last value is used again if there are more retries.</summary>
-    public int[] RetryDelaysSeconds { get; set; } = [2, 8, 30];
+    /// <summary>Seconds to wait before each retry; the last value is used again if there are more retries. Empty
+    /// means <see cref="DefaultRetryDelaysSeconds"/> (kept out of the property, because configuration binding adds
+    /// to an array's starting values instead of replacing them).</summary>
+    public int[] RetryDelaysSeconds { get; set; } = [];
+
+    public static readonly int[] DefaultRetryDelaysSeconds = [2, 8, 30];
 
     /// <summary>The longest wait before a retry, also when the service asks for a longer one (Retry-After).</summary>
     public int MaxRetryWaitSeconds { get; set; } = 60;
@@ -54,7 +58,8 @@ public sealed class OpenAiOptions
     /// Retry-After when it sends one, and never longer than <see cref="MaxRetryWaitSeconds"/>.</summary>
     public TimeSpan RetryDelay(int retry, TimeSpan? retryAfter)
     {
-        var seconds = RetryDelaysSeconds.Length == 0 ? 0 : RetryDelaysSeconds[Math.Min(retry, RetryDelaysSeconds.Length) - 1];
+        var delays = RetryDelaysSeconds.Length == 0 ? DefaultRetryDelaysSeconds : RetryDelaysSeconds;
+        var seconds = delays[Math.Clamp(retry, 1, delays.Length) - 1];
         var wait = retryAfter ?? TimeSpan.FromSeconds(seconds);
         var max = TimeSpan.FromSeconds(Math.Max(0, MaxRetryWaitSeconds));
         return wait < TimeSpan.Zero ? TimeSpan.Zero : wait > max ? max : wait;

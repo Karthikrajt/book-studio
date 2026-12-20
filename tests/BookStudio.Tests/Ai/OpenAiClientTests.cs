@@ -3,6 +3,7 @@ using System.Text;
 using BookStudio.Core.Ai;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Ai.OpenAi;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace BookStudio.Tests.Ai;
@@ -198,6 +199,19 @@ public sealed class OpenAiClientTests
         var handler = new Sequence(Answer(HttpStatusCode.ServiceUnavailable), Ok);
         await Assert.ThrowsAsync<AiServiceException>(() => Ask(Retrying(handler, retries: 0)));
         Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public void Retry_settings_from_the_server_file_replace_the_defaults()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["OpenAi:RetryDelaysSeconds:0"] = "1", ["OpenAi:RetryDelaysSeconds:1"] = "5" })
+            .Build();
+        var options = new AiOptions();
+        configuration.Bind(options);
+
+        Assert.Equal([1, 5], options.OpenAi.RetryDelaysSeconds);
+        Assert.Equal(TimeSpan.FromSeconds(5), options.OpenAi.RetryDelay(3, null));
     }
 
     [Theory]
