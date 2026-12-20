@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BookStudio.Core\BookStudio.Core.csproj" />
+    <ProjectReference Include="..\..\src\BookStudio.Infrastructure\BookStudio.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\BookStudio.Web\BookStudio.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

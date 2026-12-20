@@ -4,4 +4,16 @@
     <ProjectReference Include="..\BookStudio.Core\BookStudio.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Sign-in accounts stored in PostgreSQL (MIT). -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- EF Core provider for PostgreSQL (PostgreSQL licence). -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <!-- Only needed to create migrations with dotnet-ef; not shipped. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
 </Project>

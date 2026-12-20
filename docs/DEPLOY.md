@@ -37,6 +37,18 @@ sudo rm /root/bookstudio-deploy-key /root/bookstudio-deploy-key.pub
 
 On GitHub: **Actions → Deploy → Run workflow** (on `main`). When it is green, open `https://<server IP>`. `https://<server IP>/version` shows which commit is running.
 
+### 5. Create your account (once)
+
+The first time the app starts with an empty database it writes a one-time set-up code to the server. On the VPS run:
+
+```bash
+sudo cat /var/bookstudio/setup-code.txt
+```
+
+Then open `https://<server IP>/account/setup`, type the code, your name, email and a password (10+ characters). Next the app asks you to set up an authenticator app (Google Authenticator or Microsoft Authenticator): tap the link on the phone, or scan the QR code from a computer, and type the 6-digit code. Save the 10 recovery codes it shows; each lets you sign in once if you lose your phone. The set-up code is deleted once the account exists.
+
+To add a second person, go to **Settings → People who can sign in**. They sign in with the email and password you set and then set up their own authenticator. The app allows 2 people; set `Auth__MaxUsers` in `/etc/bookstudio/bookstudio.env` to change that.
+
 ## What is where on the VPS
 
 | Path | What |
@@ -46,6 +58,7 @@ On GitHub: **Actions → Deploy → Run workflow** (on `main`). When it is green
 | `/etc/bookstudio/bookstudio.env` | Server settings and secrets (database connection string). Never committed |
 | `/var/bookstudio/files` | Book files (images, PDFs) |
 | `/var/bookstudio/keys` | Sign-in cookie keys, so deploys don't sign you out |
+| `/var/bookstudio/setup-code.txt` | One-time code for the first account; deleted once it exists |
 | `/etc/nginx/sites-available/bookstudio` | Nginx site (from `deploy/nginx/bookstudio.conf`) |
 
 Services: `bookstudio-web` (listens on `127.0.0.1:5000`, behind Nginx) and `bookstudio-worker`. Both run as the `bookstudio` user. GitHub Actions signs in as the `deploy` user, which may only run `/usr/local/bin/bookstudio-deploy`.

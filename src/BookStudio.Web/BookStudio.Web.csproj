@@ -12,4 +12,13 @@
     <ProjectReference Include="..\BookStudio.Infrastructure\BookStudio.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Draws the authenticator QR code as SVG on the set-up page (MIT, no other dependencies). -->
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BookStudio.Tests" />
+  </ItemGroup>
+
 </Project>

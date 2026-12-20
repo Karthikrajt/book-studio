@@ -1,7 +1,16 @@
 using System.Reflection;
+using System.Security.Claims;
+using BookStudio.Infrastructure;
+using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Identity;
+using BookStudio.Web.Auth;
 using BookStudio.Web.Components;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,7 +36,83 @@ if (!string.IsNullOrWhiteSpace(keysPath))
         .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 }
 
+// Database.
+builder.Services.AddBookStudioDatabase(builder.Configuration);
+
+// Sign-in: ASP.NET Core Identity with a required authenticator (TOTP) code. There is no public sign-up.
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = IdentityConstants.ApplicationScheme;
+        options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+    })
+    .AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/account/login";
+    // Signed in with the password but not yet with an authenticator code: go and set one up.
+    options.AccessDeniedPath = "/account/authenticator";
+    options.ExpireTimeSpan = TimeSpan.FromDays(14);
+    options.SlidingExpiration = true;
+    options.Cookie.Name = "bookstudio.auth";
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+});
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    // Keep the "passed two-factor" claim when the cookie is refreshed.
+    options.OnRefreshingPrincipal = context =>
+    {
+        var amr = context.CurrentPrincipal?.FindFirst(AuthPolicies.AmrClaim);
+        if (amr is not null && context.NewPrincipal?.Identity is ClaimsIdentity identity && !identity.HasClaim(c => c.Type == AuthPolicies.AmrClaim))
+        {
+            identity.AddClaim(new Claim(amr.Type, amr.Value));
+        }
+
+        return Task.CompletedTask;
+    };
+});
+builder.Services.AddIdentityCore<AppUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedAccount = false;
+        options.Password.RequiredLength = 10;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireDigit = false;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
+    .AddEntityFrameworkStores<BookStudioDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+builder.Services.AddAuthorizationBuilder()
+    // Every page and endpoint needs the password AND the authenticator code, unless it says otherwise.
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireClaim(AuthPolicies.AmrClaim, AuthPolicies.MfaValue)
+        .Build())
+    .AddPolicy(AuthPolicies.PasswordOnly, policy => policy.RequireAuthenticatedUser());
+
+builder.Services.AddSingleton(new SetupCode(
+    builder.Configuration["Setup:CodePath"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "setup-code.txt")));
+
 var app = builder.Build();
+
+// Bring the database up to date before serving. One web process on one server, so this is safe.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<BookStudioDbContext>();
+    await db.Database.MigrateAsync();
+    if (!await db.Users.AnyAsync())
+    {
+        scope.ServiceProvider.GetRequiredService<SetupCode>().EnsureExists();
+        app.Logger.LogWarning("No account exists yet. Open /account/setup and enter the code from the set-up code file.");
+    }
+}
 
 app.UseForwardedHeaders();
 
@@ -41,17 +126,21 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
 
 // Simple check that the app is up; used by the deploy script and monitoring.
-app.MapGet("/health", () => Results.Text("ok"));
+app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
 
 // Shows which build is running (version and git commit), so a deploy can be checked from the phone.
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-app.MapGet("/version", () => Results.Text(version));
+app.MapGet("/version", () => Results.Text(version)).AllowAnonymous();
+
+app.MapAccountEndpoints();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

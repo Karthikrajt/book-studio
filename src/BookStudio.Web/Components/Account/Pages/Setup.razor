@@ -1,0 +1,107 @@
+@page "/account/setup"
+@attribute [AllowAnonymous]
+@inject UserManager<AppUser> UserManager
+@inject SignInManager<AppUser> SignInManager
+@inject SetupCode SetupCode
+@inject NavigationManager Navigation
+
+<PageTitle>Set up · Book Studio</PageTitle>
+
+@if (alreadySetUp)
+{
+    <h1>Already set up</h1>
+    <p class="muted">An account exists. New people are added from Settings by someone who can sign in.</p>
+    <a class="button button-wide" href="account/login">Sign in</a>
+}
+else
+{
+    <h1>Set up the first account</h1>
+    <p class="muted">
+        You need the set-up code from the server. On the VPS run
+        <code>sudo cat /var/bookstudio/setup-code.txt</code>.
+    </p>
+    <StatusMessage Message="@error" />
+
+    <EditForm Model="Input" FormName="setup" method="post" OnValidSubmit="CreateAsync" class="form">
+        <DataAnnotationsValidator />
+        <label class="field">
+            <span>Set-up code</span>
+            <InputText @bind-Value="Input.Code" autocomplete="off" required />
+        </label>
+        <label class="field">
+            <span>Your name</span>
+            <InputText @bind-Value="Input.Name" autocomplete="name" required />
+        </label>
+        <label class="field">
+            <span>Email</span>
+            <InputText @bind-Value="Input.Email" type="email" autocomplete="username" required />
+        </label>
+        <label class="field">
+            <span>Password (at least 10 characters)</span>
+            <InputText @bind-Value="Input.Password" type="password" autocomplete="new-password" minlength="10" required />
+        </label>
+        <ValidationSummary />
+        <button type="submit" class="button button-wide">Create account</button>
+    </EditForm>
+}
+
+@code {
+    private string? error;
+    private bool alreadySetUp;
+
+    [SupplyParameterFromForm]
+    private SetupInput Input { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        alreadySetUp = UserManager.Users.Any();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (alreadySetUp)
+        {
+            return;
+        }
+
+        if (!SetupCode.Matches(Input.Code))
+        {
+            error = "That set-up code is wrong.";
+            return;
+        }
+
+        var user = new AppUser
+        {
+            UserName = Input.Email.Trim(),
+            Email = Input.Email.Trim(),
+            EmailConfirmed = true,
+            DisplayName = Input.Name.Trim(),
+        };
+        var result = await UserManager.CreateAsync(user, Input.Password);
+        if (!result.Succeeded)
+        {
+            error = string.Join(" ", result.Errors.Select(e => e.Description));
+            return;
+        }
+
+        SetupCode.Delete();
+        await SignInManager.SignInAsync(user, isPersistent: true);
+        Navigation.NavigateTo("account/authenticator");
+    }
+
+    private sealed class SetupInput
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Code { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(60)]
+        public string Name { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MinLength(10)]
+        public string Password { get; set; } = "";
+    }
+}

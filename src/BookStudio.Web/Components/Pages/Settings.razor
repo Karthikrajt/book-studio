@@ -1,0 +1,120 @@
+@page "/settings"
+@using BookStudio.Infrastructure.Identity
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject UserManager<AppUser> UserManager
+@inject IConfiguration Configuration
+
+<PageTitle>Settings · Book Studio</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <p class="eyebrow">Book Studio</p>
+        <h1>Settings</h1>
+    </header>
+
+    <SettingsPanels />
+
+    <section class="card" aria-labelledby="people-heading">
+        <h2 id="people-heading">People who can sign in</h2>
+        <ul class="list">
+            @foreach (var person in people)
+            {
+                <li class="spread">
+                    <span>
+                        <strong>@person.DisplayName</strong><br />
+                        <span class="muted">@person.Email · @(person.TwoFactorEnabled ? "authenticator on" : "authenticator not set up yet")</span>
+                    </span>
+                </li>
+            }
+        </ul>
+
+        @if (people.Count < maxUsers)
+        {
+            <h3>Add a person</h3>
+            <p>They sign in with this email and password, then set up their own authenticator app.</p>
+            <EditForm Model="newPerson" OnValidSubmit="AddPersonAsync" class="form" FormName="add-person">
+                <DataAnnotationsValidator />
+                <label class="field"><span>Name</span><InputText @bind-Value="newPerson.Name" required /></label>
+                <label class="field"><span>Email</span><InputText @bind-Value="newPerson.Email" type="email" required /></label>
+                <label class="field">
+                    <span>First password (at least 10 characters)</span>
+                    <InputText @bind-Value="newPerson.Password" type="password" autocomplete="new-password" minlength="10" required />
+                </label>
+                <ValidationSummary />
+                <button type="submit" class="button">Add person</button>
+            </EditForm>
+        }
+        else
+        {
+            <p>The app allows @maxUsers people. Change <code>Auth__MaxUsers</code> on the server to allow more.</p>
+        }
+        @if (message is not null)
+        {
+            <p class="@(messageIsError ? "form-error" : "form-ok")" role="status">@message</p>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Sign out</h2>
+        <form action="account/logout" method="post">
+            <AntiforgeryToken />
+            <button type="submit" class="button button-secondary">Sign out</button>
+        </form>
+    </section>
+</div>
+
+@code {
+    private List<AppUser> people = [];
+    private int maxUsers;
+    private PersonInput newPerson = new();
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        maxUsers = Configuration.GetValue("Auth:MaxUsers", 2);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        people = await UserManager.Users.OrderBy(u => u.CreatedAt).ToListAsync();
+
+    private async Task AddPersonAsync()
+    {
+        if (people.Count >= maxUsers)
+        {
+            return;
+        }
+
+        var user = new AppUser
+        {
+            UserName = newPerson.Email.Trim(),
+            Email = newPerson.Email.Trim(),
+            EmailConfirmed = true,
+            DisplayName = newPerson.Name.Trim(),
+        };
+        var result = await UserManager.CreateAsync(user, newPerson.Password);
+        messageIsError = !result.Succeeded;
+        message = result.Succeeded
+            ? $"{user.DisplayName} can now sign in at this address."
+            : string.Join(" ", result.Errors.Select(e => e.Description));
+        if (result.Succeeded)
+        {
+            newPerson = new();
+            await LoadAsync();
+        }
+    }
+
+    private sealed class PersonInput
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Name { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MinLength(10)]
+        public string Password { get; set; } = "";
+    }
+}
