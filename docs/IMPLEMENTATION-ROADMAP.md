@@ -34,7 +34,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 10 | AI cost and usage management | **Built** (compact) | [`specs/010-ai-cost`](../specs/010-ai-cost/spec.md) | S–M |
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
-| 13 | Complete UI/UX redesign (8 sub-phases) | **In progress** (approved 2026-12-20) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
+| 13 | Complete UI/UX redesign (8 sub-phases) | **Done** (2026-12-20, PRs #31–#38) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -267,8 +267,10 @@ production-readiness report.
 
 ### Phase 13 – Complete UI/UX redesign
 
-- **Status:** in progress. The owner approved all eight sub-phases on 2026-12-20 and asked for each to be merged
-  after green CI without waiting. Analysis: [UI-REDESIGN-ANALYSIS.md](architecture/UI-REDESIGN-ANALYSIS.md).
+- **Status:** done. The owner approved all eight sub-phases on 2026-12-20 and asked for each to be merged
+  after green CI without waiting. Shipped in PRs #31 (analysis), #32 (design system), #33 (app shell), #34 (main
+  screens), #35 (journey stepper, stage tracking, live gallery), #36 (cover designer), #37 (polish) and #38 (testing
+  and docs). 316 tests pass; every screen was checked at 390, 820 and 1280 px with no sideways scrolling. Analysis: [UI-REDESIGN-ANALYSIS.md](architecture/UI-REDESIGN-ANALYSIS.md).
 - **Sub-phases:** 1 analysis · 2 design system · 3 app shell · 4 main screens · 5 generation workflow, stage
   tracking and image gallery · 6 cover studio · 7 polish · 8 testing.
 - **Database changes:** none. **AI cost:** none.
