@@ -546,8 +546,8 @@ public static class ColouringBookLayout
                 .PaddingLeft(0.45f, Unit.Inch).PaddingRight(0.45f + bleed, Unit.Inch)
                 .Column(col =>
                 {
-                    col.Spacing(8);
-                    col.Item().AlignCenter().Element(e => BrandHeader(e, book, 0.95f));
+                    col.Spacing(6);
+                    col.Item().AlignCenter().Element(e => BrandHeader(e, book, 0.85f));
                     if (!string.IsNullOrWhiteSpace(book.Series))
                     {
                         col.Item().AlignCenter().Background(Plum).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(4).PaddingHorizontal(22)
@@ -559,14 +559,15 @@ public static class ColouringBookLayout
                         {
                             sign.Spacing(6);
                             sign.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Navy).AlignCenter();
+                            if (!string.IsNullOrWhiteSpace(book.Subtitle))
+                            {
+                                // Inside the sign, so the header stays short and off the characters.
+                                sign.Item().AlignCenter().Text(book.Subtitle).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(14).FontColor(Ink).AlignCenter();
+                            }
+
                             sign.Item().AlignCenter().Background(Cream).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(18)
                                 .Text(book.Words.CoverLabel).FontFamily(TitleFont, TamilFont).Bold().FontSize(16).LetterSpacing(0.05f).FontColor(Berry);
                         });
-                    if (!string.IsNullOrWhiteSpace(book.Subtitle))
-                    {
-                        col.Item().AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(5).PaddingHorizontal(18)
-                            .Text(book.Subtitle).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(14).FontColor(Ink);
-                    }
 
                     if (!string.IsNullOrWhiteSpace(book.Author))
                     {

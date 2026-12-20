@@ -367,8 +367,9 @@ public sealed class ColouringGenerator(
             coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
             if (settings.FullPictureCover)
             {
-                // Cut to the front's shape (mostly from the sky at the top), then enlarge.
-                coverArt = ColourPicture.CropToAspect(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight, 0.75, CoverRules.PrintDpi);
+                // Cut to the front's shape mostly from the bottom, so the scene sits lower and the printed header
+                // stays over the open sky at the top, then enlarge.
+                coverArt = ColourPicture.CropToAspect(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight, CoverRules.FullPictureTopCropShare, CoverRules.PrintDpi);
                 var (fw, fh) = ColourPicture.Size(coverArt);
                 coverArt = ColourPicture.Enlarge(coverArt, CoverRules.FullPictureUpscaleFactor(fw, fh), CoverRules.PrintDpi);
             }
@@ -561,7 +562,25 @@ public sealed class ColouringGenerator(
         };
         var references = await characters.ForBookAsync(book, forCover: true, cancellationToken);
         values["References"] = references.WhoIsWho;
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: references.ForRequest);
+        var pictures = references.Pictures.ToList();
+        var settings = await defaults.GetAsync(cancellationToken);
+        values["CoverLayout"] = "";
+        if (settings.FullPictureCover)
+        {
+            // The words and logo are printed over the picture: tell the model where, so it leaves that part open
+            // and keeps the characters below it. The logo goes last, for colours only; it is never redrawn.
+            var logo = await branding.GetLogoAsync(cancellationToken);
+            if (logo is not null)
+            {
+                pictures.Add(logo);
+            }
+
+            var series = book.SeriesId is { } seriesId ? await db.Series.Where(x => x.Id == seriesId).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken) : null;
+            values["CoverLayout"] = CoverLayoutPrompt.For(
+                string.IsNullOrWhiteSpace(book.PenName) ? settings.PenName : book.PenName, series, book.Title, book.Subtitle, book.AgeRange, logo is not null);
+        }
+
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);

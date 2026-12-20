@@ -26,6 +26,10 @@ public static class CoverRules
     /// enlarged smoothly.</summary>
     public const int MinFullPictureDpi = 100;
 
+    /// <summary>When a full picture is cut to the front's shape, this share of the cut comes off the top (the rest
+    /// off the bottom). Low, so the characters move down, away from the printed header.</summary>
+    public const double FullPictureTopCropShare = 0.15;
+
     /// <summary>The picture's sharpness when it fills the whole front (cropped to fit).</summary>
     public static int FullPictureDpi(int widthPx, int heightPx) =>
         widthPx <= 0 || heightPx <= 0 ? 0 : (int)Math.Floor(Math.Min(widthPx / FullFrontWidth, heightPx / FullFrontHeight));
