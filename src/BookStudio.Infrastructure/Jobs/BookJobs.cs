@@ -32,6 +32,10 @@ public sealed class BookJobs(
     [DisableConcurrentExecution(timeoutInSeconds: 3600)]
     public Task RedoPages(Guid bookId) => colouring.RedoPagesAsync(bookId);
 
+    [AutomaticRetry(Attempts = 1)]
+    [DisableConcurrentExecution(timeoutInSeconds: 600)]
+    public Task DrawCoverOption(Guid bookId, string? note) => colouring.DrawCoverOptionAsync(bookId, note);
+
     [AutomaticRetry(Attempts = 2)]
     public Task BuildListing(Guid bookId, string? note) => listings.BuildAsync(bookId, note);
 

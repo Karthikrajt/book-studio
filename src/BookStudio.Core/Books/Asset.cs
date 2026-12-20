@@ -29,5 +29,10 @@ public sealed class Asset
     public int Width { get; set; }
     public int Height { get; set; }
     public int Dpi { get; set; }
+
+    /// <summary>The result of the vision check, for pictures checked on their own (cover pictures). Null
+    /// when not checked this way.</summary>
+    public bool? CheckPassed { get; set; }
+    public string? CheckNotes { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

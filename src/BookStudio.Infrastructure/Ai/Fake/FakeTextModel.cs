@@ -69,7 +69,8 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             .ToArray();
         var title = $"{char.ToUpperInvariant(theme[0])}{theme[1..]} Colouring Book";
         var hero = $"Stand-in hero: a cheerful little {nouns[0]} with round eyes and a big smile";
-        return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", hero, pages };
+        var blurb = $"Stand-in blurb: {pages.Length} friendly pictures about {theme} to colour, made for ages {ageRange}. The real AI writes two or three warm sentences here.";
+        return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", hero, blurb, pages };
     }
 
     private static string Capitalise(string text) =>

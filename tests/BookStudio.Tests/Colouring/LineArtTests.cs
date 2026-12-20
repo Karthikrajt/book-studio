@@ -84,19 +84,21 @@ public sealed class LineArtTests
     [Fact]
     public void Page_list_is_cut_to_the_page_count()
     {
-        var (title, _, hero, pages) = ColouringGenerator.ParsePageList("""{"title":"T","pages":[{"subject":"a"},{"subject":"b"},{"subject":" "},{"subject":"c"}]}""", 2);
+        var (title, _, hero, blurb, pages) = ColouringGenerator.ParsePageList("""{"title":"T","pages":[{"subject":"a"},{"subject":"b"},{"subject":" "},{"subject":"c"}]}""", 2);
         Assert.Equal("T", title);
         Assert.Equal(["a", "b"], pages.Select(p => p.Subject));
         Assert.All(pages, p => Assert.Null(p.Name));
         Assert.Null(hero);
+        Assert.Null(blurb);
     }
 
     [Fact]
     public void Page_list_reads_each_page_name_and_fact()
     {
-        var (_, _, hero, pages) = ColouringGenerator.ParsePageList(
-            """{"hero":"a girl named Meena in a yellow dress","pages":[{"subject":"a bee on a flower","name":" Busy Bee ","fact":"Bees make honey."},{"subject":"a kite","name":"","fact":3}]}""", 5);
+        var (_, _, hero, blurb, pages) = ColouringGenerator.ParsePageList(
+            """{"hero":"a girl named Meena in a yellow dress","blurb":" Twelve sunny pictures. ","pages":[{"subject":"a bee on a flower","name":" Busy Bee ","fact":"Bees make honey."},{"subject":"a kite","name":"","fact":3}]}""", 5);
         Assert.Equal("a girl named Meena in a yellow dress", hero);
+        Assert.Equal("Twelve sunny pictures.", blurb);
         Assert.Equal(2, pages.Count);
         Assert.Equal("Busy Bee", pages[0].Name);
         Assert.Equal("Bees make honey.", pages[0].Fact);

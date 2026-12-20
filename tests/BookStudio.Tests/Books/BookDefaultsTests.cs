@@ -30,6 +30,9 @@ public sealed class BookDefaultsTests : IAsyncLifetime
         Assert.False(string.IsNullOrWhiteSpace(defaults.Disclosure.Statement));
         Assert.Equal("12 original pictures about cows, each on its own page with a blank back. Thick, clear outlines and big spaces make colouring easy and fun.",
             defaults.BackCoverText(12, "cows", "3-6"));
+        Assert.Equal(["12 original pictures, each on its own page", "Big 8.5 × 11 inch pages", "Thick, clear lines for little hands", "Made for ages 3-6"],
+            defaults.BackBulletsFor(12, "cows", "3-6"));
+        Assert.Contains("6 lines", (defaults with { BackBullets = Enumerable.Repeat("x", 7).ToList() }).Problem());
     }
 
     [Fact]

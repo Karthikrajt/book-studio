@@ -38,6 +38,9 @@ public sealed record LayoutBook(
     /// <summary>The heading and fact printed with each drawing, in the same order as <see cref="Drawings"/>.</summary>
     public IReadOnlyList<LayoutPage> Pages { get; init; } = [];
 
+    /// <summary>The "What's inside" checklist on the back cover, already filled in.</summary>
+    public IReadOnlyList<string> BackBullets { get; init; } = [];
+
     /// <summary>Leave the back of every drawing blank.</summary>
     public bool BlankBacks { get; init; } = true;
 
@@ -213,7 +216,9 @@ public static class ColouringBookLayout
     }
 
     /// <summary>The full paperback cover: back, spine and front, with 0.125 in bleed on every side.</summary>
-    public static byte[] Cover(LayoutBook book)
+    public static byte[] Cover(LayoutBook book) => Document.Create(doc => CoverPage(doc, book)).GeneratePdf();
+
+    private static void CoverPage(IDocumentContainer doc, LayoutBook book)
     {
         var interiorPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks);
         var (width, height) = PrintSpec.CoverSize(interiorPages);
@@ -221,7 +226,7 @@ public static class ColouringBookLayout
         var panel = (float)(PrintSpec.TrimWidth + PrintSpec.Bleed);
         var bleed = (float)PrintSpec.Bleed;
 
-        return Document.Create(doc => doc.Page(page =>
+        doc.Page(page =>
         {
             page.Size(new PageSize((float)width, (float)height, Unit.Inch));
             page.DefaultTextStyle(t => t.FontFamily(TextFont));
@@ -240,7 +245,14 @@ public static class ColouringBookLayout
 
                 row.ConstantItem(panel, Unit.Inch).Element(e => Front(e, book, bleed));
             });
-        })).GeneratePdf();
+        });
+    }
+
+    /// <summary>The whole paperback cover (back, spine, front) as a small PNG, to check on a phone.</summary>
+    public static byte[] FullCoverImage(LayoutBook book, int dpi = 50)
+    {
+        var pdfImages = Document.Create(doc => CoverPage(doc, book)).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png });
+        return pdfImages.First();
     }
 
     /// <summary>The front cover alone as a PNG, for the app's screens and store listings.</summary>
@@ -393,44 +405,70 @@ public static class ColouringBookLayout
             });
     }
 
-    /// <summary>The back: what's inside, three sample pages, the age badge and the maker. The bottom-right
-    /// corner stays empty for the barcode KDP prints there.</summary>
+    /// <summary>The back: the book's blurb, a "What's inside" checklist on a white card, four sample pages,
+    /// the age badge and the maker. The bottom-right corner stays empty for the barcode KDP prints there.</summary>
     private static void Back(IContainer container, LayoutBook book, float bleed)
     {
-        var samples = Enumerable.Range(0, book.Drawings.Count).Where(i => book.CoverArt is not null || i != book.CoverIndex).Take(3).Select(i => book.Drawings[i]).ToList();
+        var samples = Enumerable.Range(0, book.Drawings.Count).Where(i => book.CoverArt is not null || i != book.CoverIndex).Take(4).Select(i => book.Drawings[i]).ToList();
         container.Background(book.CoverColour).Layers(layers =>
         {
             layers.Layer().Svg(Confetti(book.Title + " back", 850, 1100)).FitArea();
             layers.PrimaryLayer()
-                .PaddingTop(0.6f + bleed, Unit.Inch).PaddingBottom(0.5f + bleed, Unit.Inch)
-                .PaddingLeft(0.6f + bleed, Unit.Inch).PaddingRight(0.6f, Unit.Inch)
+                .PaddingTop(0.55f + bleed, Unit.Inch).PaddingBottom(0.45f + bleed, Unit.Inch)
+                .PaddingLeft(0.55f + bleed, Unit.Inch).PaddingRight(0.55f, Unit.Inch)
                 .Column(col =>
                 {
-                    col.Spacing(16);
-                    col.Item().Text(book.Words.BackHeading).FontFamily(TitleFont).Bold().FontSize(26).FontColor(Colors.White);
+                    col.Spacing(14);
+                    col.Item().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(24).LineHeight(1.1f).FontColor(Colors.White);
                     col.Item().Text(book.BackCoverText).FontSize(14).LineHeight(1.45f).FontColor(Colors.White);
-                    if (samples.Count > 0)
+                    if (book.BackBullets.Count > 0)
                     {
-                        col.Item().PaddingTop(8).Row(row =>
+                        col.Item().PaddingTop(4).Background(Colors.White).CornerRadius(18).Padding(16).Column(list =>
                         {
-                            row.Spacing(12);
-                            foreach (var sample in samples)
+                            list.Spacing(8);
+                            list.Item().Text(book.Words.BackHeading).FontFamily(TitleFont).Bold().FontSize(17).FontColor(book.CoverColour);
+                            foreach (var line in book.BackBullets)
                             {
-                                row.RelativeItem().Height(2.6f, Unit.Inch).Background(Colors.White).CornerRadius(14).Padding(8).AlignCenter().AlignMiddle().Image(sample).FitArea();
+                                list.Item().Row(r =>
+                                {
+                                    r.Spacing(10);
+                                    r.ConstantItem(18).AlignMiddle().Svg(Tick);
+                                    r.RelativeItem().AlignMiddle().Text(line).FontSize(13).FontColor(Ink);
+                                });
                             }
                         });
                     }
 
-                    col.Item().PaddingTop(6).Element(e => AgeBadge(e, book));
+                    if (samples.Count > 0)
+                    {
+                        col.Item().PaddingTop(4).Row(row =>
+                        {
+                            row.Spacing(10);
+                            foreach (var sample in samples)
+                            {
+                                row.RelativeItem().Height(1.85f, Unit.Inch).Background(Colors.White).CornerRadius(12).Padding(6).AlignCenter().AlignMiddle().Image(sample).FitArea();
+                            }
+                        });
+                    }
+
                     col.Item().ExtendVertical().AlignBottom().Row(row =>
                     {
-                        row.RelativeItem().AlignBottom().Element(e => Maker(e, book, 0.65f));
-                        // KDP prints the barcode in a 2 × 1.2 in box at the bottom right.
+                        row.RelativeItem().AlignBottom().Column(left =>
+                        {
+                            left.Spacing(10);
+                            left.Item().Element(e => AgeBadge(e, book));
+                            left.Item().Element(e => Maker(e, book, 0.6f));
+                        });
+                        // KDP prints the barcode in a 2 × 1.2 in box at the bottom right: keep it clear.
                         row.ConstantItem(2.3f, Unit.Inch);
                     });
                 });
         });
     }
+
+    /// <summary>A round sunshine tick for the back-cover checklist.</summary>
+    private const string Tick =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"10\" fill=\"#FFC845\"/><path d=\"M5.5 10.5 L8.7 13.5 L14.5 6.8\" fill=\"none\" stroke=\"#1E1B2E\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 
     /// <summary>The logo on a white badge when there is one, otherwise the pen name.</summary>
     private static void Maker(IContainer container, LayoutBook book, float logoHeight)
