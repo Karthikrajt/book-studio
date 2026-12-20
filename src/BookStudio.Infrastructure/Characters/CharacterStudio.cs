@@ -1,13 +1,36 @@
+using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Core.Money;
+using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Prompts;
+using BookStudio.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookStudio.Infrastructure.Characters;
 
 /// <summary>What the owner can do with characters in Settings → Characters: add one, change a draft, start a new
 /// version of a locked one, and archive. Every version is its own row; a locked version is never changed.</summary>
-public sealed class CharacterStudio(BookStudioDbContext db, TimeProvider clock)
+public sealed class CharacterStudio(
+    BookStudioDbContext db,
+    AiGateway ai,
+    PromptLibrary prompts,
+    IFileStore files,
+    AppSettings settings,
+    TimeProvider clock)
 {
+    /// <summary>The reference views, in the order they are shown, with what each picture shows.</summary>
+    public static readonly IReadOnlyList<(string Key, string Label, string Shows)> Views =
+    [
+        ("front", "Front", "a head-and-shoulders portrait facing the viewer, smiling"),
+        ("side", "Side", "the whole character seen from the side (profile), standing"),
+        ("full-body", "Full body", "the whole character standing, facing the viewer, arms relaxed, feet visible"),
+        ("expressions", "Expressions", "four head shots of the same character in a 2 by 2 grid: happy, surprised, thinking and sleepy"),
+    ];
+
+    public const int PictureSize = 1024;
+
     /// <summary>The brand's first characters, added once as drafts. Their words come from the starting brand heroes
     /// text; the owner makes their pictures and locks them.</summary>
     public static readonly (string Name, string Description)[] BrandStarters =
@@ -127,6 +150,150 @@ public sealed class CharacterStudio(BookStudioDbContext db, TimeProvider clock)
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The newest picture of each view of one character version, by view key. Older pictures stay on file.</summary>
+    public async Task<Dictionary<string, Asset>> PicturesAsync(Guid characterId, CancellationToken cancellationToken = default)
+    {
+        var assets = await db.Assets.AsNoTracking()
+            .Where(a => a.CharacterId == characterId && a.Kind == AssetKind.CharacterReference && a.View != null)
+            .ToListAsync(cancellationToken);
+        return assets.GroupBy(a => a.View!)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).First());
+    }
+
+    /// <summary>The most the missing pictures (and their checks) can cost, shown before the owner confirms.</summary>
+    public async Task<decimal> EstimateInrAsync(Guid characterId, CancellationToken cancellationToken = default)
+    {
+        var character = await FindAsync(characterId, cancellationToken);
+        var made = await PicturesAsync(characterId, cancellationToken);
+        var missing = Views.Count(v => !made.ContainsKey(v.Key));
+        return missing * OnePictureInr(character);
+    }
+
+    /// <summary>Draws every view this draft doesn't have yet, each through the spending guard (cost rows with no book),
+    /// and checks each one. Stops at the first refused or failed call; pictures already made are kept.</summary>
+    public async Task MakePicturesAsync(Guid characterId, CancellationToken cancellationToken = default)
+    {
+        var character = await FindDraftAsync(characterId, cancellationToken);
+        var made = await PicturesAsync(characterId, cancellationToken);
+        foreach (var view in Views.Where(v => !made.ContainsKey(v.Key)))
+        {
+            await DrawAsync(character, view.Key, note: null, redoCount: 0, cancellationToken);
+        }
+    }
+
+    /// <summary>Draws one view again with the owner's note, up to the redo limit in Settings (at most 3).</summary>
+    public async Task RedrawAsync(Guid characterId, string view, string? note, CancellationToken cancellationToken = default)
+    {
+        var character = await FindDraftAsync(characterId, cancellationToken);
+        if (Views.All(v => v.Key != view))
+        {
+            throw new InvalidOperationException("Unknown view.");
+        }
+
+        var made = await PicturesAsync(characterId, cancellationToken);
+        var count = made.TryGetValue(view, out var current) ? current.RedoCount + 1 : 0;
+        var limit = Math.Clamp((await settings.GetSpendLimitsAsync(cancellationToken)).MaxRedosPerPage, 0, Page.MaxRedos);
+        if (current is not null && count > limit)
+        {
+            throw new InvalidOperationException($"This view has been redrawn {limit} times, the most allowed. Change the words and start again, or keep it.");
+        }
+
+        await DrawAsync(character, view, note, count, cancellationToken);
+    }
+
+    /// <summary>Locks a draft once all four views exist and passed their check. A locked version never changes.</summary>
+    public async Task ApproveAsync(Guid characterId, string by, CancellationToken cancellationToken = default)
+    {
+        var character = await FindDraftAsync(characterId, cancellationToken);
+        var made = await PicturesAsync(characterId, cancellationToken);
+        var missing = Views.Where(v => !made.ContainsKey(v.Key)).Select(v => v.Label).ToList();
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException($"Make every picture first. Missing: {string.Join(", ", missing)}.");
+        }
+
+        var failed = Views.Where(v => made[v.Key].CheckPassed != true).Select(v => v.Label).ToList();
+        if (failed.Count > 0)
+        {
+            throw new InvalidOperationException($"Redraw the pictures that didn't pass their check first: {string.Join(", ", failed)}.");
+        }
+
+        character.State = CharacterState.Locked;
+        character.ApprovedAt = clock.GetUtcNow();
+        character.ApprovedBy = by;
+        character.ReferenceAssetId = made["front"].Id;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private decimal OnePictureInr(Character character)
+    {
+        var picture = ai.EstimateInr(new ImageRequest("character.sheet", new string('x', 900), PictureSize, PictureSize));
+        var check = ai.EstimateInr(new VisionRequest("character.sheet-check", new string('x', 600), []));
+        return picture + check;
+    }
+
+    private async Task DrawAsync(Character character, string view, string? note, int redoCount, CancellationToken cancellationToken)
+    {
+        var shows = Views.Single(v => v.Key == view).Shows;
+        var values = new Dictionary<string, string>
+        {
+            ["Name"] = character.Name,
+            ["Description"] = character.Description.EndsWith('.') ? character.Description : character.Description + ".",
+            ["View"] = shows,
+            ["Note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note.Trim()}",
+        };
+        var template = await prompts.GetAsync("character.sheet", cancellationToken);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), PictureSize, PictureSize, ImageQuality.Medium);
+        try
+        {
+            var result = await ai.ImageAsync(null, $"character {character.Name} v{character.Version}: {view}", request, cancellationToken);
+            var path = $"characters/{character.LineageId:N}/v{character.Version}/{view}-{Guid.CreateVersion7():N}.png";
+            await files.SaveAsync(path, result.Png, cancellationToken);
+            var asset = new Asset
+            {
+                Kind = AssetKind.CharacterReference,
+                CharacterId = character.Id,
+                View = view,
+                RedoCount = redoCount,
+                FilePath = path,
+                Prompt = request.Prompt,
+                PromptKey = template.Key,
+                PromptVersion = template.Version,
+                Model = result.Model,
+                Seed = result.Seed,
+                Width = PictureSize,
+                Height = PictureSize,
+                CreatedAt = clock.GetUtcNow(),
+            };
+            // Kept before the check, so a paid picture is never lost if the check call fails.
+            db.Assets.Add(asset);
+            await db.SaveChangesAsync(cancellationToken);
+
+            var checkTemplate = await prompts.GetAsync("character.sheet-check", cancellationToken);
+            var check = await ai.VisionAsync(null, $"character {character.Name} v{character.Version}: {view} check",
+                new VisionRequest(checkTemplate.Key, checkTemplate.Render(values).Trim(), result.Png), cancellationToken);
+            asset.CheckPassed = check.Passed;
+            asset.CheckNotes = check.Notes.Length > 500 ? check.Notes[..500] : check.Notes;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            throw new InvalidOperationException(ex.Message);
+        }
+        catch (AiServiceException ex)
+        {
+            throw new InvalidOperationException("The picture couldn't be made: " + ex.Message, ex);
+        }
+    }
+
+    private async Task<Character> FindDraftAsync(Guid characterId, CancellationToken cancellationToken)
+    {
+        var character = await FindAsync(characterId, cancellationToken);
+        return character.CanChange
+            ? character
+            : throw new InvalidOperationException($"{character.Name} v{character.Version} is locked. Start a new version to change its pictures.");
     }
 
     private async Task<Character> FindAsync(Guid characterId, CancellationToken cancellationToken) =>

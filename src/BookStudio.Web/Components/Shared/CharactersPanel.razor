@@ -22,6 +22,56 @@
                 @if (open == c.Id)
                 {
                     <div class="form" style="margin-top:12px">
+                        <div class="view-grid">
+                            @foreach (var view in CharacterStudio.Views)
+                            {
+                                var picture = pictures.GetValueOrDefault(view.Key);
+                                <figure class="view-cell">
+                                    @if (picture is not null)
+                                    {
+                                        <img src="@Ui.FileUrl(picture.FilePath)" alt="@c.Name, @view.Label.ToLowerInvariant() view" />
+                                    }
+                                    else
+                                    {
+                                        <div class="view-empty" aria-hidden="true">?</div>
+                                    }
+                                    <figcaption>
+                                        <strong>@view.Label</strong>
+                                        @if (picture is not null)
+                                        {
+                                            <br /><small class="@(picture.CheckPassed == true ? "muted" : "form-error")">@(picture.CheckPassed == true ? "Check passed" : "Check failed: " + picture.CheckNotes)</small>
+                                            @if (c.CanChange)
+                                            {
+                                                <input aria-label="What to change in the @view.Label.ToLowerInvariant() view" placeholder="what to change" @bind="redrawNotes[view.Key]" />
+                                                <button type="button" class="button button-secondary button-small" @onclick="() => RedrawAsync(c, view.Key)" disabled="@Busy">Redraw (@picture.RedoCount/@maxRedos)</button>
+                                            }
+                                        }
+                                    </figcaption>
+                                </figure>
+                            }
+                        </div>
+                        @if (c.CanChange)
+                        {
+                            @if (CharacterStudio.Views.Any(v => !pictures.ContainsKey(v.Key)))
+                            {
+                                @if (estimate is null)
+                                {
+                                    <button type="button" class="button button-secondary" @onclick="() => EstimateAsync(c)" disabled="@Busy">Make reference pictures</button>
+                                }
+                                else
+                                {
+                                    <p>Drawing the missing pictures costs up to <strong>@Ui.Rupees(estimate.Value)</strong> and takes a few minutes. It counts towards this month's AI limit.</p>
+                                    <div class="row">
+                                        <button type="button" class="button" @onclick="() => MakeAsync(c)" disabled="@Busy">@(Busy ? "Drawing…" : "Draw them")</button>
+                                        <button type="button" class="button button-secondary" @onclick="() => estimate = null" disabled="@Busy">Cancel</button>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <button type="button" class="button" @onclick="() => ApproveAsync(c)" disabled="@(Busy || pictures.Values.Any(p => p.CheckPassed != true))">Approve and lock</button>
+                            }
+                        }
                         @if (c.CanChange)
                         {
                             <label class="field"><span>Name</span><input @bind="editName" maxlength="@Character.MaxNameLength" /></label>
@@ -94,6 +144,10 @@
     private string newDescription = "";
     private bool newIsBrand = true;
     private string? newSeries;
+    private Dictionary<string, Asset> pictures = [];
+    private Dictionary<string, string?> redrawNotes = CharacterStudio.Views.ToDictionary(v => v.Key, string? (_) => null);
+    private decimal? estimate;
+    private int maxRedos = Page.MaxRedos;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -106,11 +160,52 @@
 
     private string SeriesName(Guid? id) => series.FirstOrDefault(s => s.Id == id)?.Name ?? "–";
 
-    private void Open(Character c)
+    private async Task Open(Character c)
     {
         open = open == c.Id ? null : c.Id;
         editName = c.Name;
         editDescription = c.Description;
+        estimate = null;
+        await LoadPicturesAsync(c);
+    }
+
+    private async Task LoadPicturesAsync(Character c)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        pictures = await scope.ServiceProvider.GetRequiredService<CharacterStudio>().PicturesAsync(c.Id);
+        maxRedos = Math.Clamp((await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).MaxRedosPerPage, 0, Page.MaxRedos);
+    }
+
+    private Task EstimateAsync(Character c) =>
+        ActAsync(async sp => estimate = await sp.GetRequiredService<CharacterStudio>().EstimateInrAsync(c.Id));
+
+    private async Task MakeAsync(Character c)
+    {
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().MakePicturesAsync(c.Id), "Pictures drawn. Check each one, redraw any you don't like, then approve.");
+        estimate = null;
+        await LoadPicturesAsync(c);
+    }
+
+    private async Task RedrawAsync(Character c, string view)
+    {
+        var note = redrawNotes[view];
+        if (await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().RedrawAsync(c.Id, view, note), "Redrawn."))
+        {
+            redrawNotes[view] = null;
+        }
+
+        await LoadPicturesAsync(c);
+    }
+
+    private async Task ApproveAsync(Character c)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().ApproveAsync(c.Id, by), $"{c.Name} v{c.Version} is locked. Books with {c.Name} will be drawn from these pictures.");
+        await LoadAsync();
+        if (characters.FirstOrDefault(x => x.Id == c.Id) is { } fresh)
+        {
+            await LoadPicturesAsync(fresh);
+        }
     }
 
     private async Task SaveAsync(Character c)
@@ -128,7 +223,7 @@
         if (next is not null)
         {
             open = null;
-            Open(next);
+            await Open(next);
         }
     }
 
