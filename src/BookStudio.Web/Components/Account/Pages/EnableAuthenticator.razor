@@ -1,0 +1,135 @@
+@page "/account/authenticator"
+@attribute [Authorize(Policy = AuthPolicies.PasswordOnly)]
+@using System.Security.Claims
+@using QRCoder
+@inject UserManager<AppUser> UserManager
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Authenticator · Book Studio</PageTitle>
+
+@if (recoveryCodes is not null)
+{
+    <h1>Save your recovery codes</h1>
+    <p class="muted">
+        If you lose your phone, each of these codes lets you sign in once. Save them somewhere safe now
+        (for example in your password manager). They won't be shown again.
+    </p>
+    <ul class="recovery-codes">
+        @foreach (var recoveryCode in recoveryCodes)
+        {
+            <li><code>@recoveryCode</code></li>
+        }
+    </ul>
+    <a class="button button-wide" href="/" data-enhance-nav="false">I saved them, continue</a>
+}
+else if (alreadyEnabled)
+{
+    <h1>Authenticator is set up</h1>
+    <p class="muted">Sign out and sign in again with your authenticator code.</p>
+    <form action="account/logout" method="post">
+        <AntiforgeryToken />
+        <button type="submit" class="button button-wide">Sign out</button>
+    </form>
+}
+else
+{
+    <h1>Set up your authenticator</h1>
+    <ol class="steps">
+        <li>Install an authenticator app, such as Google Authenticator or Microsoft Authenticator.</li>
+        <li>
+            On this phone, <a href="@authenticatorUri">tap here to add Book Studio to the app</a>.
+            On a computer, scan the code below with the phone.
+            Or type this key by hand: <code class="key">@sharedKey</code>
+        </li>
+        <li>Type the 6-digit code the app shows.</li>
+    </ol>
+    @if (qrSvg is not null)
+    {
+        <div class="qr" role="img" aria-label="QR code for the authenticator app">@((MarkupString)qrSvg)</div>
+    }
+    <StatusMessage Message="@error" />
+    <EditForm Model="Input" FormName="enable-authenticator" method="post" OnValidSubmit="VerifyAsync" class="form">
+        <label class="field">
+            <span>Code from the app</span>
+            <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required />
+        </label>
+        <button type="submit" class="button button-wide">Turn on</button>
+    </EditForm>
+}
+
+@code {
+    private string? error;
+    private string? sharedKey;
+    private string? authenticatorUri;
+    private string? qrSvg;
+    private bool alreadyEnabled;
+    private IEnumerable<string>? recoveryCodes;
+    private AppUser user = default!;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private CodeInput Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        user = await UserManager.GetUserAsync(HttpContext.User) ?? throw new InvalidOperationException("Not signed in.");
+        alreadyEnabled = await UserManager.GetTwoFactorEnabledAsync(user);
+        if (alreadyEnabled && AuthPolicies.HasPassedTwoFactor(HttpContext.User))
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        if (!alreadyEnabled)
+        {
+            await LoadKeyAsync();
+        }
+    }
+
+    private async Task LoadKeyAsync()
+    {
+        var key = await UserManager.GetAuthenticatorKeyAsync(user);
+        if (string.IsNullOrEmpty(key))
+        {
+            await UserManager.ResetAuthenticatorKeyAsync(user);
+            key = await UserManager.GetAuthenticatorKeyAsync(user);
+        }
+
+        sharedKey = string.Join(" ", key!.Chunk(4).Select(c => new string(c))).ToLowerInvariant();
+        var label = Uri.EscapeDataString($"Book Studio:{user.Email}");
+        authenticatorUri = $"otpauth://totp/{label}?secret={key}&issuer={Uri.EscapeDataString("Book Studio")}&digits=6";
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(authenticatorUri, QRCodeGenerator.ECCLevel.M);
+        qrSvg = new SvgQRCode(data).GetGraphic(5);
+    }
+
+    private async Task VerifyAsync()
+    {
+        if (alreadyEnabled)
+        {
+            return;
+        }
+
+        var code = Input.Code.Replace(" ", "").Replace("-", "");
+        var valid = await UserManager.VerifyTwoFactorTokenAsync(user, UserManager.Options.Tokens.AuthenticatorTokenProvider, code);
+        if (!valid)
+        {
+            error = "That code didn't work. Check the phone's time is set automatically and try the newest code.";
+            return;
+        }
+
+        await UserManager.SetTwoFactorEnabledAsync(user, true);
+        recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+        // Sign in again, now marked as having passed the authenticator check.
+        await SignInManager.SignInWithClaimsAsync(user, isPersistent: true, [new Claim(AuthPolicies.AmrClaim, AuthPolicies.MfaValue)]);
+    }
+
+    private sealed class CodeInput
+    {
+        public string Code { get; set; } = "";
+    }
+}

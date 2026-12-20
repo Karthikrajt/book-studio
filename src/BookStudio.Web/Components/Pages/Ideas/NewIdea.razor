@@ -1,0 +1,189 @@
+@page "/ideas/new"
+@using System.ComponentModel.DataAnnotations
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@using BookStudio.Core.Ai
+@using BookStudio.Core.Books
+@using BookStudio.Core.Money
+@using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Prompts
+@inherits StudioPage
+
+<PageTitle>New idea · Book Studio</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <p class="eyebrow"><a href="ideas">Ideas</a></p>
+        <h1>New idea</h1>
+    </header>
+
+    <Notice Error="@Error" Message="@Message" />
+
+    <section class="card">
+        <h2>Need inspiration?</h2>
+        <p>Get 5 suggestions from the AI. Tap one to fill in the form.</p>
+        <label class="field">
+            <span>Hint (optional)</span>
+            <input @bind="hint" placeholder="for example: Pongal, ages 3-5" />
+        </label>
+        <button type="button" class="button button-secondary" @onclick="SuggestAsync" disabled="@Busy">@(Busy && suggesting ? "Thinking…" : "Suggest ideas")</button>
+        @if (suggestions.Count > 0)
+        {
+            <ul class="list">
+                @foreach (var s in suggestions)
+                {
+                    <li>
+                        <button type="button" class="list-link tab-reset" @onclick="() => Pick(s)">
+                            <span>
+                                <strong>@s.Title</strong><br />
+                                <span class="muted">@s.Type · ages @s.AgeRange · @s.PageCount pages · @s.Why</span>
+                            </span>
+                            <span aria-hidden="true">›</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <EditForm Model="form" OnValidSubmit="CreateAsync" class="card form" FormName="new-idea">
+        <DataAnnotationsValidator />
+        <h2>Your idea</h2>
+        <label class="field">
+            <span>Type</span>
+            <InputSelect @bind-Value="form.Type">
+                <option value="@BookType.Colouring">Colouring book</option>
+                <option value="@BookType.Activity" disabled>Activity book (later)</option>
+                <option value="@BookType.PictureStory" disabled>Picture story (later)</option>
+                <option value="@BookType.StoryCollection" disabled>Story collection (later)</option>
+            </InputSelect>
+            <span class="field-hint">Colouring books first; story books come in a later phase.</span>
+        </label>
+        <label class="field">
+            <span>The idea in one line</span>
+            <InputTextArea @bind-Value="form.Idea" rows="2" placeholder="Farm animals doing everyday things, for toddlers" />
+        </label>
+        <label class="field">
+            <span>Theme</span>
+            <InputText @bind-Value="form.Theme" placeholder="farm animals" />
+        </label>
+        <label class="field">
+            <span>Title (leave empty to let the AI suggest one)</span>
+            <InputText @bind-Value="form.Title" />
+        </label>
+        <div class="grid">
+            <label class="field">
+                <span>Age range</span>
+                <InputSelect @bind-Value="form.AgeRange">
+                    <option>3-5</option>
+                    <option>3-6</option>
+                    <option>4-8</option>
+                    <option>6-10</option>
+                    <option>Adults</option>
+                </InputSelect>
+            </label>
+            <label class="field">
+                <span>Drawings</span>
+                <InputNumber @bind-Value="form.PageCount" min="10" max="80" />
+            </label>
+        </div>
+        <label class="field">
+            <span>Series (optional)</span>
+            <InputText @bind-Value="form.Series" placeholder="Little Colouring Friends" />
+        </label>
+        <label class="field">
+            <span>Pen name (optional)</span>
+            <InputText @bind-Value="form.PenName" />
+        </label>
+        <ValidationSummary />
+        <div class="action-bar">
+            <button type="submit" class="button" disabled="@Busy">Make the page list</button>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    private readonly IdeaForm form = new();
+    private string? hint;
+    private bool suggesting;
+    private List<Suggestion> suggestions = [];
+
+    private async Task SuggestAsync()
+    {
+        suggesting = true;
+        await ActAsync(async sp =>
+        {
+            var template = await sp.GetRequiredService<PromptLibrary>().GetAsync("ideas.suggest");
+            var values = new Dictionary<string, string> { ["types"] = "Colouring", ["hint"] = hint ?? "" };
+            try
+            {
+                var result = await sp.GetRequiredService<AiGateway>().TextAsync(null, "idea suggestions", new TextRequest(template.Key, template.Render(values), values));
+                suggestions = (JsonNode.Parse(result.Text)?["ideas"] as JsonArray ?? [])
+                    .Select(n => n.Deserialize<Suggestion>(new JsonSerializerOptions(JsonSerializerDefaults.Web)))
+                    .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Title))
+                    .Select(s => s!)
+                    .ToList();
+            }
+            catch (SpendLimitException ex)
+            {
+                throw new InvalidOperationException(ex.Message);
+            }
+        });
+        suggesting = false;
+    }
+
+    private void Pick(Suggestion s)
+    {
+        form.Title = s.Title;
+        form.Idea = s.Title + ": " + s.Theme;
+        form.Theme = s.Theme;
+        form.AgeRange = s.AgeRange;
+        form.PageCount = Math.Clamp(s.PageCount, 10, 80);
+        form.Series = s.Series;
+    }
+
+    private async Task CreateAsync()
+    {
+        Guid id = default;
+        var by = await UserNameAsync();
+        var ok = await ActAsync(async sp =>
+        {
+            var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName), by);
+            id = book.Id;
+        });
+        if (ok)
+        {
+            Navigation.NavigateTo($"books/{id}/idea");
+        }
+    }
+
+    private sealed class IdeaForm
+    {
+        public BookType Type { get; set; } = BookType.Colouring;
+
+        [Required(ErrorMessage = "Write the idea in a line.")]
+        [StringLength(1000)]
+        public string Idea { get; set; } = "";
+
+        [StringLength(200)]
+        public string? Theme { get; set; }
+
+        [StringLength(200)]
+        public string? Title { get; set; }
+
+        public string AgeRange { get; set; } = "3-6";
+
+        [Range(10, 80)]
+        public int PageCount { get; set; } = 30;
+
+        [StringLength(200)]
+        public string? Series { get; set; }
+
+        [StringLength(100)]
+        public string? PenName { get; set; }
+    }
+
+    private sealed record Suggestion(string Title, string Type, string Theme, string AgeRange, int PageCount, string Series, string Why);
+}

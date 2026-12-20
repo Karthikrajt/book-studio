@@ -1,0 +1,75 @@
+@page "/books"
+@using BookStudio.Core.Books
+@inherits StudioPage
+
+<PageTitle>Books · Book Studio</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <p class="eyebrow">Book Studio</p>
+        <h1>Books</h1>
+    </header>
+
+    <div class="tabs" role="group" aria-label="Filter books">
+        @foreach (var (key, label) in Filters)
+        {
+            <button type="button" class="tab @(filter == key ? "active" : "")" @onclick="() => filter = key">@label (@books.Count(b => Matches(b, key)))</button>
+        }
+    </div>
+
+    <section class="card">
+        @{
+            var shown = books.Where(b => Matches(b, filter)).ToList();
+        }
+        @if (shown.Count == 0)
+        {
+            <p>No books here yet.</p>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var book in shown)
+                {
+                    <li>
+                        <a class="list-link" href="books/@book.Id">
+                            <span>
+                                <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong><br />
+                                <span class="muted">@book.TypeLabel · ages @book.AgeRange · @Ui.Day(book.CreatedAt)@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
+                            </span>
+                            <StatusChip Status="book.Status" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+@code {
+    private List<Book> books = [];
+    private string filter = "all";
+
+    private static readonly (string, string)[] Filters =
+    [
+        ("all", "All"),
+        ("review", "Waiting for you"),
+        ("making", "Being made"),
+        ("listing", "Publishing"),
+        ("live", "Live"),
+        ("rejected", "Rejected"),
+    ];
+
+    protected override async Task OnInitializedAsync() =>
+        books = await QueryAsync(db => db.Books.Include(b => b.Series).OrderByDescending(b => b.CreatedAt).ToListAsync());
+
+    private static bool Matches(Book book, string key) => key switch
+    {
+        "all" => true,
+        "review" => Ui.Status(book.Status).Css == "chip-review",
+        "making" => Ui.Status(book.Status).Css == "chip-making",
+        "listing" => Ui.Status(book.Status).Css == "chip-listing",
+        "live" => book.Status == BookStatus.Live,
+        "rejected" => book.Status is BookStatus.Rejected or BookStatus.Retired,
+        _ => true,
+    };
+}

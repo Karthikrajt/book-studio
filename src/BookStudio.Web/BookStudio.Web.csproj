@@ -12,4 +12,20 @@
     <ProjectReference Include="..\BookStudio.Infrastructure\BookStudio.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Draws the authenticator QR code as SVG on the set-up page (MIT, no other dependencies). -->
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+    <!-- Job dashboard at /jobs (owner only), to see and retry background jobs. -->
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BookStudio.Tests" />
+  </ItemGroup>
+
+  <!-- Settings shared by the web app and the worker: store rules, spending defaults, AI models. -->
+  <ItemGroup>
+    <Content Include="..\bookstudio.json" Link="bookstudio.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

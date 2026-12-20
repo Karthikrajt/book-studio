@@ -1,0 +1,203 @@
+@page "/money"
+@using System.ComponentModel.DataAnnotations
+@using BookStudio.Core.Money
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Data
+@using BookStudio.Infrastructure.Settings
+@using Microsoft.Extensions.Options
+@inherits StudioPage
+@inject IOptions<AiOptions> AiSettings
+
+<PageTitle>Money · Book Studio</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <p class="eyebrow">Book Studio</p>
+        <h1>Money</h1>
+    </header>
+
+    <Notice Error="@Error" Message="@Message" />
+
+    <div class="stat-row">
+        <div class="stat"><span>AI spend this month</span><span class="big-number">@Ui.Rupees(monthCost)</span></div>
+        <div class="stat"><span>Monthly AI limit</span><span class="big-number">@Ui.Rupees(limits.MonthlyInr)</span></div>
+        <div class="stat"><span>Sales this month</span><span class="big-number">@Ui.Rupees(monthSales)</span></div>
+        <div class="stat"><span>Live books</span><span class="big-number">@liveBooks</span></div>
+    </div>
+    <SpendMeter Dark="true" />
+
+    <section class="card">
+        <h2>AI cost per book</h2>
+        @if (perBook.Count == 0)
+        {
+            <p>No AI spending yet.@(AiSettings.Value.UsesFake ? " The app is using the stand-in AI, which costs nothing." : "")</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Book</th><th>Calls</th><th>Cost</th><th>Sales</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in perBook)
+                        {
+                            <tr>
+                                <td><a href="books/@row.BookId">@row.Title</a></td>
+                                <td class="number">@row.Calls</td>
+                                <td class="number">@Ui.Rupees(row.Cost)</td>
+                                <td class="number">@Ui.Rupees(row.Sales)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (otherCost > 0)
+        {
+            <p>Not tied to a book (idea suggestions): @Ui.Rupees(otherCost)</p>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Record a sale</h2>
+        <p>Until store reports are imported automatically, add sales from the store's report here.</p>
+        <EditForm Model="sale" OnValidSubmit="AddSaleAsync" class="form" FormName="sale">
+            <DataAnnotationsValidator />
+            <label class="field">
+                <span>Book</span>
+                <InputSelect @bind-Value="sale.BookId">
+                    <option value="">Choose a book</option>
+                    @foreach (var (id, title) in books)
+                    {
+                        <option value="@id">@title</option>
+                    }
+                </InputSelect>
+            </label>
+            <div class="grid">
+                <label class="field">
+                    <span>Store</span>
+                    <InputSelect @bind-Value="sale.Store">
+                        @foreach (var store in Enum.GetValues<Store>())
+                        {
+                            <option value="@store">@Ui.StoreName(store)</option>
+                        }
+                    </InputSelect>
+                </label>
+                <label class="field"><span>Date</span><InputDate @bind-Value="sale.Date" /></label>
+                <label class="field"><span>Units</span><InputNumber @bind-Value="sale.Units" min="1" /></label>
+                <label class="field"><span>Royalty earned</span><InputNumber @bind-Value="sale.Revenue" step="0.01" /></label>
+                <label class="field">
+                    <span>Currency</span>
+                    <InputSelect @bind-Value="sale.Currency"><option>USD</option><option>INR</option><option>GBP</option><option>EUR</option></InputSelect>
+                </label>
+            </div>
+            <ValidationSummary />
+            <button type="submit" class="button" disabled="@Busy">Add sale</button>
+        </EditForm>
+    </section>
+
+    <section class="card">
+        <h2>Recent AI calls</h2>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>When</th><th>What</th><th>Model</th><th>Cost</th></tr></thead>
+                <tbody>
+                    @foreach (var c in recent)
+                    {
+                        <tr><td>@Ui.When(c.At)</td><td>@c.Purpose</td><td>@c.Model</td><td class="number">@Ui.Rupees(c.AmountInr)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+@code {
+    private SpendLimits limits = new();
+    private decimal monthCost;
+    private decimal monthSales;
+    private decimal otherCost;
+    private int liveBooks;
+    private List<BookRow> perBook = [];
+    private List<Cost> recent = [];
+    private List<(Guid, string)> books = [];
+    private SaleForm sale = new();
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using (var scope = ScopeFactory.CreateAsyncScope())
+        {
+            limits = await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync();
+        }
+
+        var monthStart = SpendRules.MonthStart(DateTimeOffset.UtcNow);
+        var monthDay = DateOnly.FromDateTime(monthStart.UtcDateTime);
+        monthCost = await QueryAsync(db => db.Costs.Where(c => c.At >= monthStart).SumAsync(c => c.AmountInr));
+        monthSales = await QueryAsync(db => db.Sales.Where(s => s.Date >= monthDay).SumAsync(s => s.RevenueInr));
+        otherCost = await QueryAsync(db => db.Costs.Where(c => c.BookId == null).SumAsync(c => c.AmountInr));
+        liveBooks = await QueryAsync(db => db.Books.CountAsync(b => b.Status == BookStudio.Core.Books.BookStatus.Live));
+        recent = await QueryAsync(db => db.Costs.OrderByDescending(c => c.At).Take(20).ToListAsync());
+        var bookList = await QueryAsync(db => db.Books.OrderByDescending(b => b.CreatedAt).Select(b => new { b.Id, b.Title }).ToListAsync());
+        books = bookList.Select(b => (b.Id, b.Title)).ToList();
+        var costs = await QueryAsync(db => db.Costs.Where(c => c.BookId != null).GroupBy(c => c.BookId!.Value)
+            .Select(g => new { BookId = g.Key, Calls = g.Count(), Cost = g.Sum(c => c.AmountInr) }).ToListAsync());
+        var sales = await QueryAsync(db => db.Sales.Where(s => s.BookId != null).GroupBy(s => s.BookId!.Value)
+            .Select(g => new { BookId = g.Key, Revenue = g.Sum(s => s.RevenueInr) }).ToDictionaryAsync(x => x.BookId, x => x.Revenue));
+        var titles = bookList.ToDictionary(b => b.Id, b => b.Title);
+        perBook = costs.Select(c => new BookRow(c.BookId, titles.GetValueOrDefault(c.BookId, "?"), c.Calls, c.Cost, sales.GetValueOrDefault(c.BookId)))
+            .OrderByDescending(r => r.Cost).ToList();
+    }
+
+    private async Task AddSaleAsync()
+    {
+        var rate = AiSettings.Value.UsdToInr;
+        await ActAsync(async sp =>
+        {
+            if (sale.BookId is null)
+            {
+                throw new InvalidOperationException("Choose a book.");
+            }
+
+            var db = sp.GetRequiredService<BookStudioDbContext>();
+            var inr = sale.Currency switch
+            {
+                "INR" => sale.Revenue,
+                "USD" => sale.Revenue * rate,
+                "GBP" => sale.Revenue * rate * 1.27m,
+                "EUR" => sale.Revenue * rate * 1.08m,
+                _ => sale.Revenue,
+            };
+            db.Sales.Add(new Sale
+            {
+                BookId = sale.BookId,
+                Store = sale.Store,
+                Date = DateOnly.FromDateTime(sale.Date),
+                Units = sale.Units,
+                Revenue = sale.Revenue,
+                Currency = sale.Currency,
+                RevenueInr = Math.Round(inr, 2),
+            });
+            await db.SaveChangesAsync();
+        }, "Sale added.");
+        sale = new();
+        await LoadAsync();
+    }
+
+    private sealed record BookRow(Guid BookId, string Title, int Calls, decimal Cost, decimal Sales);
+
+    private sealed class SaleForm
+    {
+        public Guid? BookId { get; set; }
+        public Store Store { get; set; } = Store.Kdp;
+        public DateTime Date { get; set; } = DateTime.Today;
+
+        [Range(1, 100000)]
+        public int Units { get; set; } = 1;
+
+        [Range(0, 1000000)]
+        public decimal Revenue { get; set; }
+        public string Currency { get; set; } = "USD";
+    }
+}

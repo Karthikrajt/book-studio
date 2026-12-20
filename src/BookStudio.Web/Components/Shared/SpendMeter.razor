@@ -1,0 +1,30 @@
+@using BookStudio.Core.Money
+@inherits StudioPage
+
+<div class="spend-meter @(Dark ? "spend-meter-dark" : "")">
+    <div class="spread">
+        <span>AI spend this month</span>
+        <span class="number">@Ui.Rupees(spent) / @Ui.Rupees(limit)</span>
+    </div>
+    <div class="meter @(share > 0.8 ? "warn" : "")" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)(share * 100))" aria-label="AI spend this month">
+        <span style="width:@(Math.Min(100, share * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool Dark { get; set; }
+
+    private decimal spent;
+    private decimal limit = 9500;
+    private double share;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var limits = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync();
+        var monthStart = SpendRules.MonthStart(DateTimeOffset.UtcNow);
+        spent = await QueryAsync(db => db.Costs.Where(c => c.At >= monthStart).SumAsync(c => c.AmountInr));
+        limit = limits.MonthlyInr;
+        share = limit == 0 ? 1 : (double)(spent / limit);
+    }
+}

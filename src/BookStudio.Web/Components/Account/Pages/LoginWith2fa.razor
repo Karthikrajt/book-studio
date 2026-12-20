@@ -1,0 +1,62 @@
+@page "/account/login-2fa"
+@attribute [AllowAnonymous]
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Authenticator code · Book Studio</PageTitle>
+
+<h1>Authenticator code</h1>
+<p class="muted">Open your authenticator app and type the 6-digit code for Book Studio.</p>
+<StatusMessage Message="@error" />
+
+<EditForm Model="Input" FormName="login-2fa" method="post" OnValidSubmit="VerifyAsync" class="form">
+    <label class="field">
+        <span>Code</span>
+        <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus />
+    </label>
+    <button type="submit" class="button button-wide">Sign in</button>
+</EditForm>
+
+<p class="muted">Lost your phone? <a href="account/login-recovery?returnUrl=@Uri.EscapeDataString(AccountEndpoints.SafeReturnUrl(ReturnUrl))">Use a recovery code</a>.</p>
+
+@code {
+    private string? error;
+
+    [SupplyParameterFromForm]
+    private CodeInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (await SignInManager.GetTwoFactorAuthenticationUserAsync() is null)
+        {
+            Navigation.NavigateTo("account/login");
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        var code = Input.Code.Replace(" ", "").Replace("-", "");
+        var result = await SignInManager.TwoFactorAuthenticatorSignInAsync(code, isPersistent: true, rememberClient: false);
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(AccountEndpoints.SafeReturnUrl(ReturnUrl), forceLoad: true);
+        }
+        else if (result.IsLockedOut)
+        {
+            error = "Too many wrong tries. Wait 15 minutes and try again.";
+        }
+        else
+        {
+            error = "That code didn't work. Codes change every 30 seconds; try the newest one.";
+        }
+    }
+
+    private sealed class CodeInput
+    {
+        public string Code { get; set; } = "";
+    }
+}

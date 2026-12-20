@@ -1,0 +1,40 @@
+namespace BookStudio.Infrastructure.Ai;
+
+/// <summary>AI settings ("Ai" section). Keys come from environment variables, such as
+/// <c>Ai__OpenAi__ApiKey</c> in /etc/bookstudio/bookstudio.env. Never put a key in a committed file.</summary>
+public sealed class AiOptions
+{
+    /// <summary>"Fake" (default: no key, no cost, placeholder drawings) or "OpenAi".</summary>
+    public string Provider { get; set; } = "Fake";
+
+    /// <summary>Rupees per US dollar, used to turn provider prices into rupees.</summary>
+    public decimal UsdToInr { get; set; } = 90m;
+
+    public OpenAiOptions OpenAi { get; set; } = new();
+
+    /// <summary>A cost the fake models pretend each call has, in dollars. 0 by default; tests set it.</summary>
+    public decimal FakeCostUsd { get; set; }
+
+    public bool UsesFake => !string.Equals(Provider, "OpenAi", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>Settings for OpenAI or any service with the same API (set <see cref="BaseUrl"/>).</summary>
+public sealed class OpenAiOptions
+{
+    public string ApiKey { get; set; } = "";
+    public string BaseUrl { get; set; } = "https://api.openai.com/v1/";
+    public string TextModel { get; set; } = "gpt-6.1-terra";
+    public string VisionModel { get; set; } = "gpt-6.1-terra";
+    public string ImageModel { get; set; } = "gpt-image-1-mini";
+
+    /// <summary>List prices in US dollars per million tokens (from the project plan, Dec 2026). Check the provider's price page and update.</summary>
+    public decimal TextInputUsdPerMillion { get; set; } = 1.00m;
+    public decimal TextOutputUsdPerMillion { get; set; } = 5.00m;
+
+    /// <summary>List price per portrait image in US dollars, by quality.</summary>
+    public decimal ImageLowUsd { get; set; } = 0.008m;
+    public decimal ImageMediumUsd { get; set; } = 0.0165m;
+    public decimal ImageHighUsd { get; set; } = 0.06m;
+
+    public int TimeoutSeconds { get; set; } = 180;
+}

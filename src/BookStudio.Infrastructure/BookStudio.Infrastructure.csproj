@@ -4,4 +4,34 @@
     <ProjectReference Include="..\BookStudio.Core\BookStudio.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Sign-in accounts stored in PostgreSQL (MIT). -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- EF Core provider for PostgreSQL (PostgreSQL licence). -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <!-- Background jobs with retries and schedules, stored in PostgreSQL (LGPL-3.0 / MIT). -->
+    <PackageReference Include="Hangfire.Core" Version="1.8.25" />
+    <PackageReference Include="Hangfire.NetCore" Version="1.8.25" />
+    <!-- Hangfire asks for Newtonsoft.Json 11, which has a known vulnerability; use the fixed version. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <!-- Reads PNG/JPEG/WebP-free images from the AI for line-art clean-up (Unlicense or MIT, fully managed).
+         ImageSharp was not used: its current versions need a paid licence key to build in Release. -->
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
+    <!-- Print PDFs. QuestPDF Community licence: free for businesses under $1M revenue. -->
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <!-- Only needed to create migrations with dotnet-ef; not shipped. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\default-prompts.json" />
+    <InternalsVisibleTo Include="BookStudio.Tests" />
+  </ItemGroup>
+
 </Project>

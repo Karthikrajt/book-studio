@@ -1,0 +1,274 @@
+@page "/books/{Id:guid}/review"
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Data
+@inherits StudioPage
+
+<PageTitle>Gate 2 · Book Studio</PageTitle>
+
+@if (book is null || version is null)
+{
+    <p class="empty">Loading…</p>
+}
+else
+{
+    var pages = version.Pages.OrderBy(p => p.Number).ToList();
+    var current = pages[Math.Clamp(index, 0, pages.Count - 1)];
+    var marked = pages.Count(p => p.RedoRequested);
+    var flagged = pages.Count(p => p.Flagged);
+    var canDecide = book.Status == BookStatus.DraftReady;
+
+    <div class="page">
+        <header class="page-header">
+            <p class="eyebrow"><a href="books/@book.Id">@book.Title</a> · Gate 2 of 3</p>
+            <h1>Draft review</h1>
+            <div class="row">
+                <StatusChip Status="book.Status" />
+                <span class="muted">Version @version.Number · @pages.Count drawings · @flagged flagged · @marked marked for redo</span>
+            </div>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        @if (!canDecide)
+        {
+            <section class="card"><p>@(book.StatusNote ?? "This draft is not waiting for review.") <a href="books/@book.Id">Open the book</a>.</p></section>
+        }
+
+        <div class="tabs" role="group" aria-label="Show pages">
+            <button type="button" class="tab @(onlyFlagged ? "" : "active")" @onclick="() => onlyFlagged = false">All pages</button>
+            <button type="button" class="tab @(onlyFlagged ? "active" : "")" @onclick="() => onlyFlagged = true">Flagged (@flagged)</button>
+        </div>
+
+        <div class="flip">
+            <section class="page-view @(current.Flagged ? "flagged" : "")" aria-label="Page @current.Number">
+                @if (current.Image is not null)
+                {
+                    <img src="@Ui.FileUrl(current.Image.FilePath)" alt="Drawing for page @current.Number: @current.Subject" />
+                }
+                else
+                {
+                    <p class="empty">No drawing yet.</p>
+                }
+                <div class="row" style="margin-top:12px">
+                    <button type="button" class="button button-secondary" aria-label="Previous page" @onclick="() => Move(-1, pages)" disabled="@(index == 0)">‹ Previous</button>
+                    <span class="number">@current.Number / @pages.Count</span>
+                    <button type="button" class="button button-secondary" aria-label="Next page" @onclick="() => Move(1, pages)" disabled="@(index >= pages.Count - 1)">Next ›</button>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Page @current.Number</h2>
+                <p>@current.Subject</p>
+                <ul class="check-list">
+                    @foreach (var check in current.Checks)
+                    {
+                        <li class="@(check.Passed ? "check-ok" : "check-bad")">@check.Name<small class="muted"> · @check.Detail</small></li>
+                    }
+                </ul>
+                <p class="muted">Redrawn @current.RedoCount of @Page.MaxRedos times@(current.Locked ? " · locked" : "")</p>
+
+                @if (canDecide)
+                {
+                    <label class="checkbox">
+                        <input type="checkbox" checked="@current.Locked" @onchange="e => SetLockAsync(current, (bool)e.Value!)" />
+                        <span>Lock this page (keep it as it is)</span>
+                    </label>
+                    @if (current.RedoRequested)
+                    {
+                        <p class="form-ok">Marked for redo: @current.RedoNote</p>
+                        <button type="button" class="button button-secondary" @onclick="() => UnmarkAsync(current)">Don't redo</button>
+                    }
+                    else if (current.CanRedo)
+                    {
+                        <label class="field">
+                            <span>Redo with a note</span>
+                            <textarea @bind="redoNote" rows="2" placeholder="for example: make the cow smaller, fewer flowers"></textarea>
+                        </label>
+                        <button type="button" class="button button-secondary" @onclick="() => MarkAsync(current)">Mark for redo</button>
+                    }
+                    else
+                    {
+                        <p class="muted">@(current.Locked ? "Unlock the page to redo it." : "This page reached 3 redos. Keep it or reject the book.")</p>
+                    }
+                }
+            </section>
+        </div>
+
+        <section class="card">
+            <h2>All pages</h2>
+            <div class="thumbs">
+                @for (var i = 0; i < pages.Count; i++)
+                {
+                    var p = pages[i];
+                    var at = i;
+                    if (onlyFlagged && !p.Flagged)
+                    {
+                        continue;
+                    }
+
+                    <button type="button" class="thumb-button @(at == index ? "current" : "") @(p.Flagged ? "flagged" : "")" aria-label="@ThumbLabel(p)" @onclick="() => index = at">
+                        @if (p.Image is not null)
+                        {
+                            <img src="@Ui.FileUrl(p.Image.FilePath)" alt="" loading="lazy" />
+                        }
+                        <span class="badge">@(p.RedoRequested ? "↻" : p.Locked ? "🔒" : p.Number.ToString())</span>
+                    </button>
+                }
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Files</h2>
+            <div class="row">
+                @if (version.InteriorPdfPath is not null)
+                {
+                    <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank">Interior PDF</a>
+                }
+                @if (version.CoverPdfPath is not null)
+                {
+                    <a class="button button-secondary" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank">Cover PDF</a>
+                }
+                @if (version.PrintablePdfPath is not null)
+                {
+                    <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank">Printable PDF</a>
+                }
+            </div>
+        </section>
+
+        @if (canDecide)
+        {
+            <section class="card">
+                <h2>Reject the book</h2>
+                <label class="field"><span>Why (optional)</span><input @bind="rejectNote" /></label>
+                <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject book</button>
+            </section>
+
+            <div class="action-bar">
+                @if (marked > 0)
+                {
+                    <button type="button" class="button" @onclick="SendRedosAsync" disabled="@Busy">Redraw @marked page(s)</button>
+                }
+                else
+                {
+                    <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy">Approve draft</button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Book? book;
+    private BookVersion? version;
+    private int index;
+    private bool onlyFlagged;
+    private string? redoNote;
+    private string? rejectNote;
+    private DateTimeOffset openedPage = DateTimeOffset.UtcNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        var firstFlagged = version?.Pages.OrderBy(p => p.Number).ToList().FindIndex(p => p.Flagged) ?? -1;
+        index = Math.Max(0, firstFlagged);
+        PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
+    }
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        version = book?.CurrentVersion;
+        if (book is null)
+        {
+            Navigation.NavigateTo("books");
+        }
+    }
+
+    private static string ThumbLabel(Page p) =>
+        $"Page {p.Number}" + (p.Flagged ? ", flagged" : "") + (p.RedoRequested ? ", marked for redo" : "") + (p.Locked ? ", locked" : "");
+
+    private void Move(int step, List<Page> pages)
+    {
+        index = Math.Clamp(index + step, 0, pages.Count - 1);
+        redoNote = null;
+        openedPage = DateTimeOffset.UtcNow;
+    }
+
+    private Task SetLockAsync(Page target, bool locked) => UpdatePageAsync(target, p =>
+    {
+        p.Locked = locked;
+        if (locked)
+        {
+            p.RedoRequested = false;
+        }
+    }, null);
+
+    private async Task MarkAsync(Page target)
+    {
+        if (string.IsNullOrWhiteSpace(redoNote))
+        {
+            Error = "Write what should change, so the redraw can follow it.";
+            return;
+        }
+
+        var note = redoNote.Trim();
+        await UpdatePageAsync(target, p =>
+        {
+            p.RedoRequested = true;
+            p.RedoNote = note;
+        }, ("Redo note", "", note));
+        redoNote = null;
+    }
+
+    private Task UnmarkAsync(Page target) => UpdatePageAsync(target, p => p.RedoRequested = false, null);
+
+    /// <summary>Changes review marks on the current version's page and records the owner's note as human input.</summary>
+    private async Task UpdatePageAsync(Page target, Action<Page> change, (string Field, string Before, string After)? edit)
+    {
+        var by = await UserNameAsync();
+        var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedPage).TotalSeconds);
+        await ActAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudioDbContext>();
+            var page = await db.Pages.FirstAsync(p => p.Id == target.Id);
+            change(page);
+            if (edit is { } e)
+            {
+                db.HumanEdits.Add(new HumanEdit { BookId = Id, BookVersionId = page.BookVersionId, PageId = page.Id, Field = $"Page {page.Number} {e.Field}", Before = e.Before, After = e.After, Seconds = seconds, By = by });
+            }
+
+            await db.SaveChangesAsync();
+        });
+        await LoadAsync();
+    }
+
+    private async Task SendRedosAsync()
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoDraftAsync(Id, by), "Redrawing the marked pages. This page updates when they're ready.");
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
+    }
+
+    private async Task ApproveAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().ApproveDraftAsync(Id, by, null)))
+        {
+            Navigation.NavigateTo($"books/{Id}");
+        }
+    }
+
+    private async Task RejectAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RejectAsync(Id, by, rejectNote)))
+        {
+            Navigation.NavigateTo($"books/{Id}");
+        }
+    }
+}

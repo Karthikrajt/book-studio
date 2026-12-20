@@ -1,0 +1,250 @@
+@page "/books/{Id:guid}"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Money
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Data
+@using BookStudio.Infrastructure.Publishing
+@inherits StudioPage
+
+<PageTitle>@(book?.Title ?? "Book") · Book Studio</PageTitle>
+
+@if (book is null)
+{
+    <p class="empty">Loading…</p>
+}
+else
+{
+    var version = book.CurrentVersion;
+    <div class="page">
+        <header class="page-header">
+            <p class="eyebrow"><a href="books">Books</a></p>
+            <h1>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</h1>
+            <div class="row">
+                <StatusChip Status="book.Status" />
+                <span class="muted">@book.TypeLabel · ages @book.AgeRange · @book.PenName</span>
+            </div>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        <section class="card">
+            <h2>Now</h2>
+            <p>@NowText(book)</p>
+            @if (book.StatusNote is { Length: > 0 } statusNote)
+            {
+                <p class="@(statusNote.StartsWith("Waiting:") ? "form-error" : "")">@statusNote</p>
+            }
+            <div class="row">
+                @switch (book.Status)
+                {
+                    case BookStatus.Idea:
+                        <a class="button" href="books/@book.Id/idea">Open Gate 1</a>
+                        break;
+                    case BookStatus.DraftReady:
+                        <a class="button" href="books/@book.Id/review">Open Gate 2</a>
+                        break;
+                    case BookStatus.ListingReady:
+                        <a class="button" href="books/@book.Id/listing">Open Gate 3</a>
+                        break;
+                    case BookStatus.Queued:
+                    case BookStatus.Publishing:
+                        <a class="button" href="books/@book.Id/kdp">KDP upload pack</a>
+                        break;
+                    case BookStatus.InStoreReview:
+                        <button type="button" class="button" @onclick="MarkLiveAsync" disabled="@Busy">The store accepted it: mark live</button>
+                        <button type="button" class="button button-danger" @onclick="StoreRejectedAsync" disabled="@Busy">The store rejected it</button>
+                        break;
+                    case BookStatus.Live:
+                    case BookStatus.Rejected:
+                        <button type="button" class="button button-secondary" @onclick="RetireAsync" disabled="@Busy">Retire</button>
+                        break;
+                }
+                @if (book.StatusNote?.StartsWith("Waiting:") == true && !book.OverBudgetApproved && book.StatusNote.Contains("limit") && !book.StatusNote.Contains("this month"))
+                {
+                    <button type="button" class="button" @onclick="OverBudgetAsync" disabled="@Busy">OK more spending on this book</button>
+                }
+                @if (book.Status is BookStatus.Idea or BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved)
+                {
+                    <button type="button" class="button button-secondary" @onclick="ResumeAsync" disabled="@Busy">Try the current step again</button>
+                }
+            </div>
+        </section>
+
+        <div class="stat-row">
+            <div class="stat"><span>AI cost</span><span class="big-number">@Ui.Rupees(cost)</span></div>
+            <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(limit)</span></div>
+            <div class="stat"><span>Versions</span><span class="big-number">@book.Versions.Count</span></div>
+            <div class="stat"><span>Your edits</span><span class="big-number">@edits</span></div>
+        </div>
+
+        @if (version is not null)
+        {
+            <section class="card">
+                <h2>Files (version @version.Number)</h2>
+                <div class="row">
+                    @if (version.InteriorPdfPath is not null)
+                    {
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank">Interior PDF</a>
+                    }
+                    @if (version.CoverPdfPath is not null)
+                    {
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank">Cover PDF</a>
+                    }
+                    @if (version.PrintablePdfPath is not null)
+                    {
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank">Printable PDF</a>
+                    }
+                    @if (version.InteriorPdfPath is null)
+                    {
+                        <p>No files yet.</p>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (jobs.Count > 0)
+        {
+            <section class="card">
+                <h2>Publishing</h2>
+                <ul class="list">
+                    @foreach (var job in jobs)
+                    {
+                        <li class="spread">
+                            <span>
+                                <strong>@Ui.StoreName(job.Listing!.Store) · @Ui.FormatName(job.Listing.Format)</strong><br />
+                                <span class="muted">@Ui.When(job.ScheduledFor) · @job.Status@(job.StoreId is null ? "" : $" · {job.StoreId}")@(job.Error is null ? "" : $" · {job.Error}")</span>
+                            </span>
+                            @if (job.Listing.Store == Store.Kdp)
+                            {
+                                <a href="books/@book.Id/kdp">Pack</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <section class="card">
+            <h2>Approval log</h2>
+            @if (book.Approvals.Count == 0)
+            {
+                <p>No decisions yet.</p>
+            }
+            else
+            {
+                <ul class="list">
+                    @foreach (var a in book.Approvals.OrderByDescending(a => a.At))
+                    {
+                        <li>
+                            <strong>Gate @a.Gate: @a.Decision</strong> <span class="muted">· @a.By · @Ui.When(a.At) · version @a.VersionNumber</span>
+                            @if (a.Note is not null)
+                            {
+                                <br /><span class="muted">@a.Note</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card">
+            <h2>Versions</h2>
+            <ul class="list">
+                @foreach (var v in book.Versions.OrderByDescending(v => v.Number))
+                {
+                    <li><strong>Version @v.Number</strong> <span class="muted">· @Ui.When(v.CreatedAt) · @v.Notes</span></li>
+                }
+            </ul>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Book? book;
+    private decimal cost;
+    private decimal limit;
+    private int edits;
+    private List<PublishJob> jobs = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => book?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved, LoadAsync, 5);
+    }
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Versions).Include(b => b.Approvals).Include(b => b.Listings)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        if (book is null)
+        {
+            Navigation.NavigateTo("books");
+            return;
+        }
+
+        cost = await QueryAsync(db => db.Costs.Where(c => c.BookId == Id).SumAsync(c => c.AmountInr));
+        edits = await QueryAsync(db => db.HumanEdits.CountAsync(e => e.BookId == Id));
+        var listingIds = book.Listings.Select(l => l.Id).ToList();
+        jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing).Where(j => listingIds.Contains(j.ListingId)).OrderBy(j => j.ScheduledFor).ToListAsync());
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        limit = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
+    }
+
+    private static string NowText(Book book) => book.Status switch
+    {
+        BookStatus.Idea => "Waiting for your decision at Gate 1.",
+        BookStatus.IdeaApproved => "Approved. The drawings will start shortly.",
+        BookStatus.Generating => "Drawings are being made and checked.",
+        BookStatus.ChecksFailed => "Some pages failed the automatic checks and are being redrawn.",
+        BookStatus.DraftReady => "The draft is ready for your review at Gate 2.",
+        BookStatus.DraftApproved => "The listing text is being written.",
+        BookStatus.ListingReady => "The listing is ready for your approval at Gate 3.",
+        BookStatus.ListingApproved or BookStatus.Queued => "Approved at all three gates. Waiting for its publishing slot.",
+        BookStatus.Publishing => "Being published. KDP needs you to paste the upload pack.",
+        BookStatus.InStoreReview => "Submitted. The stores are reviewing it.",
+        BookStatus.Live => "On sale.",
+        BookStatus.Rejected => "Rejected.",
+        BookStatus.Retired => "Retired.",
+        _ => "",
+    };
+
+    private async Task Do(Func<IServiceProvider, Task> action, string message)
+    {
+        await ActAsync(action, message);
+        await LoadAsync();
+    }
+
+    private Task MarkLiveAsync() => Do(sp => sp.GetRequiredService<Publisher>().MarkLiveAsync(Id), "Marked live.");
+
+    private async Task StoreRejectedAsync()
+    {
+        var by = await UserNameAsync();
+        await Do(sp => sp.GetRequiredService<BookWorkflow>().RejectAsync(Id, by, "Rejected by the store"), "Marked as rejected by the store.");
+    }
+
+    private Task RetireAsync() => Do(async sp =>
+    {
+        var db = sp.GetRequiredService<BookStudioDbContext>();
+        var b = await db.Books.FirstAsync(x => x.Id == Id);
+        b.MoveTo(BookStatus.Retired);
+        await db.SaveChangesAsync();
+    }, "Retired.");
+
+    private async Task OverBudgetAsync()
+    {
+        var by = await UserNameAsync();
+        await Do(sp => sp.GetRequiredService<BookWorkflow>().ApproveOverBudgetAsync(Id, by), "OK'd. The book carries on.");
+    }
+
+    private Task ResumeAsync() => Do(async sp =>
+    {
+        var db = sp.GetRequiredService<BookStudioDbContext>();
+        var b = await db.Books.Include(x => x.Versions).ThenInclude(v => v.Pages).FirstAsync(x => x.Id == Id);
+        b.StatusNote = "Trying again";
+        await db.SaveChangesAsync();
+        sp.GetRequiredService<BookWorkflow>().Resume(b);
+    }, "Started the step again.");
+}

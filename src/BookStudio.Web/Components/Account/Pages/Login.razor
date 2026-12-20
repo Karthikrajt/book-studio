@@ -1,0 +1,78 @@
+@page "/account/login"
+@attribute [AllowAnonymous]
+@inject SignInManager<AppUser> SignInManager
+@inject UserManager<AppUser> UserManager
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · Book Studio</PageTitle>
+
+<h1>Sign in</h1>
+<StatusMessage Message="@error" />
+
+<EditForm Model="Input" FormName="login" method="post" OnValidSubmit="SignInAsync" class="form">
+    <DataAnnotationsValidator />
+    <label class="field">
+        <span>Email</span>
+        <InputText @bind-Value="Input.Email" type="email" autocomplete="username" required />
+    </label>
+    <label class="field">
+        <span>Password</span>
+        <InputText @bind-Value="Input.Password" type="password" autocomplete="current-password" required />
+    </label>
+    <ValidationSummary />
+    <button type="submit" class="button button-wide">Next</button>
+</EditForm>
+
+@if (noAccountYet)
+{
+    <p class="muted">No account exists yet. <a href="account/setup">Set up the first account</a>.</p>
+}
+
+@code {
+    private string? error;
+    private bool noAccountYet;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        noAccountYet = !UserManager.Users.Any();
+    }
+
+    private async Task SignInAsync()
+    {
+        var result = await SignInManager.PasswordSignInAsync(Input.Email.Trim(), Input.Password, isPersistent: true, lockoutOnFailure: true);
+        var returnUrl = AccountEndpoints.SafeReturnUrl(ReturnUrl);
+        if (result.RequiresTwoFactor)
+        {
+            Navigation.NavigateTo($"account/login-2fa?returnUrl={Uri.EscapeDataString(returnUrl)}");
+        }
+        else if (result.Succeeded)
+        {
+            // Password is right but no authenticator is set up yet: that comes next.
+            Navigation.NavigateTo("account/authenticator");
+        }
+        else if (result.IsLockedOut)
+        {
+            error = "Too many wrong tries. Wait 15 minutes and try again.";
+        }
+        else
+        {
+            error = "That email and password don't match.";
+        }
+    }
+
+    private sealed class LoginInput
+    {
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Password { get; set; } = "";
+    }
+}

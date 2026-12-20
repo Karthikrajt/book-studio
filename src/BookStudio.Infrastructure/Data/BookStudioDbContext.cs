@@ -1,0 +1,179 @@
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Core.Money;
+using BookStudio.Core.Prompts;
+using BookStudio.Core.Publishing;
+using BookStudio.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace BookStudio.Infrastructure.Data;
+
+/// <summary>The app's database: sign-in accounts plus every book, page, approval and cost.</summary>
+public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> options)
+    : IdentityDbContext<AppUser>(options)
+{
+    public DbSet<Book> Books => Set<Book>();
+    public DbSet<Series> Series => Set<Series>();
+    public DbSet<Character> Characters => Set<Character>();
+    public DbSet<BookVersion> BookVersions => Set<BookVersion>();
+    public DbSet<Page> Pages => Set<Page>();
+    public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<Approval> Approvals => Set<Approval>();
+    public DbSet<HumanEdit> HumanEdits => Set<HumanEdit>();
+    public DbSet<Listing> Listings => Set<Listing>();
+    public DbSet<PublishJob> PublishJobs => Set<PublishJob>();
+    public DbSet<PlatformQuota> PlatformQuotas => Set<PlatformQuota>();
+    public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<Cost> Costs => Set<Cost>();
+    public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
+    public DbSet<Setting> Settings => Set<Setting>();
+    public DbSet<Alert> Alerts => Set<Alert>();
+
+    /// <summary>How small value lists (check results, AI-disclosure answers) are kept as JSON.</summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Enums are stored as text, so the database reads plainly and reordering an enum is safe.
+        configurationBuilder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(40);
+        configurationBuilder.Properties<decimal>().HavePrecision(12, 4);
+    }
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        builder.Entity<Book>(b =>
+        {
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.Subtitle).HasMaxLength(200);
+            b.Property(x => x.Idea).HasMaxLength(1000);
+            b.Property(x => x.Theme).HasMaxLength(200);
+            b.Property(x => x.AgeRange).HasMaxLength(20);
+            b.Property(x => x.Language).HasMaxLength(40);
+            b.Property(x => x.PenName).HasMaxLength(100);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.Status);
+            b.Property(x => x.StatusChangedAt);
+            b.HasIndex(x => x.Status);
+            b.HasOne(x => x.Series).WithMany().HasForeignKey(x => x.SeriesId).OnDelete(DeleteBehavior.SetNull);
+            b.HasMany(x => x.Versions).WithOne().HasForeignKey(v => v.BookId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(x => x.Approvals).WithOne().HasForeignKey(a => a.BookId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(x => x.Listings).WithOne().HasForeignKey(l => l.BookId).OnDelete(DeleteBehavior.Cascade);
+            b.Ignore(x => x.CurrentVersion);
+            b.Ignore(x => x.TypeLabel);
+        });
+
+        builder.Entity<Series>(b =>
+        {
+            b.Property(x => x.Name).HasMaxLength(200);
+            b.HasMany(x => x.Characters).WithOne().HasForeignKey(c => c.SeriesId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Character>(b =>
+        {
+            b.Property(x => x.Name).HasMaxLength(100);
+            b.HasOne(x => x.ReferenceAsset).WithMany().HasForeignKey(x => x.ReferenceAssetId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<BookVersion>(b =>
+        {
+            b.HasIndex(x => new { x.BookId, x.Number }).IsUnique();
+            b.Property(x => x.ManuscriptJson).HasColumnType("jsonb");
+            b.HasMany(x => x.Pages).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Page>(b =>
+        {
+            b.HasIndex(x => new { x.BookVersionId, x.Number }).IsUnique();
+            b.Property(x => x.Subject).HasMaxLength(500);
+            b.HasOne(x => x.Image).WithMany().HasForeignKey(x => x.ImageAssetId).OnDelete(DeleteBehavior.SetNull);
+            b.Property(x => x.Checks).HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, Json),
+                v => JsonSerializer.Deserialize<List<PageCheck>>(v, Json) ?? new List<PageCheck>(),
+                new ValueComparer<List<PageCheck>>(
+                    (a, b) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(b, Json),
+                    v => JsonSerializer.Serialize(v, Json).GetHashCode(),
+                    v => JsonSerializer.Deserialize<List<PageCheck>>(JsonSerializer.Serialize(v, Json), Json)!));
+            b.Ignore(x => x.Flagged);
+            b.Ignore(x => x.CanRedo);
+        });
+
+        builder.Entity<Asset>(b =>
+        {
+            b.Property(x => x.FilePath).HasMaxLength(500);
+            b.Property(x => x.Model).HasMaxLength(100);
+            b.Property(x => x.PromptKey).HasMaxLength(100);
+            b.HasIndex(x => x.BookId);
+        });
+
+        builder.Entity<Approval>(b =>
+        {
+            b.Property(x => x.By).HasMaxLength(256);
+            b.ToTable(t => t.HasCheckConstraint("CK_Approvals_Gate", "\"Gate\" BETWEEN 1 AND 3"));
+        });
+
+        builder.Entity<HumanEdit>(b =>
+        {
+            b.Property(x => x.Field).HasMaxLength(100);
+            b.Property(x => x.By).HasMaxLength(256);
+            b.HasIndex(x => x.BookId);
+        });
+
+        builder.Entity<Listing>(b =>
+        {
+            b.HasIndex(x => new { x.BookId, x.Store, x.Format }).IsUnique();
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.Subtitle).HasMaxLength(200);
+            b.Property(x => x.Currency).HasMaxLength(3);
+            b.Property(x => x.AiDisclosure).HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, Json),
+                v => JsonSerializer.Deserialize<AiDisclosure>(v, Json) ?? new AiDisclosure(),
+                new ValueComparer<AiDisclosure>(
+                    (a, b) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(b, Json),
+                    v => JsonSerializer.Serialize(v, Json).GetHashCode(),
+                    v => JsonSerializer.Deserialize<AiDisclosure>(JsonSerializer.Serialize(v, Json), Json)!));
+        });
+
+        builder.Entity<PublishJob>(b =>
+        {
+            b.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => x.ScheduledFor);
+        });
+
+        builder.Entity<PlatformQuota>(b => b.HasIndex(x => new { x.Store, x.Format, x.WeekStart }).IsUnique());
+
+        builder.Entity<Sale>(b =>
+        {
+            b.Property(x => x.Currency).HasMaxLength(3);
+            b.HasIndex(x => new { x.Store, x.StoreItemId, x.Date });
+        });
+
+        builder.Entity<Cost>(b =>
+        {
+            b.HasIndex(x => x.At);
+            b.HasIndex(x => x.BookId);
+        });
+
+        builder.Entity<PromptTemplate>(b =>
+        {
+            b.Property(x => x.Key).HasMaxLength(100);
+            b.HasIndex(x => new { x.Key, x.Version }).IsUnique();
+        });
+
+        builder.Entity<Setting>(b =>
+        {
+            b.HasKey(x => x.Key);
+            b.Property(x => x.Key).HasMaxLength(100);
+        });
+
+        builder.Entity<Alert>(b => b.HasIndex(x => x.At));
+    }
+}

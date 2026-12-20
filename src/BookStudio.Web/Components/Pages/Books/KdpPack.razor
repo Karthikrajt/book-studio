@@ -1,0 +1,176 @@
+@page "/books/{Id:guid}/kdp"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Publishing
+@inherits StudioPage
+@inject IJSRuntime JS
+
+<PageTitle>KDP upload pack · Book Studio</PageTitle>
+
+@if (book is null)
+{
+    <p class="empty">Loading…</p>
+}
+else if (listing is null)
+{
+    <div class="page"><p class="empty">This book has no KDP listing yet. <a href="books/@book.Id">Back to the book</a></p></div>
+}
+else
+{
+    var version = book.CurrentVersion;
+    var d = listing.AiDisclosure;
+    <div class="page">
+        <header class="page-header">
+            <p class="eyebrow"><a href="books/@book.Id">@book.Title</a></p>
+            <h1>KDP upload pack</h1>
+            <div class="row">
+                <StatusChip Status="book.Status" />
+                @if (job is not null)
+                {
+                    <span class="muted">Slot: @Ui.When(job.ScheduledFor) · @job.Status</span>
+                }
+            </div>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        <section class="card">
+            <p>Open <a href="https://kdp.amazon.com/" target="_blank" rel="noopener">kdp.amazon.com</a> (desktop mode on the phone works), create a new Paperback, and copy each field below. You press Publish in KDP yourself.</p>
+            @if (job is not null && job.ScheduledFor > DateTimeOffset.UtcNow)
+            {
+                <p class="form-error">This book's KDP slot starts @Ui.When(job.ScheduledFor). Publishing earlier would go over KDP's weekly limit of new titles.</p>
+            }
+        </section>
+
+        <section class="card">
+            <h2>1. Paperback details</h2>
+            @Field("Language", book.Language)
+            @Field("Book title", listing.Title)
+            @Field("Subtitle", listing.Subtitle ?? "")
+            @if (series is not null)
+            {
+                @Field("Series name", series)
+                @Field("Series number", book.SeriesNumber?.ToString() ?? "")
+            }
+            @Field("Author (pen name)", book.PenName)
+            @Field("Description", listing.Description)
+            @Field("Publishing rights", "I own the copyright and I hold the necessary publishing rights.")
+            @Field("Primary audience: sexually explicit images or title", "No")
+            @Field("Reading age", ReadingAge(book.AgeRange))
+            @for (var i = 0; i < listing.Keywords.Count; i++)
+            {
+                @Field($"Keyword {i + 1}", listing.Keywords[i])
+            }
+            @for (var i = 0; i < listing.Categories.Count; i++)
+            {
+                @Field($"Category {i + 1}", listing.Categories[i])
+            }
+        </section>
+
+        <section class="card">
+            <h2>2. Paperback content</h2>
+            @Field("ISBN", "Get a free KDP ISBN")
+            @Field("Print options: ink and paper", "Black & white interior with white paper")
+            @Field("Trim size", "8.5 x 11 in (21.59 x 27.94 cm)")
+            @Field("Bleed settings", "No bleed")
+            @Field("Paperback cover finish", "Matte")
+            <div class="row">
+                @if (version?.InteriorPdfPath is { } interior)
+                {
+                    <a class="button button-secondary" href="@Ui.FileUrl(interior, download: true)">Download manuscript (interior PDF)</a>
+                }
+                @if (version?.CoverPdfPath is { } cover)
+                {
+                    <a class="button button-secondary" href="@Ui.FileUrl(cover, download: true)">Download cover PDF</a>
+                }
+            </div>
+            <h3>AI-generated content (always answer)</h3>
+            @Field("Did you use AI tools to create text?", $"{AiDisclosure.Describe(d.Text)}")
+            @Field("Did you use AI tools to create images?", $"{AiDisclosure.Describe(d.Images)}")
+            @Field("Did you use AI tools to translate?", $"{AiDisclosure.Describe(d.Translation)}")
+            @Field("AI tools used", d.Tools)
+        </section>
+
+        <section class="card">
+            <h2>3. Paperback rights and pricing</h2>
+            @Field("Territories", "All territories (worldwide rights)")
+            @Field("Primary marketplace", "Amazon.com")
+            @Field("List price (USD)", listing.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))
+        </section>
+
+        @if (job is not null && job.Status is PublishJobStatus.Scheduled or PublishJobStatus.InProgress)
+        {
+            <section class="card">
+                <h2>After you press Publish in KDP</h2>
+                <label class="field"><span>ASIN or ISBN (optional)</span><input @bind="storeId" /></label>
+            </section>
+            <div class="action-bar">
+                <button type="button" class="button" @onclick="MarkSubmittedAsync" disabled="@Busy">I published it in KDP</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Book? book;
+    private Listing? listing;
+    private PublishJob? job;
+    private string? series;
+    private string? storeId;
+    private string? copied;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Listings).Include(b => b.Versions).Include(b => b.Series)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        listing = book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp && l.Format == BookFormat.Paperback)
+            ?? book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp);
+        series = book?.Series?.Name;
+        if (listing is not null)
+        {
+            var listingId = listing.Id;
+            job = await QueryAsync(db => db.PublishJobs.Where(j => j.ListingId == listingId).OrderByDescending(j => j.CreatedAt).FirstOrDefaultAsync());
+        }
+    }
+
+    private RenderFragment Field(string label, string value) => __builder =>
+    {
+        <div class="copy-field">
+            <div class="spread">
+                <strong>@label</strong>
+                <button type="button" class="button button-secondary" aria-label="Copy @label" @onclick="() => CopyAsync(label, value)">@(copied == label ? "Copied" : "Copy")</button>
+            </div>
+            <div class="copy-value">@value</div>
+        </div>
+    };
+
+    private async Task CopyAsync(string label, string value)
+    {
+        if (await JS.InvokeAsync<bool>("bookStudio.copy", value))
+        {
+            copied = label;
+        }
+    }
+
+    private static string ReadingAge(string ageRange)
+    {
+        var parts = ageRange.Split('-');
+        return parts.Length == 2 ? $"Minimum {parts[0]}, maximum {parts[1]}" : ageRange;
+    }
+
+    private async Task MarkSubmittedAsync()
+    {
+        if (job is null)
+        {
+            return;
+        }
+
+        var jobId = job.Id;
+        await ActAsync(sp => sp.GetRequiredService<Publisher>().MarkSubmittedAsync(jobId, storeId), "Marked as submitted. Mark the book live once KDP approves it.");
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,13 @@
+@if (!string.IsNullOrEmpty(Error))
+{
+    <p class="form-error" role="alert">@Error</p>
+}
+@if (!string.IsNullOrEmpty(Message))
+{
+    <p class="form-ok" role="status">@Message</p>
+}
+
+@code {
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Message { get; set; }
+}

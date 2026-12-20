@@ -1,0 +1,32 @@
+[
+  {
+    "key": "ideas.suggest",
+    "notes": "Suggests book ideas on the New idea screen.",
+    "text": "You help a small publisher of children's books choose what to make next. Suggest 5 book ideas. Book types allowed: {types}. Prefer themes children and parents search for that are not crowded, including Indian festivals and everyday Indian life. Never use known characters, brands, logos or real people. Nothing scary, violent or romantic. Return JSON: {\"ideas\": [{\"title\": string, \"type\": \"Colouring\"|\"PictureStory\"|\"StoryCollection\"|\"Activity\", \"theme\": string, \"ageRange\": string, \"pageCount\": number, \"series\": string, \"why\": string}]}. The owner's hint (may be empty): {hint}"
+  },
+  {
+    "key": "colouring.page-list",
+    "notes": "Turns an approved idea into a list of distinct drawing subjects.",
+    "text": "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"pages\": [{\"subject\": string}]}."
+  },
+  {
+    "key": "colouring.line-art",
+    "notes": "One line-art drawing per page. The style block stays fixed so pages match.",
+    "text": "Black and white line art colouring page for children aged {ageRange}: {subject}. Thick clean black outlines, closed shapes, no shading, no grey, no fill, pure white background, simple large shapes, centred with empty margins, no text, no letters, no numbers, no signature, no frame. {note}"
+  },
+  {
+    "key": "colouring.vision-check",
+    "notes": "Asks a vision model whether a page is usable.",
+    "text": "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe, and it clearly shows the subject?"
+  },
+  {
+    "key": "check.text-safety",
+    "notes": "Checks titles and page text for children's safety and trademarks.",
+    "text": "Check this text from a children's book for ages {ageRange}. Flag anything violent, scary, romantic or unsafe, any known character, brand, logo or real person, and any spelling mistakes. Return JSON: {\"safe\": boolean, \"issues\": [string]}. Text: {text}"
+  },
+  {
+    "key": "listing.write",
+    "notes": "Writes the store description, keywords and categories for Gate 3.",
+    "text": "Write a store listing for a children's book. Title: {title}. Type: {type}. Theme: {theme}. Ages: {ageRange}. Pages: {pageCount}. Page subjects: {subjects}. The description is 150 to 300 words, honest and matching the content exactly, with short paragraphs and a short bullet list. Give exactly 7 keywords (no brand or author names, no misleading words), 2 KDP categories, and 13 Etsy tags of at most 20 characters each. Return JSON: {\"description\": string, \"keywords\": [string], \"categories\": [string], \"etsyTags\": [string]}."
+  }
+]

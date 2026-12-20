@@ -1,0 +1,108 @@
+@using BookStudio.Core.Money
+@using BookStudio.Core.Prompts
+@using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Prompts
+@using BookStudio.Infrastructure.Publishing
+@using BookStudio.Infrastructure.Settings
+@using Microsoft.Extensions.Options
+@inherits StudioPage
+@inject IOptions<AiOptions> AiSettings
+@inject IOptions<EtsyOptions> EtsySettings
+
+<Notice Error="@Error" Message="@Message" />
+
+<section class="card" aria-labelledby="limits-heading">
+    <h2 id="limits-heading">Spending limits</h2>
+    <p>Checked before every paid AI call. At the monthly limit, paid generation stops. A book that reaches its own limit waits for your OK. Each page can be redrawn at most 3 times.</p>
+    <div class="grid">
+        <label class="field"><span>Monthly AI limit (₹)</span><input type="number" min="0" step="100" @bind="monthly" /></label>
+        <label class="field"><span>Per colouring book (₹)</span><input type="number" min="0" step="10" @bind="colouring" /></label>
+        <label class="field"><span>Per story book (₹)</span><input type="number" min="0" step="10" @bind="story" /></label>
+    </div>
+    <button type="button" class="button" @onclick="SaveLimitsAsync" disabled="@Busy">Save limits</button>
+</section>
+
+<section class="card" aria-labelledby="ai-heading">
+    <h2 id="ai-heading">AI provider</h2>
+    @if (AiSettings.Value.UsesFake)
+    {
+        <p>The app is using the <strong>stand-in AI</strong>: it makes simple placeholder drawings and text, costs nothing, and lets every screen work. Real AI is switched on from the server once the keys arrive.</p>
+    }
+    else
+    {
+        <p>Provider: <strong>@AiSettings.Value.Provider</strong> · text @AiSettings.Value.OpenAi.TextModel · images @AiSettings.Value.OpenAi.ImageModel · key @(string.IsNullOrEmpty(AiSettings.Value.OpenAi.ApiKey) ? "missing" : "set")</p>
+    }
+    <p>Etsy: @(EtsySettings.Value.IsConfigured ? "connected" : "not connected (drafts are only pretended)")</p>
+</section>
+
+<section class="card" aria-labelledby="prompts-heading">
+    <h2 id="prompts-heading">Prompts</h2>
+    <p>Each saved change is a new version; every drawing records the version that made it.</p>
+    <ul class="list">
+        @foreach (var prompt in prompts)
+        {
+            <li>
+                <div class="spread">
+                    <span><strong>@prompt.Key</strong> <span class="muted">v@(prompt.Version) · @prompt.Notes</span></span>
+                    <button type="button" class="button button-secondary" @onclick="() => Edit(prompt)">Edit</button>
+                </div>
+                @if (editing == prompt.Key)
+                {
+                    <label class="field" style="margin-top:8px">
+                        <span>Wording ({placeholders} are filled in by the app)</span>
+                        <textarea rows="8" @bind="editText"></textarea>
+                    </label>
+                    <div class="row">
+                        <button type="button" class="button" @onclick="SavePromptAsync" disabled="@Busy">Save as v@(prompt.Version + 1)</button>
+                        <button type="button" class="button button-secondary" @onclick="() => editing = null">Cancel</button>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    private decimal monthly;
+    private decimal colouring;
+    private decimal story;
+    private int redos;
+    private List<PromptTemplate> prompts = [];
+    private string? editing;
+    private string editText = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var limits = await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync();
+        (monthly, colouring, story, redos) = (limits.MonthlyInr, limits.ColouringBookInr, limits.StoryBookInr, limits.MaxRedosPerPage);
+        prompts = await scope.ServiceProvider.GetRequiredService<PromptLibrary>().ListActiveAsync();
+    }
+
+    private async Task SaveLimitsAsync()
+    {
+        if (monthly < 0 || colouring < 0 || story < 0 || redos < 0)
+        {
+            Error = "Limits can't be negative.";
+            return;
+        }
+
+        await ActAsync(sp => sp.GetRequiredService<AppSettings>().SaveSpendLimitsAsync(new SpendLimits(monthly, colouring, story, redos)), "Limits saved.");
+    }
+
+    private void Edit(PromptTemplate prompt)
+    {
+        editing = prompt.Key;
+        editText = prompt.Text;
+    }
+
+    private async Task SavePromptAsync()
+    {
+        var key = editing!;
+        await ActAsync(sp => sp.GetRequiredService<PromptLibrary>().SaveNewVersionAsync(key, editText.Trim(), "Edited in Settings"), "Prompt saved as a new version.");
+        editing = null;
+        await LoadAsync();
+    }
+}

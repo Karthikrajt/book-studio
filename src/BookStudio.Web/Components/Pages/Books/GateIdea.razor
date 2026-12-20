@@ -1,0 +1,212 @@
+@page "/books/{Id:guid}/idea"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Money
+@using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Settings
+@inherits StudioPage
+
+<PageTitle>Gate 1 · Book Studio</PageTitle>
+
+@if (book is null)
+{
+    <p class="empty">Loading…</p>
+}
+else
+{
+    <div class="page">
+        <header class="page-header">
+            <p class="eyebrow"><a href="ideas">Ideas</a> · Gate 1 of 3</p>
+            <h1>@(string.IsNullOrWhiteSpace(book.Title) ? "New idea" : book.Title)</h1>
+            <div class="row"><StatusChip Status="book.Status" /><span class="muted">@book.TypeLabel · ages @book.AgeRange</span></div>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        @if (book.Status != BookStatus.Idea)
+        {
+            <section class="card">
+                <p>This idea has already been decided. <a href="books/@book.Id">Open the book</a>.</p>
+            </section>
+        }
+        else if (version is null)
+        {
+            <section class="card">
+                <h2>Making the page list…</h2>
+                <p>@(book.StatusNote ?? "This takes a minute. The page updates by itself.")</p>
+            </section>
+        }
+        else
+        {
+            <div class="flip">
+                <section class="card">
+                    <h2>Sample page</h2>
+                    @if (sample?.Image is not null)
+                    {
+                        <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
+                        <p>Page 1: @sample.Subject</p>
+                    }
+                    else
+                    {
+                        <p>@(book.StatusNote ?? "Drawing the sample page…")</p>
+                    }
+                </section>
+
+                <section class="card">
+                    <h2>The idea</h2>
+                    <p>@book.Idea</p>
+                    <label class="field">
+                        <span>Title</span>
+                        <input @bind="title" />
+                    </label>
+                    <label class="field">
+                        <span>Subtitle</span>
+                        <input @bind="subtitle" />
+                    </label>
+                    @if (title != book.Title || subtitle != (book.Subtitle ?? ""))
+                    {
+                        <button type="button" class="button button-secondary" @onclick="SaveTitleAsync">Save title</button>
+                    }
+                    <div class="stat-row">
+                        <div class="stat"><span>Drawings</span><span class="big-number">@version.Pages.Count</span></div>
+                        <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
+                        <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
+                    </div>
+                    @if (estimate > bookLimit)
+                    {
+                        <p class="form-error">The estimate is above this book's limit. Fewer drawings, or OK the extra spend on the book page.</p>
+                    }
+                    <p>Target stores: Amazon KDP paperback and an Etsy printable PDF.</p>
+                </section>
+            </div>
+
+            <section class="card">
+                <h2>Page list</h2>
+                <ol class="page-list">
+                    @foreach (var item in version.Pages.OrderBy(p => p.Number))
+                    {
+                        <li class="@(item.Flagged ? "check-bad" : "")">
+                            @item.Subject
+                            @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
+                            {
+                                <br /><small>@check.Detail</small>
+                            }
+                        </li>
+                    }
+                </ol>
+            </section>
+
+            <section class="card">
+                <h2>Decide</h2>
+                <label class="field">
+                    <span>Note (needed for Redo, optional otherwise)</span>
+                    <textarea @bind="note" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
+                </label>
+                <div class="row">
+                    <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@Busy">Redo with note</button>
+                    <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject</button>
+                </div>
+            </section>
+
+            <div class="action-bar">
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || sample?.Image is null)">Approve idea</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Book? book;
+    private BookVersion? version;
+    private Page? sample;
+    private decimal estimate;
+    private decimal bookLimit;
+    private string title = "";
+    private string subtitle = "";
+    private string? note;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Idea && (version is null || sample?.Image is null), LoadAsync);
+    }
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        if (book is null)
+        {
+            Navigation.NavigateTo("ideas");
+            return;
+        }
+
+        version = book.CurrentVersion;
+        sample = version?.Pages.OrderBy(p => p.Number).FirstOrDefault();
+        title = book.Title;
+        subtitle = book.Subtitle ?? "";
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        estimate = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateBookInr(book);
+        bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
+    }
+
+    private async Task SaveTitleAsync()
+    {
+        var by = await UserNameAsync();
+        await ActAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudio.Infrastructure.Data.BookStudioDbContext>();
+            var b = await db.Books.FirstAsync(x => x.Id == Id);
+            if (b.Title != title)
+            {
+                db.HumanEdits.Add(new HumanEdit { BookId = b.Id, BookVersionId = version!.Id, Field = "Title", Before = b.Title, After = title, By = by });
+                b.Title = title.Trim();
+            }
+
+            if ((b.Subtitle ?? "") != subtitle)
+            {
+                db.HumanEdits.Add(new HumanEdit { BookId = b.Id, BookVersionId = version!.Id, Field = "Subtitle", Before = b.Subtitle ?? "", After = subtitle, By = by });
+                b.Subtitle = subtitle.Trim();
+            }
+
+            await db.SaveChangesAsync();
+        }, "Title saved.");
+        await LoadAsync();
+    }
+
+    private async Task ApproveAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().ApproveIdeaAsync(Id, by, note)))
+        {
+            Navigation.NavigateTo($"books/{Id}");
+        }
+    }
+
+    private async Task RedoAsync()
+    {
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            Error = "Write a note so the next page list can be better.";
+            return;
+        }
+
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoIdeaAsync(Id, by, note!), "Making a new page list with your note.");
+        note = null;
+        await LoadAsync();
+        var current = version?.Number;
+        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || sample?.Image is null), LoadAsync);
+    }
+
+    private async Task RejectAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RejectAsync(Id, by, note)))
+        {
+            Navigation.NavigateTo("ideas");
+        }
+    }
+}

@@ -1,0 +1,59 @@
+@page "/account/login-recovery"
+@attribute [AllowAnonymous]
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Recovery code · Book Studio</PageTitle>
+
+<h1>Recovery code</h1>
+<p class="muted">Type one of the recovery codes you saved when you set up the authenticator. Each code works once.</p>
+<StatusMessage Message="@error" />
+
+<EditForm Model="Input" FormName="login-recovery" method="post" OnValidSubmit="VerifyAsync" class="form">
+    <label class="field">
+        <span>Recovery code</span>
+        <InputText @bind-Value="Input.Code" autocomplete="off" required />
+    </label>
+    <button type="submit" class="button button-wide">Sign in</button>
+</EditForm>
+
+@code {
+    private string? error;
+
+    [SupplyParameterFromForm]
+    private CodeInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (await SignInManager.GetTwoFactorAuthenticationUserAsync() is null)
+        {
+            Navigation.NavigateTo("account/login");
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        var result = await SignInManager.TwoFactorRecoveryCodeSignInAsync(Input.Code.Replace(" ", ""));
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(AccountEndpoints.SafeReturnUrl(ReturnUrl), forceLoad: true);
+        }
+        else if (result.IsLockedOut)
+        {
+            error = "Too many wrong tries. Wait 15 minutes and try again.";
+        }
+        else
+        {
+            error = "That recovery code didn't work.";
+        }
+    }
+
+    private sealed class CodeInput
+    {
+        public string Code { get; set; } = "";
+    }
+}

@@ -1,0 +1,12 @@
+namespace BookStudio.Infrastructure.Books;
+
+/// <summary>Where each book's files go inside the file store.</summary>
+public static class BookFiles
+{
+    public static string Raw(Guid bookId, Guid assetId) => $"books/{bookId:N}/raw/{assetId:N}.png";
+    public static string Page(Guid bookId, Guid assetId) => $"books/{bookId:N}/pages/{assetId:N}.png";
+    public static string Interior(Guid bookId, int version) => $"books/{bookId:N}/v{version}/interior.pdf";
+    public static string Cover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover.pdf";
+    public static string FrontCover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-front.png";
+    public static string Printable(Guid bookId, int version) => $"books/{bookId:N}/v{version}/printable.pdf";
+}
