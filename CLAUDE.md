@@ -82,8 +82,9 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
 - **Fonts**: Inter for all interface text, Fredoka only for the "Book Studio" brand word. Printed books use Fredoka for titles and Nunito for text (both embedded, SIL OFL).
 - **Shape**: cards with a 14 px radius, a 1 px border and a light shadow; buttons and inputs 44 px high (48 px on touch screens) with a 10 px radius; primary actions sit at the bottom of the phone screen. Books are shown by their covers wherever possible.
 - **States**: never a blank screen: `Skeleton` while loading, `EmptyState` with a next action, busy buttons (`aria-busy`), `ConfirmButton` before anything destructive.
-- **Mobile navigation**: a floating bottom bar with Today, Ideas, a round "New idea" button, Books and Money.
-- **Desktop navigation**: a dark left sidebar with a "New idea" button, Today, Ideas, Books, Calendar, Money and Settings, plus the AI-spend meter.
+- **Phone navigation** (under 768 px): a top bar with the section name plus Calendar and Settings, and a floating bottom bar with Today, Ideas, a round "New book" button, Books and Money.
+- **Tablet navigation** (768–1023 px): an icon rail with every section, and a top bar with the section name and the AI-spend pill.
+- **Desktop navigation** (1024 px and up): a light left sidebar with a "New book" button, links grouped as Workspace (Today, Ideas, Books, Calendar), Business (Money) and System (Settings), and the AI-spend meter.
 - **Screens**:
   - Sign in (with TOTP)
   - Today

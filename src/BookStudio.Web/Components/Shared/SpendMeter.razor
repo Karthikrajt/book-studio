@@ -1,22 +1,42 @@
 @using BookStudio.Core.Money
 @inherits StudioPage
 
-<div class="spend-meter @(Dark ? "spend-meter-dark" : "")">
-    <div class="spread">
-        <span>AI spend this month</span>
-        <span class="number">@Ui.Rupees(spent) / @Ui.Rupees(limit)</span>
+@if (Compact)
+{
+    <a class="spend-pill @(share > 0.8 ? "warn" : "")" href="money" title="AI spend this month">
+        <span class="spend-pill-meter" aria-hidden="true"><span style="width:@Width"></span></span>
+        <span class="number">@Ui.Rupees(spent)</span><span class="muted"> / @Ui.Rupees(limit)</span>
+        <span class="sr-only">AI spend this month</span>
+    </a>
+}
+else
+{
+    <div class="spend-meter @(Dark ? "spend-meter-dark" : "")">
+        <div class="spread">
+            <span>AI spend this month</span>
+            <span class="number">@Ui.Rupees(spent) / @Ui.Rupees(limit)</span>
+        </div>
+        <div class="meter @(share > 0.8 ? "warn" : "")" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)(share * 100))" aria-label="AI spend this month">
+            <span style="width:@Width"></span>
+        </div>
+        @if (share > 0.8)
+        {
+            <span class="small text-danger">Over 80% of the monthly limit.</span>
+        }
     </div>
-    <div class="meter @(share > 0.8 ? "warn" : "")" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)(share * 100))" aria-label="AI spend this month">
-        <span style="width:@(Math.Min(100, share * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
-    </div>
-</div>
+}
 
 @code {
     [Parameter] public bool Dark { get; set; }
 
+    /// <summary>A small pill for the top bar that links to Money.</summary>
+    [Parameter] public bool Compact { get; set; }
+
     private decimal spent;
     private decimal limit = 9500;
     private double share;
+
+    private string Width => Math.Min(100, share * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
     protected override async Task OnInitializedAsync()
     {
