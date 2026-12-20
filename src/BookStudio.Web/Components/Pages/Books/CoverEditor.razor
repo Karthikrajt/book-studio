@@ -82,6 +82,14 @@ else
 
                     <fieldset class="pick-grid" disabled="@(!canEdit)">
                         <legend>Picture on the front</legend>
+                        @if (coverArtPath is not null)
+                        {
+                            <label class="pick">
+                                <input type="radio" name="cover-page" value="0" checked="@(coverPage == BookVersion.CoverArtPage)" @onchange="() => coverPage = BookVersion.CoverArtPage" aria-label="The colour cover picture" />
+                                <img src="@Ui.FileUrl(coverArtPath)" alt="" loading="lazy" />
+                                <span>Colour</span>
+                            </label>
+                        }
                         @foreach (var p in pages)
                         {
                             var n = p.Number;
@@ -128,6 +136,7 @@ else
     private string? backText;
     private string colour = "";
     private int coverPage = 1;
+    private string? coverArtPath;
     private bool hasLogo;
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
 
@@ -142,7 +151,8 @@ else
             var defaults = await defaultsScope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
             backText = version.BackCoverText ?? defaults.BackCoverText(version.Pages.Count, book.Theme, book.AgeRange);
             colour = CoverColours.For(version.CoverColour, book.Title);
-            coverPage = version.CoverPageNumber ?? 1;
+            coverPage = DraftEditor.CoverNumber(version);
+            coverArtPath = version.CoverArtAssetId is { } artId ? (await QueryAsync(db => db.Assets.FirstOrDefaultAsync(a => a.Id == artId)))?.FilePath : null;
         }
 
         await using var scope = ScopeFactory.CreateAsyncScope();

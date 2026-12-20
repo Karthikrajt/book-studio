@@ -30,11 +30,26 @@ public sealed record LayoutBook(
     /// <summary>The printed wording, from Settings.</summary>
     public BookStudio.Infrastructure.Settings.BookTexts Words => Texts ?? new();
 
-    public byte[] CoverDrawing => Drawings[Math.Clamp(CoverIndex, 0, Drawings.Count - 1)];
+    public byte[] CoverDrawing => CoverArt ?? Drawings[Math.Clamp(CoverIndex, 0, Drawings.Count - 1)];
+
+    /// <summary>The full-colour cover picture, used on the front instead of a page drawing when set.</summary>
+    public byte[]? CoverArt { get; init; }
+
+    /// <summary>The heading and fact printed with each drawing, in the same order as <see cref="Drawings"/>.</summary>
+    public IReadOnlyList<LayoutPage> Pages { get; init; } = [];
+
+    /// <summary>Leave the back of every drawing blank.</summary>
+    public bool BlankBacks { get; init; } = true;
+
+    public LayoutPage PageAt(int index) => index < Pages.Count ? Pages[index] : new LayoutPage(null, null);
 }
 
+/// <summary>The words printed with one drawing. Null leaves them out.</summary>
+public sealed record LayoutPage(string? Heading, string? Fact);
+
 /// <summary>Builds the files for a colouring book: the KDP print interior (8.5 × 11 in, each drawing on
-/// its own page with a blank back), the full paperback cover with spine, and a printable PDF for Etsy.</summary>
+/// its own page, with a heading, a "Did you know?" fact and usually a blank back), the full paperback cover
+/// with spine, and a printable PDF for Etsy.</summary>
 public static class ColouringBookLayout
 {
     private const string TitleFont = "Fredoka";
@@ -42,6 +57,7 @@ public static class ColouringBookLayout
     private const string Ink = "#1E1B2E";
     private const string Sun = "#FFC845";
     private const string SoftLine = "#C9C5D6";
+    private const string FactPaper = "#FFF8E6";
 
     static ColouringBookLayout()
     {
@@ -62,8 +78,8 @@ public static class ColouringBookLayout
     /// <summary>The KDP print interior. No bleed: drawings stay inside the safe margins.</summary>
     public static byte[] Interior(LayoutBook book)
     {
-        var totalPages = PrintSpec.InteriorPages(book.Drawings.Count);
-        var used = PrintSpec.FrontMatterPages + book.Drawings.Count * 2 + 1;
+        var totalPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks);
+        var used = PrintSpec.FrontMatter(book.BlankBacks) + book.Drawings.Count * (book.BlankBacks ? 2 : 1) + 1;
 
         return Document.Create(doc =>
         {
@@ -116,7 +132,7 @@ public static class ColouringBookLayout
                 });
             });
 
-            // 3. Colour-test page, so children can try their pens first, then its blank back.
+            // 3. Colour-test page, so children can try their pens first, then (usually) its blank back.
             doc.Page(page =>
             {
                 Setup(page, 0.9f);
@@ -141,21 +157,27 @@ public static class ColouringBookLayout
                     });
                 });
             });
-            BlankPage(doc);
+            if (book.BlankBacks)
+            {
+                BlankPage(doc);
+            }
 
-            // 4. Each drawing on a right-hand page, with a blank back so markers don't bleed through.
+            // 4. Each drawing on its own page with its heading and fact; a blank back stops markers bleeding through.
             for (var i = 0; i < book.Drawings.Count; i++)
             {
                 var drawing = book.Drawings[i];
+                var words = book.PageAt(i);
                 var number = i + 1;
                 doc.Page(page =>
                 {
                     Setup(page, 0.6f);
-                    page.Content().Border(1.5f).BorderColor(SoftLine).CornerRadius(22).Padding(0.18f, Unit.Inch)
-                        .AlignCenter().AlignMiddle().Image(drawing).FitArea();
-                    page.Footer().PaddingTop(6).AlignCenter().Text(number.ToString(CultureInfo.InvariantCulture)).FontSize(9).FontColor("#8A869A");
+                    page.Content().Element(e => DrawingPage(e, book, drawing, words, 0.18f));
+                    page.Footer().PaddingTop(6).AlignCenter().Text(number.ToString(CultureInfo.InvariantCulture)).FontFamily(TitleFont).SemiBold().FontSize(10).FontColor("#8A869A");
                 });
-                BlankPage(doc);
+                if (book.BlankBacks)
+                {
+                    BlankPage(doc);
+                }
             }
 
             // 5. A certificate to finish, then blank pages up to KDP's minimum and an even count.
@@ -176,6 +198,11 @@ public static class ColouringBookLayout
                     {
                         col.Item().PaddingTop(30).AlignCenter().Height(0.7f, Unit.Inch).Image(book.Logo).FitArea();
                     }
+
+                    if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
+                    {
+                        col.Item().AlignCenter().Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(13).FontColor(book.CoverColour);
+                    }
                 });
             });
             for (var i = used; i < totalPages; i++)
@@ -188,7 +215,7 @@ public static class ColouringBookLayout
     /// <summary>The full paperback cover: back, spine and front, with 0.125 in bleed on every side.</summary>
     public static byte[] Cover(LayoutBook book)
     {
-        var interiorPages = PrintSpec.InteriorPages(book.Drawings.Count);
+        var interiorPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks);
         var (width, height) = PrintSpec.CoverSize(interiorPages);
         var spine = (float)PrintSpec.SpineWidth(interiorPages);
         var panel = (float)(PrintSpec.TrimWidth + PrintSpec.Bleed);
@@ -256,56 +283,121 @@ public static class ColouringBookLayout
             for (var i = 0; i < book.Drawings.Count; i++)
             {
                 var drawing = book.Drawings[i];
+                var words = book.PageAt(i);
                 var number = i + 1;
                 doc.Page(page =>
                 {
                     Setup(page, 0.5f);
-                    page.Content().Border(1.5f).BorderColor(SoftLine).CornerRadius(22).Padding(0.15f, Unit.Inch)
-                        .AlignCenter().AlignMiddle().Image(drawing).FitArea();
+                    page.Content().Element(e => DrawingPage(e, book, drawing, words, 0.15f));
                     page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {number}").FontSize(8).FontColor("#8A869A");
                 });
             }
         }).GeneratePdf();
     }
 
-    /// <summary>The front: title at the top, the drawing on a white card, the logo and age badge at the bottom.
-    /// <paramref name="bleed"/> is extra space on the outer edges that is cut off when printed.</summary>
+    /// <summary>A drawing page: the heading on top, the drawing in a rounded frame, and the fact in a soft box
+    /// with a tab label underneath. Pages without a heading or fact give the drawing all the room.</summary>
+    private static void DrawingPage(IContainer container, LayoutBook book, byte[] drawing, LayoutPage words, float framePadding)
+    {
+        container.Decoration(d =>
+        {
+            if (words.Heading is { } heading)
+            {
+                d.Before().PaddingBottom(10).AlignCenter().Text(heading).FontFamily(TitleFont).Bold().FontSize(HeadingSize(heading)).FontColor(book.CoverColour);
+            }
+
+            d.Content().Border(1.5f).BorderColor(SoftLine).CornerRadius(22).Padding(framePadding, Unit.Inch)
+                .AlignCenter().AlignMiddle().Image(drawing).FitArea();
+
+            if (words.Fact is { } fact)
+            {
+                d.After().PaddingTop(12).Column(box =>
+                {
+                    box.Item().PaddingLeft(18).AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(12)
+                        .Text(book.Words.FactHeading).FontFamily(TitleFont).Bold().FontSize(12).FontColor(Ink);
+                    box.Item().PaddingTop(-6).Background(FactPaper).Border(1.5f).BorderColor(Sun).CornerRadius(16)
+                        .PaddingTop(12).PaddingBottom(10).PaddingHorizontal(16)
+                        .Text(fact).FontSize(13).LineHeight(1.3f).FontColor(Ink);
+                });
+            }
+        });
+    }
+
+    /// <summary>The front: a brand banner with the logo, the title and a subtitle ribbon, then the drawing on a
+    /// white card with a round age badge on its corner. <paramref name="bleed"/> is extra space on the outer
+    /// edges that is cut off when printed.</summary>
     private static void Front(IContainer container, LayoutBook book, float bleed)
     {
         container.Background(book.CoverColour).Layers(layers =>
         {
             layers.Layer().Svg(Confetti(book.Title, 850, 1100)).FitArea();
             layers.PrimaryLayer()
-                .PaddingTop(0.45f + bleed, Unit.Inch).PaddingBottom(0.45f + bleed, Unit.Inch)
+                .PaddingTop(0.4f + bleed, Unit.Inch).PaddingBottom(0.45f + bleed, Unit.Inch)
                 .PaddingLeft(0.45f, Unit.Inch).PaddingRight(0.45f + bleed, Unit.Inch)
                 .Decoration(d =>
                 {
-                    d.Before().PaddingBottom(14).Column(title =>
+                    d.Before().PaddingBottom(16).Column(title =>
                     {
-                        title.Spacing(4);
-                        title.Item().AlignCenter().Text(book.Words.CoverLabel).FontFamily(TitleFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
+                        title.Spacing(6);
+                        title.Item().AlignCenter().Element(e => Banner(e, book));
+                        title.Item().PaddingTop(6).AlignCenter().Text(book.Words.CoverLabel).FontFamily(TitleFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
                         title.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Colors.White);
                         if (!string.IsNullOrWhiteSpace(book.Subtitle))
                         {
-                            title.Item().AlignCenter().Text(book.Subtitle).FontSize(18).FontColor(Colors.White);
+                            title.Item().PaddingTop(2).AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(6).PaddingHorizontal(20)
+                                .Text(book.Subtitle).FontFamily(TitleFont).SemiBold().FontSize(16).FontColor(Ink);
                         }
                     });
-                    d.Content().Background(Colors.White).CornerRadius(26).Padding(0.3f, Unit.Inch)
-                        .AlignCenter().AlignMiddle().Image(book.CoverDrawing).FitArea();
-                    d.After().PaddingTop(14).Row(row =>
+                    d.Content().Layers(card =>
                     {
-                        row.RelativeItem().AlignLeft().AlignMiddle().Element(e => Maker(e, book, 0.75f));
-                        row.AutoItem().AlignMiddle().Element(e => AgeBadge(e, book));
+                        card.PrimaryLayer().Background(Colors.White).CornerRadius(26).Padding(book.CoverArt is null ? 0.3f : 0.12f, Unit.Inch)
+                            .AlignCenter().AlignMiddle().Image(book.CoverDrawing).FitArea();
+                        card.Layer().AlignRight().AlignBottom().Padding(14).Element(e => AgeCircle(e, book));
                     });
                 });
         });
+    }
+
+    /// <summary>The company banner at the top of the front cover: the logo (or the pen name) on a white pill,
+    /// with the tagline when there is one.</summary>
+    private static void Banner(IContainer container, LayoutBook book)
+    {
+        container.Background(Colors.White).CornerRadius(999).PaddingVertical(6).PaddingHorizontal(16).Row(row =>
+        {
+            row.Spacing(10);
+            if (book.Logo is not null)
+            {
+                row.AutoItem().AlignMiddle().Height(0.55f, Unit.Inch).MaxWidth(2.2f, Unit.Inch).Image(book.Logo).FitArea();
+            }
+            else
+            {
+                row.AutoItem().AlignMiddle().Text(book.PenName).FontFamily(TitleFont).Bold().FontSize(14).FontColor(book.CoverColour);
+            }
+
+            if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
+            {
+                row.AutoItem().AlignMiddle().MaxWidth(2.6f, Unit.Inch).Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(11).FontColor(Ink);
+            }
+        });
+    }
+
+    /// <summary>A round sunshine badge: "AGES" over the age range.</summary>
+    private static void AgeCircle(IContainer container, LayoutBook book)
+    {
+        const float size = 1.25f;
+        container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Sun).Border(3).BorderColor(Colors.White).CornerRadius(size * 36)
+            .AlignCenter().AlignMiddle().Column(col =>
+            {
+                col.Item().AlignCenter().Text("AGES").FontFamily(TitleFont).Bold().FontSize(12).LetterSpacing(0.1f).FontColor(Ink);
+                col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 26 : 18).FontColor(Ink);
+            });
     }
 
     /// <summary>The back: what's inside, three sample pages, the age badge and the maker. The bottom-right
     /// corner stays empty for the barcode KDP prints there.</summary>
     private static void Back(IContainer container, LayoutBook book, float bleed)
     {
-        var samples = Enumerable.Range(0, book.Drawings.Count).Where(i => i != book.CoverIndex).Take(3).Select(i => book.Drawings[i]).ToList();
+        var samples = Enumerable.Range(0, book.Drawings.Count).Where(i => book.CoverArt is not null || i != book.CoverIndex).Take(3).Select(i => book.Drawings[i]).ToList();
         container.Background(book.CoverColour).Layers(layers =>
         {
             layers.Layer().Svg(Confetti(book.Title + " back", 850, 1100)).FitArea();
@@ -373,6 +465,14 @@ public static class ColouringBookLayout
 
     private static string Statement(LayoutBook book) =>
         string.IsNullOrWhiteSpace(book.Disclosure.Statement) ? "Some artwork was made with the help of AI tools." : book.Disclosure.Statement;
+
+    /// <summary>Long page headings get a smaller size so they fit on one or two lines.</summary>
+    internal static float HeadingSize(string heading) => heading.Length switch
+    {
+        <= 24 => 30,
+        <= 40 => 24,
+        _ => 18,
+    };
 
     /// <summary>Long titles get a smaller size so they fit on two lines.</summary>
     internal static float TitleSize(string title) => title.Length switch

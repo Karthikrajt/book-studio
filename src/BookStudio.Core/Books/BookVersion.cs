@@ -29,6 +29,21 @@ public sealed class BookVersion
     /// <summary>The owner's back-cover text. Null uses the text the app writes.</summary>
     public string? BackCoverText { get; set; }
 
+    /// <summary>The book's own main character, described in one sentence so every page draws them the same
+    /// way. Invented by the AI with the page list; empty when the theme has no main character.</summary>
+    public string? Hero { get; set; }
+
+    public const int MaxHeroLength = 500;
+
+    /// <summary>The full-colour front-cover picture, when one was made.</summary>
+    public Guid? CoverArtAssetId { get; set; }
+
+    /// <summary>Page number 0 on the cover picker means "the colour cover picture".</summary>
+    public const int CoverArtPage = 0;
+
+    /// <summary>True when the front cover shows the colour picture rather than a page's drawing.</summary>
+    public bool UsesCoverArt => CoverArtAssetId is not null && CoverPageNumber is null or CoverArtPage;
+
     public List<Page> Pages { get; set; } = [];
 
     /// <summary>Makes the next version: a copy of every page that later steps may change.
@@ -42,6 +57,8 @@ public sealed class BookVersion
         CoverPageNumber = CoverPageNumber,
         CoverColour = CoverColour,
         BackCoverText = BackCoverText,
+        Hero = Hero,
+        CoverArtAssetId = CoverArtAssetId,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
     };
 }

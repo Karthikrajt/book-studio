@@ -140,6 +140,21 @@ else
                     }
                 </section>
 
+                <section class="card" aria-labelledby="words-heading">
+                    <h2 id="words-heading">Words on this page</h2>
+                    <label class="field">
+                        <span>Page name</span>
+                        <input @bind="pageName" maxlength="@Page.MaxNameLength" placeholder="for example: Busy Bee" disabled="@(!canEdit)" />
+                        <span class="field-hint">Printed above the drawing as "@Words.HeadingFor(string.IsNullOrWhiteSpace(pageName) ? "…" : pageName.Trim())". Leave empty for no heading.</span>
+                    </label>
+                    <label class="field">
+                        <span>@Words.FactHeading</span>
+                        <textarea rows="2" @bind="pageFact" maxlength="@Page.MaxFactLength" disabled="@(!canEdit)"></textarea>
+                        <span class="field-hint">One true, simple fact, printed under the drawing. Check it is right. Leave empty for no fact box.</span>
+                    </label>
+                    <button type="button" class="button button-secondary" @onclick="SaveWordsAsync" disabled="@(Busy || !canEdit)">Save words</button>
+                </section>
+
                 <section class="card">
                     <label class="checkbox">
                         <input type="checkbox" checked="@current.Locked" @onchange="e => SetLockAsync((bool)e.Value!)" disabled="@(!canEdit)" />
@@ -175,6 +190,9 @@ else
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
 
     private List<string> PromptIdeas = [];
+    private BookStudio.Infrastructure.Settings.BookTexts Words = new();
+    private string pageName = "";
+    private string pageFact = "";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -188,8 +206,12 @@ else
             openedAt = DateTimeOffset.UtcNow;
             await LoadAsync();
             subject = current?.Subject ?? "";
+            pageName = current?.Name ?? "";
+            pageFact = current?.Fact ?? "";
             await using var scope = ScopeFactory.CreateAsyncScope();
-            PromptIdeas = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync()).QuickPrompts;
+            var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
+            PromptIdeas = defaults.QuickPrompts;
+            Words = defaults.Texts;
         }
     }
 
@@ -222,6 +244,14 @@ else
             return;
         }
 
+        await LoadAsync();
+    }
+
+    private async Task SaveWordsAsync()
+    {
+        var by = await UserNameAsync();
+        var (n, f, seconds) = (pageName, pageFact, Seconds);
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SavePageWordsAsync(Id, Number, n, f, by, seconds), "Saved. The book files were laid out again.");
         await LoadAsync();
     }
 

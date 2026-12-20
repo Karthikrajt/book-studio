@@ -25,11 +25,15 @@ public static class PrintSpec
     /// <summary>Pages before the first drawing: title page, copyright page, a colour-test page and its blank back.</summary>
     public const int FrontMatterPages = 4;
 
-    /// <summary>Interior page count: the front matter, each drawing plus its blank back, and a closing
-    /// certificate page, rounded up to an even number and at least <see cref="MinPages"/>.</summary>
-    public static int InteriorPages(int drawings)
+    /// <summary>Pages before the first drawing for a book printed without blank backs.</summary>
+    public static int FrontMatter(bool blankBacks) => blankBacks ? FrontMatterPages : FrontMatterPages - 1;
+
+    /// <summary>Interior page count: the front matter, each drawing (plus its blank back unless
+    /// <paramref name="blankBacks"/> is off), and a closing certificate page, rounded up to an even number
+    /// and at least <see cref="MinPages"/>.</summary>
+    public static int InteriorPages(int drawings, bool blankBacks = true)
     {
-        var pages = FrontMatterPages + drawings * 2 + 1;
+        var pages = FrontMatter(blankBacks) + drawings * (blankBacks ? 2 : 1) + 1;
         pages = Math.Max(pages, MinPages);
         return pages % 2 == 0 ? pages : pages + 1;
     }

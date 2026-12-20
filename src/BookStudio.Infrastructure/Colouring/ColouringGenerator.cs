@@ -72,7 +72,14 @@ public sealed class ColouringGenerator(
                 Number = (book.Versions.Count == 0 ? 0 : book.Versions.Max(v => v.Number)) + 1,
                 Notes = string.IsNullOrWhiteSpace(note) ? "Page list for Gate 1" : $"New page list: {note}",
                 ManuscriptJson = result.Text,
-                Pages = plan.Subjects.Select((s, i) => new Page { Number = i + 1, Subject = Truncate(s, 500) }).ToList(),
+                Hero = plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
+                Pages = plan.Pages.Select((p, i) => new Page
+                {
+                    Number = i + 1,
+                    Subject = Truncate(p.Subject, 500),
+                    Name = p.Name is null ? null : Truncate(p.Name, Page.MaxNameLength),
+                    Fact = p.Fact is null ? null : Truncate(p.Fact, Page.MaxFactLength),
+                }).ToList(),
             };
             db.BookVersions.Add(version);
             book.Versions.Add(version);
@@ -114,6 +121,13 @@ public sealed class ColouringGenerator(
             {
                 await DrawPageAsync(book, page, note: null, cancellationToken);
                 book.StatusNote = $"Drew page {page.Number} of {version.Pages.Count}";
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
+            {
+                book.StatusNote = "Painting the colour cover picture";
+                await DrawCoverArtAsync(book, version, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
             }
 
@@ -206,12 +220,29 @@ public sealed class ColouringGenerator(
     public async Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken = default)
     {
         var drawings = new List<byte[]>();
+        var words = new List<LayoutPage>();
+        byte[]? coverArt = null;
+        if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
+        {
+            coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
+        }
+
+        var coverIndex = 0;
+        var settings = await defaults.GetAsync(cancellationToken);
         foreach (var page in version.Pages.OrderBy(p => p.Number))
         {
             var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
             if (asset is not null && files.Exists(asset.FilePath))
             {
+                if (page.Number == (version.CoverPageNumber ?? 1))
+                {
+                    coverIndex = drawings.Count;
+                }
+
                 drawings.Add(await files.ReadAsync(asset.FilePath, cancellationToken));
+                words.Add(new LayoutPage(
+                    settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? settings.Texts.HeadingFor(page.Name.Trim()) : null,
+                    settings.ShowFacts && !string.IsNullOrWhiteSpace(page.Fact) ? page.Fact.Trim() : null));
             }
         }
 
@@ -221,9 +252,6 @@ public sealed class ColouringGenerator(
         }
 
         var listing = book.Listings.FirstOrDefault();
-        var ordered = version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is not null).ToList();
-        var coverIndex = Math.Max(0, ordered.FindIndex(p => p.Number == (version.CoverPageNumber ?? 1)));
-        var settings = await defaults.GetAsync(cancellationToken);
         var layoutBook = new LayoutBook(
             book.Title,
             book.Subtitle,
@@ -235,8 +263,13 @@ public sealed class ColouringGenerator(
             string.IsNullOrWhiteSpace(version.BackCoverText) ? settings.BackCoverText(drawings.Count, book.Theme, book.AgeRange) : version.BackCoverText,
             CoverColours.For(version.CoverColour, book.Title),
             await branding.GetLogoAsync(cancellationToken),
-            Math.Min(coverIndex, drawings.Count - 1),
-            settings.Texts);
+            coverIndex,
+            settings.Texts)
+        {
+            Pages = words,
+            BlankBacks = settings.BlankBacks,
+            CoverArt = coverArt,
+        };
 
         var interior = ColouringBookLayout.Interior(layoutBook);
         var cover = ColouringBookLayout.Cover(layoutBook);
@@ -260,6 +293,7 @@ public sealed class ColouringGenerator(
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
+            ["character"] = string.IsNullOrWhiteSpace(Hero(book)) ? "" : $"If the scene has the book's main character, draw them exactly like this: {Hero(book)}.",
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
         };
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
@@ -290,6 +324,61 @@ public sealed class ColouringGenerator(
         page.Checks = [];
         logger.LogInformation("Drew page {Page} of book {BookId}", page.Number, book.Id);
     }
+
+    /// <summary>The colour front-cover picture: one paid picture and one check. A picture that fails the check
+    /// is kept for the record but not used; page 1 goes on the cover and the owner is told.</summary>
+    private async Task DrawCoverArtAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    {
+        var template = await prompts.GetAsync("colouring.cover-art", cancellationToken);
+        var subjects = version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["theme"] = book.Theme,
+            ["title"] = book.Title,
+            ["hero"] = string.IsNullOrWhiteSpace(version.Hero) ? "a happy scene" : version.Hero,
+            ["subjects"] = string.Join(", ", subjects),
+        };
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
+        var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
+
+        var size = GreyBitmap.FromImageBytes(result.Png);
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = AssetKind.Cover,
+            Prompt = request.Prompt,
+            PromptKey = template.Key,
+            PromptVersion = template.Version,
+            Model = result.Model,
+            Seed = result.Seed,
+            Width = size.Width,
+            Height = size.Height,
+            Dpi = 150,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        asset.FilePath = BookFiles.CoverArt(book.Id, asset.Id);
+        await files.SaveAsync(asset.FilePath, result.Png, cancellationToken);
+        db.Assets.Add(asset);
+        version.CoverArtAssetId = asset.Id;
+
+        var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
+        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme };
+        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
+        if (!vision.Passed)
+        {
+            version.CoverPageNumber ??= 1;
+            db.Alerts.Add(new Alert
+            {
+                Level = AlertLevel.Warning,
+                BookId = book.Id,
+                At = clock.GetUtcNow(),
+                Message = $"The colour cover picture for \"{book.Title}\" failed its check ({Truncate(vision.Notes, 200)}). Page 1 is on the cover for now; you can still look at it in the cover editor.",
+            });
+        }
+    }
+
+    private string? Hero(Book book) => book.CurrentVersion?.Hero;
 
     private async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
     {
@@ -340,12 +429,15 @@ public sealed class ColouringGenerator(
             var others = pages[i].Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat"));
             pages[i].Checks =
             [
-                PageChecker.CheckSubject(safety, pages[i].Subject),
+                PageChecker.CheckSubject(safety, PageWords(pages[i])),
                 new PageCheck { Name = "Not a repeat", Passed = !duplicates.Contains(i), Detail = duplicates.Contains(i) ? "Same subject as an earlier page" : "Different from other pages" },
                 .. others,
             ];
         }
     }
+
+    /// <summary>All the words of a page that get printed or drawn, for the safety check.</summary>
+    internal static string PageWords(Page page) => string.Join(" ", new[] { page.Subject, page.Name, page.Fact }.Where(t => !string.IsNullOrWhiteSpace(t)));
 
     private static bool ImageCheckFailed(Page page) =>
         page.Checks.Any(c => !c.Passed && c.Name is not ("Safe subject" or "Not a repeat"));
@@ -367,22 +459,31 @@ public sealed class ColouringGenerator(
             .FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken)
         ?? throw new InvalidOperationException($"Book {bookId} not found.");
 
-    internal static (string? Title, string? Subtitle, List<string> Subjects) ParsePageList(string json, int count)
+    internal static PlannedBook ParsePageList(string json, int count)
     {
         var node = JsonNode.Parse(json) ?? throw new JsonException("Empty page list.");
-        var subjects = (node["pages"] as JsonArray ?? [])
-            .Select(p => p is JsonObject o ? o["subject"]?.GetValue<string>() : p?.GetValue<string>())
-            .Where(s => !string.IsNullOrWhiteSpace(s))
-            .Select(s => s!.Trim())
+        var pages = (node["pages"] as JsonArray ?? [])
+            .Select(p => p is JsonObject o
+                ? new PlannedPage(Text(o["subject"]) ?? "", Text(o["name"]), Text(o["fact"]))
+                : new PlannedPage(p?.GetValue<string>()?.Trim() ?? "", null, null))
+            .Where(p => p.Subject.Length > 0)
             .Take(count)
             .ToList();
-        if (subjects.Count == 0)
+        if (pages.Count == 0)
         {
             throw new JsonException("The page list has no pages.");
         }
 
-        return (node["title"]?.GetValue<string>(), node["subtitle"]?.GetValue<string>(), subjects);
+        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), pages);
     }
+
+    /// <summary>A string value, trimmed, or null when it is missing, empty or not a string.</summary>
+    private static string? Text(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
+
+    internal sealed record PlannedPage(string Subject, string? Name, string? Fact);
+
+    internal sealed record PlannedBook(string? Title, string? Subtitle, string? Hero, List<PlannedPage> Pages);
 
     private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
 }

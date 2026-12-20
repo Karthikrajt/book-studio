@@ -219,6 +219,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CoverArtAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("CoverColour")
                         .HasMaxLength(9)
                         .HasColumnType("character varying(9)");
@@ -231,6 +234,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Hero")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("InteriorPdfPath")
                         .HasColumnType("text");
@@ -344,11 +351,19 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("Fact")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<Guid?>("ImageAssetId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("Locked")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<int>("Number")
                         .HasColumnType("integer");

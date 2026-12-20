@@ -59,8 +59,47 @@ public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
             bmp.DrawPolygon(star, t * 0.8f);
         }
 
+        if (request.PromptKey == "colouring.cover-art")
+        {
+            // A coloured copy for the cover: sky, grass, a yellow sun and a coloured body under the black lines.
+            var colour = Colourise(bmp, (x, y) =>
+                Inside(x, y, w * 0.8f, h * 0.15f, w * 0.08f, w * 0.08f) ? ((byte)255, (byte)200, (byte)69)
+                : Inside(x, y, cx, cy, body * 1.3f, body) || Inside(x, y, hx, hy, head, head) ? ((byte)247, (byte)160, (byte)114)
+                : y > h * 0.8f ? ((byte)163, (byte)214, (byte)140)
+                : ((byte)(196 - y * 40 / h), (byte)228, (byte)250));
+            return Task.FromResult(new ImageResult(colour, "fake-colour", seed, new AiUsage(0, 0, 1, costUsd)));
+        }
+
         var full = bmp.Resize(request.Width, request.Height);
         return Task.FromResult(new ImageResult(full.ToPng(72), Model, seed, new AiUsage(0, 0, 1, costUsd)));
+    }
+
+    private static bool Inside(int x, int y, float cx, float cy, float rx, float ry)
+    {
+        var dx = (x - cx) / rx;
+        var dy = (y - cy) / ry;
+        return dx * dx + dy * dy <= 1;
+    }
+
+    /// <summary>Paints the white areas with <paramref name="fill"/> and keeps the dark lines, at twice the size.</summary>
+    private static byte[] Colourise(GreyBitmap lines, Func<int, int, (byte R, byte G, byte B)> fill)
+    {
+        var (w, h) = (lines.Width * 2, lines.Height * 2);
+        var rgb = new byte[w * h * 3];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                var (sx, sy) = (x / 2, y / 2);
+                var (r, g, b) = lines.Pixels[sy * lines.Width + sx] < 128 ? ((byte)30, (byte)27, (byte)46) : fill(sx, sy);
+                var i = (y * w + x) * 3;
+                rgb[i] = r;
+                rgb[i + 1] = g;
+                rgb[i + 2] = b;
+            }
+        }
+
+        return PngWriter.WriteRgb(w, h, rgb, 72);
     }
 
     private static long StableHash(string text)

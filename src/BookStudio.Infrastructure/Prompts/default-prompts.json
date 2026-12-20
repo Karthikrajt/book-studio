@@ -6,18 +6,34 @@
   },
   {
     "key": "colouring.page-list",
-    "notes": "Turns an approved idea into a list of distinct drawing subjects.",
-    "text": "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"pages\": [{\"subject\": string}]}."
+    "notes": "Turns an approved idea into the book's own main character and a list of distinct drawing subjects, each with a page name and a fun fact.",
+    "text": "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. If the theme suits a main character, invent one original, friendly character (a child or an animal) and describe their look in one sentence (kind, age, hair or fur, clothes and colours) so every page can draw them the same way, and put them in most pages. Otherwise leave hero empty. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. For each page also give a name: 1 to 4 cheerful words that will be printed as the page heading, such as \"Busy Bee\". And give one fact: a single true, simple sentence of at most 20 words that a child of that age would enjoy, about what the picture shows. Only facts you are sure are true. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"pages\": [{\"subject\": string, \"name\": string, \"fact\": string}]}.",
+    "replaces": [
+      "Plan a colouring book for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. List exactly {count} different drawing subjects, one per page, with no repeats and no near-repeats. Each subject is one short phrase describing a single friendly scene that is easy to draw with thick outlines. No text or letters in the picture. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"title\": string, \"subtitle\": string, \"pages\": [{\"subject\": string}]}."
+    ]
   },
   {
     "key": "colouring.line-art",
-    "notes": "One line-art drawing per page. The style block stays fixed so pages match.",
-    "text": "Black and white line art colouring page for children aged {ageRange}: {subject}. Thick clean black outlines, closed shapes, no shading, no grey, no fill, pure white background, simple large shapes, centred with empty margins, no text, no letters, no numbers, no signature, no frame. {note}"
+    "notes": "One line-art drawing per page. The style part stays fixed so pages match; {character} keeps the book's hero the same on every page.",
+    "text": "Black and white line art colouring page for children aged {ageRange}, in a cute cartoon style: {subject}. {character} Bold, thick, clean black outlines of even weight, every shape closed, no shading, no grey, no hatching, no fill, pure white background. The main subject is big and centred, with a simple friendly scene behind it (a ground line, a few clouds, plants or a room) and large open spaces to colour. Friendly faces with big eyes and smiles. Leave white margins. No text, letters, numbers, signature or frame. Original design only: no known characters, brands or logos. {note}",
+    "replaces": [
+      "Black and white line art colouring page for children aged {ageRange}: {subject}. Thick clean black outlines, closed shapes, no shading, no grey, no fill, pure white background, simple large shapes, centred with empty margins, no text, no letters, no numbers, no signature, no frame. {note}"
+    ]
+  },
+  {
+    "key": "colouring.cover-art",
+    "notes": "The full-colour picture on the front cover, made once per book after Gate 1 (one extra AI picture).",
+    "text": "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary."
   },
   {
     "key": "colouring.vision-check",
     "notes": "Asks a vision model whether a page is usable.",
     "text": "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe, and it clearly shows the subject?"
+  },
+  {
+    "key": "colouring.cover-check",
+    "notes": "Asks a vision model whether the colour cover picture is safe to use.",
+    "text": "This should be a full-colour front-cover picture for a children's book for ages {ageRange} about {theme}. Does it pass ALL of these: cheerful and safe for young children, nothing scary, violent or romantic, no text or letters, no known characters, brands, logos or real people?"
   },
   {
     "key": "check.text-safety",
