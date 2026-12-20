@@ -1,6 +1,11 @@
-﻿@page "/not-found"
+@page "/not-found"
 @attribute [AllowAnonymous]
 @layout MainLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>Not found · Book Studio</PageTitle>
+
+<section class="card page-narrow error-card">
+    <EmptyState IconName="alert" Title="This page does not exist" Text="The link may be old, or the book may have been removed.">
+        <a class="button" href="">Go to Today</a>
+    </EmptyState>
+</section>

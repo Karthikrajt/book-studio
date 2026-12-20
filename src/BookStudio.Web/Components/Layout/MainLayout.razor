@@ -54,7 +54,19 @@
         </header>
 
         <main class="content" id="content" tabindex="-1">
-            @Body
+            <ErrorBoundary @ref="errorBoundary">
+                <ChildContent>@Body</ChildContent>
+                <ErrorContent>
+                    <section class="card page-narrow error-card" role="alert">
+                        <EmptyState IconName="alert" Title="This screen hit a problem" Text="Your saved work is safe. Try the screen again, or go back to Today.">
+                            <div class="row">
+                                <button type="button" class="button" @onclick="Recover">Try again</button>
+                                <a class="button button-secondary" href="">Go to Today</a>
+                            </div>
+                        </EmptyState>
+                    </section>
+                </ErrorContent>
+            </ErrorBoundary>
         </main>
     </div>
 
@@ -87,6 +99,9 @@
 
 @code {
     private NavItem current = MainMenu.Items[0];
+    private ErrorBoundary? errorBoundary;
+
+    private void Recover() => errorBoundary?.Recover();
 
     private string SkipHref => Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0] + "#content";
 
@@ -99,6 +114,7 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         current = MainMenu.SectionFor(Navigation.ToBaseRelativePath(e.Location));
+        errorBoundary?.Recover();
         _ = InvokeAsync(StateHasChanged);
     }
 
