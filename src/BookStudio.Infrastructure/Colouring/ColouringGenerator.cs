@@ -104,7 +104,7 @@ public sealed class ColouringGenerator(
             // Off by default (Settings → Page style): then nothing is drawn until the idea is approved.
             if ((await defaults.GetAsync(cancellationToken)).SampleAtGate1)
             {
-                await DrawPageAsync(book, version.Pages[0], note: null, cancellationToken);
+                await DrawPageAsync(book, version.Pages[0], note: null, cancellationToken, AssetOrigins.First);
                 version.Pages[0].Checks = [.. version.Pages[0].Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. await CheckImageAsync(book, version.Pages[0], cancellationToken)];
             }
 
@@ -234,7 +234,7 @@ public sealed class ColouringGenerator(
         {
             foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
             {
-                await DrawPageAsync(book, page, note: null, cancellationToken);
+                await DrawPageAsync(book, page, note: null, cancellationToken, AssetOrigins.First);
                 book.StatusNote = $"Drew page {page.Number} of {version.Pages.Count}";
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -273,7 +273,7 @@ public sealed class ColouringGenerator(
                 foreach (var page in failed)
                 {
                     page.RedoCount++;
-                    await DrawPageAsync(book, page, autoNote, cancellationToken);
+                    await DrawPageAsync(book, page, autoNote, cancellationToken, AssetOrigins.Automatic);
                 }
 
                 await CheckAllAsync(book, version, cancellationToken);
@@ -330,7 +330,7 @@ public sealed class ColouringGenerator(
                     }
 
                     page.RedoCount++;
-                    await DrawPageAsync(book, page, page.RedoNote, cancellationToken);
+                    await DrawPageAsync(book, page, page.RedoNote, cancellationToken, AssetOrigins.Owner);
                 }
 
                 page.RedoRequested = false;
@@ -447,7 +447,7 @@ public sealed class ColouringGenerator(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken)
+    private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
     {
         var template = await prompts.GetAsync("colouring.line-art", cancellationToken);
         var values = new Dictionary<string, string>
@@ -476,6 +476,7 @@ public sealed class ColouringGenerator(
             Seed = result.Seed,
             Dpi = PrintSpec.Dpi,
             ReferenceCharacterIds = references.CharacterIds,
+            Origin = origin,
             CreatedAt = clock.GetUtcNow(),
         };
         await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), result.Png, cancellationToken);

@@ -58,6 +58,35 @@ else
                         <a class="button button-secondary button-small" href="books/@book.Id/review">Done ›</a>
                     }
                 </nav>
+
+                @if (history.Count > 1)
+                {
+                    <section class="card" aria-label="Earlier drawings">
+                        <h2>Earlier drawings</h2>
+                        <div class="history-strip">
+                            @foreach (var d in history)
+                            {
+                                <button type="button" class="@(compareWith?.Asset.Id == d.Asset.Id ? "chosen" : "")" aria-pressed="@(compareWith?.Asset.Id == d.Asset.Id)" @onclick="() => compareWith = d.Current ? null : d">
+                                    <img src="@Ui.FileUrl(d.Asset.FilePath)" alt="" loading="lazy" />
+                                    <span class="small">@(d.Current ? "On the page" : d.Origin)</span><br />
+                                    <span class="small muted">@d.Asset.CreatedAt.ToLocalTime().ToString("d MMM, HH:mm")</span>
+                                </button>
+                            }
+                        </div>
+                        @if (compareWith is not null && current.Image is not null)
+                        {
+                            <div class="compare">
+                                <figure><img src="@Ui.FileUrl(current.Image.FilePath)" alt="The drawing on the page now" /><figcaption class="small">Now</figcaption></figure>
+                                <figure><img src="@Ui.FileUrl(compareWith.Asset.FilePath)" alt="An earlier drawing" /><figcaption class="small">@compareWith.Origin, for “@compareWith.Subject”</figcaption></figure>
+                            </div>
+                            <button type="button" class="button" @onclick="UseEarlierAsync" disabled="@(Busy || !canEdit || current.Locked)">Use this drawing (free)</button>
+                            @if (current.Locked)
+                            {
+                                <p class="small">Unlock the page to use an earlier drawing.</p>
+                            }
+                        }
+                    </section>
+                }
             </div>
 
             <div class="stack">
@@ -78,7 +107,7 @@ else
                                     <i class="@(i < current.RedoCount ? "used" : "")"></i>
                                 }
                             </span>
-                            @current.RedoCount of @maxRedos redraws
+                            @DrawingProgress.RedrawCounter(current.RedoCount, maxRedos, history.Count(d => d.Asset.Origin == AssetOrigins.Automatic))
                         </span>
                     </div>
 
@@ -194,6 +223,8 @@ else
     private BookStudio.Infrastructure.Settings.BookTexts Words = new();
     private string pageName = "";
     private string pageFact = "";
+    private List<PageDrawing> history = [];
+    private PageDrawing? compareWith;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -226,7 +257,20 @@ else
         if (book is null || (version is not null && current is null))
         {
             Navigation.NavigateTo(book is null ? "books" : $"books/{Id}/review");
+            return;
         }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        history = await scope.ServiceProvider.GetRequiredService<DraftEditor>().PageHistoryAsync(Id, Number);
+        compareWith = null;
+    }
+
+    private async Task UseEarlierAsync()
+    {
+        var by = await UserNameAsync();
+        var (assetId, seconds) = (compareWith!.Asset.Id, Seconds);
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().UseEarlierDrawingAsync(Id, Number, assetId, by, seconds), "The earlier drawing is back on the page. Nothing was charged.");
+        await LoadAsync();
     }
 
     private int Seconds => (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);

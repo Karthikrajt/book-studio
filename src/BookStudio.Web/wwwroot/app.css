@@ -1864,3 +1864,20 @@ fieldset.stack { border: 0; padding: 0; margin: 0; min-width: 0; }
     width: 100%;
     min-height: 40px;
 }
+
+/* Phase 5: drawing progress, select mode at Gate 2, earlier drawings in the page editor. */
+.progress { height: 10px; border-radius: 999px; background: var(--tint, #EEEBFD); overflow: hidden; margin: 8px 0 4px; }
+.progress > span { display: block; height: 100%; background: var(--primary, #4F3BD1); border-radius: 999px; transition: width .4s; }
+.page-tile.selectable { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: center; }
+.page-tile.selected .sheet { outline: 3px solid var(--primary, #4F3BD1); outline-offset: 2px; }
+.page-tile .tick { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; border: 2px solid var(--primary, #4F3BD1); display: grid; place-items: center; font-weight: 700; color: var(--primary, #4F3BD1); }
+.select-sheet { display: grid; gap: 10px; }
+.select-sheet .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.history-strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0; }
+.history-strip button { border: 2px solid var(--border, #ECE6DC); border-radius: 14px; background: #FFFFFF; padding: 6px; min-width: 96px; cursor: pointer; font: inherit; }
+.history-strip button.chosen { border-color: var(--primary, #4F3BD1); }
+.history-strip img { width: 84px; height: 110px; object-fit: contain; display: block; margin: 0 auto 4px; }
+.compare { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .compare { grid-template-columns: 1fr 1fr; } }
+.compare figure { margin: 0; }
+.compare img { width: 100%; border: 1px solid var(--border, #ECE6DC); border-radius: 14px; background: #FFFFFF; }

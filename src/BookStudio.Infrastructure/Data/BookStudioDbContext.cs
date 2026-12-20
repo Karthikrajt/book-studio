@@ -124,6 +124,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.Model).HasMaxLength(100);
             b.Property(x => x.PromptKey).HasMaxLength(100);
             b.Property(x => x.View).HasMaxLength(20);
+            b.Property(x => x.Origin).HasMaxLength(20);
             b.Property(x => x.ReferenceCharacterIds).HasMaxLength(400);
             b.HasIndex(x => x.BookId);
             b.HasIndex(x => x.CharacterId);

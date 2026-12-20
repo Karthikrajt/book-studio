@@ -43,5 +43,28 @@ public sealed class Asset
     /// <summary>For a page or cover drawn with reference pictures: the character versions used, comma-separated ids.</summary>
     public string? ReferenceCharacterIds { get; set; }
 
+    /// <summary>Why a page drawing was made: one of <see cref="AssetOrigins"/>. Null for drawings made before
+    /// Phase 5; they are labelled from their model instead.</summary>
+    public string? Origin { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>The reasons a page drawing was made, stored in <see cref="Asset.Origin"/>.</summary>
+public static class AssetOrigins
+{
+    public const string First = "first";
+    public const string Automatic = "automatic";
+    public const string Owner = "owner";
+    public const string Upload = "upload";
+
+    /// <summary>Plain words for a drawing's origin, for the page editor.</summary>
+    public static string Describe(Asset asset) => asset.Origin switch
+    {
+        First => "First drawing",
+        Automatic => "Automatic redraw after a failed check",
+        Owner => "Your redraw",
+        Upload => "Your drawing",
+        _ => asset.Model == "owner upload" ? "Your drawing" : "Drawing",
+    };
 }

@@ -30,10 +30,7 @@ else
 
         @if (book.Status == BookStatus.Generating)
         {
-            <section class="card card-soft" role="status">
-                <h2>Redrawing pages…</h2>
-                <p>@(book.StatusNote ?? "This takes a minute or two. The page updates by itself.")</p>
-            </section>
+            <ProgressBar Book="book" />
         }
         else if (!canDecide)
         {
@@ -46,11 +43,36 @@ else
                 <button type="button" class="tab @(show == "flagged" ? "active" : "")" aria-pressed="@(show == "flagged")" @onclick="@(() => show = "flagged")">Flagged · @flagged</button>
                 <button type="button" class="tab @(show == "marked" ? "active" : "")" aria-pressed="@(show == "marked")" @onclick="@(() => show = "marked")">To redraw · @marked</button>
             </div>
+            @if (canDecide)
+            {
+                <button type="button" class="button button-secondary" aria-pressed="@selecting" @onclick="ToggleSelect">@(selecting ? "Done selecting" : "Select pages")</button>
+            }
             <div class="legend"><span class="l-flag">Flagged by the checks</span><span class="l-redo">Waiting to be redrawn</span></div>
         </div>
 
+        @if (selecting && canDecide)
+        {
+            <section class="card select-sheet" aria-label="Selected pages">
+                <p><strong>@selected.Count selected.</strong> Tap pages to tick them.</p>
+                <div class="row">
+                    <button type="button" class="button button-secondary" @onclick="@(() => TickWhere(pages, p => p.Flagged))">Tick flagged</button>
+                    <button type="button" class="button button-secondary" @onclick="@(() => TickWhere(pages, p => !p.Locked))">Tick all unlocked</button>
+                    <button type="button" class="button button-secondary" @onclick="@(() => selected.Clear())">Clear</button>
+                </div>
+                @if (selected.Count > 0)
+                {
+                    <div class="row">
+                        <button type="button" class="button button-secondary" @onclick="@(() => LockAsync(true))" disabled="@Busy">Lock @selected.Count</button>
+                        <button type="button" class="button button-secondary" @onclick="@(() => LockAsync(false))" disabled="@Busy">Unlock @selected.Count</button>
+                    </div>
+                    <label class="field"><span>Note for the redraw (optional; flagged pages use their failed check)</span><input @bind="groupNote" placeholder="for example: thicker lines, less background" /></label>
+                    <button type="button" class="button" @onclick="RedrawSelectedAsync" disabled="@Busy">Redraw @selected.Count @(selected.Count == 1 ? "page" : "pages"), about ₹@EstimateFor(selected.Count).ToString("N0")</button>
+                }
+            </section>
+        }
+
         <div class="page-grid">
-            @if (show == "all")
+            @if (show == "all" && !selecting)
             {
                 <a class="page-tile cover-tile" href="books/@book.Id/cover">
                     <span class="sheet">
@@ -67,6 +89,26 @@ else
             {
                 if ((show == "flagged" && !p.Flagged) || (show == "marked" && !p.RedoRequested))
                 {
+                    continue;
+                }
+
+                if (selecting && canDecide)
+                {
+                    var n = p.Number;
+                    <button type="button" class="page-tile selectable @(selected.Contains(n) ? "selected" : "") @(p.Flagged ? "flagged" : "")" aria-pressed="@selected.Contains(n)" aria-label="@TileLabel(p)" @onclick="@(() => Toggle(n))">
+                        <span class="sheet">
+                            @if (p.Image is not null)
+                            {
+                                <img src="@Ui.FileUrl(p.Image.FilePath)" alt="" loading="lazy" />
+                            }
+                            <span class="tick" aria-hidden="true">@(selected.Contains(n) ? "✓" : "")</span>
+                            @if (p.Locked)
+                            {
+                                <span class="tag tag-lock">Locked</span>
+                            }
+                        </span>
+                        <span>Page @p.Number</span>
+                    </button>
                     continue;
                 }
 
@@ -145,6 +187,10 @@ else
     private BookVersion? version;
     private string show = "all";
     private string? rejectNote;
+    private bool selecting;
+    private readonly HashSet<int> selected = [];
+    private string? groupNote;
+    private decimal pagePrice;
 
     protected override async Task OnInitializedAsync()
     {
@@ -160,7 +206,62 @@ else
         if (book is null)
         {
             Navigation.NavigateTo("books");
+            return;
         }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
+        pagePrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateRedrawInr(1, references.PerPage);
+    }
+
+    private decimal EstimateFor(int pages) => Math.Ceiling(pagePrice * pages);
+
+    private void ToggleSelect()
+    {
+        selecting = !selecting;
+        selected.Clear();
+    }
+
+    private void Toggle(int number)
+    {
+        if (!selected.Remove(number))
+        {
+            selected.Add(number);
+        }
+    }
+
+    private void TickWhere(List<Page> pages, Func<Page, bool> which)
+    {
+        foreach (var p in pages.Where(which))
+        {
+            selected.Add(p.Number);
+        }
+    }
+
+    private async Task LockAsync(bool locked)
+    {
+        var numbers = selected.ToList();
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().LockPagesAsync(Id, numbers, locked), locked ? $"Locked {numbers.Count} page(s)." : $"Unlocked {numbers.Count} page(s).");
+        await LoadAsync();
+    }
+
+    private async Task RedrawSelectedAsync()
+    {
+        var by = await UserNameAsync();
+        var numbers = selected.ToList();
+        GroupRedraw? result = null;
+        if (await ActAsync(async sp => result = await sp.GetRequiredService<DraftEditor>().RedrawPagesAsync(Id, numbers, groupNote, by, 30)))
+        {
+            Message = result!.Marked.Count == 0
+                ? "Nothing to redraw: " + string.Join(", ", result.Skipped) + "."
+                : $"Redrawing {result.Marked.Count} page(s)." + (result.Skipped.Count > 0 ? " Skipped " + string.Join(", ", result.Skipped) + "." : "");
+            selecting = false;
+            selected.Clear();
+            groupNote = null;
+        }
+
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
     }
 
     private static string TileLabel(Page p) =>

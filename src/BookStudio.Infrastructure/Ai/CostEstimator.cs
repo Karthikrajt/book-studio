@@ -23,6 +23,15 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
+    /// <summary>What redrawing <paramref name="pages"/> pages costs: a drawing and its check each, with the
+    /// book's character pictures. Shown before the owner confirms a group redraw.</summary>
+    public decimal EstimateRedrawInr(int pages, int referencesPerPage = 0)
+    {
+        var drawing = image.EstimateCostUsd(new ImageRequest("colouring.line-art", new string('x', 400), 1024, 1536, References: Pictures(referencesPerPage)));
+        var check = vision.EstimateCostUsd(new VisionRequest("colouring.vision-check", new string('x', 300), []));
+        return gateway.ToInr(Math.Max(0, pages) * (drawing + check));
+    }
+
     /// <summary>Stand-in pictures: only their number counts in an estimate.</summary>
     private static IReadOnlyList<byte[]>? Pictures(int count) =>
         count <= 0 ? null : Enumerable.Repeat(Array.Empty<byte>(), count).ToList();
