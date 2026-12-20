@@ -18,6 +18,9 @@ public sealed class BackupOptions
     public int Keep { get; set; } = 14;
 
     public string PgDumpPath { get; set; } = "pg_dump";
+
+    /// <summary>How many weekly zips of the book files and keys to keep (they can be large).</summary>
+    public int KeepFiles { get; set; } = 2;
 }
 
 /// <summary>Nightly database dump with pg_dump (custom format, compressed). Restore steps are in docs/BACKUP.md.

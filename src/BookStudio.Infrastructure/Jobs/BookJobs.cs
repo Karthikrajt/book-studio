@@ -18,6 +18,7 @@ public sealed class BookJobs(
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
+    FilesBackup filesBackup,
     BookStudioDbContext db,
     BookJobLock locks,
     TimeProvider clock,
@@ -65,6 +66,9 @@ public sealed class BookJobs(
 
     [AutomaticRetry(Attempts = 1)]
     public Task NightlyBackup() => backup.RunAsync();
+
+    [AutomaticRetry(Attempts = 1)]
+    public Task WeeklyFilesBackup() => filesBackup.RunAsync();
 
     /// <summary>Sunday summary of the week's AI spending, shown on the Today screen.</summary>
     public async Task WeeklyCostSummary()

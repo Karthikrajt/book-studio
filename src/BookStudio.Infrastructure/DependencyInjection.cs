@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<Publisher>();
         services.AddScoped<BookWorkflow>();
         services.AddScoped<DatabaseBackup>();
+        services.AddScoped<FilesBackup>();
         services.AddScoped<BookJobLock>();
         services.AddScoped<BookJobs>();
         services.AddHttpClient<EtsyClient>();
