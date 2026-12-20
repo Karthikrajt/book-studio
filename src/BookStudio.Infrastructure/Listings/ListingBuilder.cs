@@ -45,6 +45,7 @@ public sealed class ListingBuilder(
             ["ageRange"] = book.AgeRange,
             ["pageCount"] = pages.Count.ToString(),
             ["subjects"] = string.Join("; ", pages.Take(40).Select(p => p.Subject)),
+            ["Language"] = book.Language,
         };
 
         JsonNode answer;

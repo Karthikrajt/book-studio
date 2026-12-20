@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/002-prompt-management` | **Date**: 2026-12-20 | **Spec**: [spec.md](spec.md)
 
-**Status**: Approved 2026-12-20. Parts 1 and 2 built.
+**Status**: Approved 2026-12-20. Built in PRs 17, 18 and 19.
 
 ## Summary
 

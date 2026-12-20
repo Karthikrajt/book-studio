@@ -56,6 +56,7 @@ public sealed class ColouringGenerator(
                 ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
                 ["ageRange"] = book.AgeRange,
                 ["count"] = book.PageCount.ToString(),
+                ["Language"] = book.Language,
             };
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = ParsePageList(result.Text, book.PageCount);

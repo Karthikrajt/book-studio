@@ -19,6 +19,8 @@ public sealed class BookWorkflow(
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
     {
+        var language = BookLanguages.Normalise(idea.Language)
+            ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
         var book = new Book
         {
             Type = idea.Type,
@@ -27,7 +29,7 @@ public sealed class BookWorkflow(
             Theme = string.IsNullOrWhiteSpace(idea.Theme) ? idea.Idea.Trim() : idea.Theme.Trim(),
             AgeRange = idea.AgeRange.Trim(),
             PageCount = Math.Clamp(idea.PageCount, 10, 80),
-            Language = "English",
+            Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? (await defaults.GetAsync(cancellationToken)).PenName : idea.PenName.Trim(),
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
@@ -225,4 +227,5 @@ public sealed record NewIdea(
     string AgeRange,
     int PageCount,
     string? SeriesName,
-    string? PenName);
+    string? PenName,
+    string? Language = null);

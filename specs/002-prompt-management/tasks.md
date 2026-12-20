@@ -35,12 +35,12 @@ Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different
 
 ## Part 3 – Language (US5) – PR 3
 
-- [ ] T014 [US5] `NewIdea.Language`, stored in `Book.Language`; New idea select (English only for now)
-- [ ] T015 [US5] `{{Language}}` in the book-text prompts (old wordings under `replaces`), passed by the generator and
+- [x] T014 [US5] `NewIdea.Language`, stored in `Book.Language`; New idea select (English only for now)
+- [x] T015 [US5] `{{Language}}` in the book-text prompts (old wordings under `replaces`), passed by the generator and
   listing builder; test: an English book's rendered prompts equal today's apart from the language line
 
 ## Part 4 – Record (all) – in PR 3
 
-- [ ] T016 Update `docs/IMPLEMENTATION-ROADMAP.md` (status, files, database change, tests, known issues, next phase)
+- [x] T016 Update `docs/IMPLEMENTATION-ROADMAP.md` (status, files, database change, tests, known issues, next phase)
   and `docs/AI-AND-STORES.md` (trying and comparing prompts)
-- [ ] T017 `dotnet build` and `dotnet test` pass for each PR; the owner checks Try it on the phone
+- [x] T017 `dotnet build` and `dotnet test` pass for each PR; the owner checks Try it on the phone
