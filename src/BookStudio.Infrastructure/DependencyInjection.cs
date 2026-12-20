@@ -1,7 +1,25 @@
+using BookStudio.Core.Ai;
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Infrastructure.Ai;
+using BookStudio.Infrastructure.Ai.Fake;
+using BookStudio.Infrastructure.Ai.OpenAi;
+using BookStudio.Infrastructure.Backup;
+using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Files;
+using BookStudio.Infrastructure.Jobs;
+using BookStudio.Infrastructure.Listings;
+using BookStudio.Infrastructure.Prompts;
+using BookStudio.Infrastructure.Publishing;
+using BookStudio.Infrastructure.Settings;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace BookStudio.Infrastructure;
 
@@ -12,11 +30,75 @@ public static class DependencyInjection
     /// <c>ConnectionStrings:Default</c> (on the VPS: <c>/etc/bookstudio/bookstudio.env</c>).</summary>
     public static IServiceCollection AddBookStudioDatabase(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
-            ?? throw new InvalidOperationException(
-                "ConnectionStrings:Default is not set. Set the ConnectionStrings__Default environment variable.");
-        services.AddDbContext<BookStudioDbContext>(options => options.UseNpgsql(connectionString));
-        services.AddDbContextFactory<BookStudioDbContext>(options => options.UseNpgsql(connectionString), ServiceLifetime.Scoped);
+        var connectionString = ConnectionString(configuration);
+        // The factory also registers the context itself as a scoped service (used by Identity and jobs).
+        services.AddDbContextFactory<BookStudioDbContext>(options => options.UseNpgsql(connectionString));
         return services;
     }
+
+    /// <summary>Adds everything the app does: AI (fake until keys are set), files, generators, listings,
+    /// publishing, backups and the job queue client.</summary>
+    public static IServiceCollection AddBookStudioServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.Configure<AiOptions>(configuration.GetSection("Ai"));
+        services.Configure<BookStudioOptions>(configuration.GetSection("Books"));
+        services.Configure<StoreRulesOptions>(o => configuration.GetSection("Stores").Bind(o.Rules));
+        services.Configure<EtsyOptions>(configuration.GetSection("Etsy"));
+        services.Configure<BackupOptions>(configuration.GetSection("Backup"));
+
+        var filesRoot = configuration["Files:Root"];
+        if (string.IsNullOrWhiteSpace(filesRoot))
+        {
+            filesRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".bookstudio", "files");
+        }
+
+        services.AddSingleton<IFileStore>(new LocalFileStore(filesRoot));
+        services.AddSingleton(sp =>
+        {
+            var o = sp.GetRequiredService<IOptions<BookStudioOptions>>().Value;
+            return new ContentSafety(o.BlockedNames.Count > 0 ? o.BlockedNames : null, o.BlockedWords.Count > 0 ? o.BlockedWords : null);
+        });
+
+        // AI: the fake models unless Ai:Provider is "OpenAi". The real client needs Ai__OpenAi__ApiKey.
+        services.AddHttpClient<OpenAiClient>((sp, http) =>
+            http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<AiOptions>>().Value.OpenAi.TimeoutSeconds));
+        services.AddScoped<ITextModel>(sp => UsesFake(sp) ? new FakeTextModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
+        services.AddScoped<IImageModel>(sp => UsesFake(sp) ? new FakeImageModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
+        services.AddScoped<IVisionModel>(sp => UsesFake(sp) ? new FakeVisionModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
+
+        services.AddScoped<AppSettings>();
+        services.AddScoped<AiGateway>();
+        services.AddScoped<PromptLibrary>();
+        services.AddScoped<ColouringGenerator>();
+        services.AddScoped<ListingBuilder>();
+        services.AddScoped<Publisher>();
+        services.AddScoped<BookWorkflow>();
+        services.AddScoped<DatabaseBackup>();
+        services.AddScoped<BookJobs>();
+        services.AddHttpClient<EtsyClient>();
+        services.AddScoped<IStoreClient>(sp => sp.GetRequiredService<EtsyClient>());
+
+        // Job queue: Hangfire with its tables in PostgreSQL (schema "hangfire").
+        var connectionString = ConnectionString(configuration);
+        services.AddHangfire(config => config
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(connectionString), new PostgreSqlStorageOptions
+            {
+                PrepareSchemaIfNecessary = true,
+                QueuePollInterval = TimeSpan.FromSeconds(5),
+            }));
+        return services;
+    }
+
+    private static bool UsesFake(IServiceProvider sp) => sp.GetRequiredService<IOptions<AiOptions>>().Value.UsesFake;
+
+    private static decimal FakeCost(IServiceProvider sp) => sp.GetRequiredService<IOptions<AiOptions>>().Value.FakeCostUsd;
+
+    private static string ConnectionString(IConfiguration configuration) =>
+        configuration.GetConnectionString("Default")
+        ?? throw new InvalidOperationException(
+            "ConnectionStrings:Default is not set. Set the ConnectionStrings__Default environment variable.");
 }

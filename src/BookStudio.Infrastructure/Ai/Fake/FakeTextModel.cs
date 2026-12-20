@@ -1,0 +1,81 @@
+using System.Text.Json;
+using BookStudio.Core.Ai;
+
+namespace BookStudio.Infrastructure.Ai.Fake;
+
+/// <summary>A stand-in text model: no key, no network, no cost. It answers each known prompt with
+/// believable JSON built from the prompt's values, so the whole app can run before real AI is set up.</summary>
+public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
+{
+    public string Provider => "fake";
+    public string Model => "fake-text";
+
+    public decimal EstimateCostUsd(TextRequest request) => costUsd;
+
+    public Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
+    {
+        var v = request.Variables;
+        object answer = request.PromptKey switch
+        {
+            "ideas.suggest" => SuggestIdeas(),
+            "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
+            "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
+            "check.text-safety" => new { safe = true, issues = Array.Empty<string>() },
+            _ => new { text = "This is placeholder text from the fake AI model." },
+        };
+
+        var json = JsonSerializer.Serialize(answer, JsonOptions);
+        var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
+        return Task.FromResult(new TextResult(json, Model, usage));
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private static string Get(IReadOnlyDictionary<string, string> values, string key, string fallback) =>
+        values.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+
+    private static object SuggestIdeas() => new
+    {
+        ideas = new object[]
+        {
+            new { title = "Farm Friends Colouring Book", type = "Colouring", theme = "farm animals", ageRange = "3-6", pageCount = 30, series = "Little Colouring Friends", why = "Simple, popular subject for young children; easy shapes." },
+            new { title = "Festival Lights Colouring Book", type = "Colouring", theme = "Indian festivals: lamps, rangoli, kites", ageRange = "4-8", pageCount = 30, series = "Festival Colouring", why = "Seasonal interest and few competing books." },
+            new { title = "Under the Sea Colouring Book", type = "Colouring", theme = "sea animals and coral", ageRange = "4-8", pageCount = 40, series = "Little Colouring Friends", why = "Evergreen theme that sells all year." },
+            new { title = "Mandala Garden", type = "Colouring", theme = "flower mandalas and patterns", ageRange = "Adults", pageCount = 50, series = "Calm Colouring", why = "Adult colouring buyers often buy several books." },
+            new { title = "Things That Go", type = "Colouring", theme = "trucks, trains, boats and planes", ageRange = "3-6", pageCount = 30, series = "Little Colouring Friends", why = "Vehicles are a top search for toddlers." },
+        },
+    };
+
+    private static readonly string[] Places =
+        ["in a meadow", "by a pond", "under a tree", "on a hill", "in the garden", "near a fence", "with flowers", "under the sun", "on a path", "by the river"];
+
+    private static readonly string[] Adjectives =
+        ["happy", "little", "sleepy", "playful", "friendly", "curious", "smiling", "tiny", "big", "jolly"];
+
+    private static object PageList(string theme, int count, string ageRange)
+    {
+        var nouns = theme.Split([',', ':', ';', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SelectMany(part => part.Split(" and ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(p => p.Length > 0)
+            .DefaultIfEmpty("animal")
+            .ToArray();
+        var pages = Enumerable.Range(0, Math.Clamp(count, 1, 80))
+            .Select(i => new { subject = $"a {Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]} {Places[(i / Adjectives.Length + i) % Places.Length]}" })
+            .ToArray();
+        var title = $"{char.ToUpperInvariant(theme[0])}{theme[1..]} Colouring Book";
+        return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", pages };
+    }
+
+    private static object Listing(string title, string theme, string ageRange, string pageCount) => new
+    {
+        description =
+            $"{title} is a colouring book of {pageCount} single-sided pictures about {theme}, made for children aged {ageRange}. " +
+            "Every picture has thick, clear outlines and big spaces that are easy to colour with crayons, pencils or markers. " +
+            "Each drawing is printed on its own page with a blank back, so markers don't spoil the next picture.\n\n" +
+            "Inside you'll find:\n- " + pageCount + " original drawings\n- Large 8.5 x 11 inch pages\n- Simple shapes for small hands\n\n" +
+            "A calm, screen-free activity for home, travel or a rainy day, and a lovely gift.",
+        keywords = new[] { $"{theme} colouring book", $"colouring book ages {ageRange}", "toddler colouring book", "kids activity book", "simple colouring pages", "colouring gift for kids", "big easy pictures" },
+        categories = new[] { "Children's Books > Activities, Crafts & Games > Coloring Books", "Children's Books > Animals" },
+        etsyTags = new[] { "colouring pages", "kids colouring", "printable pdf", "coloring book", "toddler activity", "instant download", "kids printable", "colouring sheets", "rainy day", "homeschool", "gift for kids", theme.Length > 20 ? theme[..20] : theme, "line art" },
+    };
+}

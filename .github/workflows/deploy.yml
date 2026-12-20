@@ -19,7 +19,21 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production
+    # Tests that touch the database use a throw-away PostgreSQL server.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
+      TEST_DATABASE: Host=localhost;Username=postgres;Password=postgres
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}

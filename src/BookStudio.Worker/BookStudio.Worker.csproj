@@ -13,4 +13,9 @@
     <ProjectReference Include="..\BookStudio.Core\BookStudio.Core.csproj" />
     <ProjectReference Include="..\BookStudio.Infrastructure\BookStudio.Infrastructure.csproj" />
   </ItemGroup>
+  <!-- Settings shared by the web app and the worker: store rules, spending defaults, AI models. -->
+  <ItemGroup>
+    <Content Include="..\bookstudio.json" Link="bookstudio.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

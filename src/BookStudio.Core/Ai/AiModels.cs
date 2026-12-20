@@ -1,0 +1,78 @@
+namespace BookStudio.Core.Ai;
+
+/// <summary>What a paid AI call used and cost, as the provider reports it (or as estimated from list prices).</summary>
+public sealed record AiUsage(int InputTokens = 0, int OutputTokens = 0, int Images = 0, decimal CostUsd = 0m);
+
+/// <summary>A request to a text model.</summary>
+/// <param name="PromptKey">The stored prompt template this came from, such as "colouring.page-list".</param>
+/// <param name="Prompt">The full prompt, already filled in.</param>
+/// <param name="Variables">The values filled into the template. Fakes use them to give sensible answers.</param>
+/// <param name="Json">Ask for a JSON object back.</param>
+/// <param name="MaxOutputTokens">Upper limit on the answer's length.</param>
+public sealed record TextRequest(
+    string PromptKey,
+    string Prompt,
+    IReadOnlyDictionary<string, string> Variables,
+    bool Json = true,
+    int MaxOutputTokens = 4000);
+
+public sealed record TextResult(string Text, string Model, AiUsage Usage);
+
+public enum ImageQuality
+{
+    Low,
+    Medium,
+    High,
+}
+
+/// <summary>A request to an image model.</summary>
+public sealed record ImageRequest(
+    string PromptKey,
+    string Prompt,
+    int Width,
+    int Height,
+    ImageQuality Quality = ImageQuality.Medium,
+    long? Seed = null);
+
+/// <summary>A generated image as PNG bytes.</summary>
+public sealed record ImageResult(byte[] Png, string Model, long? Seed, AiUsage Usage);
+
+/// <summary>A question about an image, such as "Is this pure black line art for young children?".</summary>
+public sealed record VisionRequest(string PromptKey, string Question, byte[] Png);
+
+/// <summary>The vision model's answer: whether the image passes, with its reasons.</summary>
+public sealed record VisionResult(bool Passed, string Notes, string Model, AiUsage Usage);
+
+/// <summary>Writes text: ideas, page lists, stories, listings. Real clients live in Infrastructure; tests use fakes.</summary>
+public interface ITextModel
+{
+    string Provider { get; }
+    string Model { get; }
+
+    /// <summary>The most this request could cost, from list prices, checked against the spending guards first.</summary>
+    decimal EstimateCostUsd(TextRequest request);
+
+    Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Draws images: line art, illustrations, covers.</summary>
+public interface IImageModel
+{
+    string Provider { get; }
+    string Model { get; }
+
+    decimal EstimateCostUsd(ImageRequest request);
+
+    Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Looks at an image and answers a check question.</summary>
+public interface IVisionModel
+{
+    string Provider { get; }
+    string Model { get; }
+
+    decimal EstimateCostUsd(VisionRequest request);
+
+    Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default);
+}

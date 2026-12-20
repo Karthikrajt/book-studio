@@ -1,0 +1,208 @@
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Core.Publishing;
+using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace BookStudio.Infrastructure.Publishing;
+
+/// <summary>Schedules approved books into publishing slots that never pass a store's weekly cap, and
+/// works through due slots: Etsy drafts are created through the API; KDP gets an upload pack for the owner.</summary>
+public sealed class Publisher(
+    BookStudioDbContext db,
+    IOptions<StoreRulesOptions> stores,
+    IEnumerable<IStoreClient> clients,
+    IFileStore files,
+    TimeProvider clock,
+    ILogger<Publisher> logger)
+{
+    /// <summary>Gives each of the book's listings a slot. Only books that passed all three gates (status Queued) are scheduled.</summary>
+    public async Task ScheduleAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await db.Books.Include(b => b.Listings).FirstAsync(b => b.Id == bookId, cancellationToken);
+        if (book.Status != BookStatus.Queued || !book.HasPassedAllGates())
+        {
+            throw new InvalidOperationException("Only books approved at all three gates can be scheduled.");
+        }
+
+        var listingIds = book.Listings.Select(l => l.Id).ToList();
+        var alreadyScheduled = await db.PublishJobs.Where(j => listingIds.Contains(j.ListingId) && j.Status != PublishJobStatus.Cancelled)
+            .Select(j => j.ListingId).ToListAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+
+        foreach (var listing in book.Listings.Where(l => !alreadyScheduled.Contains(l.Id)))
+        {
+            var rule = stores.Value.For(listing.Store);
+            var taken = await db.PublishJobs
+                .Where(j => j.Listing!.Store == listing.Store && j.Listing.Format == listing.Format && j.Status != PublishJobStatus.Cancelled && j.Status != PublishJobStatus.Failed)
+                .Select(j => j.ScheduledFor)
+                .ToListAsync(cancellationToken);
+            var slot = PublishScheduler.NextSlot(rule, listing.Format, now, taken);
+            db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now });
+            await CountQuotaAsync(rule, listing.Format, slot, cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Runs every slot that is due. Called every 15 minutes by the worker.</summary>
+    public async Task RunDueAsync(CancellationToken cancellationToken = default)
+    {
+        var now = clock.GetUtcNow();
+        var due = await db.PublishJobs.Include(j => j.Listing)
+            .Where(j => j.Status == PublishJobStatus.Scheduled && j.ScheduledFor <= now)
+            .OrderBy(j => j.ScheduledFor)
+            .ToListAsync(cancellationToken);
+
+        foreach (var job in due)
+        {
+            var listing = job.Listing!;
+            var book = await db.Books.Include(b => b.Versions).FirstAsync(b => b.Id == listing.BookId, cancellationToken);
+            if (book.Status == BookStatus.Queued)
+            {
+                book.MoveTo(BookStatus.Publishing);
+            }
+
+            job.Attempts++;
+            var client = clients.FirstOrDefault(c => c.Store == listing.Store);
+            if (client is null)
+            {
+                // No API (KDP): the upload pack is ready; the owner pastes it into the store and marks it submitted.
+                job.Status = PublishJobStatus.InProgress;
+                db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = now, Message = $"{StoreName(listing.Store)} upload pack ready: {book.Title}" });
+                await db.SaveChangesAsync(cancellationToken);
+                continue;
+            }
+
+            try
+            {
+                var version = book.CurrentVersion;
+                var pdf = version?.PrintablePdfPath is { } p && files.Exists(p) ? await files.ReadAsync(p, cancellationToken) : null;
+                var coverPath = version is null ? null : BookFiles.FrontCover(book.Id, version.Number);
+                var cover = coverPath is not null && files.Exists(coverPath) ? await files.ReadAsync(coverPath, cancellationToken) : null;
+                var fileName = new string(book.Title.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-') + ".pdf";
+                var storeId = await client.CreateDraftAsync(listing, new ListingFiles(pdf, fileName, cover), cancellationToken);
+                job.StoreId = storeId;
+                listing.StoreListingId = storeId;
+                job.Status = PublishJobStatus.Submitted;
+                job.Error = client.IsLive ? null : "Etsy isn't connected yet, so no real draft was made.";
+                db.Alerts.Add(new Alert
+                {
+                    Level = client.IsLive ? AlertLevel.Info : AlertLevel.Warning,
+                    BookId = book.Id,
+                    At = now,
+                    Message = client.IsLive
+                        ? $"Etsy draft listing created for {book.Title}. Check it and press Publish in Etsy."
+                        : $"Etsy isn't connected yet: no real draft was made for {book.Title}.",
+                });
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+            {
+                logger.LogWarning(ex, "Publishing {Store} listing {ListingId} failed", listing.Store, listing.Id);
+                job.Error = ex.Message;
+                if (job.Attempts >= 3)
+                {
+                    job.Status = PublishJobStatus.Failed;
+                    db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = now, Message = $"{StoreName(listing.Store)} upload failed for {book.Title}: {ex.Message}" });
+                }
+                else
+                {
+                    job.ScheduledFor = now.AddHours(1);
+                }
+            }
+
+            await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>The owner pasted the KDP pack and pressed Publish in KDP.</summary>
+    public async Task MarkSubmittedAsync(Guid jobId, string? storeId, CancellationToken cancellationToken = default)
+    {
+        var job = await db.PublishJobs.Include(j => j.Listing).FirstAsync(j => j.Id == jobId, cancellationToken);
+        if (job.Status is PublishJobStatus.Live or PublishJobStatus.Cancelled)
+        {
+            return;
+        }
+
+        var book = await db.Books.FirstAsync(b => b.Id == job.Listing!.BookId, cancellationToken);
+        if (book.Status == BookStatus.Queued)
+        {
+            book.MoveTo(BookStatus.Publishing);
+        }
+
+        job.Status = PublishJobStatus.Submitted;
+        if (!string.IsNullOrWhiteSpace(storeId))
+        {
+            job.StoreId = storeId.Trim();
+            job.Listing!.StoreListingId = storeId.Trim();
+        }
+
+        await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The store accepted the book.</summary>
+    public async Task MarkLiveAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await db.Books.Include(b => b.Listings).FirstAsync(b => b.Id == bookId, cancellationToken);
+        book.MoveTo(BookStatus.Live);
+        var ids = book.Listings.Select(l => l.Id).ToList();
+        foreach (var job in await db.PublishJobs.Where(j => ids.Contains(j.ListingId) && j.Status == PublishJobStatus.Submitted).ToListAsync(cancellationToken))
+        {
+            job.Status = PublishJobStatus.Live;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task MoveToReviewIfAllSubmittedAsync(Book book, CancellationToken cancellationToken)
+    {
+        if (book.Status != BookStatus.Publishing)
+        {
+            return;
+        }
+
+        var listingIds = await db.Listings.Where(l => l.BookId == book.Id).Select(l => l.Id).ToListAsync(cancellationToken);
+        var jobs = await db.PublishJobs.Where(j => listingIds.Contains(j.ListingId) && j.Status != PublishJobStatus.Cancelled).ToListAsync(cancellationToken);
+        if (jobs.Count > 0 && jobs.All(j => j.Status is PublishJobStatus.Submitted or PublishJobStatus.Live))
+        {
+            book.MoveTo(BookStatus.InStoreReview);
+        }
+    }
+
+    private async Task CountQuotaAsync(StoreRule rule, BookFormat format, DateTimeOffset slot, CancellationToken cancellationToken)
+    {
+        if (rule.CapFor(format) is not { } cap)
+        {
+            return;
+        }
+
+        var week = rule.WeekStart(slot);
+        var quota = db.PlatformQuotas.Local.FirstOrDefault(q => q.Store == rule.Store && q.Format == format && q.WeekStart == week)
+            ?? await db.PlatformQuotas.FirstOrDefaultAsync(q => q.Store == rule.Store && q.Format == format && q.WeekStart == week, cancellationToken);
+        if (quota is null)
+        {
+            quota = new PlatformQuota { Store = rule.Store, Format = format, WeekStart = week, Limit = cap };
+            db.PlatformQuotas.Add(quota);
+        }
+
+        if (quota.Used >= cap)
+        {
+            throw new InvalidOperationException($"{rule.Store} {format} cap of {cap} for the week of {week:d MMM} is already used.");
+        }
+
+        quota.Used++;
+        quota.Limit = cap;
+    }
+
+    public static string StoreName(Store store) => store switch
+    {
+        Store.Kdp => "KDP",
+        Store.GooglePlay => "Google Play",
+        _ => store.ToString(),
+    };
+}

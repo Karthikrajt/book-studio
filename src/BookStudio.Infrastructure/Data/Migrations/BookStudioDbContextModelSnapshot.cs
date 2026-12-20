@@ -329,6 +329,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid>("BookVersionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Checks")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid?>("ImageAssetId")
                         .HasColumnType("uuid");
 
@@ -580,6 +584,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AiDisclosure")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
 
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
@@ -971,34 +979,6 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasForeignKey("ImageAssetId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.OwnsMany("BookStudio.Core.Books.PageCheck", "Checks", b1 =>
-                        {
-                            b1.Property<Guid>("PageId");
-
-                            b1.Property<int>("__synthesizedOrdinal")
-                                .ValueGeneratedOnAdd();
-
-                            b1.Property<string>("Detail");
-
-                            b1.Property<string>("Name")
-                                .IsRequired();
-
-                            b1.Property<bool>("Passed");
-
-                            b1.HasKey("PageId", "__synthesizedOrdinal");
-
-                            b1.ToTable("Pages");
-
-                            b1
-                                .ToJson("Checks")
-                                .HasColumnType("jsonb");
-
-                            b1.WithOwner()
-                                .HasForeignKey("PageId");
-                        });
-
-                    b.Navigation("Checks");
-
                     b.Navigation("Image");
                 });
 
@@ -1008,43 +988,6 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .WithMany("Listings")
                         .HasForeignKey("BookId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.OwnsOne("BookStudio.Core.Publishing.AiDisclosure", "AiDisclosure", b1 =>
-                        {
-                            b1.Property<Guid>("ListingId");
-
-                            b1.Property<string>("Images")
-                                .IsRequired()
-                                .HasMaxLength(40);
-
-                            b1.Property<string>("Statement")
-                                .IsRequired();
-
-                            b1.Property<string>("Text")
-                                .IsRequired()
-                                .HasMaxLength(40);
-
-                            b1.Property<string>("Tools")
-                                .IsRequired();
-
-                            b1.Property<string>("Translation")
-                                .IsRequired()
-                                .HasMaxLength(40);
-
-                            b1.HasKey("ListingId");
-
-                            b1.ToTable("Listings");
-
-                            b1
-                                .ToJson("AiDisclosure")
-                                .HasColumnType("jsonb");
-
-                            b1.WithOwner()
-                                .HasForeignKey("ListingId");
-                        });
-
-                    b.Navigation("AiDisclosure")
                         .IsRequired();
                 });
 

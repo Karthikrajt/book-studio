@@ -3,6 +3,9 @@ using System.Security.Claims;
 using BookStudio.Infrastructure;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Identity;
+using BookStudio.Infrastructure.Prompts;
+using BookStudio.Web.Files;
+using Hangfire;
 using BookStudio.Web.Auth;
 using BookStudio.Web.Components;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +16,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddBookStudioDefaults();
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -36,8 +40,9 @@ if (!string.IsNullOrWhiteSpace(keysPath))
         .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 }
 
-// Database.
+// Database, AI (fake until keys are set), files, generators and the job queue client.
 builder.Services.AddBookStudioDatabase(builder.Configuration);
+builder.Services.AddBookStudioServices(builder.Configuration);
 
 // Sign-in: ASP.NET Core Identity with a required authenticator (TOTP) code. There is no public sign-up.
 builder.Services.AddCascadingAuthenticationState();
@@ -107,6 +112,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<BookStudioDbContext>();
     await db.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<PromptLibrary>().SeedAsync();
     if (!await db.Users.AnyAsync())
     {
         scope.ServiceProvider.GetRequiredService<SetupCode>().EnsureExists();
@@ -141,6 +147,15 @@ var version = typeof(Program).Assembly
 app.MapGet("/version", () => Results.Text(version)).AllowAnonymous();
 
 app.MapAccountEndpoints();
+app.MapFileEndpoints();
+
+// Background jobs: see, retry or delete them. Owner only (password + authenticator).
+app.MapHangfireDashboard("/jobs", new DashboardOptions
+{
+    Authorization = [new OwnerDashboardFilter()],
+    DashboardTitle = "Book Studio jobs",
+    AppPath = "/",
+});
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

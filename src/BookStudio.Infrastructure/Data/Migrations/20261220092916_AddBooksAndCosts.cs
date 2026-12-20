@@ -299,10 +299,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     Categories = table.Column<List<string>>(type: "text[]", nullable: false),
                     Price = table.Column<decimal>(type: "numeric(12,4)", precision: 12, scale: 4, nullable: false),
                     Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
+                    AiDisclosure = table.Column<string>(type: "jsonb", nullable: false),
                     StoreListingId = table.Column<string>(type: "text", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    AiDisclosure = table.Column<string>(type: "jsonb", nullable: false)
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -329,7 +329,7 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     RedoCount = table.Column<int>(type: "integer", nullable: false),
                     RedoNote = table.Column<string>(type: "text", nullable: true),
                     RedoRequested = table.Column<bool>(type: "boolean", nullable: false),
-                    Checks = table.Column<string>(type: "jsonb", nullable: true)
+                    Checks = table.Column<string>(type: "jsonb", nullable: false)
                 },
                 constraints: table =>
                 {

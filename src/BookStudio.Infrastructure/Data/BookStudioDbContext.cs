@@ -5,7 +5,10 @@ using BookStudio.Core.Prompts;
 using BookStudio.Core.Publishing;
 using BookStudio.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace BookStudio.Infrastructure.Data;
 
@@ -29,6 +32,12 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<Alert> Alerts => Set<Alert>();
+
+    /// <summary>How small value lists (check results, AI-disclosure answers) are kept as JSON.</summary>
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -86,7 +95,13 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.HasIndex(x => new { x.BookVersionId, x.Number }).IsUnique();
             b.Property(x => x.Subject).HasMaxLength(500);
             b.HasOne(x => x.Image).WithMany().HasForeignKey(x => x.ImageAssetId).OnDelete(DeleteBehavior.SetNull);
-            b.OwnsMany(x => x.Checks, c => c.ToJson());
+            b.Property(x => x.Checks).HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, Json),
+                v => JsonSerializer.Deserialize<List<PageCheck>>(v, Json) ?? new List<PageCheck>(),
+                new ValueComparer<List<PageCheck>>(
+                    (a, b) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(b, Json),
+                    v => JsonSerializer.Serialize(v, Json).GetHashCode(),
+                    v => JsonSerializer.Deserialize<List<PageCheck>>(JsonSerializer.Serialize(v, Json), Json)!));
             b.Ignore(x => x.Flagged);
             b.Ignore(x => x.CanRedo);
         });
@@ -118,7 +133,13 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.Title).HasMaxLength(200);
             b.Property(x => x.Subtitle).HasMaxLength(200);
             b.Property(x => x.Currency).HasMaxLength(3);
-            b.OwnsOne(x => x.AiDisclosure, d => d.ToJson());
+            b.Property(x => x.AiDisclosure).HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, Json),
+                v => JsonSerializer.Deserialize<AiDisclosure>(v, Json) ?? new AiDisclosure(),
+                new ValueComparer<AiDisclosure>(
+                    (a, b) => JsonSerializer.Serialize(a, Json) == JsonSerializer.Serialize(b, Json),
+                    v => JsonSerializer.Serialize(v, Json).GetHashCode(),
+                    v => JsonSerializer.Deserialize<AiDisclosure>(JsonSerializer.Serialize(v, Json), Json)!));
         });
 
         builder.Entity<PublishJob>(b =>

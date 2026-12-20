@@ -1,0 +1,66 @@
+using System.Text.Json;
+using BookStudio.Core.Prompts;
+using BookStudio.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookStudio.Infrastructure.Prompts;
+
+/// <summary>Reads the active version of each prompt from the database, and adds the starting prompts
+/// (from default-prompts.json) the first time the app runs. Editing a prompt in Settings saves a new version.</summary>
+public sealed class PromptLibrary(BookStudioDbContext db)
+{
+    public async Task<PromptTemplate> GetAsync(string key, CancellationToken cancellationToken = default)
+    {
+        return await db.PromptTemplates.AsNoTracking()
+            .Where(p => p.Key == key && p.Active)
+            .OrderByDescending(p => p.Version)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException($"No active prompt named {key}.");
+    }
+
+    public async Task<List<PromptTemplate>> ListActiveAsync(CancellationToken cancellationToken = default) =>
+        await db.PromptTemplates.AsNoTracking().Where(p => p.Active).OrderBy(p => p.Key).ToListAsync(cancellationToken);
+
+    /// <summary>Saves new wording as the next version and makes it the active one.</summary>
+    public async Task<PromptTemplate> SaveNewVersionAsync(string key, string text, string? notes, CancellationToken cancellationToken = default)
+    {
+        var versions = await db.PromptTemplates.Where(p => p.Key == key).ToListAsync(cancellationToken);
+        foreach (var old in versions)
+        {
+            old.Active = false;
+        }
+
+        var next = new PromptTemplate
+        {
+            Key = key,
+            Version = versions.Count == 0 ? 1 : versions.Max(v => v.Version) + 1,
+            Text = text,
+            Notes = notes,
+            Active = true,
+        };
+        db.PromptTemplates.Add(next);
+        await db.SaveChangesAsync(cancellationToken);
+        return next;
+    }
+
+    /// <summary>Adds any starting prompt whose key isn't in the database yet. Existing prompts are never changed.</summary>
+    public async Task SeedAsync(CancellationToken cancellationToken = default)
+    {
+        var existing = await db.PromptTemplates.Select(p => p.Key).Distinct().ToListAsync(cancellationToken);
+        foreach (var seed in LoadDefaults().Where(s => !existing.Contains(s.Key)))
+        {
+            db.PromptTemplates.Add(new PromptTemplate { Key = seed.Key, Version = 1, Text = seed.Text, Notes = seed.Notes, Active = true });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public static IReadOnlyList<SeedPrompt> LoadDefaults()
+    {
+        using var stream = typeof(PromptLibrary).Assembly.GetManifestResourceStream("BookStudio.Infrastructure.Prompts.default-prompts.json")
+            ?? throw new InvalidOperationException("default-prompts.json is missing from the build.");
+        return JsonSerializer.Deserialize<List<SeedPrompt>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+    }
+
+    public sealed record SeedPrompt(string Key, string Text, string? Notes);
+}

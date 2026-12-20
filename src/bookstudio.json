@@ -1,0 +1,47 @@
+{
+  "Ai": {
+    "Provider": "Fake",
+    "UsdToInr": 90,
+    "OpenAi": {
+      "BaseUrl": "https://api.openai.com/v1/",
+      "TextModel": "gpt-6.1-terra",
+      "VisionModel": "gpt-6.1-terra",
+      "ImageModel": "gpt-image-1-mini"
+    }
+  },
+  "Spending": {
+    "MonthlyLimitInr": 9500,
+    "ColouringBookLimitInr": 150,
+    "StoryBookLimitInr": 300,
+    "MaxRedosPerPage": 3
+  },
+  "Books": {
+    "DefaultPenName": "Little Lotus Books",
+    "KdpPaperbackPriceUsd": 6.99,
+    "EtsyPrintablePriceUsd": 3.00
+  },
+  "Stores": [
+    {
+      "Store": "Kdp",
+      "WeeklyCaps": { "Paperback": 2, "Ebook": 2 },
+      "WeekStartsOn": "Sunday",
+      "WeekResetsAtUtc": "00:00:00",
+      "HasApi": false,
+      "Formats": [ "Paperback", "Ebook" ]
+    },
+    {
+      "Store": "Etsy",
+      "WeeklyCaps": { "PrintablePdf": 8 },
+      "WeekStartsOn": "Monday",
+      "WeekResetsAtUtc": "00:00:00",
+      "HasApi": true,
+      "Formats": [ "PrintablePdf" ]
+    }
+  ],
+  "Etsy": {
+    "TaxonomyId": 1874
+  },
+  "Backup": {
+    "Keep": 14
+  }
+}

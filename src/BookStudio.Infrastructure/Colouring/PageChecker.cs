@@ -1,0 +1,86 @@
+using BookStudio.Core.Books;
+using BookStudio.Infrastructure.Imaging;
+
+namespace BookStudio.Infrastructure.Colouring;
+
+/// <summary>The automatic checks for one colouring page. A failed check flags the page; the owner sees
+/// the reason at Gate 2.</summary>
+public static class PageChecker
+{
+    /// <summary>Pixel checks on the cleaned page. <paramref name="ageRange"/> decides how much detail is too much.</summary>
+    public static List<PageCheck> CheckImage(GreyBitmap page, string ageRange)
+    {
+        var checks = new List<PageCheck>();
+        var (expectedW, expectedH) = PrintSpec.DrawingPixels;
+
+        checks.Add(new PageCheck
+        {
+            Name = "Resolution",
+            Passed = page.Width >= expectedW && page.Height >= expectedH,
+            Detail = $"{page.Width} × {page.Height} px at {PrintSpec.Dpi} DPI",
+        });
+
+        var grey = page.GreyShare();
+        checks.Add(new PageCheck
+        {
+            Name = "No grey shading",
+            Passed = grey < 0.002,
+            Detail = $"{grey:P2} grey pixels",
+        });
+
+        var ink = page.InkShare();
+        checks.Add(new PageCheck
+        {
+            Name = "Enough white space",
+            Passed = ink is > 0.01 and < 0.30,
+            Detail = ink <= 0.01 ? "The page is almost blank" : $"{ink:P0} of the page is black",
+        });
+
+        // Count closed shapes on a smaller copy (fast) - each is one area to colour.
+        var small = page.Resize(page.Width / 4, page.Height / 4);
+        small.Threshold(200);
+        var regions = small.CountWhiteRegions(minPixels: 30);
+        var young = IsYoung(ageRange);
+        var maxRegions = young ? 120 : 600;
+        checks.Add(new PageCheck
+        {
+            Name = "Closed shapes",
+            Passed = regions >= 4,
+            Detail = regions < 4 ? "Lines look open: colour would leak" : $"{regions} areas to colour",
+        });
+        checks.Add(new PageCheck
+        {
+            Name = young ? "Simple enough for young children" : "Not too detailed",
+            Passed = regions <= maxRegions,
+            Detail = $"{regions} areas (limit {maxRegions})",
+        });
+
+        var margin = page.InkInMargin(PrintSpec.Dpi / 8);
+        checks.Add(new PageCheck
+        {
+            Name = "Inside safe margins",
+            Passed = margin < 0.001,
+            Detail = margin < 0.001 ? "Nothing near the edge" : "Drawing runs into the page edge",
+        });
+
+        return checks;
+    }
+
+    /// <summary>Text checks: the subject must be safe and not name a known character or brand.</summary>
+    public static PageCheck CheckSubject(ContentSafety safety, string subject)
+    {
+        var problems = safety.Check(subject);
+        return new PageCheck
+        {
+            Name = "Safe subject",
+            Passed = problems.Count == 0,
+            Detail = problems.Count == 0 ? "No problems found" : string.Join("; ", problems),
+        };
+    }
+
+    public static bool IsYoung(string ageRange)
+    {
+        var digits = new string(ageRange.TakeWhile(char.IsDigit).ToArray());
+        return int.TryParse(digits, out var from) && from <= 6;
+    }
+}

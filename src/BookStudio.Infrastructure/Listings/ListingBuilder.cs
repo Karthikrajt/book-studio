@@ -1,0 +1,132 @@
+using System.Text.Json.Nodes;
+using BookStudio.Core.Ai;
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Core.Money;
+using BookStudio.Core.Publishing;
+using BookStudio.Infrastructure.Ai;
+using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Prompts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace BookStudio.Infrastructure.Listings;
+
+/// <summary>After Gate 2: writes the description, 7 keywords and categories, and makes one listing per
+/// store and format with its price and AI-disclosure answers. The book then waits at Gate 3.</summary>
+public sealed class ListingBuilder(
+    BookStudioDbContext db,
+    AiGateway ai,
+    PromptLibrary prompts,
+    IOptions<BookStudioOptions> options,
+    IOptions<StoreRulesOptions> stores,
+    TimeProvider clock)
+{
+    public async Task BuildAsync(Guid bookId, string? note = null, CancellationToken cancellationToken = default)
+    {
+        var book = await db.Books
+            .Include(b => b.Listings)
+            .Include(b => b.Versions).ThenInclude(v => v.Pages)
+            .AsSplitQuery()
+            .FirstAsync(b => b.Id == bookId, cancellationToken);
+        if (book.Status is not (BookStatus.DraftApproved or BookStatus.ListingReady))
+        {
+            return;
+        }
+
+        var pages = book.CurrentVersion?.Pages.OrderBy(p => p.Number).ToList() ?? [];
+        var template = await prompts.GetAsync("listing.write", cancellationToken);
+        var values = new Dictionary<string, string>
+        {
+            ["title"] = book.Title,
+            ["type"] = book.TypeLabel,
+            ["theme"] = book.Theme,
+            ["ageRange"] = book.AgeRange,
+            ["pageCount"] = pages.Count.ToString(),
+            ["subjects"] = string.Join("; ", pages.Take(40).Select(p => p.Subject)),
+        };
+        var prompt = template.Render(values) + (string.IsNullOrWhiteSpace(note) ? "" : $"\nOwner's note: {note}");
+
+        JsonNode answer;
+        try
+        {
+            var result = await ai.TextAsync(book.Id, "listing text", new TextRequest(template.Key, prompt, values), cancellationToken);
+            answer = JsonNode.Parse(result.Text) ?? new JsonObject();
+        }
+        catch (SpendLimitException ex)
+        {
+            book.StatusNote = "Waiting: " + ex.Message;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        var description = answer["description"]?.GetValue<string>() ?? "";
+        var keywords = Strings(answer["keywords"]).Take(7).ToList();
+        var categories = Strings(answer["categories"]).Take(3).ToList();
+        var tags = Strings(answer["etsyTags"]).Select(t => t.Length > 20 ? t[..20] : t).Take(13).ToList();
+        var disclosure = options.Value.DefaultDisclosure;
+
+        foreach (var (store, format, price, currency, words) in Products(book.Type, keywords, tags))
+        {
+            if (!stores.Value.Rules.Any(r => r.Store == store && (r.Formats.Count == 0 || r.Formats.Contains(format))))
+            {
+                continue;
+            }
+
+            var listing = book.Listings.FirstOrDefault(l => l.Store == store && l.Format == format);
+            if (listing is null)
+            {
+                listing = new Listing { BookId = book.Id, Store = store, Format = format, Price = price, Currency = currency };
+                db.Listings.Add(listing);
+                book.Listings.Add(listing);
+            }
+
+            listing.Title = book.Title;
+            listing.Subtitle = book.Subtitle;
+            listing.Description = store == Store.Etsy
+                ? description + "\n\nThis is a digital download (PDF). No physical item will be shipped.\n\n" + disclosure.Statement
+                : description;
+            listing.Keywords = words;
+            listing.Categories = categories;
+            listing.AiDisclosure = new AiDisclosure
+            {
+                Text = disclosure.Text,
+                Images = disclosure.Images,
+                Translation = disclosure.Translation,
+                Tools = disclosure.Tools,
+                Statement = disclosure.Statement,
+            };
+            listing.UpdatedAt = clock.GetUtcNow();
+        }
+
+        if (book.Status == BookStatus.DraftApproved)
+        {
+            book.MoveTo(BookStatus.ListingReady);
+            db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Listing ready for Gate 3: {book.Title}" });
+        }
+        else
+        {
+            book.StatusNote = "Listing text rewritten";
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private IEnumerable<(Store, BookFormat, decimal, string, List<string>)> Products(BookType type, List<string> keywords, List<string> tags)
+    {
+        if (type is BookType.Colouring or BookType.Activity)
+        {
+            yield return (Store.Kdp, BookFormat.Paperback, options.Value.KdpPaperbackPriceUsd, "USD", keywords);
+            yield return (Store.Etsy, BookFormat.PrintablePdf, options.Value.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
+        }
+        else
+        {
+            yield return (Store.Kdp, BookFormat.Ebook, 2.99m, "USD", keywords);
+            yield return (Store.Kdp, BookFormat.Paperback, 9.99m, "USD", keywords);
+        }
+    }
+
+    private static IEnumerable<string> Strings(JsonNode? node) =>
+        (node as JsonArray ?? []).Select(n => n?.GetValue<string>()?.Trim() ?? "").Where(s => s.Length > 0);
+}

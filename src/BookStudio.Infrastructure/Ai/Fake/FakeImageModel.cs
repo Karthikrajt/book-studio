@@ -1,0 +1,79 @@
+using BookStudio.Core.Ai;
+using BookStudio.Infrastructure.Imaging;
+
+namespace BookStudio.Infrastructure.Ai.Fake;
+
+/// <summary>A stand-in image model: draws a simple friendly figure in black line art (no text), the same
+/// picture for the same prompt and seed. No key, no network, no cost. Lets the whole pipeline run before real AI is set up.</summary>
+public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
+{
+    public string Provider => "fake";
+    public string Model => "fake-line-art";
+
+    public decimal EstimateCostUsd(ImageRequest request) => costUsd;
+
+    public Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
+    {
+        var seed = request.Seed ?? StableHash(request.Prompt);
+        var random = new Random((int)(seed & 0x7FFFFFFF));
+        // Draw small and scale up, which keeps the fake fast.
+        var w = request.Width / 2;
+        var h = request.Height / 2;
+        var bmp = new GreyBitmap(w, h);
+        var t = Math.Max(4f, w / 90f);
+
+        bmp.DrawLine(w * 0.08f, h * 0.8f, w * 0.92f, h * 0.8f, t);
+        bmp.DrawEllipse(w * 0.8f, h * 0.15f, w * 0.08f, w * 0.08f, t);
+
+        var cx = w * (0.4f + (float)random.NextDouble() * 0.1f);
+        var cy = h * 0.56f;
+        var body = w * (0.2f + (float)random.NextDouble() * 0.05f);
+        bmp.DrawEllipse(cx, cy, body * 1.3f, body, t);
+        var hx = cx + body * 1.1f;
+        var hy = cy - body * 0.95f;
+        var head = body * 0.55f;
+        bmp.DrawEllipse(hx, hy, head, head, t);
+        bmp.DrawEllipse(hx - head * 0.6f, hy - head * 0.95f, head * 0.28f, head * 0.42f, t);
+        bmp.DrawEllipse(hx + head * 0.6f, hy - head * 0.95f, head * 0.28f, head * 0.42f, t);
+        bmp.FillEllipse(hx - head * 0.32f, hy - head * 0.1f, head * 0.09f, head * 0.09f);
+        bmp.FillEllipse(hx + head * 0.32f, hy - head * 0.1f, head * 0.09f, head * 0.09f);
+        bmp.DrawLine(hx - head * 0.25f, hy + head * 0.35f, hx + head * 0.25f, hy + head * 0.35f, t);
+
+        for (var i = 0; i < 4; i++)
+        {
+            var lx = cx - body * 0.9f + i * body * 0.55f;
+            var top = cy + body * 0.75f;
+            bmp.DrawPolygon([(lx, top), (lx + body * 0.25f, top), (lx + body * 0.25f, h * 0.8f), (lx, h * 0.8f)], t);
+        }
+
+        var flowers = 2 + random.Next(3);
+        for (var i = 0; i < flowers; i++)
+        {
+            var fx = w * (0.12f + i * 0.22f + (float)random.NextDouble() * 0.04f);
+            var fy = h * 0.88f;
+            var r = w * 0.035f;
+            var star = Enumerable.Range(0, 10)
+                .Select(k => (fx + MathF.Cos(k * MathF.PI / 5 - MathF.PI / 2) * (k % 2 == 0 ? r : r * 0.45f),
+                              fy + MathF.Sin(k * MathF.PI / 5 - MathF.PI / 2) * (k % 2 == 0 ? r : r * 0.45f)))
+                .ToList();
+            bmp.DrawPolygon(star, t * 0.8f);
+        }
+
+        var full = bmp.Resize(request.Width, request.Height);
+        return Task.FromResult(new ImageResult(full.ToPng(72), Model, seed, new AiUsage(0, 0, 1, costUsd)));
+    }
+
+    private static long StableHash(string text)
+    {
+        unchecked
+        {
+            var hash = 1469598103934665603L;
+            foreach (var c in text)
+            {
+                hash = (hash ^ c) * 1099511628211L;
+            }
+
+            return hash & 0x7FFFFFFF;
+        }
+    }
+}
