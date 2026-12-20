@@ -89,6 +89,10 @@ else
                     <label class="field"><span>Title</span><input @bind="title" @bind:event="oninput" maxlength="200" disabled="@(!canEdit)" /></label>
                     <label class="field"><span>Subtitle</span><input @bind="subtitle" @bind:event="oninput" maxlength="200" disabled="@(!canEdit)" /></label>
                     <p class="small">Author: <strong>@(string.IsNullOrWhiteSpace(authorName) ? "none" : authorName)</strong> · pen name <strong>@book.PenName</strong>. <a href="settings#books">Change in Settings</a>.</p>
+                    @if (paintedWords)
+                    {
+                        <p class="small muted">These words are painted into the cover picture by the AI. After changing the title or subtitle, make another cover picture below so the cover matches.</p>
+                    }
                 </section>
 
                 <section class="card" aria-labelledby="picture-heading">
@@ -218,6 +222,8 @@ else
 }
 
 @code {
+    private bool paintedWords;
+
     [Parameter] public Guid Id { get; set; }
 
     private Book? book;
@@ -292,6 +298,7 @@ else
             var drawn = version.Pages.Count(p => p.ImageAssetId is not null);
             var art = version.UsesCoverArt ? coverOptions.FirstOrDefault(a => a.Id == version.CoverArtAssetId) : null;
             checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks), art?.Width, art?.Height, style.FullPictureCover, style.Paper);
+            paintedWords = style.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art?.Prompt);
         }
     }
 

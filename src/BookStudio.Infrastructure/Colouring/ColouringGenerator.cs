@@ -361,8 +361,12 @@ public sealed class ColouringGenerator(
         var words = new List<LayoutPage>();
         var settings = await defaults.GetAsync(cancellationToken);
         byte[]? coverArt = null;
+        var wordsInPicture = false;
         if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
         {
+            // Only a picture that was asked to paint the words gets them left off the print; older pictures
+            // (and pictures made with the switch off) keep the printed words.
+            wordsInPicture = settings.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art.Prompt);
             // KDP wants 300 DPI: a smaller picture is enlarged smoothly for print.
             coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
             if (settings.FullPictureCover)
@@ -425,6 +429,7 @@ public sealed class ColouringGenerator(
                 ? settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange)
                 : version.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
             FullPicture = settings.FullPictureCover,
+            WordsInPicture = wordsInPicture,
             Series = book.Series?.Name is { Length: > 0 } series ? series : null,
             Author = settings.AuthorName.Length > 0 ? settings.AuthorName : null,
             Paper = settings.Paper,
@@ -565,6 +570,8 @@ public sealed class ColouringGenerator(
         var pictures = references.Pictures.ToList();
         var settings = await defaults.GetAsync(cancellationToken);
         values["CoverLayout"] = "";
+        values["CoverText"] = CoverLayoutPrompt.NoText;
+        IReadOnlyList<string>? paintedWords = null;
         if (settings.FullPictureCover)
         {
             // The words and logo are printed over the picture: tell the model where, so it leaves that part open
@@ -576,8 +583,20 @@ public sealed class ColouringGenerator(
             }
 
             var series = book.SeriesId is { } seriesId ? await db.Series.Where(x => x.Id == seriesId).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken) : null;
-            values["CoverLayout"] = CoverLayoutPrompt.For(
-                string.IsNullOrWhiteSpace(book.PenName) ? settings.PenName : book.PenName, series, book.Title, book.Subtitle, book.AgeRange, logo is not null);
+            var brand = string.IsNullOrWhiteSpace(book.PenName) ? settings.PenName : book.PenName;
+            if (settings.CoverWordsInPicture)
+            {
+                // The owner's choice (Settings): the AI paints the words as in their sample covers, and the
+                // cover check below reads them back so a spelling mistake is flagged.
+                var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.BrandTagline : series;
+                paintedWords = CoverLayoutPrompt.PaintedWords(brand, ribbon, book.Title, book.Subtitle);
+                values["CoverLayout"] = CoverLayoutPrompt.ForPaintedWords(brand, ribbon, book.Title, book.Subtitle, book.AgeRange, logo is not null);
+                values["CoverText"] = CoverLayoutPrompt.OnlyListedWords;
+            }
+            else
+            {
+                values["CoverLayout"] = CoverLayoutPrompt.For(brand, series, book.Title, book.Subtitle, book.AgeRange, logo is not null);
+            }
         }
 
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
@@ -604,7 +623,7 @@ public sealed class ColouringGenerator(
         db.Assets.Add(asset);
 
         var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
-        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme };
+        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme, ["TextRule"] = CoverLayoutPrompt.TextRule(paintedWords) };
         var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
         var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
         asset.CheckPassed = vision.Passed && sharpEnough;

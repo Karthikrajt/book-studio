@@ -53,6 +53,10 @@ public sealed record LayoutBook(
     /// <summary>The cover picture fills the whole front (and, washed out, the back), with the words on cards on top.</summary>
     public bool FullPicture { get; init; }
 
+    /// <summary>The cover picture already has the brand, series, title and subtitle painted in: the front then
+    /// prints only the logo, the ages badge and the author.</summary>
+    public bool WordsInPicture { get; init; }
+
     /// <summary>The series name, printed on a ribbon on the front. Null prints none.</summary>
     public string? Series { get; init; }
 
@@ -533,50 +537,138 @@ public static class ColouringBookLayout
     private const string Berry = "#A3261B";
 
     /// <summary>The front as in the brand's sample covers: the colour picture fills it edge to edge, with the
-    /// brand header, the series ribbon, the title on a wooden sign, a round ages badge and the author on top.
-    /// Every word is printed as sharp text over the picture.</summary>
+    /// brand name and series ribbon at the top, the title on a wooden sign, the logo in the bottom-left corner and
+    /// a round ages badge in the bottom-right corner. Every word is printed as sharp text over the picture.</summary>
     private static void FullFront(IContainer container, LayoutBook book, float bleed)
     {
         container.Background(book.CoverColour).Layers(layers =>
         {
             layers.Layer().Image(book.CoverArt!).FitUnproportionally();
-            layers.Layer().PaddingTop(4.6f + bleed, Unit.Inch).PaddingRight(0.4f + bleed, Unit.Inch).AlignRight().AlignTop().Element(e => PlumAgeBadge(e, book));
+            if (book.Logo is not null)
+            {
+                layers.Layer().PaddingBottom(CornerInset + bleed, Unit.Inch).PaddingLeft(CornerInset, Unit.Inch)
+                    .AlignLeft().AlignBottom().Element(e => CornerLogo(e, book));
+            }
+
+            layers.Layer().PaddingBottom(CornerInset + bleed, Unit.Inch).PaddingRight(CornerInset + bleed, Unit.Inch)
+                .AlignRight().AlignBottom().Element(e => PlumAgeBadge(e, book));
             layers.PrimaryLayer()
-                .PaddingTop(0.3f + bleed, Unit.Inch).PaddingBottom(0.35f + bleed, Unit.Inch)
+                .PaddingTop(0.3f + bleed, Unit.Inch).PaddingBottom(0.45f + bleed, Unit.Inch)
                 .PaddingLeft(0.45f, Unit.Inch).PaddingRight(0.45f + bleed, Unit.Inch)
                 .Column(col =>
                 {
                     col.Spacing(6);
-                    col.Item().AlignCenter().Element(e => BrandHeader(e, book, 0.85f));
-                    if (!string.IsNullOrWhiteSpace(book.Series))
+                    if (book.WordsInPicture)
                     {
-                        col.Item().AlignCenter().Background(Plum).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(4).PaddingHorizontal(22)
-                            .Text(book.Series).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(15).FontColor(Colors.White);
+                        if (!string.IsNullOrWhiteSpace(book.Author))
+                        {
+                            col.Item().ExtendVertical().AlignBottom().AlignCenter().Element(e => AuthorPill(e, book));
+                        }
+
+                        return;
                     }
 
-                    col.Item().PaddingTop(2).AlignCenter().MaxWidth(7.2f, Unit.Inch).Background(Wood).Border(4).BorderColor(WoodDark).CornerRadius(24)
+                    col.Item().AlignCenter().Element(e => FrontBrand(e, book));
+                    col.Item().PaddingTop(4).AlignCenter().MaxWidth(7.2f, Unit.Inch).Background(Wood).Border(4).BorderColor(WoodDark).CornerRadius(24)
                         .PaddingVertical(10).PaddingHorizontal(24).Column(sign =>
                         {
                             sign.Spacing(6);
-                            sign.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Navy).AlignCenter();
+                            sign.Item().AlignCenter().Text(text =>
+                            {
+                                // Two colours, as in the samples: the first word navy, the rest berry red. A title of
+                                // three or more words puts the first word on its own line ("Monsoon / Puddle Friends").
+                                text.AlignCenter();
+                                var (first, rest) = SplitFirstWord(book.Title);
+                                var ownLine = rest.Contains(' ');
+                                var size = ownLine ? TitleSize(rest.Length > first.Length ? rest : first) : TitleSize(book.Title);
+                                text.Span(first).FontFamily(TitleFont, TamilFont).Bold().FontSize(size).LineHeight(1.05f).FontColor(Navy);
+                                if (rest.Length > 0)
+                                {
+                                    text.Span((ownLine ? "\n" : " ") + rest).FontFamily(TitleFont, TamilFont).Bold().FontSize(size).LineHeight(1.05f).FontColor(Berry);
+                                }
+                            });
                             if (!string.IsNullOrWhiteSpace(book.Subtitle))
                             {
                                 // Inside the sign, so the header stays short and off the characters.
-                                sign.Item().AlignCenter().Text(book.Subtitle).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(14).FontColor(Ink).AlignCenter();
+                                sign.Item().AlignCenter().Text(book.Subtitle).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(15).FontColor(Navy).AlignCenter();
                             }
 
-                            sign.Item().AlignCenter().Background(Cream).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(18)
-                                .Text(book.Words.CoverLabel).FontFamily(TitleFont, TamilFont).Bold().FontSize(16).LetterSpacing(0.05f).FontColor(Berry);
+                            if (!string.IsNullOrWhiteSpace(book.Words.CoverLabel))
+                            {
+                                sign.Item().AlignCenter().Background(Cream).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(18)
+                                    .Text(book.Words.CoverLabel).FontFamily(TitleFont, TamilFont).Bold().FontSize(14).LetterSpacing(0.05f).FontColor(Berry);
+                            }
                         });
 
                     if (!string.IsNullOrWhiteSpace(book.Author))
                     {
-                        col.Item().ExtendVertical().AlignBottom().AlignCenter().Background(Cream).Border(2.5f).BorderColor(Leaf).CornerRadius(999)
-                            .PaddingVertical(6).PaddingHorizontal(24)
-                            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(16).FontColor(Navy);
+                        // Between the logo and the ages badge.
+                        col.Item().ExtendVertical().AlignBottom().AlignCenter().Element(e => AuthorPill(e, book));
                     }
                 });
         });
+    }
+
+    /// <summary>"Author: …" on a cream pill, between the logo and the ages badge.</summary>
+    private static void AuthorPill(IContainer container, LayoutBook book) =>
+        container.MaxWidth(3.6f, Unit.Inch).Background(Cream).Border(2.5f).BorderColor(Leaf).CornerRadius(999)
+            .PaddingVertical(6).PaddingHorizontal(20)
+            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(15).FontColor(Navy).AlignCenter();
+
+    /// <summary>Distance of the logo and the ages badge from the trimmed bottom corners of the front.</summary>
+    private const float CornerInset = 0.35f;
+
+    /// <summary>The first word of a title and the rest, for the two-colour title.</summary>
+    internal static (string First, string Others) SplitFirstWord(string text)
+    {
+        var trimmed = text.Trim();
+        var space = trimmed.IndexOf(' ');
+        return space < 0 ? (trimmed, "") : (trimmed[..space], trimmed[(space + 1)..].Trim());
+    }
+
+    /// <summary>The top of the front, as in the samples: the pen name in large letters with its last word on a red
+    /// ribbon, then the series (or, without one, the tagline) on a sunshine ribbon. The logo is printed in the
+    /// bottom-left corner instead.</summary>
+    private static void FrontBrand(IContainer container, LayoutBook book)
+    {
+        container.Background("#E6FFFFFF").Border(2).BorderColor(Sun).CornerRadius(26).PaddingVertical(6).PaddingHorizontal(18).Column(col =>
+        {
+            col.Spacing(3);
+            var name = book.PenName.Trim();
+            var lastSpace = name.LastIndexOf(' ');
+            if (lastSpace > 0)
+            {
+                col.Item().AlignCenter().Text(name[..lastSpace]).FontFamily(TitleFont, TamilFont).Bold().FontSize(40).LineHeight(1f).FontColor(Navy);
+                col.Item().AlignCenter().Background(Berry).Border(2).BorderColor(Sun).CornerRadius(10).PaddingVertical(1).PaddingHorizontal(20)
+                    .Text(name[(lastSpace + 1)..]).FontFamily(TitleFont, TamilFont).Bold().FontSize(28).FontColor(Colors.White);
+            }
+            else if (name.Length > 0)
+            {
+                col.Item().AlignCenter().Text(name).FontFamily(TitleFont, TamilFont).Bold().FontSize(40).FontColor(Navy);
+            }
+
+            var ribbon = !string.IsNullOrWhiteSpace(book.Series) ? book.Series : book.Words.BrandTagline;
+            if (!string.IsNullOrWhiteSpace(ribbon))
+            {
+                col.Item().AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(14)
+                    .Text(ribbon).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(13).FontColor(Navy);
+            }
+        });
+    }
+
+    /// <summary>The logo in the bottom-left corner of the front: a round badge on its own, any other logo on a
+    /// white rounded card so it stays readable over the picture. The logo itself is never changed.</summary>
+    private static void CornerLogo(IContainer container, LayoutBook book)
+    {
+        if (book.LogoCutOut)
+        {
+            container.Width(1.5f, Unit.Inch).Height(1.5f, Unit.Inch).Image(book.Logo!).FitArea();
+        }
+        else
+        {
+            container.Background(Colors.White).CornerRadius(14).Padding(6)
+                .Width(1.5f, Unit.Inch).Height(1.1f, Unit.Inch).Image(book.Logo!).FitArea();
+        }
     }
 
     /// <summary>The back as in the brand's samples, on a washed-out copy of the cover picture (no extra AI

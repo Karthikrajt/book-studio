@@ -57,6 +57,10 @@ The existing repository is the source of truth. Work extends what is there; it d
   in services. Every asset records the prompt key and version that made it.
 - AI answers are validated before they are used. Invalid answers fail clearly; they never corrupt a book.
 - Exact text (titles, names, prices, barcodes, QR codes) is rendered by code, never drawn by an image model.
+  One exception, chosen by the owner on 2026-12-21: with Settings → Page style → "AI paints the cover words" on,
+  the front-cover picture may have the brand, series, title and subtitle painted in. The prompt spells each word
+  out, the cover check reads them back and fails any misspelt, missing or extra word, and the owner approves the
+  cover at Gate 2. The logo, ages, author, prices, barcodes and QR codes are still printed by code.
 
 ### V. Children's content is safe, original and disclosed
 
@@ -102,4 +106,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-20
+**Version**: 1.1.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-21

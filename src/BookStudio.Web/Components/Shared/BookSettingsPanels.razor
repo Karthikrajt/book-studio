@@ -86,6 +86,13 @@
             <input type="checkbox" @bind="form.FullPictureCover" />
             <span><strong>Cover picture fills the whole front</strong><br /><span class="muted small">As in your sample covers: the picture runs edge to edge, with the brand, title, ages and author on cards on top, and a washed-out copy behind the back. No extra AI cost. Off puts it in a white frame, which prints sharper.</span></span>
         </label>
+        @if (form.FullPictureCover)
+        {
+            <label class="checkbox">
+                <input type="checkbox" @bind="form.CoverWordsInPicture" />
+                <span><strong>AI paints the cover words</strong><br /><span class="muted small">The brand, series, title and subtitle are painted into the cover picture, as in your sample. The app adds only your logo (bottom left), the ages badge (bottom right) and the author. The cover check reads the words back and flags a spelling mistake; then make another cover picture. Off prints every word sharp on top instead. Applies to cover pictures made after the change.</span></span>
+            </label>
+        }
         <label class="checkbox">
             <input type="checkbox" @bind="form.BlankBacks" />
             <span><strong>Blank back behind every drawing</strong><br /><span class="muted small">Stops markers spoiling the next picture. Off gives a thinner book with a drawing on every page; then change the back cover text above too.</span></span>
