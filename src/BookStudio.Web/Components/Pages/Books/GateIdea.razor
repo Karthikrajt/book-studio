@@ -20,7 +20,7 @@ else
                 <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.TypeLabel · ages @book.AgeRange · @book.Language</span></div>
             </Info>
             <ChildContent>
-                <GateSteps Status="book.Status" />
+                <JourneyStepper Book="book" Current="plan" />
             </ChildContent>
         </PageHeader>
 
@@ -36,10 +36,9 @@ else
         }
         else if (version is null)
         {
-            <section class="card working-card" role="status" aria-live="polite">
-                <div class="row"><span class="spinner spinner-lg" aria-hidden="true"></span><h2>Writing the page list…</h2></div>
-                <p>@(book.StatusNote ?? "The AI is planning the pages and the look of the book. This takes about a minute and the page updates by itself.")</p>
-                <Skeleton Kind="lines" Count="5" Label="Writing the page list" />
+            <BookActivityCard Book="book" Changed="LoadAsync" />
+            <section class="card" aria-hidden="true">
+                <Skeleton Kind="lines" Count="6" Label="Writing the page list" />
             </section>
         }
         else

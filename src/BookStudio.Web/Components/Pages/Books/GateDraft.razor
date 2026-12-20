@@ -7,33 +7,43 @@
 
 @if (book is null || version is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton Kind="pages" Count="12" Label="Loading the pages" />
 }
 else
 {
     var pages = version.Pages.OrderBy(p => p.Number).ToList();
     var marked = pages.Count(p => p.RedoRequested);
     var flagged = pages.Count(p => p.Flagged);
+    var drawn = pages.Count(p => p.Image is not null);
     var canDecide = book.Status == BookStatus.DraftReady;
     var coverPath = version.InteriorPdfPath is null ? null : BookFiles.FrontCover(book.Id, version.Number);
 
     <div class="page">
-        <a class="back-link" href="books/@book.Id">‹ @Ui.BookName(book)</a>
-        <header class="page-header">
-            <p class="eyebrow">Gate 2 of 3 · draft review</p>
-            <h1>Check every page</h1>
-            <p class="muted">Tap the cover or any page to change it: redraw it with your own prompt, upload your own drawing, or lock it. Version @version.Number · @pages.Count pages · @flagged flagged · @marked to redraw</p>
-            <GateSteps Status="book.Status" />
-        </header>
+        <PageHeader BackHref="@BookHref" BackLabel="@Ui.BookName(book)" Eyebrow="Gate 2 of 3 · draft review" Title="Check every page"
+                    Description="Tap a page to redraw it with your own prompt, upload your own drawing, change its words or lock it. Tap the cover to design it.">
+            <Info>
+                <p class="small muted">Version @version.Number · @drawn of @pages.Count drawn · @flagged flagged · @marked to redraw</p>
+            </Info>
+            <ChildContent>
+                <JourneyStepper Book="book" Current="pages" />
+            </ChildContent>
+        </PageHeader>
 
         <Notice Error="@Error" Message="@Message" />
 
-        @if (quality is not null)
+        <BookActivityCard Book="book" Changed="AfterRetryAsync" />
+
+        @if (!canDecide && BookActivity.For(book) is null && book.Status != BookStatus.Generating)
+        {
+            <section class="card card-soft"><p>@(book.StatusNote ?? "This draft is not waiting for review.") <a href="books/@book.Id">Open the book</a>.</p></section>
+        }
+
+        @if (quality is not null && canDecide)
         {
             var level = quality.Overall;
-            <details class="card quality-report">
+            <details class="card quality-report" open="@(level != QualityLevel.Pass)">
                 <summary>
-                    Quality report:
+                    <span>Quality report</span>
                     <span class="chip @(level switch { QualityLevel.Pass => "chip-live", QualityLevel.Warning => "chip-review", _ => "chip-rejected" })">@level</span>
                     <span class="muted small">@quality.Count(QualityLevel.Pass) passed · @quality.Count(QualityLevel.Warning) warnings · @quality.Count(QualityLevel.Failed) failed</span>
                 </summary>
@@ -54,45 +64,36 @@ else
             </details>
         }
 
-        @if (book.Status == BookStatus.Generating)
-        {
-            <ProgressBar Book="book" />
-        }
-        else if (!canDecide)
-        {
-            <section class="card"><p>@(book.StatusNote ?? "This draft is not waiting for review.") <a href="books/@book.Id">Open the book</a>.</p></section>
-        }
-
-        <div class="spread" style="flex-wrap:wrap">
+        <div class="gallery-toolbar">
             <div class="tabs" role="group" aria-label="Show pages">
-                <button type="button" class="tab @(show == "all" ? "active" : "")" aria-pressed="@(show == "all")" @onclick="@(() => show = "all")">All · @pages.Count</button>
-                <button type="button" class="tab @(show == "flagged" ? "active" : "")" aria-pressed="@(show == "flagged")" @onclick="@(() => show = "flagged")">Flagged · @flagged</button>
-                <button type="button" class="tab @(show == "marked" ? "active" : "")" aria-pressed="@(show == "marked")" @onclick="@(() => show = "marked")">To redraw · @marked</button>
+                <button type="button" class="tab @(show == "all" ? "active" : "")" aria-pressed="@(show == "all")" @onclick="@(() => show = "all")">All <span class="tab-count">@pages.Count</span></button>
+                <button type="button" class="tab @(show == "flagged" ? "active" : "")" aria-pressed="@(show == "flagged")" @onclick="@(() => show = "flagged")">Flagged <span class="tab-count">@flagged</span></button>
+                <button type="button" class="tab @(show == "marked" ? "active" : "")" aria-pressed="@(show == "marked")" @onclick="@(() => show = "marked")">To redraw <span class="tab-count">@marked</span></button>
             </div>
             @if (canDecide)
             {
-                <button type="button" class="button button-secondary" aria-pressed="@selecting" @onclick="ToggleSelect">@(selecting ? "Done selecting" : "Select pages")</button>
+                <button type="button" class="button button-secondary button-small" aria-pressed="@selecting" @onclick="ToggleSelect"><Icon Name="@(selecting ? "check" : "grid")" Class="icon-sm" />@(selecting ? "Done selecting" : "Select pages")</button>
             }
-            <div class="legend"><span class="l-flag">Flagged by the checks</span><span class="l-redo">Waiting to be redrawn</span></div>
         </div>
+        <div class="legend"><span class="l-flag">Flagged by the checks</span><span class="l-redo">Waiting to be redrawn</span></div>
 
         @if (selecting && canDecide)
         {
             <section class="card select-sheet" aria-label="Selected pages">
                 <p><strong>@selected.Count selected.</strong> Tap pages to tick them.</p>
                 <div class="row">
-                    <button type="button" class="button button-secondary" @onclick="@(() => TickWhere(pages, p => p.Flagged))">Tick flagged</button>
-                    <button type="button" class="button button-secondary" @onclick="@(() => TickWhere(pages, p => !p.Locked))">Tick all unlocked</button>
-                    <button type="button" class="button button-secondary" @onclick="@(() => selected.Clear())">Clear</button>
+                    <button type="button" class="button button-secondary button-small" @onclick="@(() => TickWhere(pages, p => p.Flagged))">Tick flagged</button>
+                    <button type="button" class="button button-secondary button-small" @onclick="@(() => TickWhere(pages, p => !p.Locked))">Tick all unlocked</button>
+                    <button type="button" class="button button-ghost button-small" @onclick="@(() => selected.Clear())">Clear</button>
                 </div>
                 @if (selected.Count > 0)
                 {
                     <div class="row">
-                        <button type="button" class="button button-secondary" @onclick="@(() => LockAsync(true))" disabled="@Busy">Lock @selected.Count</button>
-                        <button type="button" class="button button-secondary" @onclick="@(() => LockAsync(false))" disabled="@Busy">Unlock @selected.Count</button>
+                        <button type="button" class="button button-secondary button-small" @onclick="@(() => LockAsync(true))" disabled="@Busy"><Icon Name="lock" Class="icon-sm" />Lock @selected.Count</button>
+                        <button type="button" class="button button-secondary button-small" @onclick="@(() => LockAsync(false))" disabled="@Busy">Unlock @selected.Count</button>
                     </div>
                     <label class="field"><span>Note for the redraw (optional; flagged pages use their failed check)</span><input @bind="groupNote" placeholder="for example: thicker lines, less background" /></label>
-                    <button type="button" class="button" @onclick="RedrawSelectedAsync" disabled="@Busy">Redraw @selected.Count @(selected.Count == 1 ? "page" : "pages"), about ₹@EstimateFor(selected.Count).ToString("N0")</button>
+                    <button type="button" class="button" @onclick="RedrawSelectedAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Redraw @selected.Count @(selected.Count == 1 ? "page" : "pages"), about ₹@EstimateFor(selected.Count).ToString("N0")</button>
                 }
             </section>
         }
@@ -100,16 +101,14 @@ else
         <div class="page-grid">
             @if (show == "all" && !selecting)
             {
-                <a class="page-tile cover-tile" href="books/@book.Id/cover">
-                    <span class="sheet">
-                        @if (coverPath is not null)
-                        {
-                            <img src="@Ui.FileUrl(coverPath)" alt="" loading="lazy" />
-                        }
-                        <span class="tag">Edit</span>
-                    </span>
-                    <span>Cover</span>
-                </a>
+                <div class="tile-wrap">
+                    <a class="page-tile cover-tile" href="books/@book.Id/cover" aria-label="Cover: open the cover designer">
+                        <PageSheet Src="@(coverPath is null ? null : Ui.FileUrl(coverPath))" State="PictureState.Ready">
+                            <span class="tag"><Icon Name="palette" Class="icon-sm" />Design</span>
+                        </PageSheet>
+                        <span>Cover</span>
+                    </a>
+                </div>
             }
             @foreach (var p in pages)
             {
@@ -118,66 +117,74 @@ else
                     continue;
                 }
 
+                var state = PictureStates.Of(book, p);
+                var src = p.Image is null ? null : Ui.FileUrl(p.Image.FilePath);
                 if (selecting && canDecide)
                 {
                     var n = p.Number;
                     <button type="button" class="page-tile selectable @(selected.Contains(n) ? "selected" : "") @(p.Flagged ? "flagged" : "")" aria-pressed="@selected.Contains(n)" aria-label="@TileLabel(p)" @onclick="@(() => Toggle(n))">
-                        <span class="sheet">
-                            @if (p.Image is not null)
-                            {
-                                <img src="@Ui.FileUrl(p.Image.FilePath)" alt="" loading="lazy" />
-                            }
+                        <PageSheet Src="@src" State="state">
                             <span class="tick" aria-hidden="true">@(selected.Contains(n) ? "✓" : "")</span>
                             @if (p.Locked)
                             {
-                                <span class="tag tag-lock">Locked</span>
+                                <span class="tag tag-lock"><Icon Name="lock" Class="icon-sm" />Locked</span>
                             }
-                        </span>
+                        </PageSheet>
                         <span>Page @p.Number</span>
                     </button>
                     continue;
                 }
 
-                <a class="page-tile @(p.Flagged ? "flagged" : "") @(p.RedoRequested ? "marked" : "")" href="books/@book.Id/pages/@p.Number" aria-label="@TileLabel(p)">
-                    <span class="sheet">
-                        @if (p.Image is not null)
-                        {
-                            <img src="@Ui.FileUrl(p.Image.FilePath)" alt="" loading="lazy" />
-                        }
-                        @if (p.RedoRequested)
-                        {
-                            <span class="tag tag-redo">Redraw</span>
-                        }
-                        else if (p.Locked)
-                        {
-                            <span class="tag tag-lock">Locked</span>
-                        }
-                        else if (p.Flagged)
-                        {
-                            <span class="tag tag-flag">Check</span>
-                        }
-                    </span>
-                    <span>Page @p.Number</span>
-                </a>
+                <div class="tile-wrap">
+                    <a class="page-tile @(p.Flagged ? "flagged" : "") @(p.RedoRequested ? "marked" : "")" href="books/@book.Id/pages/@p.Number" aria-label="@TileLabel(p)">
+                        <PageSheet Src="@src" State="state">
+                            @if (p.RedoRequested && state is not (PictureState.Redrawing or PictureState.RedrawQueued))
+                            {
+                                <span class="tag tag-redo">Redraw</span>
+                            }
+                            else if (p.Locked)
+                            {
+                                <span class="tag tag-lock"><Icon Name="lock" Class="icon-sm" />Locked</span>
+                            }
+                            else if (p.Flagged)
+                            {
+                                <span class="tag tag-flag"><Icon Name="alert" Class="icon-sm" />Check</span>
+                            }
+                        </PageSheet>
+                        <span class="tile-caption"><span>Page @p.Number</span><span class="muted">@(string.IsNullOrWhiteSpace(p.Name) ? "" : p.Name)</span></span>
+                    </a>
+                    @if (src is not null)
+                    {
+                        var page = p;
+                        <button type="button" class="tile-zoom" aria-label="View page @p.Number full size" @onclick="() => preview = page"><Icon Name="expand" Class="icon-sm" /></button>
+                    }
+                </div>
             }
         </div>
 
-        <section class="card">
-            <h2>Files</h2>
-            <div class="files-row">
-                @if (version.InteriorPdfPath is not null)
-                {
-                    <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank">Interior PDF</a>
-                }
-                @if (version.CoverPdfPath is not null)
-                {
-                    <a class="button button-secondary" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank">Cover PDF</a>
-                }
-                @if (version.PrintablePdfPath is not null)
-                {
-                    <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank">Printable PDF</a>
-                }
-            </div>
+        <ImagePreview Src="@(preview?.Image is { } img ? Ui.FileUrl(img.FilePath) : null)" Title="@($"Page {preview?.Number}")" Alt="@($"Drawing for page {preview?.Number}: {preview?.Subject}")"
+                      Caption="@preview?.Subject" DownloadHref="@(preview?.Image is { } d ? Ui.FileUrl(d.FilePath, download: true) : null)" OnClose="() => preview = null" />
+
+        <section class="card" aria-labelledby="files-heading">
+            <h2 id="files-heading">Print files</h2>
+            @if (version.InteriorPdfPath is null)
+            {
+                <div class="empty-inline"><Icon Name="file" /><span>The PDFs are laid out after the drawings are checked.</span></div>
+            }
+            else
+            {
+                <div class="files-row">
+                    <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Interior PDF</a>
+                    @if (version.CoverPdfPath is not null)
+                    {
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Cover PDF</a>
+                    }
+                    @if (version.PrintablePdfPath is not null)
+                    {
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Printable PDF</a>
+                    }
+                </div>
+            }
             @if (canDecide)
             {
                 <p class="small">Changed the logo in Settings? <button type="button" class="link-button" @onclick="RebuildAsync" disabled="@Busy">Lay out the files again</button> to use it.</p>
@@ -189,17 +196,17 @@ else
             <details class="card">
                 <summary>Reject the whole book</summary>
                 <label class="field"><span>Why (optional)</span><input @bind="rejectNote" /></label>
-                <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject book</button>
+                <ConfirmButton Label="Reject book" Question="Reject the whole book? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject the book" Disabled="@Busy" OnConfirm="RejectAsync" />
             </details>
 
             <div class="action-bar">
                 @if (marked > 0)
                 {
-                    <button type="button" class="button" @onclick="SendRedosAsync" disabled="@Busy">Redraw @marked @(marked == 1 ? "page" : "pages") now</button>
+                    <button type="button" class="button" @onclick="SendRedosAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Redraw @marked @(marked == 1 ? "page" : "pages") now</button>
                 }
                 else
                 {
-                    <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy">Approve draft</button>
+                    <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Approve draft</button>
                 }
             </div>
         }
@@ -218,11 +225,21 @@ else
     private string? groupNote;
     private decimal pagePrice;
     private QualityReport? quality;
+    private Page? preview;
+    private string BookHref => $"books/{Id}";
+
+    private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed;
+
+    private async Task AfterRetryAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => Working(book), LoadAsync, 5);
+    }
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
+        PollWhile(() => Working(book), LoadAsync, 5);
     }
 
     private async Task LoadAsync()
@@ -289,7 +306,7 @@ else
         }
 
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
+        PollWhile(() => Working(book), LoadAsync, 5);
     }
 
     private static string TileLabel(Page p) =>
@@ -300,7 +317,7 @@ else
         var by = await UserNameAsync();
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoDraftAsync(Id, by), "Redrawing the marked pages. This page updates when they're ready.");
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
+        PollWhile(() => Working(book), LoadAsync, 5);
     }
 
     private async Task RebuildAsync()

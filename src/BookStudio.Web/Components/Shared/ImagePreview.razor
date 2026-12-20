@@ -1,0 +1,55 @@
+@* A full-size view of one picture, over the page, with a download link. Closes with the button, a tap on the
+   backdrop or the Escape key. *@
+@if (Src is not null)
+{
+    <div class="lightbox" role="dialog" aria-modal="true" aria-label="@Title" @onkeydown="OnKey" tabindex="-1" @ref="box">
+        <button type="button" class="lightbox-backdrop" aria-label="Close the preview" @onclick="CloseAsync"></button>
+        <figure class="lightbox-frame">
+            <div class="lightbox-bar">
+                <strong>@Title</strong>
+                <div class="row">
+                    @if (DownloadHref is not null)
+                    {
+                        <a class="button button-secondary button-small" href="@DownloadHref"><Icon Name="download" Class="icon-sm" />Download</a>
+                    }
+                    <button type="button" class="icon-button" aria-label="Close the preview" @onclick="CloseAsync"><Icon Name="x" /></button>
+                </div>
+            </div>
+            <img src="@Src" alt="@Alt" />
+            @if (Caption is not null)
+            {
+                <figcaption class="small muted">@Caption</figcaption>
+            }
+        </figure>
+    </div>
+}
+
+@code {
+    /// <summary>The picture to show; null hides the preview.</summary>
+    [Parameter] public string? Src { get; set; }
+    [Parameter] public string Title { get; set; } = "Preview";
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string? DownloadHref { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference box;
+    private string? focused;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Src is not null && focused != Src)
+        {
+            focused = Src;
+            await box.FocusAsync();
+        }
+        else if (Src is null)
+        {
+            focused = null;
+        }
+    }
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

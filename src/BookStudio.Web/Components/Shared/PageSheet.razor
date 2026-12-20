@@ -1,0 +1,42 @@
+@* The inside of one page tile: the drawing at the page's real shape, or a skeleton while it is being drawn, or a
+   plain "not drawn yet" sheet, plus its status tag. Used by the Gate 2 gallery and the book page. *@
+<span class="sheet @(State is PictureState.Drawing or PictureState.Redrawing or PictureState.RedrawQueued ? "is-working" : "")">
+    @if (Src is not null)
+    {
+        <img src="@Src" alt="@Alt" loading="lazy" />
+    }
+    else if (State is PictureState.Drawing)
+    {
+        <span class="skeleton sheet-skeleton" aria-hidden="true"></span>
+    }
+    else
+    {
+        <span class="sheet-empty" aria-hidden="true"><Icon Name="image" /></span>
+    }
+
+    @switch (State)
+    {
+        case PictureState.Drawing:
+            <span class="sheet-status"><span class="spinner" aria-hidden="true"></span>Drawing…</span>
+            break;
+        case PictureState.Redrawing:
+            <span class="sheet-status"><span class="spinner" aria-hidden="true"></span>Redrawing…</span>
+            break;
+        case PictureState.Queued:
+            <span class="sheet-status quiet">Waiting to draw</span>
+            break;
+        case PictureState.RedrawQueued:
+            <span class="sheet-status quiet">Waiting to redraw</span>
+            break;
+    }
+    @ChildContent
+</span>
+
+@code {
+    [Parameter] public string? Src { get; set; }
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public PictureState State { get; set; }
+
+    /// <summary>Tags or ticks laid over the picture.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
