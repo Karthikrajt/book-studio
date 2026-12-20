@@ -1,0 +1,61 @@
+namespace BookStudio.Core.Books;
+
+/// <summary>One page of a book version: a drawing for colouring books, or text plus art for stories.</summary>
+public sealed class Page
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid BookVersionId { get; set; }
+    public int Number { get; set; }
+
+    /// <summary>What the drawing shows, such as "a cow in a meadow".</summary>
+    public string Subject { get; set; } = "";
+
+    /// <summary>The page's words (story books). Empty for colouring pages.</summary>
+    public string Text { get; set; } = "";
+
+    public Guid? ImageAssetId { get; set; }
+    public Asset? Image { get; set; }
+
+    /// <summary>A locked page is kept as it is when the book is regenerated.</summary>
+    public bool Locked { get; set; }
+
+    /// <summary>How many times this page was redrawn. At most <see cref="MaxRedos"/>.</summary>
+    public int RedoCount { get; set; }
+
+    /// <summary>The owner's note for the next redraw, such as "make the elephant smaller".</summary>
+    public string? RedoNote { get; set; }
+
+    /// <summary>Set when the owner asked for this page to be redrawn and it hasn't been yet.</summary>
+    public bool RedoRequested { get; set; }
+
+    /// <summary>Results of the automatic checks.</summary>
+    public List<PageCheck> Checks { get; set; } = [];
+
+    public const int MaxRedos = 3;
+
+    /// <summary>True when any automatic check failed.</summary>
+    public bool Flagged => Checks.Any(c => !c.Passed);
+
+    public bool CanRedo => !Locked && RedoCount < MaxRedos;
+
+    public Page Copy() => new()
+    {
+        Number = Number,
+        Subject = Subject,
+        Text = Text,
+        ImageAssetId = ImageAssetId,
+        Locked = Locked,
+        RedoCount = RedoCount,
+        RedoNote = RedoNote,
+        RedoRequested = RedoRequested,
+        Checks = Checks.Select(c => c with { }).ToList(),
+    };
+}
+
+/// <summary>The result of one automatic check on a page.</summary>
+public sealed record PageCheck
+{
+    public string Name { get; set; } = "";
+    public bool Passed { get; set; }
+    public string? Detail { get; set; }
+}

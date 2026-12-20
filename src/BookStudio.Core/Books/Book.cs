@@ -1,0 +1,80 @@
+using BookStudio.Core.Publishing;
+
+namespace BookStudio.Core.Books;
+
+/// <summary>One book, from idea to sale. Its status only moves along <see cref="BookStatusRules"/>.</summary>
+public sealed class Book
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public BookType Type { get; set; }
+    public string Title { get; set; } = "";
+    public string? Subtitle { get; set; }
+
+    /// <summary>The owner's one-line idea, as typed.</summary>
+    public string Idea { get; set; } = "";
+
+    /// <summary>The theme the pages are built around, such as "farm animals".</summary>
+    public string Theme { get; set; } = "";
+
+    public Guid? SeriesId { get; set; }
+    public Series? Series { get; set; }
+    public int? SeriesNumber { get; set; }
+
+    /// <summary>For example "4-8" or "Adults".</summary>
+    public string AgeRange { get; set; } = "4-8";
+    public string Language { get; set; } = "English";
+    public string PenName { get; set; } = "";
+
+    /// <summary>How many drawings or story pages the book should have.</summary>
+    public int PageCount { get; set; } = 30;
+
+    public BookStatus Status { get; private set; } = BookStatus.Idea;
+    public DateTimeOffset StatusChangedAt { get; private set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public string CreatedBy { get; set; } = "";
+
+    /// <summary>Set when the owner OKs spending past the per-book limit.</summary>
+    public bool OverBudgetApproved { get; set; }
+
+    /// <summary>A short reason shown on the book, such as why checks failed or why it is waiting.</summary>
+    public string? StatusNote { get; set; }
+
+    public List<BookVersion> Versions { get; set; } = [];
+    public List<Approval> Approvals { get; set; } = [];
+    public List<Listing> Listings { get; set; } = [];
+
+    /// <summary>The newest version, or null before generation.</summary>
+    public BookVersion? CurrentVersion => Versions.OrderByDescending(v => v.Number).FirstOrDefault();
+
+    /// <summary>Moves the book to a new status, or throws when the move is not allowed.
+    /// A book can only be queued for publishing after the owner approved it at all three gates.</summary>
+    public void MoveTo(BookStatus next, string? note = null)
+    {
+        BookStatusRules.EnsureCanMove(Status, next);
+        if (next == BookStatus.Queued && !HasPassedAllGates())
+        {
+            throw new InvalidOperationException("A book cannot be queued before it is approved at Gate 1, Gate 2 and Gate 3.");
+        }
+
+        Status = next;
+        StatusChangedAt = DateTimeOffset.UtcNow;
+        StatusNote = note;
+    }
+
+    /// <summary>True when the newest decision at each of the three gates is an approval.</summary>
+    public bool HasPassedAllGates() =>
+        Enumerable.Range(1, 3).All(gate => Approvals
+            .Where(a => a.Gate == gate)
+            .OrderByDescending(a => a.At)
+            .FirstOrDefault()?.Decision == ApprovalDecision.Approved);
+
+    /// <summary>The kind of book in plain words, for screens.</summary>
+    public string TypeLabel => Type switch
+    {
+        BookType.Colouring => "Colouring book",
+        BookType.PictureStory => "Picture story",
+        BookType.StoryCollection => "Story collection",
+        BookType.Activity => "Activity book",
+        _ => Type.ToString(),
+    };
+}
