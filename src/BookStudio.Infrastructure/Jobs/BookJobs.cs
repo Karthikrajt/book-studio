@@ -39,6 +39,10 @@ public sealed class BookJobs(
     public Task PrepareIdea(Guid bookId, string? note) =>
         ForBookAsync(bookId, nameof(PrepareIdea), ShortJob, () => colouring.PrepareIdeaAsync(bookId, note));
 
+    [AutomaticRetry(Attempts = 1)]
+    public Task RedoVisualBible(Guid bookId, string? note) =>
+        ForBookAsync(bookId, nameof(RedoVisualBible), ShortJob, () => colouring.RedoVisualBibleAsync(bookId, note));
+
     [AutomaticRetry(Attempts = 2)]
     public Task Generate(Guid bookId) =>
         ForBookAsync(bookId, nameof(Generate), LongJob, () => colouring.GenerateAsync(bookId));

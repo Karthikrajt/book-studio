@@ -1,0 +1,201 @@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+@inject ContentSafety Safety
+
+@* Gate 1: the look of the book (visual bible). Every page and the cover are drawn from it. *@
+<section class="card bible-card" aria-labelledby="bible-heading">
+    <div class="spread">
+        <h2 id="bible-heading">Look of the book</h2>
+        @if (bible is not null && !editing)
+        {
+            <button type="button" class="button button-secondary button-small" @onclick="StartEdit" disabled="@Busy">Edit</button>
+        }
+    </div>
+
+    @if (bible is null)
+    {
+        <p class="muted">@(Writing ? "Writing the look of the book…" : "This book has no written look. Its pictures are drawn as before.")</p>
+    }
+    else if (!editing)
+    {
+        <p>@bible.Style</p>
+        @if (bible.Palette.Count > 0)
+        {
+            <ul class="swatches" aria-label="Cover colours">
+                @foreach (var colour in bible.Palette)
+                {
+                    <li>
+                        @if (!string.IsNullOrEmpty(colour.Hex))
+                        {
+                            <span class="swatch" style="background:@colour.Hex" aria-hidden="true"></span>
+                        }
+                        <span class="small">@colour.Name</span>
+                    </li>
+                }
+            </ul>
+        }
+        <dl class="bible-list">
+            <dt>Lines</dt><dd>@Or(bible.LineRules)</dd>
+            <dt>Backgrounds</dt><dd>@Or(bible.Backgrounds)</dd>
+            <dt>Cover light</dt><dd>@Or(bible.Lighting)</dd>
+            <dt>Characters</dt>
+            <dd>
+                @if (bible.Characters.Count == 0)
+                {
+                    <span class="muted">None: each page shows its own subject.</span>
+                }
+                @foreach (var c in bible.Characters)
+                {
+                    <div>@(string.IsNullOrWhiteSpace(c.Name) ? "" : c.Name + ": ")@c.Look</div>
+                }
+            </dd>
+            <dt>Rules</dt><dd>@Or(string.Join("; ", bible.Rules))</dd>
+            <dt>Never show</dt><dd>@Or(string.Join("; ", bible.Avoid))</dd>
+        </dl>
+        @foreach (var problem in Safety.Check(bible.AllText()))
+        {
+            <p class="form-error">@problem</p>
+        }
+        <details>
+            <summary>Ask for a new look</summary>
+            <div class="form">
+                <label class="field">
+                    <span>What should change? (optional)</span>
+                    <textarea rows="2" @bind="redoNote" placeholder="for example: softer, more baby-like, fewer details"></textarea>
+                </label>
+                <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@Busy">New look (one AI call)</button>
+            </div>
+        </details>
+    }
+    else
+    {
+        <div class="form">
+            <label class="field"><span>Style</span><textarea rows="2" @bind="form.Style"></textarea></label>
+            <label class="field"><span>Lines</span><textarea rows="2" @bind="form.LineRules"></textarea></label>
+            <label class="field"><span>Backgrounds</span><textarea rows="2" @bind="form.Backgrounds"></textarea></label>
+            <label class="field">
+                <span>Cover colours</span>
+                <textarea rows="4" @bind="form.Palette"></textarea>
+                <span class="field-hint">One per line: a name, then a hex value if you like, such as "Sunshine #FFC845".</span>
+            </label>
+            <label class="field"><span>Cover light</span><input @bind="form.Lighting" /></label>
+            <label class="field">
+                <span>Characters</span>
+                <textarea rows="3" @bind="form.Characters"></textarea>
+                <span class="field-hint">One per line: "Name: how they look". Brand heroes come from Settings.</span>
+            </label>
+            <label class="field"><span>Rules</span><textarea rows="4" @bind="form.Rules"></textarea><span class="field-hint">One per line, up to 8.</span></label>
+            <label class="field"><span>Never show</span><textarea rows="4" @bind="form.Avoid"></textarea><span class="field-hint">One per line, up to 8.</span></label>
+            <div class="row">
+                <button type="button" class="button" @onclick="SaveAsync" disabled="@Busy">Save look</button>
+                <button type="button" class="button button-secondary" @onclick="() => editing = false" disabled="@Busy">Cancel</button>
+            </div>
+        </div>
+    }
+    <Notice Error="@Error" Message="@Message" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid BookId { get; set; }
+
+    /// <summary>The book's current version; its bible is shown.</summary>
+    [Parameter, EditorRequired] public BookVersion Version { get; set; } = default!;
+
+    /// <summary>True while a new look is being written.</summary>
+    [Parameter] public bool Writing { get; set; }
+
+    /// <summary>Called after a save or a request for a new look, so the page reloads.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private VisualBible? bible;
+    private bool editing;
+    private DateTimeOffset editStarted;
+    private string? redoNote;
+    private BibleForm form = new();
+
+    protected override void OnParametersSet() => bible = Version.VisualBible;
+
+    private static string Or(string? text) => string.IsNullOrWhiteSpace(text) ? "–" : text;
+
+    private void StartEdit()
+    {
+        form = BibleForm.From(bible!);
+        editStarted = DateTimeOffset.UtcNow;
+        editing = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        var by = await UserNameAsync();
+        var seconds = (int)Math.Min(int.MaxValue, (DateTimeOffset.UtcNow - editStarted).TotalSeconds);
+        var edited = form.ToBible();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SaveVisualBibleAsync(BookId, edited, by, seconds), "Look saved as a new version."))
+        {
+            editing = false;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task RedoAsync()
+    {
+        var by = await UserNameAsync();
+        var note = redoNote;
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoVisualBibleAsync(BookId, by, note), "Writing a new look. The page updates by itself."))
+        {
+            redoNote = null;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private sealed class BibleForm
+    {
+        public string Style { get; set; } = "";
+        public string LineRules { get; set; } = "";
+        public string Backgrounds { get; set; } = "";
+        public string Palette { get; set; } = "";
+        public string Lighting { get; set; } = "";
+        public string Characters { get; set; } = "";
+        public string Rules { get; set; } = "";
+        public string Avoid { get; set; } = "";
+
+        public static BibleForm From(VisualBible b) => new()
+        {
+            Style = b.Style,
+            LineRules = b.LineRules,
+            Backgrounds = b.Backgrounds,
+            Palette = string.Join('\n', b.Palette.Select(c => (c.Name + " " + c.Hex).Trim())),
+            Lighting = b.Lighting,
+            Characters = string.Join('\n', b.Characters.Select(c => string.IsNullOrWhiteSpace(c.Name) ? c.Look : $"{c.Name}: {c.Look}")),
+            Rules = string.Join('\n', b.Rules),
+            Avoid = string.Join('\n', b.Avoid),
+        };
+
+        public VisualBible ToBible() => new()
+        {
+            Style = Style,
+            LineRules = LineRules,
+            Backgrounds = Backgrounds,
+            Lighting = Lighting,
+            Palette = Lines(Palette).Select(line =>
+            {
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var hex = parts.Length > 1 && parts[^1].StartsWith('#') ? parts[^1] : "";
+                var name = hex.Length > 0 ? string.Join(' ', parts[..^1]) : line;
+                return new BibleColour { Name = name, Hex = hex };
+            }).ToList(),
+            Characters = Lines(Characters).Select(line =>
+            {
+                var colon = line.IndexOf(':');
+                return colon > 0 && colon < 60
+                    ? new BibleCharacter { Name = line[..colon].Trim(), Look = line[(colon + 1)..].Trim() }
+                    : new BibleCharacter { Look = line };
+            }).ToList(),
+            Rules = Lines(Rules),
+            Avoid = Lines(Avoid),
+        };
+
+        private static List<string> Lines(string text) =>
+            text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    }
+}

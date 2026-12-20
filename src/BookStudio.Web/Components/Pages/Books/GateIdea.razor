@@ -64,6 +64,8 @@ else
                     </section>
                 }
 
+                <VisualBibleCard BookId="book.Id" Version="version" Writing="@WritingBible" Changed="AfterBibleChangeAsync" />
+
                 <section class="card">
                     <h2>The idea</h2>
                     <p>@book.Idea</p>
@@ -226,6 +228,14 @@ else
         await LoadAsync();
         var current = version?.Number;
         PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready), LoadAsync);
+    }
+
+    private bool WritingBible => book?.StatusNote == "Writing a new look of the book";
+
+    private async Task AfterBibleChangeAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Idea && WritingBible, LoadAsync);
     }
 
     private async Task RejectAsync()

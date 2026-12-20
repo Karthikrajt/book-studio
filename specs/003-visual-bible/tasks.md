@@ -1,6 +1,6 @@
 # Tasks: Visual bible (Phase 3)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Parts 1 and 2 built
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Parts 1–3 built
 
 Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different files). Each part is one pull request.
 
@@ -26,10 +26,10 @@ Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different
 
 ## Part 3 – See, edit and redo it at Gate 1 (US1, US3) – PR 3
 
-- [ ] T008 [US3] Tests first: an edit makes a new version and a `HumanEdit`; a redo makes only a new bible; the
+- [x] T008 [US3] Tests first: an edit makes a new version and a `HumanEdit`; a redo makes only a new bible; the
   monthly limit stops a redo; neither is allowed after Gate 1; the approval note names the bible version
-- [ ] T009 [US3] `BookWorkflow.SaveVisualBibleAsync` and `RedoVisualBibleAsync`; `BookJobs.RedoVisualBible`
-- [ ] T010 [US1, US3] `VisualBibleCard.razor` on `GateIdea.razor` (view, edit, redo; 390 px and desktop), with the
+- [x] T009 [US3] `BookWorkflow.SaveVisualBibleAsync` and `RedoVisualBibleAsync`; `BookJobs.RedoVisualBible`
+- [x] T010 [US1, US3] `VisualBibleCard.razor` on `GateIdea.razor` (view, edit, redo; 390 px and desktop), with the
   safety word list run over the bible
 - [ ] T011 Record: update `docs/IMPLEMENTATION-ROADMAP.md` and `docs/AI-AND-STORES.md`; `dotnet build` and
   `dotnet test` pass for each PR; the owner checks Gate 1 on the phone
