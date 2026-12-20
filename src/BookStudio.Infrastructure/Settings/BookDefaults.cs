@@ -18,6 +18,12 @@ public sealed record BookDefaults
     public string Heroes { get; set; } = DefaultHeroes;
 
     public const string DefaultHeroes =
+        "Two Indian brothers. Dishu, the older boy (about 6, a head taller): short thick dark-brown hair in loose waves swept up at the front, never tight curls; big brown eyes; a red polo shirt with a collar and a small grey elephant on the chest. " +
+        "Ruva, his little brother (about 4, smaller, rounder face): a round mop of tight little curls all over his head; big brown eyes; a yellow round-neck t-shirt with a small blue car on the chest. Both are cheerful, kind and curious.";
+
+    /// <summary>The first starting description, which drew the two boys' hair too alike (wavy and curly).
+    /// Settings that still have it get <see cref="DefaultHeroes"/>.</summary>
+    public const string FirstHeroes =
         "Two Indian brothers. Dishu, the older boy (about 6): short wavy dark-brown hair, big brown eyes, a red polo shirt with a small grey elephant on it. Ruva, his little brother (about 4): curly brown hair, big brown eyes, a yellow t-shirt with a small blue car on it. Both are cheerful, kind and curious.";
 
     /// <summary>"Author: …" on the front cover. Empty prints nothing.</summary>
@@ -42,7 +48,7 @@ public sealed record BookDefaults
     /// wording where they still had the old starting value. Null for settings saved before this was added.</summary>
     public int? Revision { get; set; }
 
-    public const int CurrentRevision = 2;
+    public const int CurrentRevision = 3;
     public int PageCount { get; set; } = 30;
 
     public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
@@ -212,13 +218,19 @@ public sealed record BookTexts
 
     public string FactHeading { get; set; } = "Did you know?";
 
+    /// <summary>The heading of the welcome page at the start of the printable PDF.</summary>
+    public string WelcomeHeading { get; set; } = "Welcome, Little Artist!";
+
+    /// <summary>The line under it. {count} is the number of pictures.</summary>
+    public string WelcomeLine { get; set; } = "Grab your crayons and bring these {count} pictures to life. Colour them any way you like: there are no wrong colours!";
+
     /// <summary>A short line about the company, printed next to the logo on the cover and at the end. Empty
     /// prints nothing.</summary>
     public string BrandTagline { get; set; } = DefaultTagline;
 
     public const string DefaultTagline = "Two Little Brothers. Endless Adventures!";
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline];
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
@@ -262,7 +274,7 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
 
                     // Settings saved before the brand's sample covers keep their own wording, except the two
                     // starting values that the samples replaced: no tagline, and "What's inside".
-                    if (value.Revision is null or < BookDefaults.CurrentRevision)
+                    if (value.Revision is null or < 2)
                     {
                         if (texts.BrandTagline.Length == 0)
                         {
@@ -275,7 +287,10 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
                         }
                     }
 
-                    return value with { PenName = penName, Texts = texts, Disclosure = value.Disclosure ?? FromConfig().Disclosure };
+                    // Revision 3: the starting heroes' description, unchanged by the owner, gets the clearer one.
+                    var heroes = value.Revision is null or < 3 && value.Heroes == BookDefaults.FirstHeroes ? BookDefaults.DefaultHeroes : value.Heroes;
+
+                    return value with { PenName = penName, Heroes = heroes, Texts = texts, Disclosure = value.Disclosure ?? FromConfig().Disclosure };
                 }
             }
             catch (JsonException)

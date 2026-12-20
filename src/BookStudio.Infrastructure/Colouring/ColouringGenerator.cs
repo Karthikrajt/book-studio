@@ -361,6 +361,7 @@ public sealed class ColouringGenerator(
         var words = new List<LayoutPage>();
         var settings = await defaults.GetAsync(cancellationToken);
         byte[]? coverArt = null;
+        byte[]? rawCoverArt = null;
         var wordsInPicture = false;
         if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
         {
@@ -369,13 +370,12 @@ public sealed class ColouringGenerator(
             wordsInPicture = settings.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art.Prompt);
             // KDP wants 300 DPI: a smaller picture is enlarged smoothly for print.
             coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
+            rawCoverArt = coverArt;
             if (settings.FullPictureCover)
             {
                 // Cut to the front's shape mostly from the bottom, so the scene sits lower and the printed header
                 // stays over the open sky at the top, then enlarge.
-                coverArt = ColourPicture.CropToAspect(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight, CoverRules.FullPictureTopCropShare, CoverRules.PrintDpi);
-                var (fw, fh) = ColourPicture.Size(coverArt);
-                coverArt = ColourPicture.Enlarge(coverArt, CoverRules.FullPictureUpscaleFactor(fw, fh), CoverRules.PrintDpi);
+                coverArt = FullFrontArt(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight);
             }
             else
             {
@@ -440,7 +440,7 @@ public sealed class ColouringGenerator(
         var interior = ColouringBookLayout.Interior(layoutBook);
         var cover = ColouringBookLayout.Cover(layoutBook);
         var front = ColouringBookLayout.FrontCoverImage(layoutBook);
-        var printable = ColouringBookLayout.Printable(layoutBook, front);
+        var printable = ColouringBookLayout.Printable(layoutBook, PrintableSize.Letter);
         var preview = ColouringBookLayout.FullCoverImage(layoutBook);
 
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
@@ -450,8 +450,25 @@ public sealed class ColouringGenerator(
         await files.SaveAsync(version.CoverPdfPath, cover, cancellationToken);
         await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), front, cancellationToken);
         await files.SaveAsync(version.PrintablePdfPath, printable, cancellationToken);
+        foreach (var size in PrintableSize.All.Where(s => s != PrintableSize.Letter))
+        {
+            // Laid out for this paper, with a full-picture cover cut to its shape from the original picture.
+            var sized = settings.FullPictureCover && rawCoverArt is not null
+                ? layoutBook with { CoverArt = FullFrontArt(rawCoverArt, size.Aspect) }
+                : layoutBook;
+            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), ColouringBookLayout.Printable(sized, size), cancellationToken);
+        }
         await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), preview, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A full-picture cover's art cut to a front's shape (mostly from the bottom, so the scene sits
+    /// lower and the words stay over the open sky at the top), then enlarged for print.</summary>
+    private static byte[] FullFrontArt(byte[] art, double aspect)
+    {
+        var cut = ColourPicture.CropToAspect(art, aspect, CoverRules.FullPictureTopCropShare, CoverRules.PrintDpi);
+        var (w, h) = ColourPicture.Size(cut);
+        return ColourPicture.Enlarge(cut, CoverRules.FullPictureUpscaleFactor(w, h), CoverRules.PrintDpi);
     }
 
     private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
@@ -461,7 +478,7 @@ public sealed class ColouringGenerator(
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
-            ["character"] = string.IsNullOrWhiteSpace(Hero(book)) ? "" : $"If the scene has the book's main character, draw them exactly like this: {Hero(book)}.",
+            ["character"] = HeroLine(Hero(book)),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
             ["VisualBible"] = book.CurrentVersion?.VisualBible?.PromptText(forCover: false) ?? "",
@@ -633,6 +650,12 @@ public sealed class ColouringGenerator(
     }
 
     private string? Hero(Book book) => book.CurrentVersion?.Hero;
+
+    /// <summary>The line-art prompt's character line: the same look on every page, so the children recognise
+    /// the heroes from page to page (the owner saw one boy's hair change between pages).</summary>
+    internal static string HeroLine(string? hero) => string.IsNullOrWhiteSpace(hero)
+        ? ""
+        : $"Whenever the book's main characters are in the scene, draw them exactly like this, the same on every page of the book: {hero.Trim().TrimEnd('.')}. Keep each one's hairstyle, face, height and clothes exactly as described, and never give one of them the other's hair.";
 
     private async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
     {

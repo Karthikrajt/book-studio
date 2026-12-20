@@ -130,7 +130,7 @@ else
                     }
                     @if (version.PrintablePdfPath is not null)
                     {
-                        <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Printable PDF</a>
+                        <PrintableLinks LetterPath="@version.PrintablePdfPath" />
                     }
                 </div>
             }

@@ -118,7 +118,7 @@ public sealed class VisualBiblePictureTests : IAsyncLifetime
         {
             ["ageRange"] = "4-8",
             ["subject"] = version.Pages.OrderBy(p => p.Number).First().Subject,
-            ["character"] = string.IsNullOrWhiteSpace(version.Hero) ? "" : $"If the scene has the book's main character, draw them exactly like this: {version.Hero}.",
+            ["character"] = BookStudio.Infrastructure.Colouring.ColouringGenerator.HeroLine(version.Hero),
             ["note"] = "",
         };
         Assert.Equal(oldWording.Render(values).Trim(), page.Prompt);

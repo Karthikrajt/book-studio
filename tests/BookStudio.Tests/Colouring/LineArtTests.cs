@@ -138,7 +138,7 @@ public sealed class LayoutTests
         };
 
         var interior = BookStudio.Infrastructure.Layout.ColouringBookLayout.Interior(book);
-        var printable = BookStudio.Infrastructure.Layout.ColouringBookLayout.Printable(book, BookStudio.Infrastructure.Layout.ColouringBookLayout.FrontCoverImage(book, 30));
+        var printable = BookStudio.Infrastructure.Layout.ColouringBookLayout.Printable(book);
 
         Assert.Equal(PrintSpec.InteriorPages(30, blankBacks: false), CountPages(interior));
         Assert.Equal(34, PrintSpec.InteriorPages(30, blankBacks: false));
