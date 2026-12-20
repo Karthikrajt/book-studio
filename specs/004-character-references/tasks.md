@@ -1,6 +1,6 @@
 # Tasks: Character references (Phase 4)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Draft, waiting for the owner's approval
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20
 
 Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different files). Each part is one pull request.
 

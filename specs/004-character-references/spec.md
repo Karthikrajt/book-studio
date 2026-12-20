@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft, waiting for the owner's approval (the owner asked for this plan on 2026-12-20)
+**Status**: Approved 2026-12-20, with both recommended answers (1a and 2a)
 
 **Input**: Phase 4 of `docs/IMPLEMENTATION-ROADMAP.md`. Use the existing `Character` and `Series.Characters` tables
 and `AssetKind.CharacterReference` for each character's description, versions, approval, lock and reference sheets
@@ -142,7 +142,7 @@ Ruva locked. A book with no locked characters gets exactly today's request, with
 
 ## Clarifications
 
-Open questions for the owner. The recommended answers are marked.
+Answered by the owner on 2026-12-20: both recommended answers (1a and 2a).
 
 1. **How many reference pictures per character?**
    - (a) *recommended*: 4 separate views (front, side, full body, expressions), about ₹18 per character. Each view
