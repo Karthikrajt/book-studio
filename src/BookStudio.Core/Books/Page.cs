@@ -28,7 +28,7 @@ public sealed class Page
     /// <summary>A locked page is kept as it is when the book is regenerated.</summary>
     public bool Locked { get; set; }
 
-    /// <summary>How many times this page was redrawn. At most <see cref="MaxRedos"/>.</summary>
+    /// <summary>How many times this page was redrawn. At most the owner's limit, never more than <see cref="MaxRedos"/>.</summary>
     public int RedoCount { get; set; }
 
     /// <summary>The owner's note for the next redraw, such as "make the elephant smaller".</summary>
@@ -44,12 +44,15 @@ public sealed class Page
     /// <summary>Results of the automatic checks.</summary>
     public List<PageCheck> Checks { get; set; } = [];
 
+    /// <summary>The hard ceiling on redraws per page (CLAUDE.md, hard rule 2). Settings can lower it, never raise it.</summary>
     public const int MaxRedos = 3;
 
     /// <summary>True when any automatic check failed.</summary>
     public bool Flagged => Checks.Any(c => !c.Passed);
 
-    public bool CanRedo => !Locked && RedoCount < MaxRedos;
+    /// <summary>True when the page isn't locked and has redraws left under <paramref name="maxRedos"/>
+    /// (the Settings value, which is capped at <see cref="MaxRedos"/>).</summary>
+    public bool CanRedo(int maxRedos) => !Locked && RedoCount < Math.Clamp(maxRedos, 0, MaxRedos);
 
     public Page Copy() => new()
     {

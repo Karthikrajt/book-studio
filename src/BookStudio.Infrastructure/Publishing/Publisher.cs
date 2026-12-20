@@ -33,16 +33,17 @@ public sealed class Publisher(
             .Select(j => j.ListingId).ToListAsync(cancellationToken);
         var now = clock.GetUtcNow();
 
+        // Slots given out in this call aren't saved yet, so they are added to what the database already holds.
+        var planned = new List<(Store Store, BookFormat Format, DateTimeOffset Slot)>();
         foreach (var listing in book.Listings.Where(l => !alreadyScheduled.Contains(l.Id)))
         {
             var rule = stores.Value.For(listing.Store);
-            var taken = await db.PublishJobs
-                .Where(j => j.Listing!.Store == listing.Store && j.Listing.Format == listing.Format && j.Status != PublishJobStatus.Cancelled && j.Status != PublishJobStatus.Failed)
-                .Select(j => j.ScheduledFor)
-                .ToListAsync(cancellationToken);
+            var taken = await TakenSlotsAsync(listing.Store, listing.Format, cancellationToken);
+            taken.AddRange(planned.Where(p => p.Store == listing.Store && p.Format == listing.Format).Select(p => p.Slot));
             var slot = PublishScheduler.NextSlot(rule, listing.Format, now, taken);
             db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now });
-            await CountQuotaAsync(rule, listing.Format, slot, cancellationToken);
+            planned.Add((listing.Store, listing.Format, slot));
+            await CountQuotaAsync(rule, listing.Format, slot, taken, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -106,6 +107,7 @@ public sealed class Publisher(
                 if (job.Attempts >= 3)
                 {
                     job.Status = PublishJobStatus.Failed;
+                    await RecountQuotaAsync(listing.Store, listing.Format, job.Id, cancellationToken);
                     db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = now, Message = $"{StoreName(listing.Store)} upload failed for {book.Title}: {ex.Message}" });
                 }
                 else
@@ -174,7 +176,17 @@ public sealed class Publisher(
         }
     }
 
-    private async Task CountQuotaAsync(StoreRule rule, BookFormat format, DateTimeOffset slot, CancellationToken cancellationToken)
+    /// <summary>The slots that use up a store's cap: every job for that store and format except failed and
+    /// cancelled ones, which never reached the store.</summary>
+    private Task<List<DateTimeOffset>> TakenSlotsAsync(Store store, BookFormat format, CancellationToken cancellationToken) =>
+        db.PublishJobs
+            .Where(j => j.Listing!.Store == store && j.Listing.Format == format && j.Status != PublishJobStatus.Cancelled && j.Status != PublishJobStatus.Failed)
+            .Select(j => j.ScheduledFor)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Records the new slot against the week's cap. The count is worked out again from the jobs that
+    /// use the cap (<paramref name="taken"/>), so a failed or cancelled upload never leaves the week looking full.</summary>
+    private async Task CountQuotaAsync(StoreRule rule, BookFormat format, DateTimeOffset slot, IReadOnlyCollection<DateTimeOffset> taken, CancellationToken cancellationToken)
     {
         if (rule.CapFor(format) is not { } cap)
         {
@@ -182,21 +194,44 @@ public sealed class Publisher(
         }
 
         var week = rule.WeekStart(slot);
-        var quota = db.PlatformQuotas.Local.FirstOrDefault(q => q.Store == rule.Store && q.Format == format && q.WeekStart == week)
-            ?? await db.PlatformQuotas.FirstOrDefaultAsync(q => q.Store == rule.Store && q.Format == format && q.WeekStart == week, cancellationToken);
-        if (quota is null)
-        {
-            quota = new PlatformQuota { Store = rule.Store, Format = format, WeekStart = week, Limit = cap };
-            db.PlatformQuotas.Add(quota);
-        }
-
-        if (quota.Used >= cap)
+        var used = taken.Count(t => rule.WeekStart(t) == week);
+        if (used >= cap)
         {
             throw new InvalidOperationException($"{rule.Store} {format} cap of {cap} for the week of {week:d MMM} is already used.");
         }
 
-        quota.Used++;
+        var quota = await QuotaRowAsync(rule.Store, format, week, cap, cancellationToken);
+        quota.Used = used + 1;
         quota.Limit = cap;
+    }
+
+    /// <summary>After a job fails, every week's count for that store and format is worked out again, so the
+    /// slot it held can be used. (A retry can move a job into a later week, so all rows are checked.)</summary>
+    private async Task RecountQuotaAsync(Store store, BookFormat format, Guid failedJobId, CancellationToken cancellationToken)
+    {
+        var rule = stores.Value.For(store);
+        var taken = await db.PublishJobs
+            .Where(j => j.Id != failedJobId && j.Listing!.Store == store && j.Listing.Format == format && j.Status != PublishJobStatus.Cancelled && j.Status != PublishJobStatus.Failed)
+            .Select(j => j.ScheduledFor)
+            .ToListAsync(cancellationToken);
+        var rows = await db.PlatformQuotas.Where(q => q.Store == store && q.Format == format).ToListAsync(cancellationToken);
+        foreach (var quota in rows)
+        {
+            quota.Used = taken.Count(t => rule.WeekStart(t) == quota.WeekStart);
+        }
+    }
+
+    private async Task<PlatformQuota> QuotaRowAsync(Store store, BookFormat format, DateTimeOffset week, int cap, CancellationToken cancellationToken)
+    {
+        var quota = db.PlatformQuotas.Local.FirstOrDefault(q => q.Store == store && q.Format == format && q.WeekStart == week)
+            ?? await db.PlatformQuotas.FirstOrDefaultAsync(q => q.Store == store && q.Format == format && q.WeekStart == week, cancellationToken);
+        if (quota is null)
+        {
+            quota = new PlatformQuota { Store = store, Format = format, WeekStart = week, Limit = cap };
+            db.PlatformQuotas.Add(quota);
+        }
+
+        return quota;
     }
 
     public static string StoreName(Store store) => store switch

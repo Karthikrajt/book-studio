@@ -12,6 +12,9 @@ public sealed record SpendLimits(
     public decimal BookLimitInr(BookType type) => type == BookType.Colouring || type == BookType.Activity
         ? ColouringBookInr
         : StoryBookInr;
+
+    /// <summary>The redraws allowed per page: the Settings value, never more than <see cref="Page.MaxRedos"/>.</summary>
+    public int RedosPerPage => Math.Clamp(MaxRedosPerPage, 0, Page.MaxRedos);
 }
 
 public enum SpendVerdict

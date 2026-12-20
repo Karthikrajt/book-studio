@@ -80,9 +80,23 @@ public sealed class BookTests
     public void Page_allows_at_most_three_redos_and_none_when_locked()
     {
         var page = new Page();
-        Assert.True(page.CanRedo);
+        Assert.True(page.CanRedo(Page.MaxRedos));
         page.RedoCount = Page.MaxRedos;
-        Assert.False(page.CanRedo);
-        Assert.False(new Page { Locked = true }.CanRedo);
+        Assert.False(page.CanRedo(Page.MaxRedos));
+        Assert.False(new Page { Locked = true }.CanRedo(Page.MaxRedos));
+    }
+
+    [Fact]
+    public void Page_follows_a_lower_redo_limit_from_settings_but_never_goes_above_three()
+    {
+        var page = new Page { RedoCount = 1 };
+        Assert.False(page.CanRedo(1));
+        Assert.True(page.CanRedo(2));
+        Assert.False(new Page().CanRedo(0));
+
+        page.RedoCount = Page.MaxRedos;
+        Assert.False(page.CanRedo(10));
+        Assert.Equal(Page.MaxRedos, new BookStudio.Core.Money.SpendLimits(MaxRedosPerPage: 10).RedosPerPage);
+        Assert.Equal(2, new BookStudio.Core.Money.SpendLimits(MaxRedosPerPage: 2).RedosPerPage);
     }
 }
