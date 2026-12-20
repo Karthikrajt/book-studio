@@ -74,8 +74,10 @@ fi
 
 step "Installing packages"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
-apt-get install -y -q aspnetcore-runtime-10.0 postgresql nginx ufw unattended-upgrades curl openssl python3-venv
+# A fresh server often runs unattended-upgrades first; wait up to 10 minutes for it instead of failing.
+apt_wait=(-o DPkg::Lock::Timeout=600)
+apt-get "${apt_wait[@]}" update -q
+apt-get "${apt_wait[@]}" install -y -q aspnetcore-runtime-10.0 postgresql nginx ufw unattended-upgrades curl openssl python3-venv
 
 # Ubuntu's own certbot is too old for IP-address certificates (they need 5.4 or newer), so certbot is
 # installed from PyPI into its own folder, as certbot's documentation describes for pip installs.
