@@ -26,7 +26,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | **Done** (PRs #21, #22 and #23) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
 | 4 | Character references | **Built** (PR #25 and the two after it); the owner locks Dishu and Ruva | [`specs/004-character-references`](../specs/004-character-references/spec.md) | L |
-| 5 | Page illustration engine | Not started | – | M |
+| 5 | Page illustration engine | **Planned** 2026-12-20; waiting for the owner's approval | [`specs/005-page-engine`](../specs/005-page-engine/spec.md) | M |
 | 6 | Front and back cover generation | Not started | – | L |
 | 7 | Book composition and PDF engine | Not started | – | L |
 | 8 | Quality validation engine | Not started | – | M |
