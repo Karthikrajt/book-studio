@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft, waiting for the owner's approval (the owner asked for this plan on 2026-12-20)
+**Status**: Approved 2026-12-20, with both recommended answers (1a and 2a)
 
 **Input**: Phase 3 of `docs/IMPLEMENTATION-ROADMAP.md`: a versioned, approvable visual bible per book (style,
 palette, lighting, backgrounds, characters, rules, things to avoid), made as validated JSON from the book's details.
@@ -169,7 +169,7 @@ and no "visual bible" cost row.
 
 ## Clarifications
 
-Open questions for the owner. The recommended answers are marked.
+Answered by the owner on 2026-12-20: both recommended answers (1a and 2a).
 
 1. **Where the bible is made**:
    - (a) *recommended*: its own prompt, right after the page list. It costs about ₹0.5–1 per book, can be redone on
