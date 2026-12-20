@@ -18,8 +18,36 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             ?? throw new InvalidOperationException($"No active prompt named {key}.");
     }
 
-    public async Task<List<PromptTemplate>> ListActiveAsync(CancellationToken cancellationToken = default) =>
-        await db.PromptTemplates.AsNoTracking().Where(p => p.Active).OrderBy(p => p.Key).ToListAsync(cancellationToken);
+    /// <summary>The active prompts, in the order the steps happen.</summary>
+    public async Task<List<PromptTemplate>> ListActiveAsync(CancellationToken cancellationToken = default)
+    {
+        var active = await db.PromptTemplates.AsNoTracking().Where(p => p.Active).ToListAsync(cancellationToken);
+        return active.OrderBy(p => Order.IndexOf(p.Key) is var i && i < 0 ? int.MaxValue : i).ThenBy(p => p.Key).ToList();
+    }
+
+    private static readonly List<string> Order =
+        ["ideas.suggest", "colouring.page-list", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "check.text-safety", "listing.write"];
+
+    /// <summary>Every version of one prompt, newest first.</summary>
+    public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
+        await db.PromptTemplates.AsNoTracking().Where(p => p.Key == key).OrderByDescending(p => p.Version).ToListAsync(cancellationToken);
+
+    /// <summary>A friendly name and what each prompt is for, for the Settings screen.</summary>
+    public static (string Name, string About) Describe(string key)
+    {
+        var name = key switch
+        {
+            "ideas.suggest" => "Idea suggestions",
+            "colouring.page-list" => "Page list",
+            "colouring.line-art" => "Colouring page drawing",
+            "colouring.auto-redraw" => "Automatic redraw note",
+            "colouring.vision-check" => "Picture check",
+            "check.text-safety" => "Text safety check",
+            "listing.write" => "Store listing",
+            _ => key,
+        };
+        return (name, LoadDefaults().FirstOrDefault(d => d.Key == key)?.Notes ?? "");
+    }
 
     /// <summary>Saves new wording as the next version and makes it the active one.</summary>
     public async Task<PromptTemplate> SaveNewVersionAsync(string key, string text, string? notes, CancellationToken cancellationToken = default)

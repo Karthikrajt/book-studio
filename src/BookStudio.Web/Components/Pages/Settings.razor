@@ -13,9 +13,23 @@
         <h1>Settings</h1>
     </header>
 
-    <SettingsPanels />
+    <nav class="tabs" aria-label="Settings sections">
+        <a class="tab" href="settings#logo">Logo</a>
+        <a class="tab" href="settings#books">Book defaults</a>
+        <a class="tab" href="settings#disclosure">AI disclosure</a>
+        <a class="tab" href="settings#wording">Book wording</a>
+        <a class="tab" href="settings#prompts">AI prompts</a>
+        <a class="tab" href="settings#limits">Spending</a>
+        <a class="tab" href="settings#people">People</a>
+    </nav>
 
-    <section class="card" aria-labelledby="people-heading">
+    <SettingsPanels>
+        <BookPanels>
+            <BookSettingsPanels />
+        </BookPanels>
+    </SettingsPanels>
+
+    <section class="card" id="people" aria-labelledby="people-heading">
         <h2 id="people-heading">People who can sign in</h2>
         <ul class="list">
             @foreach (var person in people)

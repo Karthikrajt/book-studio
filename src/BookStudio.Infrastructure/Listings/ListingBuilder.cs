@@ -19,7 +19,7 @@ public sealed class ListingBuilder(
     BookStudioDbContext db,
     AiGateway ai,
     PromptLibrary prompts,
-    IOptions<BookStudioOptions> options,
+    BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     IOptions<StoreRulesOptions> stores,
     TimeProvider clock)
 {
@@ -65,9 +65,10 @@ public sealed class ListingBuilder(
         var keywords = Strings(answer["keywords"]).Take(7).ToList();
         var categories = Strings(answer["categories"]).Take(3).ToList();
         var tags = Strings(answer["etsyTags"]).Select(t => t.Length > 20 ? t[..20] : t).Take(13).ToList();
-        var disclosure = options.Value.DefaultDisclosure;
+        var settings = await defaults.GetAsync(cancellationToken);
+        var disclosure = settings.Disclosure;
 
-        foreach (var (store, format, price, currency, words) in Products(book.Type, keywords, tags))
+        foreach (var (store, format, price, currency, words) in Products(settings, book.Type, keywords, tags))
         {
             if (!stores.Value.Rules.Any(r => r.Store == store && (r.Formats.Count == 0 || r.Formats.Contains(format))))
             {
@@ -85,7 +86,7 @@ public sealed class ListingBuilder(
             listing.Title = book.Title;
             listing.Subtitle = book.Subtitle;
             listing.Description = store == Store.Etsy
-                ? description + "\n\nThis is a digital download (PDF). No physical item will be shipped.\n\n" + disclosure.Statement
+                ? description + "\n\n" + settings.EtsyDownloadNote + "\n\n" + disclosure.Statement
                 : description;
             listing.Keywords = words;
             listing.Categories = categories;
@@ -113,17 +114,17 @@ public sealed class ListingBuilder(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private IEnumerable<(Store, BookFormat, decimal, string, List<string>)> Products(BookType type, List<string> keywords, List<string> tags)
+    private static IEnumerable<(Store, BookFormat, decimal, string, List<string>)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags)
     {
         if (type is BookType.Colouring or BookType.Activity)
         {
-            yield return (Store.Kdp, BookFormat.Paperback, options.Value.KdpPaperbackPriceUsd, "USD", keywords);
-            yield return (Store.Etsy, BookFormat.PrintablePdf, options.Value.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
+            yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
+            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
         else
         {
-            yield return (Store.Kdp, BookFormat.Ebook, 2.99m, "USD", keywords);
-            yield return (Store.Kdp, BookFormat.Paperback, 9.99m, "USD", keywords);
+            yield return (Store.Kdp, BookFormat.Ebook, settings.StoryEbookPriceUsd, "USD", keywords);
+            yield return (Store.Kdp, BookFormat.Paperback, settings.StoryPaperbackPriceUsd, "USD", keywords);
         }
     }
 

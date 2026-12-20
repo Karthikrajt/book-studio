@@ -24,8 +24,12 @@ public sealed record LayoutBook(
     string BackCoverText,
     string CoverColour = "#1F5FA8",
     byte[]? Logo = null,
-    int CoverIndex = 0)
+    int CoverIndex = 0,
+    BookStudio.Infrastructure.Settings.BookTexts? Texts = null)
 {
+    /// <summary>The printed wording, from Settings.</summary>
+    public BookStudio.Infrastructure.Settings.BookTexts Words => Texts ?? new();
+
     public byte[] CoverDrawing => Drawings[Math.Clamp(CoverIndex, 0, Drawings.Count - 1)];
 }
 
@@ -86,7 +90,7 @@ public static class ColouringBookLayout
                         .Border(2).BorderColor(book.CoverColour).CornerRadius(18).Padding(22).Column(name =>
                         {
                             name.Spacing(18);
-                            name.Item().AlignCenter().Text("This book belongs to").FontFamily(TitleFont).SemiBold().FontSize(18).FontColor(book.CoverColour);
+                            name.Item().AlignCenter().Text(book.Words.BelongsTo).FontFamily(TitleFont).SemiBold().FontSize(18).FontColor(book.CoverColour);
                             name.Item().PaddingHorizontal(30).Height(26).BorderBottom(1.5f).BorderColor(SoftLine);
                         });
                 });
@@ -106,9 +110,9 @@ public static class ColouringBookLayout
 
                     col.Item().Text(book.Title).FontSize(11).Bold();
                     col.Item().Text($"Copyright © {book.Year} {book.PenName}. All rights reserved.").FontSize(10);
-                    col.Item().Text("No part of this book may be copied or sold without permission, except that the buyer may colour the pages for personal use.").FontSize(10);
-                    col.Item().Text("About this book: every picture was chosen, checked and arranged by the author. " + Statement(book)).FontSize(10);
-                    col.Item().Text("Tip: place a sheet of card behind the page when using markers.").FontSize(10);
+                    col.Item().Text(book.Words.CopyrightNote).FontSize(10);
+                    col.Item().Text($"{book.Words.AboutBook} {Statement(book)}").FontSize(10);
+                    col.Item().Text(book.Words.Tip).FontSize(10);
                 });
             });
 
@@ -119,8 +123,8 @@ public static class ColouringBookLayout
                 page.Content().Column(col =>
                 {
                     col.Spacing(10);
-                    col.Item().AlignCenter().Text("Test your colours").FontFamily(TitleFont).SemiBold().FontSize(28).FontColor(book.CoverColour);
-                    col.Item().AlignCenter().Text("Try each pen or crayon in a box before you start.").FontSize(12).FontColor("#5C5870");
+                    col.Item().AlignCenter().Text(book.Words.ColourTestHeading).FontFamily(TitleFont).SemiBold().FontSize(28).FontColor(book.CoverColour);
+                    col.Item().AlignCenter().Text(book.Words.ColourTestLine).FontSize(12).FontColor("#5C5870");
                     col.Item().PaddingTop(16).Table(table =>
                     {
                         table.ColumnsDefinition(c =>
@@ -161,10 +165,10 @@ public static class ColouringBookLayout
                 page.Content().Border(3).BorderColor(book.CoverColour).CornerRadius(28).Padding(0.5f, Unit.Inch).AlignMiddle().Column(col =>
                 {
                     col.Spacing(18);
-                    col.Item().AlignCenter().Text("Well done!").FontFamily(TitleFont).Bold().FontSize(44).FontColor(book.CoverColour);
-                    col.Item().AlignCenter().Text("You coloured every page of").FontSize(16);
+                    col.Item().AlignCenter().Text(book.Words.ClosingHeading).FontFamily(TitleFont).Bold().FontSize(44).FontColor(book.CoverColour);
+                    col.Item().AlignCenter().Text(book.Words.ClosingLine).FontSize(16);
                     col.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).SemiBold().FontSize(22).FontColor(Ink);
-                    col.Item().PaddingTop(30).AlignCenter().Text("Awarded to").FontSize(13).FontColor("#5C5870");
+                    col.Item().PaddingTop(30).AlignCenter().Text(book.Words.AwardedTo).FontSize(13).FontColor("#5C5870");
                     col.Item().PaddingHorizontal(60).Height(26).BorderBottom(1.5f).BorderColor(SoftLine);
                     col.Item().PaddingTop(10).AlignCenter().Text("Date").FontSize(13).FontColor("#5C5870");
                     col.Item().PaddingHorizontal(120).Height(26).BorderBottom(1.5f).BorderColor(SoftLine);
@@ -245,7 +249,7 @@ public static class ColouringBookLayout
                         col.Item().Height(0.6f, Unit.Inch).AlignLeft().Image(book.Logo).FitArea();
                     }
 
-                    col.Item().Text($"Copyright © {book.Year} {book.PenName}. For personal use only: print as many copies as you like for your family or classroom; please don't resell or share the file.").FontSize(10);
+                    col.Item().Text($"Copyright © {book.Year} {book.PenName}. {book.Words.PrintableLicence}").FontSize(10);
                     col.Item().Text(Statement(book)).FontSize(10);
                 });
             });
@@ -279,7 +283,7 @@ public static class ColouringBookLayout
                     d.Before().PaddingBottom(14).Column(title =>
                     {
                         title.Spacing(4);
-                        title.Item().AlignCenter().Text("COLOURING BOOK").FontFamily(TitleFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
+                        title.Item().AlignCenter().Text(book.Words.CoverLabel).FontFamily(TitleFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
                         title.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Colors.White);
                         if (!string.IsNullOrWhiteSpace(book.Subtitle))
                         {
@@ -311,7 +315,7 @@ public static class ColouringBookLayout
                 .Column(col =>
                 {
                     col.Spacing(16);
-                    col.Item().Text("What's inside").FontFamily(TitleFont).Bold().FontSize(26).FontColor(Colors.White);
+                    col.Item().Text(book.Words.BackHeading).FontFamily(TitleFont).Bold().FontSize(26).FontColor(Colors.White);
                     col.Item().Text(book.BackCoverText).FontSize(14).LineHeight(1.45f).FontColor(Colors.White);
                     if (samples.Count > 0)
                     {

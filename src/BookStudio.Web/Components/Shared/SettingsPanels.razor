@@ -31,7 +31,9 @@
     }
 </section>
 
-<section class="card" aria-labelledby="limits-heading">
+@BookPanels
+
+<section class="card" id="limits" aria-labelledby="limits-heading">
     <h2 id="limits-heading">Spending limits</h2>
     <p>Checked before every paid AI call. At the monthly limit, paid generation stops. A book that reaches its own limit waits for your OK. Each page can be redrawn at most 3 times.</p>
     <div class="grid">
@@ -55,26 +57,54 @@
     <p>Etsy: @(EtsySettings.Value.IsConfigured ? "connected" : "not connected (drafts are only pretended)")</p>
 </section>
 
-<section class="card" aria-labelledby="prompts-heading">
-    <h2 id="prompts-heading">Prompts</h2>
-    <p>Each saved change is a new version; every drawing records the version that made it.</p>
+<section class="card" id="prompts" aria-labelledby="prompts-heading">
+    <h2 id="prompts-heading">AI prompts</h2>
+    <p>The exact words sent to the AI for each step. Each saved change is a new version, and every drawing and text records the version that made it. Words in {curly brackets} are filled in by the app; keep them.</p>
     <ul class="list">
         @foreach (var prompt in prompts)
         {
+            var (name, about) = PromptLibrary.Describe(prompt.Key);
             <li>
                 <div class="spread">
-                    <span><strong>@prompt.Key</strong> <span class="muted">v@(prompt.Version) · @prompt.Notes</span></span>
-                    <button type="button" class="button button-secondary" @onclick="() => Edit(prompt)">Edit</button>
+                    <span>
+                        <strong>@name</strong> <span class="chip chip-idle">v@(prompt.Version)</span><br />
+                        <span class="muted small">@about</span>
+                    </span>
+                    <button type="button" class="button button-secondary button-small" @onclick="() => EditAsync(prompt)" aria-expanded="@(editing == prompt.Key)">@(editing == prompt.Key ? "Close" : "Edit")</button>
                 </div>
                 @if (editing == prompt.Key)
                 {
-                    <label class="field" style="margin-top:8px">
-                        <span>Wording ({placeholders} are filled in by the app)</span>
-                        <textarea rows="8" @bind="editText"></textarea>
-                    </label>
-                    <div class="row">
-                        <button type="button" class="button" @onclick="SavePromptAsync" disabled="@Busy">Save as v@(prompt.Version + 1)</button>
-                        <button type="button" class="button button-secondary" @onclick="() => editing = null">Cancel</button>
+                    <div class="form" style="margin-top:12px">
+                        <label class="field">
+                            <span>Wording</span>
+                            <textarea rows="10" @bind="editText"></textarea>
+                            <span class="field-hint">Fill-ins: @(Placeholders(prompt.Text) is { Count: > 0 } fills ? string.Join(", ", fills) : "none")</span>
+                        </label>
+                        @if (Placeholders(prompt.Text).Except(Placeholders(editText)).ToList() is { Count: > 0 } missing)
+                        {
+                            <p class="form-error">These fill-ins are missing from your wording: @string.Join(", ", missing)</p>
+                        }
+                        <div class="row">
+                            <button type="button" class="button" @onclick="SavePromptAsync" disabled="@(Busy || editText.Trim() == prompt.Text.Trim())">Save as v@(prompt.Version + 1)</button>
+                            <button type="button" class="button button-secondary" @onclick="() => editing = null">Cancel</button>
+                        </div>
+                        @if (history.Count > 1)
+                        {
+                            <details>
+                                <summary>Earlier versions (@(history.Count - 1))</summary>
+                                <ul class="list">
+                                    @foreach (var old in history.Where(h => h.Version != prompt.Version))
+                                    {
+                                        <li>
+                                            <div class="spread">
+                                                <span><strong>v@(old.Version)</strong> <span class="muted small">@old.Notes</span></span>
+                                                <button type="button" class="button button-secondary button-small" @onclick="() => editText = old.Text">Use this wording</button>
+                                            </div>
+                                        </li>
+                                    }
+                                </ul>
+                            </details>
+                        }
                     </div>
                 }
             </li>
@@ -83,6 +113,9 @@
 </section>
 
 @code {
+    /// <summary>The book settings, shown after the logo.</summary>
+    [Parameter] public RenderFragment? BookPanels { get; set; }
+
     private decimal monthly;
     private decimal colouring;
     private decimal story;
@@ -176,11 +209,24 @@
         await ActAsync(sp => sp.GetRequiredService<AppSettings>().SaveSpendLimitsAsync(new SpendLimits(monthly, colouring, story, redos)), "Limits saved.");
     }
 
-    private void Edit(PromptTemplate prompt)
+    private List<PromptTemplate> history = [];
+
+    private async Task EditAsync(PromptTemplate prompt)
     {
+        if (editing == prompt.Key)
+        {
+            editing = null;
+            return;
+        }
+
         editing = prompt.Key;
         editText = prompt.Text;
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        history = await scope.ServiceProvider.GetRequiredService<PromptLibrary>().HistoryAsync(prompt.Key);
     }
+
+    private static List<string> Placeholders(string text) =>
+        System.Text.RegularExpressions.Regex.Matches(text, @"\{([A-Za-z][A-Za-z0-9]*)\}").Select(m => "{" + m.Groups[1].Value + "}").Distinct().ToList();
 
     private async Task SavePromptAsync()
     {

@@ -174,7 +174,7 @@ else
     private int loadedNumber;
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
 
-    private static readonly string[] PromptIdeas = ["make it simpler", "thicker lines", "bigger", "fewer small details", "add a happy face", "more space to colour"];
+    private List<string> PromptIdeas = [];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -188,6 +188,8 @@ else
             openedAt = DateTimeOffset.UtcNow;
             await LoadAsync();
             subject = current?.Subject ?? "";
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            PromptIdeas = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync()).QuickPrompts;
         }
     }
 

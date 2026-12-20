@@ -16,6 +16,7 @@ public sealed class DraftEditor(
     ColouringGenerator generator,
     ContentSafety safety,
     IFileStore files,
+    BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     TimeProvider clock)
 {
     public const int MaxUploadBytes = 15 * 1024 * 1024;
@@ -151,7 +152,7 @@ public sealed class DraftEditor(
         }
 
         var colour = CoverColours.All.Any(c => c.Hex == edit.CoverColour) ? edit.CoverColour : null;
-        var currentBack = current.BackCoverText ?? ColouringGenerator.BackCoverText(book, current.Pages.Count);
+        var currentBack = current.BackCoverText ?? (await defaults.GetAsync(cancellationToken)).BackCoverText(current.Pages.Count, book.Theme, book.AgeRange);
         var versionChanged = edit.CoverPageNumber != (current.CoverPageNumber ?? 1)
             || colour != CoverColours.For(current.CoverColour, book.Title)
             || (back is not null && back != currentBack);

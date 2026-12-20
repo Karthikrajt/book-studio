@@ -81,3 +81,11 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - Logo: uploaded in Settings (PNG or JPEG, up to 5 MB, at least 200 px), stored in the file store under `branding/`. Books waiting at Gate 2 are laid out again at once; books past Gate 2 keep the files that were approved.
 - Book layout: colourful cover with the logo and an age badge, three sample pages on the back, a colour-test page, framed drawings with page numbers, and a certificate at the end. That adds 2 front pages, so the page-count rule in `PrintSpec` changed.
 - Pages can't be edited after Gate 2 is approved: that would need a new path back through Gate 2, which the status rules don't have yet.
+
+## Notes from "everything in Settings" (December 2026)
+
+- The owner asked for all book prompts and details to be editable in Settings.
+- Settings now has: the logo, **book defaults** (pen name, age range, drawings per book, all four starting prices, back-cover text with {count}/{theme}/{ageRange}, the page editor's quick prompts), **AI disclosure** (the three answers, tools, statement, Etsy download note), **words printed in every book**, and **AI prompts** with friendly names, their fill-ins, and earlier versions to bring back.
+- They are saved as one JSON value (`Books:Defaults`) in the Settings table. Before the first save they come from `bookstudio.json` ("Books" section) and the built-in wording; "Reset to starting values" goes back to that.
+- The note added when a page fails the automatic checks is now a versioned prompt (`colouring.auto-redraw`), so it is edited with the other prompts. It is added to existing databases when the app starts.
+- Still in configuration, not Settings: store caps (hard rule 3), the content-safety word lists, AI model names and prices, and secrets.

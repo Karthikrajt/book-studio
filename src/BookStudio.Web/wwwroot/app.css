@@ -1660,3 +1660,8 @@ details[open] > summary::after {
 .page-header > .row > .chip {
     align-self: flex-start;
 }
+
+/* Jumping to a Settings section leaves room above the card. */
+.card[id] {
+    scroll-margin-top: 16px;
+}
