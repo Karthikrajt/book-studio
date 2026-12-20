@@ -3126,3 +3126,136 @@ a.journey-link:hover {
     border-radius: var(--radius-sm);
     background: #FFFFFF;
 }
+
+/* =========================================================================================================
+   26. Cover designer (Phase 6)
+   ========================================================================================================= */
+.cover-studio {
+    display: grid;
+    gap: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+    .cover-studio {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .cover-preview-col {
+        position: sticky;
+        top: 24px;
+    }
+}
+
+.cover-preview-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+/* The preview at the printed shape: a page for the front and the back, the whole spread for "full". */
+.cover-stage {
+    position: relative;
+    aspect-ratio: var(--page-ratio);
+    max-height: calc(100vh - 220px);
+    margin: 0 auto;
+    width: 100%;
+    max-width: 520px;
+    border-radius: 4px 12px 12px 4px;
+    overflow: hidden;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-lift);
+    display: grid;
+    place-items: center;
+}
+
+.cover-stage .sheet-zoom,
+.cover-stage .sheet-zoom img {
+    width: 100%;
+    height: 100%;
+}
+
+.cover-stage img {
+    display: block;
+    object-fit: cover;
+}
+
+.cover-stage.back img {
+    width: auto;
+    max-width: none;
+    height: 100%;
+    object-fit: unset;
+}
+
+.cover-stage.back .sheet-zoom {
+    display: flex;
+    justify-content: flex-start;
+    overflow: hidden;
+}
+
+.cover-stage.spread {
+    aspect-ratio: 17.6 / 11.25;
+    max-width: none;
+    border-radius: 6px;
+}
+
+.cover-stage.spread img {
+    object-fit: contain;
+}
+
+.cover-stage-busy {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+}
+
+.cover-stage-busy .skeleton {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+}
+
+.cover-stage-busy .image-slot-caption {
+    position: relative;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.section-num {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--primary-tint);
+    color: var(--primary-hover);
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: 1px;
+}
+
+.sub-panel {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.sub-panel[open] {
+    padding-bottom: 2px;
+}
+
+.sub-panel > *:not(summary) {
+    margin-top: var(--space-3);
+}
+
+.pick-pending .sheet {
+    border-radius: var(--radius-sm);
+}

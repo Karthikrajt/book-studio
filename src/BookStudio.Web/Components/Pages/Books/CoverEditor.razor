@@ -8,52 +8,74 @@
 
 @if (book is null || version is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton Label="Loading the cover" />
 }
 else
 {
     var pages = version.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null).ToList();
     var canEdit = book.Status == BookStatus.DraftReady;
-    var preview = version.InteriorPdfPath is null ? null : showFull ? BookFiles.CoverPreview(book.Id, version.Number) : BookFiles.FrontCover(book.Id, version.Number);
+    var laidOut = version.InteriorPdfPath is not null;
+    var full = laidOut ? BookFiles.CoverPreview(book.Id, version.Number) : null;
+    var front = laidOut ? BookFiles.FrontCover(book.Id, version.Number) : null;
+    var shown = view == "front" ? front : full;
     var extraLeft = 1 + CoverRules.MaxExtraCoverPictures - coverOptions.Count;
     var painting = DraftEditor.CoverOptionPending(book);
+    var failedChecks = checks.Count(c => !c.Passed);
 
     <div class="page">
-        <a class="back-link" href="books/@book.Id/review">‹ All pages</a>
-        <header class="page-header">
-            <p class="eyebrow">@Ui.BookName(book) · cover</p>
-            <h1>Cover</h1>
-        </header>
+        <PageHeader BackHref="@ReviewHref" BackLabel="All pages" Eyebrow="@($"{Ui.BookName(book)} · Gate 2 · cover")" Title="Cover designer"
+                    Description="Words, picture and colour for the front, and the text on the back. The preview shows the printed cover at its real shape.">
+            <JourneyStepper Book="book" Current="cover" />
+        </PageHeader>
 
         <Notice Error="@Error" Message="@Message" />
 
-        <div class="editor">
-            <div class="editor-sticky">
-                <div class="mode-switch" role="group" aria-label="Which view">
-                    <button type="button" class="@(showFull ? "" : "active")" aria-pressed="@(!showFull)" @onclick="@(() => showFull = false)">Front</button>
-                    <button type="button" class="@(showFull ? "active" : "")" aria-pressed="@showFull" @onclick="@(() => showFull = true)">Back, spine and front</button>
+        <div class="cover-studio">
+            <div class="cover-preview-col">
+                <div class="mode-switch" role="group" aria-label="Which side">
+                    <button type="button" class="@(view == "front" ? "active" : "")" aria-pressed="@(view == "front")" @onclick="@(() => view = "front")">Front</button>
+                    <button type="button" class="@(view == "back" ? "active" : "")" aria-pressed="@(view == "back")" @onclick="@(() => view = "back")">Back</button>
+                    <button type="button" class="@(view == "full" ? "active" : "")" aria-pressed="@(view == "full")" @onclick="@(() => view = "full")">Full spread</button>
                 </div>
-                <div class="sheet-view @(showFull ? "cover-wide" : "cover-view")">
-                    @if (preview is not null)
+
+                <div class="cover-stage @(view == "full" ? "spread" : "") @(view == "back" ? "back" : "")">
+                    @if (Busy && saving)
                     {
-                        <img src="@Ui.FileUrl(preview)" alt="@(showFull ? "Full cover" : "Front cover") of @book.Title" />
+                        <div class="cover-stage-busy" role="status" aria-live="polite">
+                            <div class="skeleton" aria-hidden="true"></div>
+                            <span class="image-slot-caption"><span class="spinner" aria-hidden="true"></span>Laying out the cover…</span>
+                        </div>
+                    }
+                    else if (shown is not null)
+                    {
+                        <button type="button" class="sheet-zoom" aria-label="View the cover full size" @onclick="() => previewOpen = true">
+                            <img src="@($"{Ui.FileUrl(shown)}?v={stamp}")" alt="@(view switch { "front" => "Front cover", "back" => "Back cover", _ => "Back, spine and front" }) of @book.Title" />
+                        </button>
                     }
                     else
                     {
-                        <p class="empty">The cover appears once the files are laid out.</p>
+                        <EmptyState IconName="image" Title="No cover yet" Text="The cover is laid out with the print files, after the drawings are checked." />
                     }
                 </div>
-                <nav class="pager" aria-label="Pages">
-                    <a class="button button-secondary button-small" href="books/@book.Id/review">‹ All pages</a>
+
+                <div class="row image-actions">
+                    @if (shown is not null)
+                    {
+                        <button type="button" class="button button-secondary button-small" @onclick="() => previewOpen = true"><Icon Name="expand" Class="icon-sm" />Full size</button>
+                    }
                     @if (version.CoverPdfPath is not null)
                     {
-                        <a class="button button-secondary button-small" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank">Full cover PDF</a>
+                        <a class="button button-secondary button-small" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Cover PDF</a>
                     }
-                    @if (pages.Count > 0)
+                    @if (Dirty)
                     {
-                        <a class="button button-secondary button-small" href="books/@book.Id/pages/@pages[0].Number">Page @pages[0].Number ›</a>
+                        <span class="chip chip-review">Unsaved changes</span>
                     }
-                </nav>
+                </div>
+                <p class="small muted">The preview shows the saved cover. Save to see your changes. 8.5 × 11 in paperback; the full spread adds the back and the spine.</p>
+
+                <ImagePreview Src="@(previewOpen && shown is not null ? Ui.FileUrl(shown) : null)" Title="Cover" Alt="@($"Cover of {book.Title}")"
+                              DownloadHref="@(shown is null ? null : Ui.FileUrl(shown, download: true))" OnClose="() => previewOpen = false" />
             </div>
 
             <div class="stack">
@@ -62,63 +84,17 @@ else
                     <section class="card card-soft"><p>The cover can be changed while the draft is waiting for your review at Gate 2.</p></section>
                 }
 
-                <section class="card">
-                    <h2>Words</h2>
-                    <label class="field"><span>Title</span><input @bind="title" maxlength="200" disabled="@(!canEdit)" /></label>
-                    <label class="field"><span>Subtitle</span><input @bind="subtitle" maxlength="200" disabled="@(!canEdit)" /></label>
-                    <label class="field">
-                        <span>Back cover text</span>
-                        <textarea rows="4" @bind="backText" maxlength="1000" disabled="@(!canEdit)"></textarea>
-                        <span class="field-hint">Written by the AI for this book.</span>
-                    </label>
-                    <label class="field">
-                        <span>Back cover checklist</span>
-                        <textarea rows="4" @bind="helpsText" disabled="@(!canEdit)"></textarea>
-                        <span class="field-hint">One line each, up to 6, written by the AI for this book. Empty uses the checklist in <a href="settings#books">Settings</a>.</span>
-                    </label>
+                <section class="card" aria-labelledby="front-heading">
+                    <div class="card-head"><h2 id="front-heading"><span class="section-num">1</span>Front cover words</h2></div>
+                    <label class="field"><span>Title</span><input @bind="title" @bind:event="oninput" maxlength="200" disabled="@(!canEdit)" /></label>
+                    <label class="field"><span>Subtitle</span><input @bind="subtitle" @bind:event="oninput" maxlength="200" disabled="@(!canEdit)" /></label>
+                    <p class="small">Author: <strong>@(string.IsNullOrWhiteSpace(authorName) ? "none" : authorName)</strong> · pen name <strong>@book.PenName</strong>. <a href="settings#books">Change in Settings</a>.</p>
                 </section>
 
-                <section class="card" aria-labelledby="more-heading">
-                    <h2 id="more-heading">Make another cover picture</h2>
-                    @if (painting)
-                    {
-                        <p class="form-ok">@DraftEditor.PaintingNote This page updates by itself.</p>
-                    }
-                    else if (extraLeft <= 0)
-                    {
-                        <p>This book has @coverOptions.Count cover pictures, the most allowed. Pick one above, or a page drawing.</p>
-                    }
-                    else
-                    {
-                        <label class="field">
-                            <span>What should it show? (optional)</span>
-                            <textarea rows="2" @bind="wish" maxlength="500" placeholder="for example: the girl flying a red kite on a hill, bright morning sky" disabled="@(!canEdit)"></textarea>
-                        </label>
-                        <button type="button" class="button button-secondary" @onclick="MakeAnotherAsync" disabled="@(Busy || !canEdit)">Make another cover picture</button>
-                        <p class="small">One paid AI picture (about ₹1.5) and a safety check. @extraLeft more allowed for this book. Your current cover stays until you pick the new one.</p>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(book.StatusNote) && !painting && (book.StatusNote.Contains("cover", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        <p class="muted small">@book.StatusNote</p>
-                    }
-                </section>
-
-                <section class="card">
-                    <h2>Look</h2>
-                    <fieldset class="swatches" disabled="@(!canEdit)">
-                        <legend>Cover colour</legend>
-                        @foreach (var (name, hex) in CoverColours.All)
-                        {
-                            <label class="swatch">
-                                <input type="radio" name="colour" value="@hex" checked="@(colour == hex)" @onchange="() => colour = hex" />
-                                <span style="background:@hex"></span>
-                                <span>@name</span>
-                            </label>
-                        }
-                    </fieldset>
-
+                <section class="card" aria-labelledby="picture-heading">
+                    <div class="card-head"><h2 id="picture-heading"><span class="section-num">2</span>Front picture</h2></div>
                     <fieldset class="pick-grid" disabled="@(!canEdit)">
-                        <legend>Picture on the front</legend>
+                        <legend class="sr-only">Picture on the front</legend>
                         @foreach (var (option, i) in coverOptions.Select((o, i) => (o, i)))
                         {
                             var id = option.Id;
@@ -131,6 +107,12 @@ else
                                 <span>@(usable ? $"Colour {i + 1}" : "Failed")</span>
                             </label>
                         }
+                        @if (painting)
+                        {
+                            <div class="pick pick-pending page-tile" role="status" aria-live="polite">
+                                <PageSheet State="PictureState.Drawing" />
+                            </div>
+                        }
                         @foreach (var p in pages)
                         {
                             var n = p.Number;
@@ -141,10 +123,68 @@ else
                             </label>
                         }
                     </fieldset>
+                    <p class="small muted">Colour pictures are painted for the cover; page drawings are printed in line art.</p>
+
+                    <details class="sub-panel" open="@(painting || coverOptions.Count == 0)">
+                        <summary><Icon Name="sparkles" Class="icon-sm" />Make another cover picture</summary>
+                        @if (painting)
+                        {
+                            <p class="form-info">@DraftEditor.PaintingNote It appears in the picker as soon as it's ready.</p>
+                        }
+                        else if (extraLeft <= 0)
+                        {
+                            <p>This book has @coverOptions.Count cover pictures, the most allowed. Pick one above, or a page drawing.</p>
+                        }
+                        else
+                        {
+                            <label class="field">
+                                <span>What should it show? (optional)</span>
+                                <textarea rows="2" @bind="wish" maxlength="500" placeholder="for example: the girl flying a red kite on a hill, bright morning sky" disabled="@(!canEdit)"></textarea>
+                            </label>
+                            <button type="button" class="button button-secondary" @onclick="MakeAnotherAsync" disabled="@(Busy || !canEdit)" aria-busy="@(Busy && !saving ? "true" : null)"><Icon Name="wand" Class="icon-sm" />Paint another picture</button>
+                            <p class="small">One paid AI picture (about ₹1.5) and a safety check. @extraLeft more allowed for this book. Your current cover stays until you pick the new one.</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(book.StatusNote) && !painting && book.StatusNote.Contains("cover", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <p class="muted small">@book.StatusNote</p>
+                        }
+                    </details>
                 </section>
 
-                <details class="card" open="@(checks.Any(c => !c.Passed))">
-                    <summary>KDP cover check @(checks.Any(c => !c.Passed) ? $"· {checks.Count(c => !c.Passed)} to fix" : "· all passed")</summary>
+                <section class="card" aria-labelledby="colour-heading">
+                    <div class="card-head"><h2 id="colour-heading"><span class="section-num">3</span>Colour</h2></div>
+                    <fieldset class="swatches" disabled="@(!canEdit)">
+                        <legend class="sr-only">Cover colour</legend>
+                        @foreach (var (name, hex) in CoverColours.All)
+                        {
+                            <label class="swatch">
+                                <input type="radio" name="colour" value="@hex" checked="@(colour == hex)" @onchange="() => colour = hex" />
+                                <span style="background:@hex"></span>
+                                <span>@name</span>
+                            </label>
+                        }
+                    </fieldset>
+                </section>
+
+                <section class="card" aria-labelledby="back-heading">
+                    <div class="card-head"><h2 id="back-heading"><span class="section-num">4</span>Back cover</h2></div>
+                    <label class="field">
+                        <span>Back cover text</span>
+                        <textarea rows="5" @bind="backText" @bind:event="oninput" maxlength="1000" disabled="@(!canEdit)"></textarea>
+                        <span class="field-hint">Written by the AI for this book. @((backText ?? "").Length) of 1000 characters.</span>
+                    </label>
+                    <label class="field">
+                        <span>Back cover checklist</span>
+                        <textarea rows="4" @bind="helpsText" @bind:event="oninput" disabled="@(!canEdit)"></textarea>
+                        <span class="field-hint">One line each, up to 6, each printed with a tick. Empty uses the checklist in <a href="settings#books">Settings</a>.</span>
+                    </label>
+                </section>
+
+                <details class="card" open="@(failedChecks > 0)">
+                    <summary>
+                        <span>KDP cover check</span>
+                        <span class="chip @(failedChecks > 0 ? "chip-review" : "chip-live")">@(failedChecks > 0 ? $"{failedChecks} to fix" : "All passed")</span>
+                    </summary>
                     <ul class="check-list">
                         @foreach (var check in checks)
                         {
@@ -153,8 +193,8 @@ else
                     </ul>
                 </details>
 
-                <section class="card">
-                    <h2>Logo</h2>
+                <section class="card" aria-labelledby="logo-heading">
+                    <div class="card-head"><h2 id="logo-heading">Logo</h2></div>
                     @if (hasLogo)
                     {
                         <p>Your company logo is on the front, the back, the title page and the last page.</p>
@@ -169,7 +209,7 @@ else
                 @if (canEdit)
                 {
                     <div class="action-bar">
-                        <button type="button" class="button" @onclick="SaveAsync" disabled="@Busy">@(Busy ? "Laying out the cover…" : "Save cover")</button>
+                        <button type="button" class="button" @onclick="SaveAsync" disabled="@Busy" aria-busy="@(Busy && saving ? "true" : null)">@(Busy && saving ? "Laying out the cover…" : Dirty ? "Save cover" : "Save cover (no changes)")</button>
                     </div>
                 }
             </div>
@@ -191,7 +231,19 @@ else
     private Guid? coverArtId;
     private List<Asset> coverOptions = [];
     private List<PageCheck> checks = [];
-    private bool showFull;
+    private string view = "front";
+    private bool previewOpen;
+    private bool saving;
+    private string authorName = "";
+    private long stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    private (string, string?, string?, string, string, int, Guid?) saved;
+    private string ReviewHref => $"books/{Id}/review";
+
+    /// <summary>The form differs from what was last loaded or saved.</summary>
+    private bool Dirty => saved != Snapshot();
+
+    private (string, string?, string?, string, string, int, Guid?) Snapshot() =>
+        (title.Trim(), (subtitle ?? "").Trim(), (backText ?? "").Trim(), helpsText.Trim(), colour, coverPage, coverPage == BookVersion.CoverArtPage ? coverArtId : null);
     private string? wish;
     private bool hasLogo;
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
@@ -210,6 +262,8 @@ else
             colour = CoverColours.For(version.CoverColour, book.Title);
             coverPage = DraftEditor.CoverNumber(version);
             coverArtId = version.CoverArtAssetId;
+            authorName = defaults.AuthorName;
+            saved = Snapshot();
             PollWhile(() => book is not null && DraftEditor.CoverOptionPending(book), LoadAsync);
         }
 
@@ -258,7 +312,14 @@ else
         var by = await UserNameAsync();
         var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);
         var edit = new CoverEdit(title, subtitle, backText, coverPage, colour, coverPage == BookVersion.CoverArtPage ? coverArtId : null, helpsText);
-        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SaveCoverAsync(Id, edit, by, seconds), "Cover saved. The files were laid out again.");
+        saving = true;
+        if (await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SaveCoverAsync(Id, edit, by, seconds), "Cover saved. The files were laid out again."))
+        {
+            saved = Snapshot();
+            stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        }
+
+        saving = false;
         await LoadAsync();
     }
 }
