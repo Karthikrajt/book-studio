@@ -1,32 +1,62 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<a class="skip-link" href="@SkipHref">Skip to content</a>
 
 <div class="shell">
-    <aside class="sidebar">
-        <a class="brand" href="">
+    @* Desktop: a light sidebar with grouped links. Tablet: the same sidebar folds into an icon rail. *@
+    <aside class="sidebar" aria-label="Main menu">
+        <a class="brand" href="" aria-label="Book Studio, Today">
             <BrandMark />
             <span class="brand-name">Book Studio</span>
         </a>
-        <a class="new-idea" href="ideas/new">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            New idea
+        <a class="new-idea" href="ideas/new" aria-label="New book idea">
+            <Icon Name="plus" />
+            <span class="rail-hide">New book</span>
         </a>
-        <nav aria-label="Main" class="side-nav">
-            @foreach (var item in MainMenu.Items)
+        <nav class="side-nav" aria-label="Main">
+            @foreach (var group in MainMenu.Items.GroupBy(i => i.Group))
             {
-                <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.IconPath" /></svg>
-                    @item.Label
-                </NavLink>
+                <div class="side-group" role="group" aria-label="@group.Key">
+                    <p class="side-group-title rail-hide">@group.Key</p>
+                    @foreach (var item in group)
+                    {
+                        <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" title="@item.Label">
+                            <Icon Name="@item.Icon" />
+                            <span class="side-label">@item.Label</span>
+                        </NavLink>
+                    }
+                </div>
             }
         </nav>
-        <div class="sidebar-foot">
+        <div class="sidebar-foot rail-hide">
             <SpendMeter />
         </div>
     </aside>
 
-    <main class="content">
-        @Body
-    </main>
+    <div class="main-column">
+        @* Phone and tablet: a top bar that says where you are and reaches the screens that aren't in the bottom bar. *@
+        <header class="topbar">
+            <a class="topbar-brand" href="" aria-label="Book Studio, Today"><BrandMark /></a>
+            <div class="topbar-title">
+                <span class="topbar-section">@current.Label</span>
+            </div>
+            <div class="topbar-actions">
+                <div class="topbar-spend"><SpendMeter Compact="true" /></div>
+                @foreach (var item in MainMenu.Items.Where(i => !i.ShowOnPhone))
+                {
+                    <NavLink class="icon-button topbar-link" href="@item.Href" Match="NavLinkMatch.Prefix" aria-label="@item.Label" title="@item.Label">
+                        <Icon Name="@item.Icon" />
+                    </NavLink>
+                }
+            </div>
+        </header>
+
+        <main class="content" id="content" tabindex="-1">
+            @Body
+        </main>
+    </div>
 
     <nav aria-label="Main" class="bottom-nav">
         @{
@@ -37,12 +67,12 @@
             var item = phone[i];
             if (i == phone.Count / 2)
             {
-                <a class="bottom-add" href="ideas/new" aria-label="New idea">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                <a class="bottom-add" href="ideas/new" aria-label="New book idea">
+                    <Icon Name="plus" StrokeWidth="2.4" />
                 </a>
             }
             <NavLink class="bottom-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.IconPath" /></svg>
+                <Icon Name="@item.Icon" />
                 <span>@item.Label</span>
             </NavLink>
         }
@@ -50,7 +80,27 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    Something went wrong.
+    Something went wrong. Your work is saved.
     <a href="." class="reload">Reload</a>
     <button type="button" class="dismiss" aria-label="Dismiss">×</button>
 </div>
+
+@code {
+    private NavItem current = MainMenu.Items[0];
+
+    private string SkipHref => Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0] + "#content";
+
+    protected override void OnInitialized()
+    {
+        current = MainMenu.SectionFor(Navigation.ToBaseRelativePath(Navigation.Uri));
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        current = MainMenu.SectionFor(Navigation.ToBaseRelativePath(e.Location));
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

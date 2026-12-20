@@ -2465,8 +2465,49 @@ ul.swatches .swatch {
     color: var(--muted);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
     .spend-on-phone {
         display: none;
     }
+}
+
+/* =========================================================================================================
+   23. App shell pieces outside the layout's scoped CSS
+   ========================================================================================================= */
+.spend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.spend-pill:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+}
+
+.spend-pill-meter {
+    width: 44px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-sunken);
+    overflow: hidden;
+}
+
+.spend-pill-meter > span {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+}
+
+.spend-pill.warn .spend-pill-meter > span {
+    background: #C2410C;
 }
