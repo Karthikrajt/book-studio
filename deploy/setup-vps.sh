@@ -231,11 +231,11 @@ CONF
     fi
 fi
 if [[ -n $DOMAIN ]]; then
-    sed "s/studio\.zouba\.in/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
+    sed "s/SITE_NAME/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
 else
     # Browsers send no server name (SNI) for an IP address, so the IP site itself must be the
     # default server: drop the block that refuses requests for other names.
-    sed -e '/# BEGIN other-names/,/# END other-names/d' -e "s/studio\.zouba\.in/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
+    sed -e '/# BEGIN other-names/,/# END other-names/d' -e "s/SITE_NAME/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
 fi > /etc/nginx/sites-available/bookstudio
 ln -sfn /etc/nginx/sites-available/bookstudio /etc/nginx/sites-enabled/bookstudio
 # Reload Nginx whenever certbot renews the certificate (the cron job above runs the renewal).
