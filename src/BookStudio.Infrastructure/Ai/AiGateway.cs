@@ -154,12 +154,14 @@ public sealed class AiGateway(
                     Model = model,
                     Purpose = Purpose(purpose, ReservedMark),
                     AmountUsd = estimateUsd,
+                    EstimateUsd = estimateUsd,
                     AmountInr = ToInr(estimateUsd),
                     At = clock.GetUtcNow(),
                 };
                 db.Costs.Add(cost);
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
+                await WarnNearMonthlyLimitAsync(limits, spentThisMonth, spentThisMonth + cost.AmountInr, cancellationToken);
                 return cost;
             }
         }
@@ -170,6 +172,24 @@ public sealed class AiGateway(
         await RaiseAlertOnceAsync(verdict == SpendVerdict.MonthlyLimitReached ? AlertLevel.Stop : AlertLevel.Warning, message, bookId, cancellationToken);
         logger.LogWarning("Spending guard stopped a paid AI call ({Verdict}) for {Purpose}", verdict, purpose);
         throw new SpendLimitException(verdict, message);
+    }
+
+    /// <summary>Warns the owner once a month when AI spending passes <see cref="SpendRules.WarnAtShare"/> of the limit.</summary>
+    private async Task WarnNearMonthlyLimitAsync(SpendLimits limits, decimal before, decimal after, CancellationToken cancellationToken)
+    {
+        if (!SpendRules.CrossesWarning(limits, before, after))
+        {
+            return;
+        }
+
+        var now = clock.GetUtcNow();
+        var message = $"AI spending this month ({now:MMMM yyyy}) has passed {SpendRules.WarnAtShare:P0} of the ₹{limits.MonthlyInr:N0} limit.";
+        var monthStart = SpendRules.MonthStart(now);
+        if (!await db.Alerts.AnyAsync(a => a.Message == message && a.At >= monthStart, cancellationToken))
+        {
+            db.Alerts.Add(new Alert { Level = AlertLevel.Warning, Message = message, At = now });
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static string Purpose(string purpose, string mark = "")

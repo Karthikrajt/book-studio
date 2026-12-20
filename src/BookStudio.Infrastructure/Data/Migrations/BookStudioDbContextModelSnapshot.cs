@@ -557,6 +557,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("BookId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("EstimateUsd")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
                     b.Property<int>("Images")
                         .HasColumnType("integer");
 

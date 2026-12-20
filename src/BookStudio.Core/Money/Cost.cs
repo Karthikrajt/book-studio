@@ -17,6 +17,9 @@ public sealed class Cost
     public int OutputTokens { get; set; }
     public int Images { get; set; }
     public decimal AmountUsd { get; set; }
+
+    /// <summary>The estimate the spending guard reserved before the call (list price), to compare with the actual cost.</summary>
+    public decimal? EstimateUsd { get; set; }
     public decimal AmountInr { get; set; }
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 }

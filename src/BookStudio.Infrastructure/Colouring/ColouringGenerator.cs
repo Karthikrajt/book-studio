@@ -464,7 +464,7 @@ public sealed class ColouringGenerator(
         var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
         values["References"] = references.WhoIsWho;
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: references.ForRequest);
-        var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}", request, cancellationToken);
+        var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
 
         var asset = new Asset
         {

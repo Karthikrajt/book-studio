@@ -31,6 +31,13 @@ public enum SpendVerdict
 /// <summary>The spending guard, checked before every paid AI call.</summary>
 public static class SpendRules
 {
+    /// <summary>Share of the monthly limit at which the owner gets a warning.</summary>
+    public const decimal WarnAtShare = 0.8m;
+
+    /// <summary>True when spending goes from below to at or above the warning share of the monthly limit.</summary>
+    public static bool CrossesWarning(SpendLimits limits, decimal beforeInr, decimal afterInr) =>
+        limits.MonthlyInr > 0 && beforeInr < limits.MonthlyInr * WarnAtShare && afterInr >= limits.MonthlyInr * WarnAtShare;
+
     /// <param name="limits">The current limits.</param>
     /// <param name="spentThisMonthInr">All AI spending so far this calendar month (UTC).</param>
     /// <param name="spentOnBookInr">AI spending on this book so far, or 0 for calls not tied to a book.</param>
