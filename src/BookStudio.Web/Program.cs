@@ -30,16 +30,6 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
 
-// Keep the data-protection keys (used for sign-in cookies and antiforgery tokens) on disk,
-// so a deploy or restart doesn't sign the owner out. The path is set in appsettings.Production.json.
-var keysPath = builder.Configuration["DataProtection:KeysPath"];
-if (!string.IsNullOrWhiteSpace(keysPath))
-{
-    builder.Services.AddDataProtection()
-        .SetApplicationName("BookStudio")
-        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
-}
-
 // Database, AI (fake until keys are set), files, generators and the job queue client.
 builder.Services.AddBookStudioDatabase(builder.Configuration);
 builder.Services.AddBookStudioServices(builder.Configuration);

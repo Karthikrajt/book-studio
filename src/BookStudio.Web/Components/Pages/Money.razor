@@ -7,7 +7,7 @@
 @using BookStudio.Infrastructure.Settings
 @using Microsoft.Extensions.Options
 @inherits StudioPage
-@inject IOptions<AiOptions> AiSettings
+@inject AiServiceCache AiService
 
 <PageTitle>Money · Book Studio</PageTitle>
 
@@ -31,7 +31,7 @@
         <h2>AI cost per book</h2>
         @if (perBook.Count == 0)
         {
-            <p>No AI spending yet.@(AiSettings.Value.UsesFake ? " The app is using the stand-in AI, which costs nothing." : "")</p>
+            <p>No AI spending yet.@(AiService.Current.UsesFake ? " The app is using the stand-in AI, which costs nothing." : "")</p>
         }
         else
         {
@@ -152,7 +152,7 @@
 
     private async Task AddSaleAsync()
     {
-        var rate = AiSettings.Value.UsdToInr;
+        var rate = AiService.Current.UsdToInr;
         await ActAsync(async sp =>
         {
             if (sale.BookId is null)

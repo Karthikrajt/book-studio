@@ -1,0 +1,138 @@
+@using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Identity
+@inherits StudioPage
+
+<section class="card" id="ai" aria-labelledby="ai-heading">
+    <h2 id="ai-heading">AI service</h2>
+    @if (view is null || form is null)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else
+    {
+        <p>
+            In use: <strong>@(view.Settings.UsesFake ? "stand-in AI (free placeholder drawings)" : $"{Host(view.Settings.BaseUrl)} · {view.Settings.TextModel} · {view.Settings.ImageModel}")</strong>
+            @if (!view.Settings.UsesFake)
+            {
+                <span> · key @(view.HasKey ? $"…{view.Settings.KeyHint}" : view.ServerFileHasKey ? "from the server file" : "missing")</span>
+            }
+        </p>
+        @if (view.KeyUnreadable)
+        {
+            <p class="form-error">The saved key can't be read on this server any more (its encryption keys changed). Enter the key again.</p>
+        }
+
+        @if (!isAdmin)
+        {
+            <p class="muted">Only the owner's account (the first one made) can change the AI service or its key.</p>
+        }
+        else
+        {
+            <fieldset class="stack" disabled="@Busy">
+                <legend class="sr-only">AI provider</legend>
+                <label class="checkbox">
+                    <input type="radio" name="provider" checked="@form.UsesFake" @onchange="@(() => form.Provider = "Fake")" />
+                    <span><strong>Stand-in AI</strong><br /><span class="muted small">Free. Placeholder drawings and text, so every screen can be tried.</span></span>
+                </label>
+                <label class="checkbox">
+                    <input type="radio" name="provider" checked="@(!form.UsesFake)" @onchange="@(() => form.Provider = "OpenAi")" />
+                    <span><strong>OpenAI, or a service with the same API</strong><br /><span class="muted small">Real drawings and text. Every call is paid and checked against your spending limits first.</span></span>
+                </label>
+
+                @if (!form.UsesFake)
+                {
+                    <label class="field">
+                        <span>API key</span>
+                        <input type="password" autocomplete="off" spellcheck="false" @bind="newKey" placeholder="@(view.HasKey ? $"saved: …{view.Settings.KeyHint} (leave empty to keep it)" : "paste the key")" />
+                        <span class="field-hint">Stored encrypted on the server and never shown again. Only its last 4 characters are kept to recognise it.@(view.Settings.KeySavedAt is { } at ? $" Last changed {at.ToLocalTime():d MMM yyyy} by {view.Settings.KeySavedBy}." : "")</span>
+                    </label>
+                    @if (view.HasKey)
+                    {
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="removeKey" />
+                            <span>Delete the saved key</span>
+                        </label>
+                    }
+                    <label class="field">
+                        <span>Service address</span>
+                        <input @bind="form.BaseUrl" inputmode="url" />
+                        <span class="field-hint">https://api.openai.com/v1/ for OpenAI.</span>
+                    </label>
+                    <div class="grid">
+                        <label class="field"><span>Text model</span><input @bind="form.TextModel" /></label>
+                        <label class="field"><span>Picture-check model</span><input @bind="form.VisionModel" /></label>
+                        <label class="field"><span>Drawing model</span><input @bind="form.ImageModel" /></label>
+                    </div>
+                    <details>
+                        <summary>Prices (US$), used for the spending limits</summary>
+                        <p class="small">Copy these from the provider's price page. The app uses them to stop before a call would go over a limit.</p>
+                        <div class="grid">
+                            <label class="field"><span>Text in, per million tokens</span><input type="number" min="0" step="0.01" @bind="form.TextInputUsdPerMillion" /></label>
+                            <label class="field"><span>Text out, per million tokens</span><input type="number" min="0" step="0.01" @bind="form.TextOutputUsdPerMillion" /></label>
+                            <label class="field"><span>Picture, low quality</span><input type="number" min="0" step="0.001" @bind="form.ImageLowUsd" /></label>
+                            <label class="field"><span>Picture, medium quality</span><input type="number" min="0" step="0.001" @bind="form.ImageMediumUsd" /></label>
+                            <label class="field"><span>Picture, high quality</span><input type="number" min="0" step="0.001" @bind="form.ImageHighUsd" /></label>
+                        </div>
+                    </details>
+                }
+
+                <div class="row">
+                    <button type="button" class="button" @onclick="SaveAsync">Save AI service</button>
+                    @if (view.FromSettings)
+                    {
+                        <button type="button" class="button button-secondary" @onclick="ResetAsync">Use the server file instead</button>
+                    }
+                </div>
+            </fieldset>
+        }
+        <Notice Error="@Error" Message="@Message" />
+    }
+</section>
+
+@code {
+    private AiServiceView? view;
+    private AiServiceSettings? form;
+    private bool isAdmin;
+    private string newKey = "";
+    private bool removeKey;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        view = await scope.ServiceProvider.GetRequiredService<AiServiceStore>().GetAsync();
+        form = view.Settings with { };
+        isAdmin = await scope.ServiceProvider.GetRequiredService<Admins>().IsAdminAsync(await UserIdAsync());
+        newKey = "";
+        removeKey = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        var (userId, by, key, remove, value) = (await UserIdAsync() ?? "", await UserNameAsync(), newKey, removeKey, form!);
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<AiServiceStore>().SaveAsync(value, key, remove, userId, by));
+        newKey = "";
+        if (problem is not null)
+        {
+            Error = problem;
+            Message = null;
+            return;
+        }
+
+        Message ??= value.UsesFake ? "Saved. The stand-in AI is in use." : "Saved. New AI calls use this service (the night jobs within half a minute).";
+        await LoadAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        var userId = await UserIdAsync() ?? "";
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<AiServiceStore>().ResetAsync(userId), "Back to the server's AI settings.");
+        Error = problem;
+        await LoadAsync();
+    }
+
+    private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;
+}

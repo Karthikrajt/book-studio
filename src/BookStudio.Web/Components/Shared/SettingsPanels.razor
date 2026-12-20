@@ -8,7 +8,6 @@
 @using BookStudio.Infrastructure.Settings
 @using Microsoft.Extensions.Options
 @inherits StudioPage
-@inject IOptions<AiOptions> AiSettings
 @inject IOptions<EtsyOptions> EtsySettings
 
 <Notice Error="@Error" Message="@Message" />
@@ -44,16 +43,10 @@
     <button type="button" class="button" @onclick="SaveLimitsAsync" disabled="@Busy">Save limits</button>
 </section>
 
-<section class="card" aria-labelledby="ai-heading">
-    <h2 id="ai-heading">AI provider</h2>
-    @if (AiSettings.Value.UsesFake)
-    {
-        <p>The app is using the <strong>stand-in AI</strong>: it makes simple placeholder drawings and text, costs nothing, and lets every screen work. Real AI is switched on from the server once the keys arrive.</p>
-    }
-    else
-    {
-        <p>Provider: <strong>@AiSettings.Value.Provider</strong> · text @AiSettings.Value.OpenAi.TextModel · images @AiSettings.Value.OpenAi.ImageModel · key @(string.IsNullOrEmpty(AiSettings.Value.OpenAi.ApiKey) ? "missing" : "set")</p>
-    }
+<AiServicePanel />
+
+<section class="card" aria-labelledby="stores-heading">
+    <h2 id="stores-heading">Stores</h2>
     <p>Etsy: @(EtsySettings.Value.IsConfigured ? "connected" : "not connected (drafts are only pretended)")</p>
 </section>
 

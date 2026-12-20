@@ -65,7 +65,7 @@ deploy/                        VPS setup script, systemd units, nginx config
 3. **Store rules are configuration, not code.** For example, the KDP cap of 2 new titles per format per week resets Sunday 00:00 UTC. The scheduler must never exceed a cap.
 4. **AI disclosure** answers are stored for each book and format, and are always included in the listing and the KDP pack.
 5. **Children's content safety**: no violence, scary or romantic content; no known characters, brands, logos or real people. Text and images are checked before Gate 2.
-6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. Never commit them, never log them.
+6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The one exception is the AI service key, which the owner may also enter in Settings: it is stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
 

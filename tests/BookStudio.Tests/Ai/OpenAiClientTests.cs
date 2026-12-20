@@ -24,7 +24,7 @@ public sealed class OpenAiClientTests
     }
 
     private static OpenAiClient Client(Handler handler, string key = "test-key") =>
-        new(new HttpClient(handler), Options.Create(new AiOptions { Provider = "OpenAi", OpenAi = new OpenAiOptions { ApiKey = key } }));
+        new(new HttpClient(handler), new AiServiceCache(Options.Create(new AiOptions { Provider = "OpenAi", OpenAi = new OpenAiOptions { ApiKey = key } })));
 
     [Fact]
     public async Task Text_call_sends_the_prompt_and_reads_usage()

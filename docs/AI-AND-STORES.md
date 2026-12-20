@@ -3,7 +3,24 @@
 Until keys are added the app uses **stand-in AI**: it draws simple placeholder line art, writes placeholder
 text, costs nothing and makes no network calls. Every screen and step works, so you can try the whole flow.
 
-All keys go in `/etc/bookstudio/bookstudio.env` on the VPS (never in the repository), then:
+## AI: the easy way, in Settings
+
+Sign in with the owner's account (the first one made), open **Settings → AI service**, choose
+"OpenAI, or a service with the same API", paste the API key, check the model names and prices, and save.
+
+- The key is stored **encrypted** in the database with ASP.NET Core data protection. The encryption keys
+  live in `/var/bookstudio/keys` (only the `bookstudio` user can read them), so a database copy or a
+  backup alone can't reveal the API key. Back up that folder too if you want restored backups to keep the key.
+- The screen never shows the key again, only its last 4 characters.
+- Only the first account can change it. The other account sees what is in use.
+- The web app uses it at once; the night jobs pick it up within 30 seconds. No restart needed.
+- If the server's encryption keys are lost, Settings says so and asks for the key again.
+
+## The server env file (still works)
+
+Before anything is saved in Settings, the values below are used. Settings overrides them once saved, and
+"Use the server file instead" goes back to them. Keys go in `/etc/bookstudio/bookstudio.env` on the VPS
+(never in the repository), then:
 
 ```bash
 sudo systemctl restart bookstudio-web bookstudio-worker
@@ -26,7 +43,7 @@ Ai__OpenAi__ApiKey=sk-...
 # Ai__UsdToInr=90
 ```
 
-Settings → AI provider shows which provider is in use and whether the key is set (never the key itself).
+Settings → AI service shows which provider is in use and whether the key is set (never the key itself).
 If a different provider is chosen (for example Claude for text), it is one new class behind `ITextModel`.
 
 Spending guards work the same with real AI: the monthly limit (₹9,500) and per-book limits (₹150 colouring,

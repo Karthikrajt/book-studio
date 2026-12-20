@@ -20,6 +20,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using BookStudio.Infrastructure.Identity;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace BookStudio.Infrastructure;
 
@@ -60,7 +62,20 @@ public static class DependencyInjection
             return new ContentSafety(o.BlockedNames.Count > 0 ? o.BlockedNames : null, o.BlockedWords.Count > 0 ? o.BlockedWords : null);
         });
 
-        // AI: the fake models unless Ai:Provider is "OpenAi". The real client needs Ai__OpenAi__ApiKey.
+        // Encryption keys for sign-in cookies and the saved AI key. Web app and worker share them on disk, so
+        // a restart doesn't sign the owner out and the worker can read the key the web app saved.
+        var dataProtection = services.AddDataProtection().SetApplicationName("BookStudio");
+        if (configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+        {
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        }
+
+        // AI: the service chosen in Settings (or, before that, the server's "Ai" section). The stand-in
+        // models are used until a real provider and key are set.
+        services.AddSingleton<AiServiceCache>();
+        services.AddScoped<AiServiceStore>();
+        services.AddScoped<Admins>();
+        services.AddHostedService<AiServiceRefresher>();
         services.AddHttpClient<OpenAiClient>((sp, http) =>
             http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<AiOptions>>().Value.OpenAi.TimeoutSeconds));
         services.AddScoped<ITextModel>(sp => UsesFake(sp) ? new FakeTextModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
@@ -97,9 +112,9 @@ public static class DependencyInjection
         return services;
     }
 
-    private static bool UsesFake(IServiceProvider sp) => sp.GetRequiredService<IOptions<AiOptions>>().Value.UsesFake;
+    private static bool UsesFake(IServiceProvider sp) => sp.GetRequiredService<AiServiceCache>().Current.UsesFake;
 
-    private static decimal FakeCost(IServiceProvider sp) => sp.GetRequiredService<IOptions<AiOptions>>().Value.FakeCostUsd;
+    private static decimal FakeCost(IServiceProvider sp) => sp.GetRequiredService<AiServiceCache>().Current.FakeCostUsd;
 
     private static string ConnectionString(IConfiguration configuration) =>
         configuration.GetConnectionString("Default")

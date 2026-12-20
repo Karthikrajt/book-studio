@@ -3,15 +3,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BookStudio.Core.Ai;
-using Microsoft.Extensions.Options;
 
 namespace BookStudio.Infrastructure.Ai.OpenAi;
 
 /// <summary>Text, image and vision calls to OpenAI, or to any service with the same API.
-/// Used when <c>Ai:Provider</c> is "OpenAi" and <c>Ai:OpenAi:ApiKey</c> is set. The key is never logged.</summary>
-public sealed class OpenAiClient(HttpClient http, IOptions<AiOptions> options) : ITextModel, IImageModel, IVisionModel
+/// Used when the AI service in Settings (or <c>Ai:Provider</c> on the server) is "OpenAi". The key is never logged.</summary>
+public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITextModel, IImageModel, IVisionModel
 {
-    private OpenAiOptions Settings => options.Value.OpenAi;
+    private OpenAiOptions Settings => service.Current.OpenAi;
 
     public string Provider => "openai";
 
@@ -125,7 +124,7 @@ public sealed class OpenAiClient(HttpClient http, IOptions<AiOptions> options) :
     {
         if (string.IsNullOrWhiteSpace(Settings.ApiKey))
         {
-            throw new InvalidOperationException("Ai:OpenAi:ApiKey is not set. Add Ai__OpenAi__ApiKey to the server's env file.");
+            throw new InvalidOperationException("No AI key is set. Add it in Settings, under AI service.");
         }
 
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(Settings.BaseUrl), path))
