@@ -9,7 +9,7 @@
 <div class="page">
     <section class="hero" aria-labelledby="today-heading">
         <div>
-            <p class="eyebrow" style="color:#D9D6E8">@Ui.Day(DateTimeOffset.UtcNow)</p>
+            <p class="eyebrow">@Ui.Day(DateTimeOffset.UtcNow)</p>
             <h1 id="today-heading">@Greeting()@(name is null ? "" : $", {name}")</h1>
         </div>
         <p>@Summary()</p>

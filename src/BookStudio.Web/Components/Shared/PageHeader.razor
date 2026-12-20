@@ -1,0 +1,45 @@
+@* The header every page uses: an optional back link, an eyebrow line, the title, a short description, a status
+   chip and actions on the right (below the title on phones). *@
+<header class="page-head">
+    @if (BackHref is not null)
+    {
+        <a class="back-link" href="@BackHref"><Icon Name="chevron-left" Class="icon-sm" />@BackLabel</a>
+    }
+    <div class="page-head-main">
+        <div class="page-head-text">
+            @if (Eyebrow is not null)
+            {
+                <p class="eyebrow">@Eyebrow</p>
+            }
+            <h1 id="@TitleId">@Title</h1>
+            @if (Description is not null)
+            {
+                <p class="muted">@Description</p>
+            }
+            @Meta
+        </div>
+        @if (Actions is not null)
+        {
+            <div class="page-head-actions">@Actions</div>
+        }
+    </div>
+    @ChildContent
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Eyebrow { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public string BackLabel { get; set; } = "Back";
+    [Parameter] public string? TitleId { get; set; }
+
+    /// <summary>Small extra line under the title, such as a status chip.</summary>
+    [Parameter] public RenderFragment? Meta { get; set; }
+
+    /// <summary>Buttons and links on the right of the title.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>Anything that belongs to the header below the title, such as the journey stepper.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

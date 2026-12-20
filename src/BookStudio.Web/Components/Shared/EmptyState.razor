@@ -1,0 +1,20 @@
+@* What to show when a list or area has nothing yet: an icon, what is missing, and the next thing to do. *@
+<div class="empty-state @Class" role="status">
+    <span class="empty-icon" aria-hidden="true"><Icon Name="@IconName" /></span>
+    <h3>@Title</h3>
+    @if (Text is not null)
+    {
+        <p class="muted">@Text</p>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string IconName { get; set; } = "sparkles";
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The next action, usually one button or link.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

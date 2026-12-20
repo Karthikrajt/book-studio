@@ -1,0 +1,16 @@
+@* One stroke icon (24 x 24). Decorative unless a Label is given: icon-only buttons put their aria-label on the
+   button instead. *@
+<svg class="icon @Class" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="@StrokeWidth" stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="@(Label is null ? "true" : null)" role="@(Label is null ? null : "img")" aria-label="@Label" focusable="false">
+    @foreach (var d in Icons.Paths(Name))
+    {
+        <path d="@d" />
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string StrokeWidth { get; set; } = "2";
+}
