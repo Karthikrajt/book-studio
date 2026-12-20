@@ -121,4 +121,17 @@ public sealed class BrandCoverTests : IAsyncLifetime
         upgraded.FollowLink = "https://example.com/dhiruv";
         Assert.Null(await store.SaveAsync(upgraded));
     }
+
+    [Fact]
+    public void A_tamil_title_is_printed_with_the_embedded_tamil_font()
+    {
+        var drawing = new GreyBitmap(400, 600).ToPng();
+        var book = new LayoutBook("பொங்கல் வண்ணம்", "Pongal colours", "Dhi-Ruv’s Adventure", "4+", 2026, new BookStudio.Core.Publishing.AiDisclosure(), [drawing, drawing, drawing], "தீபாவளி", "#1F5FA8", null, 0, new BookTexts());
+
+        var cover = ColouringBookLayout.Cover(book);
+        var interior = ColouringBookLayout.Interior(book);
+
+        Assert.Contains("NotoSansTamil", System.Text.Encoding.Latin1.GetString(cover));
+        Assert.Contains("NotoSansTamil", System.Text.Encoding.Latin1.GetString(interior));
+    }
 }

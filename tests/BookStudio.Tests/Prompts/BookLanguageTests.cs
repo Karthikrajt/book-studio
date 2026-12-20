@@ -50,7 +50,8 @@ public sealed class BookLanguageTests : IAsyncLifetime
     [InlineData(null, "English")]
     [InlineData("", "English")]
     [InlineData("english", "English")]
-    [InlineData("Tamil", null)]
+    [InlineData("tamil", "Tamil")]
+    [InlineData("Klingon", null)]
     public void Only_offered_languages_are_accepted(string? asked, string? stored) =>
         Assert.Equal(stored, BookLanguages.Normalise(asked));
 
@@ -65,9 +66,11 @@ public sealed class BookLanguageTests : IAsyncLifetime
         Assert.Equal("English", book.Language);
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            workflow.CreateIdeaAsync(new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 10, null, null, "Tamil"), "owner"));
-        Assert.Contains("Tamil", refused.Message);
-        Assert.Equal(1, await services.Db(scope).Books.CountAsync());
+            workflow.CreateIdeaAsync(new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 10, null, null, "Klingon"), "owner"));
+        Assert.Contains("Klingon", refused.Message);
+        var tamil = await workflow.CreateIdeaAsync(new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 10, null, null, "Tamil"), "owner");
+        Assert.Equal("Tamil", tamil.Language);
+        Assert.Equal(2, await services.Db(scope).Books.CountAsync());
     }
 
     [Fact]

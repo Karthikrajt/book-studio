@@ -81,6 +81,9 @@ public static class ColouringBookLayout
 {
     private const string TitleFont = "Fredoka";
     private const string TextFont = "Nunito";
+
+    /// <summary>Used for any letter the book fonts don't have, such as Tamil (Noto Sans Tamil, SIL OFL).</summary>
+    private const string TamilFont = "Noto Sans Tamil";
     private const string Ink = "#1E1B2E";
     private const string Sun = "#FFC845";
     private const string SoftLine = "#C9C5D6";
@@ -122,7 +125,7 @@ public static class ColouringBookLayout
                         col.Item().AlignCenter().Height(book.LogoCutOut ? 1.7f : 1.1f, Unit.Inch).Image(book.Logo).FitArea();
                     }
 
-                    col.Item().PaddingTop(10).AlignCenter().Text(book.Title).FontFamily(TitleFont).FontSize(40).Bold().FontColor(Ink);
+                    col.Item().PaddingTop(10).AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).FontSize(40).Bold().FontColor(Ink);
                     if (!string.IsNullOrWhiteSpace(book.Subtitle))
                     {
                         col.Item().AlignCenter().Text(book.Subtitle).FontSize(16).FontColor(Ink);
@@ -133,7 +136,7 @@ public static class ColouringBookLayout
                         .Border(2).BorderColor(book.CoverColour).CornerRadius(18).Padding(22).Column(name =>
                         {
                             name.Spacing(18);
-                            name.Item().AlignCenter().Text(book.Words.BelongsTo).FontFamily(TitleFont).SemiBold().FontSize(18).FontColor(book.CoverColour);
+                            name.Item().AlignCenter().Text(book.Words.BelongsTo).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(18).FontColor(book.CoverColour);
                             name.Item().PaddingHorizontal(30).Height(26).BorderBottom(1.5f).BorderColor(SoftLine);
                         });
                 });
@@ -166,7 +169,7 @@ public static class ColouringBookLayout
                 page.Content().Column(col =>
                 {
                     col.Spacing(10);
-                    col.Item().AlignCenter().Text(book.Words.ColourTestHeading).FontFamily(TitleFont).SemiBold().FontSize(28).FontColor(book.CoverColour);
+                    col.Item().AlignCenter().Text(book.Words.ColourTestHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(28).FontColor(book.CoverColour);
                     col.Item().AlignCenter().Text(book.Words.ColourTestLine).FontSize(12).FontColor("#5C5870");
                     col.Item().PaddingTop(16).Table(table =>
                     {
@@ -199,7 +202,7 @@ public static class ColouringBookLayout
                 {
                     Setup(page, 0.6f);
                     page.Content().Element(e => DrawingPage(e, book, drawing, words, 0.18f));
-                    page.Footer().PaddingTop(6).AlignCenter().Text(number.ToString(CultureInfo.InvariantCulture)).FontFamily(TitleFont).SemiBold().FontSize(10).FontColor("#8A869A");
+                    page.Footer().PaddingTop(6).AlignCenter().Text(number.ToString(CultureInfo.InvariantCulture)).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(10).FontColor("#8A869A");
                 });
                 if (book.BlankBacks)
                 {
@@ -214,9 +217,9 @@ public static class ColouringBookLayout
                 page.Content().Border(3).BorderColor(book.CoverColour).CornerRadius(28).Padding(0.5f, Unit.Inch).AlignMiddle().Column(col =>
                 {
                     col.Spacing(18);
-                    col.Item().AlignCenter().Text(book.Words.ClosingHeading).FontFamily(TitleFont).Bold().FontSize(44).FontColor(book.CoverColour);
+                    col.Item().AlignCenter().Text(book.Words.ClosingHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(44).FontColor(book.CoverColour);
                     col.Item().AlignCenter().Text(book.Words.ClosingLine).FontSize(16);
-                    col.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).SemiBold().FontSize(22).FontColor(Ink);
+                    col.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(22).FontColor(Ink);
                     col.Item().PaddingTop(30).AlignCenter().Text(book.Words.AwardedTo).FontSize(13).FontColor("#5C5870");
                     col.Item().PaddingHorizontal(60).Height(26).BorderBottom(1.5f).BorderColor(SoftLine);
                     col.Item().PaddingTop(10).AlignCenter().Text("Date").FontSize(13).FontColor("#5C5870");
@@ -228,7 +231,7 @@ public static class ColouringBookLayout
 
                     if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
                     {
-                        col.Item().AlignCenter().Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(13).FontColor(book.CoverColour);
+                        col.Item().AlignCenter().Text(book.Words.BrandTagline).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(13).FontColor(book.CoverColour);
                     }
                 });
             });
@@ -253,7 +256,7 @@ public static class ColouringBookLayout
         doc.Page(page =>
         {
             page.Size(new PageSize((float)width, (float)height, Unit.Inch));
-            page.DefaultTextStyle(t => t.FontFamily(TextFont));
+            page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
             page.Content().Row(row =>
             {
                 row.ConstantItem(panel, Unit.Inch).Element(e => Back(e, book, bleed));
@@ -263,7 +266,7 @@ public static class ColouringBookLayout
                 {
                     if (interiorPages >= PrintSpec.MinPagesForSpineText)
                     {
-                        e.RotateLayoutClockwise().Text($"{book.Title} · {book.PenName}").FontFamily(TitleFont).SemiBold().FontSize(9).FontColor(Colors.White);
+                        e.RotateLayoutClockwise().Text($"{book.Title} · {book.PenName}").FontFamily(TitleFont, TamilFont).SemiBold().FontSize(9).FontColor(Colors.White);
                     }
                 });
 
@@ -285,7 +288,7 @@ public static class ColouringBookLayout
         var images = Document.Create(doc => doc.Page(page =>
         {
             page.Size(Trim);
-            page.DefaultTextStyle(t => t.FontFamily(TextFont));
+            page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
             page.Content().Element(e => Front(e, book, 0));
         })).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png });
         return images.First();
@@ -339,7 +342,7 @@ public static class ColouringBookLayout
         {
             if (words.Heading is { } heading)
             {
-                d.Before().PaddingBottom(10).AlignCenter().Text(heading).FontFamily(TitleFont).Bold().FontSize(HeadingSize(heading)).FontColor(book.CoverColour);
+                d.Before().PaddingBottom(10).AlignCenter().Text(heading).FontFamily(TitleFont, TamilFont).Bold().FontSize(HeadingSize(heading)).FontColor(book.CoverColour);
             }
 
             d.Content().Border(1.5f).BorderColor(SoftLine).CornerRadius(22).Padding(framePadding, Unit.Inch)
@@ -350,7 +353,7 @@ public static class ColouringBookLayout
                 d.After().PaddingTop(12).Column(box =>
                 {
                     box.Item().PaddingLeft(18).AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(12)
-                        .Text(book.Words.FactHeading).FontFamily(TitleFont).Bold().FontSize(12).FontColor(Ink);
+                        .Text(book.Words.FactHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(12).FontColor(Ink);
                     box.Item().PaddingTop(-6).Background(FactPaper).Border(1.5f).BorderColor(Sun).CornerRadius(16)
                         .PaddingTop(12).PaddingBottom(10).PaddingHorizontal(16)
                         .Text(fact).FontSize(13).LineHeight(1.3f).FontColor(Ink);
@@ -382,12 +385,12 @@ public static class ColouringBookLayout
                     {
                         title.Spacing(6);
                         title.Item().AlignCenter().Element(e => Banner(e, book));
-                        title.Item().PaddingTop(6).AlignCenter().Text(book.Words.CoverLabel).FontFamily(TitleFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
-                        title.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Colors.White);
+                        title.Item().PaddingTop(6).AlignCenter().Text(book.Words.CoverLabel).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
+                        title.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Colors.White);
                         if (!string.IsNullOrWhiteSpace(book.Subtitle))
                         {
                             title.Item().PaddingTop(2).AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(6).PaddingHorizontal(20)
-                                .Text(book.Subtitle).FontFamily(TitleFont).SemiBold().FontSize(16).FontColor(Ink);
+                                .Text(book.Subtitle).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(16).FontColor(Ink);
                         }
                     });
                     d.Content().Layers(card =>
@@ -414,7 +417,7 @@ public static class ColouringBookLayout
                 if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
                 {
                     row.AutoItem().AlignMiddle().Background(Colors.White).CornerRadius(999).PaddingVertical(6).PaddingHorizontal(14)
-                        .MaxWidth(2.8f, Unit.Inch).Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(11).FontColor(Ink);
+                        .MaxWidth(2.8f, Unit.Inch).Text(book.Words.BrandTagline).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(11).FontColor(Ink);
                 }
             });
             return;
@@ -429,12 +432,12 @@ public static class ColouringBookLayout
             }
             else
             {
-                row.AutoItem().AlignMiddle().Text(book.PenName).FontFamily(TitleFont).Bold().FontSize(14).FontColor(book.CoverColour);
+                row.AutoItem().AlignMiddle().Text(book.PenName).FontFamily(TitleFont, TamilFont).Bold().FontSize(14).FontColor(book.CoverColour);
             }
 
             if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
             {
-                row.AutoItem().AlignMiddle().MaxWidth(2.6f, Unit.Inch).Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(11).FontColor(Ink);
+                row.AutoItem().AlignMiddle().MaxWidth(2.6f, Unit.Inch).Text(book.Words.BrandTagline).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(11).FontColor(Ink);
             }
         });
     }
@@ -446,8 +449,8 @@ public static class ColouringBookLayout
         container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Sun).Border(3).BorderColor(Colors.White).CornerRadius(size * 36)
             .AlignCenter().AlignMiddle().Column(col =>
             {
-                col.Item().AlignCenter().Text("AGES").FontFamily(TitleFont).Bold().FontSize(12).LetterSpacing(0.1f).FontColor(Ink);
-                col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 26 : 18).FontColor(Ink);
+                col.Item().AlignCenter().Text("AGES").FontFamily(TitleFont, TamilFont).Bold().FontSize(12).LetterSpacing(0.1f).FontColor(Ink);
+                col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont, TamilFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 26 : 18).FontColor(Ink);
             });
     }
 
@@ -471,14 +474,14 @@ public static class ColouringBookLayout
                 .Column(col =>
                 {
                     col.Spacing(14);
-                    col.Item().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(24).LineHeight(1.1f).FontColor(Colors.White);
+                    col.Item().Text(book.Title).FontFamily(TitleFont, TamilFont).Bold().FontSize(24).LineHeight(1.1f).FontColor(Colors.White);
                     col.Item().Text(book.BackCoverText).FontSize(15).LineHeight(1.45f).FontColor(Colors.White);
                     if (book.BackBullets.Count > 0)
                     {
                         col.Item().PaddingTop(4).Background(Colors.White).CornerRadius(18).Padding(16).Column(list =>
                         {
                             list.Spacing(8);
-                            list.Item().Text(book.Words.BackHeading).FontFamily(TitleFont).Bold().FontSize(17).FontColor(book.CoverColour);
+                            list.Item().Text(book.Words.BackHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(17).FontColor(book.CoverColour);
                             foreach (var line in book.BackBullets)
                             {
                                 list.Item().Row(r =>
@@ -545,28 +548,28 @@ public static class ColouringBookLayout
                     if (!string.IsNullOrWhiteSpace(book.Series))
                     {
                         col.Item().AlignCenter().Background(Plum).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(4).PaddingHorizontal(22)
-                            .Text(book.Series).FontFamily(TitleFont).SemiBold().FontSize(15).FontColor(Colors.White);
+                            .Text(book.Series).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(15).FontColor(Colors.White);
                     }
 
                     col.Item().PaddingTop(2).AlignCenter().MaxWidth(7.2f, Unit.Inch).Background(Wood).Border(4).BorderColor(WoodDark).CornerRadius(24)
                         .PaddingVertical(10).PaddingHorizontal(24).Column(sign =>
                         {
                             sign.Spacing(6);
-                            sign.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Navy).AlignCenter();
+                            sign.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Navy).AlignCenter();
                             sign.Item().AlignCenter().Background(Cream).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(18)
-                                .Text(book.Words.CoverLabel).FontFamily(TitleFont).Bold().FontSize(16).LetterSpacing(0.05f).FontColor(Berry);
+                                .Text(book.Words.CoverLabel).FontFamily(TitleFont, TamilFont).Bold().FontSize(16).LetterSpacing(0.05f).FontColor(Berry);
                         });
                     if (!string.IsNullOrWhiteSpace(book.Subtitle))
                     {
                         col.Item().AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(5).PaddingHorizontal(18)
-                            .Text(book.Subtitle).FontFamily(TitleFont).SemiBold().FontSize(14).FontColor(Ink);
+                            .Text(book.Subtitle).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(14).FontColor(Ink);
                     }
 
                     if (!string.IsNullOrWhiteSpace(book.Author))
                     {
                         col.Item().ExtendVertical().AlignBottom().AlignCenter().Background(Cream).Border(2.5f).BorderColor(Leaf).CornerRadius(999)
                             .PaddingVertical(6).PaddingHorizontal(24)
-                            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont).SemiBold().FontSize(16).FontColor(Navy);
+                            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(16).FontColor(Navy);
                     }
                 });
         });
@@ -592,7 +595,7 @@ public static class ColouringBookLayout
                     col.Item().Background(Cream).Border(3).BorderColor(Sun).CornerRadius(28).PaddingVertical(14).PaddingHorizontal(20).Column(card =>
                     {
                         card.Spacing(6);
-                        card.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(20).FontColor(Navy).AlignCenter();
+                        card.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).Bold().FontSize(20).FontColor(Navy).AlignCenter();
                         card.Item().Text(book.BackCoverText).FontSize(14).LineHeight(1.4f).FontColor(Ink).AlignCenter();
                     });
 
@@ -630,7 +633,7 @@ public static class ColouringBookLayout
                                 .Background(Cream).CornerRadius(14).Padding(12).Column(list =>
                                 {
                                     list.Spacing(8);
-                                    list.Item().Text(book.Words.BackHeading).FontFamily(TitleFont).Bold().FontSize(17).FontColor(Berry);
+                                    list.Item().Text(book.Words.BackHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(17).FontColor(Berry);
                                     foreach (var line in book.BackBullets)
                                     {
                                         list.Item().Row(r =>
@@ -660,7 +663,7 @@ public static class ColouringBookLayout
                                 follow.AutoItem().AlignMiddle().MaxWidth(2.1f, Unit.Inch).Column(words =>
                                 {
                                     words.Spacing(4);
-                                    words.Item().Text(book.Words.FollowHeading.Replace("{brand}", book.PenName, StringComparison.Ordinal)).FontFamily(TitleFont).Bold().FontSize(13).FontColor(Navy);
+                                    words.Item().Text(book.Words.FollowHeading.Replace("{brand}", book.PenName, StringComparison.Ordinal)).FontFamily(TitleFont, TamilFont).Bold().FontSize(13).FontColor(Navy);
                                     if (!string.IsNullOrWhiteSpace(book.FollowHandle))
                                     {
                                         words.Item().Text(book.FollowHandle).FontSize(12).SemiBold().FontColor(Ink);
@@ -676,7 +679,7 @@ public static class ColouringBookLayout
                                 {
                                     foreach (var word in book.Words.BackBadge.Split('·', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                                     {
-                                        badge.Item().AlignCenter().Text(word).FontFamily(TitleFont).Bold().FontSize(14).FontColor(Navy).AlignCenter();
+                                        badge.Item().AlignCenter().Text(word).FontFamily(TitleFont, TamilFont).Bold().FontSize(14).FontColor(Navy).AlignCenter();
                                     }
                                 });
                         }
@@ -704,11 +707,11 @@ public static class ColouringBookLayout
             row.AutoItem().AlignMiddle().Column(words =>
             {
                 words.Spacing(4);
-                words.Item().AlignCenter().Text(book.PenName).FontFamily(TitleFont).Bold().FontSize(logoHeight * 25).FontColor(Navy);
+                words.Item().AlignCenter().Text(book.PenName).FontFamily(TitleFont, TamilFont).Bold().FontSize(logoHeight * 25).FontColor(Navy);
                 if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
                 {
                     words.Item().AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(12)
-                        .Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(11).FontColor(Ink);
+                        .Text(book.Words.BrandTagline).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(11).FontColor(Ink);
                 }
             });
         });
@@ -721,8 +724,8 @@ public static class ColouringBookLayout
         container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Plum).Border(4).BorderColor(Colors.White).CornerRadius(size * 36)
             .AlignCenter().AlignMiddle().Column(col =>
             {
-                col.Item().AlignCenter().Text("Ages").FontFamily(TitleFont).Bold().FontSize(15).FontColor(Colors.White);
-                col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 28 : 19).FontColor(Colors.White);
+                col.Item().AlignCenter().Text("Ages").FontFamily(TitleFont, TamilFont).Bold().FontSize(15).FontColor(Colors.White);
+                col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont, TamilFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 28 : 19).FontColor(Colors.White);
             });
     }
 
@@ -747,19 +750,19 @@ public static class ColouringBookLayout
         }
         else
         {
-            container.Text(book.PenName).FontFamily(TitleFont).SemiBold().FontSize(14).FontColor(Colors.White);
+            container.Text(book.PenName).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(14).FontColor(Colors.White);
         }
     }
 
     private static void AgeBadge(IContainer container, LayoutBook book) =>
         container.AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(8).PaddingHorizontal(18)
-            .Text($"Ages {book.AgeRange}").FontFamily(TitleFont).Bold().FontSize(20).FontColor(Ink);
+            .Text($"Ages {book.AgeRange}").FontFamily(TitleFont, TamilFont).Bold().FontSize(20).FontColor(Ink);
 
     private static void Setup(PageDescriptor page, float marginInches)
     {
         page.Size(Trim);
         page.Margin(marginInches, Unit.Inch);
-        page.DefaultTextStyle(t => t.FontFamily(TextFont).FontColor(Ink));
+        page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
     }
 
     private static void BlankPage(IDocumentContainer doc) => doc.Page(page =>
