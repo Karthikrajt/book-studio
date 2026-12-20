@@ -35,6 +35,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
 | 13 | Complete UI/UX redesign (8 sub-phases) | **Done** (2026-12-20, PRs #31–#38) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
+| 14 | Picture story books | **Planned**, waiting for the owner's approval | [`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -289,8 +290,9 @@ production-readiness report.
 - Phase 2 before 3: the visual bible needs structured, validated JSON answers.
 - Phase 4 needs reference-image support in `IImageModel`; the provider's API decides how much is possible.
 - Story books and Tamil are not separate phases in the brief. Tamil starts in Phase 2 (language variable) and is
-  completed in Phases 6–7 (fonts, layout). Picture story books need Phases 3–7; they should get their own spec when
-  the owner wants them.
+  completed in Phases 6–7 (fonts, layout). Picture story books need Phases 3–7; their spec is Phase 14
+  ([`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md), flow diagram in
+  [`architecture/picture-story-flow.png`](architecture/picture-story-flow.png)).
 
 ## Owner decisions (20 December 2026)
 
