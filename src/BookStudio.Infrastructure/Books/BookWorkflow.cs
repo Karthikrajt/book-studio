@@ -76,6 +76,59 @@ public sealed class BookWorkflow(
         jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note));
     }
 
+    /// <summary>The owner's own changes to the look of the book at Gate 1: a new version holds them, and the change
+    /// is recorded as a human edit. Only while the idea waits at Gate 1, so every picture follows one look.</summary>
+    public async Task<BookVersion> SaveVisualBibleAsync(Guid bookId, VisualBible bible, string by, int seconds = 0, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = AtGateOne(book);
+        var before = current.VisualBible?.ToJson() ?? "";
+        var after = VisualBible.Parse(bible.ToJson())!.ToJson();
+        if (before == after)
+        {
+            return current;
+        }
+
+        if (after.Length > VisualBible.MaxJsonLength)
+        {
+            throw new InvalidOperationException("The look of the book is too long. Shorten some of its lines.");
+        }
+
+        var next = current.CopyAsNext("Look of the book edited");
+        next.VisualBibleJson = after;
+        db.BookVersions.Add(next);
+        book.Versions.Add(next);
+        await db.SaveChangesAsync(cancellationToken);
+        db.HumanEdits.Add(new HumanEdit
+        {
+            BookId = book.Id,
+            BookVersionId = next.Id,
+            Field = "Visual bible",
+            Before = before,
+            After = after,
+            Seconds = Math.Max(0, seconds),
+            By = by,
+            At = clock.GetUtcNow(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return next;
+    }
+
+    /// <summary>Gate 1 "New look": asks the AI for a new visual bible, with the owner's note. The page list stays.</summary>
+    public async Task RedoVisualBibleAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        AtGateOne(book);
+        book.StatusNote = "Writing a new look of the book";
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.RedoVisualBible(book.Id, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+    }
+
+    private static BookVersion AtGateOne(Book book) =>
+        book.Status == BookStatus.Idea && book.CurrentVersion is { } current
+            ? current
+            : throw new InvalidOperationException("The look of the book can only be changed while the idea waits at Gate 1.");
+
     // ---- Gate 2: draft ----
 
     public async Task ApproveDraftAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)

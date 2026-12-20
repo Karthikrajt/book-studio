@@ -132,7 +132,8 @@ and no "visual bible" cost row.
   under `replaces`. The fill-in is empty when a book has no bible, so old books render exactly as today.
 - **FR-005**: Gate 1 MUST show the bible and let the owner edit it, or redo it with a note. An edit makes a new
   version and a `HumanEdit` row.
-- **FR-006**: The Gate 1 approval note MUST record the bible's version number.
+- **FR-006**: The Gate 1 approval MUST record which bible was approved. (Built: the existing `Approval.VersionNumber`
+  names the book version, which holds the bible, so the note needs no extra text.)
 - **FR-007**: The next book in a series MUST start from the latest Gate-1-approved bible in that series, without an
   AI call.
 - **FR-008**: The Gate 1 cost estimate MUST include the bible call. A series book that copies its bible makes no

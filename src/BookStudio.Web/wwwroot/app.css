@@ -1772,3 +1772,53 @@ fieldset.stack { border: 0; padding: 0; margin: 0; min-width: 0; }
         grid-template-columns: 1fr 1fr;
     }
 }
+
+/* Gate 1: the look of the book (visual bible) */
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    list-style: none;
+    margin: 8px 0;
+    padding: 0;
+}
+
+.swatches li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--border, #ECE6DC);
+}
+
+.bible-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px 12px;
+    margin: 8px 0;
+}
+
+.bible-list dt {
+    font-weight: 600;
+    margin-top: 6px;
+}
+
+.bible-list dd {
+    margin: 0;
+    word-break: break-word;
+}
+
+@media (min-width: 600px) {
+    .bible-list {
+        grid-template-columns: max-content 1fr;
+    }
+
+    .bible-list dt {
+        margin-top: 0;
+    }
+}

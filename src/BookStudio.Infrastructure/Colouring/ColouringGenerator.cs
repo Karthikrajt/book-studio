@@ -122,9 +122,9 @@ public sealed class ColouringGenerator(
     /// <summary>The book's visual bible: a series book starts from the bible of the series' latest book approved at
     /// Gate 1 (no AI call); any other book gets one from <c>book.visual-bible</c>. The brand's heroes always replace
     /// the characters, word for word.</summary>
-    private async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken)
+    private async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false)
     {
-        if (string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
+        if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
             return copied.WithBrandHeroes(brandHeroes);
         }
@@ -145,6 +145,39 @@ public sealed class ColouringGenerator(
         var bible = VisualBible.Parse(result.Text)
             ?? throw new AiServiceException("The AI's look of the book couldn't be read.", badAnswer: true);
         return bible.WithBrandHeroes(brandHeroes);
+    }
+
+    /// <summary>Gate 1 "New look": writes only a new visual bible (one guarded text call) into a new version. The
+    /// page list, the sample page and everything else stay as they are.</summary>
+    public async Task RedoVisualBibleAsync(Guid bookId, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (book.Status != BookStatus.Idea || book.CurrentVersion is not { } current)
+        {
+            return;
+        }
+
+        try
+        {
+            var brandHeroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
+            var plan = new PlannedBook(book.Title, book.Subtitle, current.Hero, null,
+                current.Pages.OrderBy(p => p.Number).Select(p => new PlannedPage(p.Subject, p.Name, p.Fact)).ToList());
+            var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, alwaysNew: true);
+            var next = current.CopyAsNext(string.IsNullOrWhiteSpace(note) ? "New look of the book" : $"New look of the book: {Truncate(note.Trim(), 300)}");
+            next.VisualBibleJson = bible.ToJson();
+            db.BookVersions.Add(next);
+            book.Versions.Add(next);
+            book.StatusNote = null;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
     }
 
     /// <summary>The bible of the latest other book in the same series that the owner approved at Gate 1, as

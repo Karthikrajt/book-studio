@@ -32,7 +32,7 @@ must still run against the migrated database
 | Characters | `BookVersion.Hero`, `BookDefaults.Heroes` | brand heroes overwrite the bible's characters word for word; `Hero` is unchanged |
 | Using it | `DrawPageAsync`, `PaintCoverAsync`, `colouring.line-art`, `colouring.cover-art` | `["VisualBible"]` value; prompts gain `{{VisualBible}}` (old wordings under `replaces`) |
 | Safety | `ContentSafety` word list (as used on the page list) | run over the bible text; problems become a Gate 1 check line |
-| Gate 1 | `GateIdea.razor`, `BookWorkflow.RedoIdeaAsync`, `ApproveIdeaAsync` | "Look of the book" card; `BookWorkflow.SaveVisualBibleAsync` (new version + `HumanEdit`); `RedoVisualBibleAsync` (job: bible only); the approval note adds "bible v N" |
+| Gate 1 | `GateIdea.razor`, `BookWorkflow.RedoIdeaAsync`, `ApproveIdeaAsync` | "Look of the book" card; `BookWorkflow.SaveVisualBibleAsync` (new version + `HumanEdit`); `RedoVisualBibleAsync` (job: bible only); the approval's existing `VersionNumber` names the version holding the bible |
 | Jobs | `BookJobs` and `BookJobLock` (Phase 1) | `RedoVisualBible(bookId, note)` under the book's lock |
 | Estimate | `CostEstimator.EstimateBookInr` | add one `book.visual-bible` text call |
 
