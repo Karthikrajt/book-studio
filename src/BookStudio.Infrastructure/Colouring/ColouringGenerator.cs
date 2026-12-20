@@ -550,15 +550,16 @@ public sealed class ColouringGenerator(
     {
         db.ChangeTracker.Clear();
         var fresh = await db.Books.FirstAsync(b => b.Id == book.Id, cancellationToken);
-        fresh.StatusNote = StoppedNote(ex.Message);
+        fresh.StatusNote = StoppedNote(ex);
         db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"\"{fresh.Title}\" stopped: {Truncate(ex.Message, 400)}" });
         await db.SaveChangesAsync(cancellationToken);
         logger.LogWarning("AI call failed for book {BookId}: {Reason}", book.Id, ex.Message);
     }
 
     /// <summary>The note shown on a book whose step stopped because the AI service failed.</summary>
-    public static string StoppedNote(string reason) =>
-        $"Stopped: {Truncate(reason, 500)} Nothing was charged for the failed call. Fix it (in Settings → AI service, where Test shows which call fails, or on the provider's site), then try again.";
+    public static string StoppedNote(AiServiceException ex) => ex.Transient
+        ? $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed calls. The service is usually back within minutes: try again later."
+        : $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed call. Fix it (in Settings → AI service, where Test shows which call fails, or on the provider's site), then try again.";
 
     private async Task NoteAsync(Book book, string message, CancellationToken cancellationToken)
     {

@@ -19,8 +19,8 @@ Book Studio is a private web app that turns a one-line idea into a sale-ready ch
 - **Worker**: a .NET worker service running Hangfire, with Hangfire's storage in PostgreSQL.
 - **Database**: PostgreSQL with EF Core (Npgsql). Migrations live in Infrastructure.
 - **Files**: the local disk on the VPS under `/var/bookstudio/files`, behind an `IFileStore` interface.
-- **PDF**: QuestPDF. **Images**: ImageSharp. **EPUB**: a small EPUB writer or Pandoc. Check each library's licence before adding it.
-- **Auth**: ASP.NET Core Identity with a single owner account and a required TOTP authenticator code. There is no public sign-up.
+- **PDF**: QuestPDF. **Images**: StbImageSharp to read images plus the app's own PNG writer and line-art clean-up (ImageSharp's current versions need a paid licence key). **EPUB**: a small EPUB writer or Pandoc. Check each library's licence before adding it.
+- **Auth**: ASP.NET Core Identity with at most two accounts (the owner first, who is the admin; `Auth__MaxUsers`) and a required TOTP authenticator code. There is no public sign-up.
 - **Hosting**: one Square Brothers VPS (Ubuntu 24.04, India) running Nginx as a reverse proxy, HTTPS from a Let's Encrypt IP-address certificate, and two systemd services (web and worker). There is no domain name: the site is at `https://<server IP>`.
 - **CI/CD**: GitHub Actions builds and tests every pull request, and a merge to `main` deploys over SSH.
 
@@ -105,3 +105,11 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
 - Write a pull request description in plain words: what changed, how to test it on the phone, and anything left open.
 - Don't add a new package, service or paid API without saying why in the pull request.
 - If something in this file is unclear or conflicts with the task, ask in the pull request instead of guessing.
+
+## Spec Kit process (from December 2026)
+
+- The rules for all new work are in `.specify/memory/constitution.md`. This file must agree with it.
+- Work follows `docs/IMPLEMENTATION-ROADMAP.md` one phase at a time. Each phase has `specs/NNN-name/spec.md`,
+  `plan.md` and `tasks.md` (Spec Kit; the `/speckit-*` skills are in `.claude/skills/`).
+- Never start a phase, or the next phase, without the owner's explicit approval in the project thread.
+- After a phase, update the roadmap and the docs under `docs/`.

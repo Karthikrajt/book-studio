@@ -46,6 +46,17 @@ Ai__OpenAi__ApiKey=sk-...
 Settings → AI service shows which provider is in use and whether the key is set (never the key itself).
 If a different provider is chosen (for example Claude for text), it is one new class behind `ITextModel`.
 
+Short-lived errors (the service is busy, a server error, a time-out or a lost connection) are tried again up to 3
+times, waiting 2, 8 and 30 seconds (or as long as the service asks, at most 60 seconds). Failed calls aren't charged.
+Refusals that need a fix (a wrong key or model, a used-up quota, a blocked prompt) stop the book at once with the
+provider's reason. Change the numbers on the server with `Ai__OpenAi__Retries`, `Ai__OpenAi__RetryDelaysSeconds__0`
+(and `__1`, `__2`) and `Ai__OpenAi__MaxRetryWaitSeconds`.
+
+Before every paid call the app reserves its estimated cost (a cost row marked "(reserved)"), checking the limits and
+reserving in one locked step, so two jobs running at once can't both slip under a limit. When the call ends the row
+holds the actual cost; a failed call removes it. A row still marked "(reserved)" means the app stopped during that
+call: its estimate is kept, because the provider may have charged it.
+
 Spending guards work the same with real AI: the monthly limit (₹9,500) and per-book limits (₹150 colouring,
 ₹300 story) are checked before every paid call, and can be changed in Settings. Also set a hard monthly limit
 in the provider's own billing page (the plan says ₹10,000).

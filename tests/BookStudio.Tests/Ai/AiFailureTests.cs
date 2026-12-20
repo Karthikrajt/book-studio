@@ -34,6 +34,53 @@ public sealed class AiFailureTests : IAsyncLifetime
             throw new AiServiceException(Refusal);
     }
 
+    /// <summary>A drawing model that is still busy after the client's own retries.</summary>
+    private sealed class BusyImageModel : IImageModel
+    {
+        public string Provider => "OpenAi";
+
+        public string Model => "gpt-image-2.6-flare";
+
+        public decimal EstimateCostUsd(ImageRequest request) => 0.01m;
+
+        public Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default) =>
+            throw new AiServiceException("The AI service was busy or unreachable after 4 tries. The AI service answered 503 for images/generations: Busy", transient: true);
+    }
+
+    [Fact]
+    public async Task A_service_still_busy_after_retries_stops_the_book_with_a_try_later_note()
+    {
+        await using var services = new TestServices(database, configure: s => s.AddScoped<IImageModel, BusyImageModel>());
+        Guid bookId;
+        using (var scope = services.Scope())
+        {
+            await services.Get<PromptLibrary>(scope).SeedAsync();
+            var book = await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+                new NewIdea(BookType.Colouring, "Onam flowers", "", "Onam", "3-6", 12, "", null), "owner");
+            bookId = book.Id;
+        }
+
+        using (var scope = services.Scope())
+        {
+            await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(bookId, null);
+            await services.Get<BookWorkflow>(scope).ApproveIdeaAsync(bookId, "owner", null);
+        }
+
+        using (var scope = services.Scope())
+        {
+            await services.Get<ColouringGenerator>(scope).GenerateAsync(bookId);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var db = services.Db(scope);
+            var book = await db.Books.SingleAsync(b => b.Id == bookId);
+            Assert.StartsWith("Stopped: The AI service was busy", book.StatusNote);
+            Assert.Contains("try again later", book.StatusNote);
+            Assert.Empty(await db.Costs.Where(c => c.BookId == bookId && c.Service == "image").ToListAsync());
+        }
+    }
+
     private TestServices Services(bool refuseDrawings) =>
         new(database, configure: refuseDrawings ? s => s.AddScoped<IImageModel, RefusingImageModel>() : null);
 
