@@ -283,14 +283,16 @@
     "category": "Drawing",
     "outputFormat": "image",
     "notes": "One line-art drawing per page. The style part stays fixed so pages match; {character} keeps the book's hero the same on every page.",
-    "text": "Black and white line art colouring page for children aged {ageRange}, in a cute cartoon style: {subject}. {character} Bold, thick, clean black outlines of even weight, every shape closed, no shading, no grey, no hatching, no fill, pure white background. The main subject is big and centred, with a simple friendly scene behind it (a ground line, a few clouds, plants or a room) and large open spaces to colour. Friendly faces with big eyes and smiles. Leave white margins. No text, letters, numbers, signature or frame. Original design only: no known characters, brands or logos. {note}",
+    "text": "Black and white line art colouring page for children aged {ageRange}, in a cute cartoon style: {subject}. {character} Bold, thick, clean black outlines of even weight, every shape closed, no shading, no grey, no hatching, no fill, pure white background. The main subject is big and centred, with a simple friendly scene behind it (a ground line, a few clouds, plants or a room) and large open spaces to colour. Friendly faces with big eyes and smiles. Leave white margins. No text, letters, numbers, signature or frame. Original design only: no known characters, brands or logos. {note} {{VisualBible}}",
     "samples": {
       "ageRange": "3-6",
       "subject": "a happy cow in a meadow",
       "character": "",
-      "note": ""
+      "note": "",
+      "VisualBible": ""
     },
     "replaces": [
+      "Black and white line art colouring page for children aged {ageRange}, in a cute cartoon style: {subject}. {character} Bold, thick, clean black outlines of even weight, every shape closed, no shading, no grey, no hatching, no fill, pure white background. The main subject is big and centred, with a simple friendly scene behind it (a ground line, a few clouds, plants or a room) and large open spaces to colour. Friendly faces with big eyes and smiles. Leave white margins. No text, letters, numbers, signature or frame. Original design only: no known characters, brands or logos. {note}",
       "Black and white line art colouring page for children aged {ageRange}: {subject}. Thick clean black outlines, closed shapes, no shading, no grey, no fill, pure white background, simple large shapes, centred with empty margins, no text, no letters, no numbers, no signature, no frame. {note}"
     ]
   },
@@ -299,16 +301,18 @@
     "category": "Covers",
     "outputFormat": "image",
     "notes": "The full-colour front-cover picture, made after Gate 1, and more when the owner asks for another cover option ({note} holds their wish). It fills the whole front, with the title on cards over the top third.",
-    "text": "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} in a happy scene from the book, with a few of these things: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours and happy faces with big eyes. The picture fills the whole frame edge to edge with a colourful, detailed setting (no plain or white background). Keep the top third simple, such as sky, clouds and treetops, because the title goes there; put the characters large in the lower two-thirds, away from the left and right edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note}",
+    "text": "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} in a happy scene from the book, with a few of these things: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours and happy faces with big eyes. The picture fills the whole frame edge to edge with a colourful, detailed setting (no plain or white background). Keep the top third simple, such as sky, clouds and treetops, because the title goes there; put the characters large in the lower two-thirds, away from the left and right edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note} {{VisualBible}}",
     "samples": {
       "ageRange": "3-6",
       "theme": "farm animals",
       "hero": "a cheerful little cow with round eyes",
       "subjects": "cow, barn, hen, tractor",
       "note": "",
-      "title": "Farm Friends"
+      "title": "Farm Friends",
+      "VisualBible": ""
     },
     "replaces": [
+      "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} in a happy scene from the book, with a few of these things: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours and happy faces with big eyes. The picture fills the whole frame edge to edge with a colourful, detailed setting (no plain or white background). Keep the top third simple, such as sky, clouds and treetops, because the title goes there; put the characters large in the lower two-thirds, away from the left and right edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note}",
       "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary.",
       "Bright full-colour illustration for the front cover of a children's colouring book for ages {ageRange}. Theme: {theme}. Show {hero} with a few things from the book: {subjects}. Cute cartoon style that matches the inside pages: bold clean dark outlines, flat cheerful colours, a soft simple background and happy faces. Keep the important parts away from the edges. No text, letters, numbers, logos, signatures or frames. Original design only: no known characters, brands or real people. Nothing scary. {note}"
     ]

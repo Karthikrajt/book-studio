@@ -1,6 +1,6 @@
 # Tasks: Visual bible (Phase 3)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Part 1 built
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Parts 1 and 2 built
 
 Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different files). Each part is one pull request.
 
@@ -19,9 +19,9 @@ Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different
 
 ## Part 2 – Use it in every picture (US2) – PR 2
 
-- [ ] T006 [US2] Tests first: page and cover prompts contain the bible; a book without a bible gets exactly today's
+- [x] T006 [US2] Tests first: page and cover prompts contain the bible; a book without a bible gets exactly today's
   prompt; an owner-edited prompt is left alone
-- [ ] T007 [US2] `{{VisualBible}}` in `colouring.line-art` and `colouring.cover-art` (old wordings under `replaces`),
+- [x] T007 [US2] `{{VisualBible}}` in `colouring.line-art` and `colouring.cover-art` (old wordings under `replaces`),
   with the value passed by `DrawPageAsync` and `PaintCoverAsync`
 
 ## Part 3 – See, edit and redo it at Gate 1 (US1, US3) – PR 3
