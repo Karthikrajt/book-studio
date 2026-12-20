@@ -8,6 +8,7 @@ using BookStudio.Infrastructure.Listings;
 using BookStudio.Infrastructure.Publishing;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BookStudio.Infrastructure.Jobs;
 
@@ -18,26 +19,41 @@ public sealed class BookJobs(
     Publisher publisher,
     DatabaseBackup backup,
     BookStudioDbContext db,
-    TimeProvider clock)
+    BookJobLock locks,
+    TimeProvider clock,
+    ILogger<BookJobs> logger)
 {
-    [AutomaticRetry(Attempts = 2)]
-    [DisableConcurrentExecution(timeoutInSeconds: 600)]
-    public Task PrepareIdea(Guid bookId, string? note) => colouring.PrepareIdeaAsync(bookId, note);
+    private static readonly TimeSpan ShortJob = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LongJob = TimeSpan.FromHours(1);
+
+    /// <summary>Runs one step for one book: only one long step works on a book at a time (other books run side by
+    /// side), and every log line it writes carries the book's id and the job's name.</summary>
+    private async Task ForBookAsync(Guid bookId, string job, TimeSpan wait, Func<Task> step)
+    {
+        using var scope = logger.BeginScope(new Dictionary<string, object> { ["BookId"] = bookId, ["Job"] = job });
+        await using var held = await locks.AcquireAsync(bookId, wait);
+        await step();
+    }
 
     [AutomaticRetry(Attempts = 2)]
-    [DisableConcurrentExecution(timeoutInSeconds: 3600)]
-    public Task Generate(Guid bookId) => colouring.GenerateAsync(bookId);
+    public Task PrepareIdea(Guid bookId, string? note) =>
+        ForBookAsync(bookId, nameof(PrepareIdea), ShortJob, () => colouring.PrepareIdeaAsync(bookId, note));
 
     [AutomaticRetry(Attempts = 2)]
-    [DisableConcurrentExecution(timeoutInSeconds: 3600)]
-    public Task RedoPages(Guid bookId) => colouring.RedoPagesAsync(bookId);
+    public Task Generate(Guid bookId) =>
+        ForBookAsync(bookId, nameof(Generate), LongJob, () => colouring.GenerateAsync(bookId));
+
+    [AutomaticRetry(Attempts = 2)]
+    public Task RedoPages(Guid bookId) =>
+        ForBookAsync(bookId, nameof(RedoPages), LongJob, () => colouring.RedoPagesAsync(bookId));
 
     [AutomaticRetry(Attempts = 1)]
-    [DisableConcurrentExecution(timeoutInSeconds: 600)]
-    public Task DrawCoverOption(Guid bookId, string? note) => colouring.DrawCoverOptionAsync(bookId, note);
+    public Task DrawCoverOption(Guid bookId, string? note) =>
+        ForBookAsync(bookId, nameof(DrawCoverOption), ShortJob, () => colouring.DrawCoverOptionAsync(bookId, note));
 
     [AutomaticRetry(Attempts = 2)]
-    public Task BuildListing(Guid bookId, string? note) => listings.BuildAsync(bookId, note);
+    public Task BuildListing(Guid bookId, string? note) =>
+        ForBookAsync(bookId, nameof(BuildListing), ShortJob, () => listings.BuildAsync(bookId, note));
 
     [AutomaticRetry(Attempts = 0)]
     [DisableConcurrentExecution(timeoutInSeconds: 900)]
