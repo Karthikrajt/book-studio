@@ -279,11 +279,11 @@ public static class ColouringBookLayout
                     d.Before().PaddingBottom(14).Column(title =>
                     {
                         title.Spacing(4);
-                        title.Item().AlignCenter().Text("COLOURING BOOK").FontFamily(TitleFont).SemiBold().FontSize(12).LetterSpacing(0.15f).FontColor(Sun);
+                        title.Item().AlignCenter().Text("COLOURING BOOK").FontFamily(TitleFont).SemiBold().FontSize(14).LetterSpacing(0.15f).FontColor(Sun);
                         title.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Colors.White);
                         if (!string.IsNullOrWhiteSpace(book.Subtitle))
                         {
-                            title.Item().AlignCenter().Text(book.Subtitle).FontSize(15).FontColor(Colors.White);
+                            title.Item().AlignCenter().Text(book.Subtitle).FontSize(18).FontColor(Colors.White);
                         }
                     });
                     d.Content().Background(Colors.White).CornerRadius(26).Padding(0.3f, Unit.Inch)
@@ -351,8 +351,8 @@ public static class ColouringBookLayout
     }
 
     private static void AgeBadge(IContainer container, LayoutBook book) =>
-        container.AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(7).PaddingHorizontal(16)
-            .Text($"Ages {book.AgeRange}").FontFamily(TitleFont).Bold().FontSize(16).FontColor(Ink);
+        container.AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(8).PaddingHorizontal(18)
+            .Text($"Ages {book.AgeRange}").FontFamily(TitleFont).Bold().FontSize(20).FontColor(Ink);
 
     private static void Setup(PageDescriptor page, float marginInches)
     {

@@ -1,0 +1,281 @@
+@page "/books/{Id:guid}/pages/{Number:int}"
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Data
+@inherits StudioPage
+
+<PageTitle>Page @Number · Book Studio</PageTitle>
+
+@if (book is null || version is null || current is null)
+{
+    <p class="empty">Loading…</p>
+}
+else
+{
+    var pages = version.Pages.OrderBy(p => p.Number).ToList();
+    var canEdit = book.Status == BookStatus.DraftReady;
+    var previous = pages.LastOrDefault(p => p.Number < current.Number);
+    var next = pages.FirstOrDefault(p => p.Number > current.Number);
+
+    <div class="page">
+        <a class="back-link" href="books/@book.Id/review">‹ All pages</a>
+        <header class="page-header">
+            <p class="eyebrow">@Ui.BookName(book) · page @current.Number of @pages.Count</p>
+            <h1>Page @current.Number</h1>
+            <p class="muted">@current.Subject</p>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        <div class="editor">
+            <div class="editor-sticky">
+                <div class="sheet-view @(current.Flagged ? "flagged" : "")">
+                    @if (current.Image is not null)
+                    {
+                        <img src="@Ui.FileUrl(current.Image.FilePath)" alt="Drawing for page @current.Number: @current.Subject" />
+                    }
+                    else
+                    {
+                        <p class="empty">No drawing yet.</p>
+                    }
+                </div>
+                <nav class="pager" aria-label="Pages">
+                    @if (previous is not null)
+                    {
+                        <a class="button button-secondary button-small" href="books/@book.Id/pages/@previous.Number" aria-label="Previous page">‹ Page @previous.Number</a>
+                    }
+                    else
+                    {
+                        <a class="button button-secondary button-small" href="books/@book.Id/cover">‹ Cover</a>
+                    }
+                    <span class="number">@current.Number / @pages.Count</span>
+                    @if (next is not null)
+                    {
+                        <a class="button button-secondary button-small" href="books/@book.Id/pages/@next.Number" aria-label="Next page">Page @next.Number ›</a>
+                    }
+                    else
+                    {
+                        <a class="button button-secondary button-small" href="books/@book.Id/review">Done ›</a>
+                    }
+                </nav>
+            </div>
+
+            <div class="stack">
+                @if (!canEdit)
+                {
+                    <section class="card card-soft">
+                        <p>@(book.Status == BookStatus.Generating ? "Pages are being redrawn. You can change pages again when the draft is back for review." : "Pages can be changed while the draft is waiting for your review at Gate 2.")</p>
+                    </section>
+                }
+
+                <section class="card" aria-labelledby="change-heading">
+                    <div class="spread">
+                        <h2 id="change-heading">Change this page</h2>
+                        <span class="muted small" title="Redraws used">
+                            <span class="redo-dots" aria-hidden="true">
+                                @for (var i = 0; i < Page.MaxRedos; i++)
+                                {
+                                    <i class="@(i < current.RedoCount ? "used" : "")"></i>
+                                }
+                            </span>
+                            @current.RedoCount of @Page.MaxRedos redraws
+                        </span>
+                    </div>
+
+                    <div class="mode-switch" role="group" aria-label="How to change the page">
+                        <button type="button" class="@(mode == "prompt" ? "active" : "")" aria-pressed="@(mode == "prompt")" @onclick="@(() => mode = "prompt")">Redraw with a prompt</button>
+                        <button type="button" class="@(mode == "upload" ? "active" : "")" aria-pressed="@(mode == "upload")" @onclick="@(() => mode = "upload")">Use my own drawing</button>
+                    </div>
+
+                    @if (mode == "prompt")
+                    {
+                        @if (current.RedoRequested)
+                        {
+                            <p class="form-ok">Waiting to be redrawn: @current.RedoNote@(current.RedoSubject is null ? "" : $" (new picture: {current.RedoSubject})")</p>
+                            <div class="row">
+                                <button type="button" class="button button-secondary" @onclick="UnmarkAsync" disabled="@(Busy || !canEdit)">Don't redraw</button>
+                                <a class="button button-secondary" href="books/@book.Id/review">Back to all pages</a>
+                            </div>
+                        }
+                        else if (current.Locked)
+                        {
+                            <p>This page is locked, so it stays as it is. Unlock it below to redraw it.</p>
+                        }
+                        else if (!current.CanRedo)
+                        {
+                            <p>This page was redrawn @Page.MaxRedos times, the most allowed. Upload your own drawing, keep it, or reject the book.</p>
+                        }
+                        else
+                        {
+                            <label class="field">
+                                <span>What this page shows</span>
+                                <textarea rows="2" @bind="subject" disabled="@(!canEdit)"></textarea>
+                                <span class="field-hint">Change it to draw something else on this page.</span>
+                            </label>
+                            <label class="field">
+                                <span>Your prompt</span>
+                                <textarea rows="3" @bind="prompt" @bind:event="oninput" placeholder="for example: make the cow bigger, add a barn behind it, fewer flowers" disabled="@(!canEdit)"></textarea>
+                            </label>
+                            <div class="prompt-ideas" aria-label="Prompt ideas">
+                                @foreach (var idea in PromptIdeas)
+                                {
+                                    <button type="button" @onclick="() => AddIdea(idea)" disabled="@(!canEdit)">+ @idea</button>
+                                }
+                            </div>
+                            <div class="row">
+                                <button type="button" class="button" @onclick="() => RedrawAsync(true)" disabled="@(Busy || !canEdit)">Redraw this page now</button>
+                                <button type="button" class="button button-secondary" @onclick="() => RedrawAsync(false)" disabled="@(Busy || !canEdit)">Add to the redraw list</button>
+                            </div>
+                            <p class="small">"Now" redraws this page straight away (plus any others on the list). Each redraw is a paid AI call and counts towards the page's @Page.MaxRedos.</p>
+                        }
+                    }
+                    else
+                    {
+                        <label class="upload">
+                            <InputFile OnChange="UploadAsync" accept="image/png,image/jpeg" disabled="@(Busy || !canEdit)" aria-describedby="upload-hint" />
+                            <span>@(Busy ? "Uploading and laying out…" : "Choose a drawing")</span>
+                            <small id="upload-hint">PNG or JPEG, up to 15 MB. Black lines on white work best.</small>
+                        </label>
+                        <p class="small">Your drawing replaces this page in a new version. It is cleaned up and checked like the AI drawings, and costs nothing.</p>
+                    }
+                </section>
+
+                <section class="card">
+                    <label class="checkbox">
+                        <input type="checkbox" checked="@current.Locked" @onchange="e => SetLockAsync((bool)e.Value!)" disabled="@(!canEdit)" />
+                        <span><strong>Lock this page</strong><br /><span class="muted small">Keep it exactly as it is.</span></span>
+                    </label>
+                </section>
+
+                <details class="card" open="@current.Flagged">
+                    <summary>Automatic checks @(current.Flagged ? $"· {current.Checks.Count(c => !c.Passed)} to look at" : "· all passed")</summary>
+                    <ul class="check-list">
+                        @foreach (var check in current.Checks)
+                        {
+                            <li class="@(check.Passed ? "check-ok" : "check-bad")">@check.Name<span class="muted small"> · @check.Detail</span></li>
+                        }
+                    </ul>
+                </details>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Parameter] public int Number { get; set; }
+
+    private Book? book;
+    private BookVersion? version;
+    private Page? current;
+    private string mode = "prompt";
+    private string subject = "";
+    private string prompt = "";
+    private int loadedNumber;
+    private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
+
+    private static readonly string[] PromptIdeas = ["make it simpler", "thicker lines", "bigger", "fewer small details", "add a happy face", "more space to colour"];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedNumber != Number)
+        {
+            loadedNumber = Number;
+            mode = "prompt";
+            prompt = "";
+            Error = null;
+            Message = null;
+            openedAt = DateTimeOffset.UtcNow;
+            await LoadAsync();
+            subject = current?.Subject ?? "";
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        version = book?.CurrentVersion;
+        current = version?.Pages.FirstOrDefault(p => p.Number == Number);
+        if (book is null || (version is not null && current is null))
+        {
+            Navigation.NavigateTo(book is null ? "books" : $"books/{Id}/review");
+        }
+    }
+
+    private int Seconds => (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);
+
+    private void AddIdea(string idea) =>
+        prompt = string.IsNullOrWhiteSpace(prompt) ? idea : $"{prompt.TrimEnd().TrimEnd(',')}, {idea}";
+
+    private async Task RedrawAsync(bool now)
+    {
+        var by = await UserNameAsync();
+        var (s, p, seconds) = (subject, prompt, Seconds);
+        var ok = await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RedrawPageAsync(Id, Number, s, p, now, by, seconds),
+            now ? null : "Added to the redraw list. Press \"Redraw\" on the pages screen when you're done.");
+        if (ok && now)
+        {
+            Navigation.NavigateTo($"books/{Id}/review");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > DraftEditor.MaxUploadBytes)
+        {
+            Error = "That file is bigger than 15 MB.";
+            return;
+        }
+
+        byte[] bytes;
+        using (var memory = new MemoryStream())
+        {
+            await e.File.OpenReadStream(DraftEditor.MaxUploadBytes).CopyToAsync(memory);
+            bytes = memory.ToArray();
+        }
+
+        var by = await UserNameAsync();
+        var seconds = Seconds;
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().ReplaceDrawingAsync(Id, Number, bytes, by, seconds), "Your drawing is on the page, and the files were laid out again.");
+        await LoadAsync();
+    }
+
+    private Task SetLockAsync(bool locked) => UpdateAsync(p =>
+    {
+        p.Locked = locked;
+        if (locked)
+        {
+            p.RedoRequested = false;
+            p.RedoSubject = null;
+        }
+    });
+
+    private Task UnmarkAsync() => UpdateAsync(p =>
+    {
+        p.RedoRequested = false;
+        p.RedoSubject = null;
+    });
+
+    /// <summary>Review marks (lock, redraw list) live on the current version's page; they don't change its contents.</summary>
+    private async Task UpdateAsync(Action<Page> change)
+    {
+        var pageId = current!.Id;
+        await ActAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudioDbContext>();
+            var b = await db.Books.FirstAsync(x => x.Id == Id);
+            if (b.Status != BookStatus.DraftReady)
+            {
+                throw new InvalidOperationException("Pages can be changed while the draft is waiting for your review at Gate 2.");
+            }
+
+            change(await db.Pages.FirstAsync(p => p.Id == pageId));
+            await db.SaveChangesAsync();
+        });
+        await LoadAsync();
+    }
+}

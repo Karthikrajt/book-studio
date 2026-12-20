@@ -1,0 +1,170 @@
+@page "/books/{Id:guid}/cover"
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Colouring
+@using BookStudio.Infrastructure.Settings
+@inherits StudioPage
+
+<PageTitle>Cover · Book Studio</PageTitle>
+
+@if (book is null || version is null)
+{
+    <p class="empty">Loading…</p>
+}
+else
+{
+    var pages = version.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null).ToList();
+    var canEdit = book.Status == BookStatus.DraftReady;
+    var preview = version.InteriorPdfPath is null ? null : BookFiles.FrontCover(book.Id, version.Number);
+
+    <div class="page">
+        <a class="back-link" href="books/@book.Id/review">‹ All pages</a>
+        <header class="page-header">
+            <p class="eyebrow">@Ui.BookName(book) · cover</p>
+            <h1>Cover</h1>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        <div class="editor">
+            <div class="editor-sticky">
+                <div class="sheet-view cover-view">
+                    @if (preview is not null)
+                    {
+                        <img src="@Ui.FileUrl(preview)" alt="Front cover of @book.Title" />
+                    }
+                    else
+                    {
+                        <p class="empty">The cover appears once the files are laid out.</p>
+                    }
+                </div>
+                <nav class="pager" aria-label="Pages">
+                    <a class="button button-secondary button-small" href="books/@book.Id/review">‹ All pages</a>
+                    @if (version.CoverPdfPath is not null)
+                    {
+                        <a class="button button-secondary button-small" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank">Full cover PDF</a>
+                    }
+                    @if (pages.Count > 0)
+                    {
+                        <a class="button button-secondary button-small" href="books/@book.Id/pages/@pages[0].Number">Page @pages[0].Number ›</a>
+                    }
+                </nav>
+            </div>
+
+            <div class="stack">
+                @if (!canEdit)
+                {
+                    <section class="card card-soft"><p>The cover can be changed while the draft is waiting for your review at Gate 2.</p></section>
+                }
+
+                <section class="card">
+                    <h2>Words</h2>
+                    <label class="field"><span>Title</span><input @bind="title" maxlength="200" disabled="@(!canEdit)" /></label>
+                    <label class="field"><span>Subtitle</span><input @bind="subtitle" maxlength="200" disabled="@(!canEdit)" /></label>
+                    <label class="field">
+                        <span>Back cover text</span>
+                        <textarea rows="4" @bind="backText" maxlength="1000" disabled="@(!canEdit)"></textarea>
+                    </label>
+                </section>
+
+                <section class="card">
+                    <h2>Look</h2>
+                    <fieldset class="swatches" disabled="@(!canEdit)">
+                        <legend>Cover colour</legend>
+                        @foreach (var (name, hex) in CoverColours.All)
+                        {
+                            <label class="swatch">
+                                <input type="radio" name="colour" value="@hex" checked="@(colour == hex)" @onchange="() => colour = hex" />
+                                <span style="background:@hex"></span>
+                                <span>@name</span>
+                            </label>
+                        }
+                    </fieldset>
+
+                    <fieldset class="pick-grid" disabled="@(!canEdit)">
+                        <legend>Picture on the front</legend>
+                        @foreach (var p in pages)
+                        {
+                            var n = p.Number;
+                            <label class="pick">
+                                <input type="radio" name="cover-page" value="@n" checked="@(coverPage == n)" @onchange="() => coverPage = n" aria-label="Page @n: @p.Subject" />
+                                <img src="@Ui.FileUrl(p.Image!.FilePath)" alt="" loading="lazy" />
+                                <span>@n</span>
+                            </label>
+                        }
+                    </fieldset>
+                </section>
+
+                <section class="card">
+                    <h2>Logo</h2>
+                    @if (hasLogo)
+                    {
+                        <p>Your company logo is on the front, the back, the title page and the last page.</p>
+                    }
+                    else
+                    {
+                        <p>No logo yet, so the pen name "@book.PenName" is shown instead.</p>
+                    }
+                    <a class="button button-secondary" href="settings#logo">@(hasLogo ? "Change the logo" : "Add your logo")</a>
+                </section>
+
+                @if (canEdit)
+                {
+                    <div class="action-bar">
+                        <button type="button" class="button" @onclick="SaveAsync" disabled="@Busy">@(Busy ? "Laying out the cover…" : "Save cover")</button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Book? book;
+    private BookVersion? version;
+    private string title = "";
+    private string? subtitle;
+    private string? backText;
+    private string colour = "";
+    private int coverPage = 1;
+    private bool hasLogo;
+    private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (book is not null && version is not null)
+        {
+            title = book.Title;
+            subtitle = book.Subtitle;
+            backText = version.BackCoverText ?? ColouringGenerator.BackCoverText(book, version.Pages.Count);
+            colour = CoverColours.For(version.CoverColour, book.Title);
+            coverPage = version.CoverPageNumber ?? 1;
+        }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        hasLogo = await scope.ServiceProvider.GetRequiredService<Branding>().GetLogoPathAsync() is not null;
+    }
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        version = book?.CurrentVersion;
+        if (book is null)
+        {
+            Navigation.NavigateTo("books");
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var by = await UserNameAsync();
+        var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);
+        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour);
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SaveCoverAsync(Id, edit, by, seconds), "Cover saved. The files were laid out again.");
+        await LoadAsync();
+    }
+}

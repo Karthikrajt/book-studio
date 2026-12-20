@@ -70,3 +70,14 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - Shared settings (store caps, spending defaults, AI model names) are in `src/bookstudio.json`; environment variables override them.
 - Tests that touch the database need PostgreSQL (`TEST_DATABASE`); CI starts one.
 - Story books (picture stories, collections) are not built yet; the New idea screen only offers colouring books.
+
+## Notes from the redesign (December 2026)
+
+- The owner asked for a complete redesign of both the app and the books, the company logo on every cover, and a way to edit each page on its own.
+- App: new "storybook" look (see CLAUDE.md, UI design). Books are shown by their covers; Gate 2 is a grid of the cover and all pages, and each one opens its own editor.
+- Page editor (Gate 2 only): change what the page shows and type a prompt, then "Redraw this page now" or add it to the redraw list. The usual guards apply: at most 3 redraws a page, a spending check before every paid call, and a children's-content check on the new description and prompt. The owner can also upload their own drawing (no AI cost); it is cleaned and checked like AI drawings.
+- Cover editor (Gate 2 only): title, subtitle, back text, one of six cover colours (all keep white text at 4.5:1 or better) and which page is on the front.
+- Every content change makes a new version and logs a `HumanEdit`. Lock and "redraw list" marks stay on the current version because they don't change its contents.
+- Logo: uploaded in Settings (PNG or JPEG, up to 5 MB, at least 200 px), stored in the file store under `branding/`. Books waiting at Gate 2 are laid out again at once; books past Gate 2 keep the files that were approved.
+- Book layout: colourful cover with the logo and an age badge, three sample pages on the back, a colour-test page, framed drawings with page numbers, and a certificate at the end. That adds 2 front pages, so the page-count rule in `PrintSpec` changed.
+- Pages can't be edited after Gate 2 is approved: that would need a new path back through Gate 2, which the status rules don't have yet.

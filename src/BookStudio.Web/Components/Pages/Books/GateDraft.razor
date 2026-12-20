@@ -1,7 +1,6 @@
 @page "/books/{Id:guid}/review"
 @using BookStudio.Core.Books
 @using BookStudio.Infrastructure.Books
-@using BookStudio.Infrastructure.Data
 @inherits StudioPage
 
 <PageTitle>Gate 2 · Book Studio</PageTitle>
@@ -13,114 +12,91 @@
 else
 {
     var pages = version.Pages.OrderBy(p => p.Number).ToList();
-    var current = pages[Math.Clamp(index, 0, pages.Count - 1)];
     var marked = pages.Count(p => p.RedoRequested);
     var flagged = pages.Count(p => p.Flagged);
     var canDecide = book.Status == BookStatus.DraftReady;
+    var coverPath = version.InteriorPdfPath is null ? null : BookFiles.FrontCover(book.Id, version.Number);
 
     <div class="page">
+        <a class="back-link" href="books/@book.Id">‹ @Ui.BookName(book)</a>
         <header class="page-header">
-            <p class="eyebrow"><a href="books/@book.Id">@book.Title</a> · Gate 2 of 3</p>
-            <h1>Draft review</h1>
-            <div class="row">
-                <StatusChip Status="book.Status" />
-                <span class="muted">Version @version.Number · @pages.Count drawings · @flagged flagged · @marked marked for redo</span>
-            </div>
+            <p class="eyebrow">Gate 2 of 3 · draft review</p>
+            <h1>Check every page</h1>
+            <p class="muted">Tap the cover or any page to change it: redraw it with your own prompt, upload your own drawing, or lock it. Version @version.Number · @pages.Count pages · @flagged flagged · @marked to redraw</p>
+            <GateSteps Status="book.Status" />
         </header>
 
         <Notice Error="@Error" Message="@Message" />
 
-        @if (!canDecide)
+        @if (book.Status == BookStatus.Generating)
+        {
+            <section class="card card-soft" role="status">
+                <h2>Redrawing pages…</h2>
+                <p>@(book.StatusNote ?? "This takes a minute or two. The page updates by itself.")</p>
+            </section>
+        }
+        else if (!canDecide)
         {
             <section class="card"><p>@(book.StatusNote ?? "This draft is not waiting for review.") <a href="books/@book.Id">Open the book</a>.</p></section>
         }
 
-        <div class="tabs" role="group" aria-label="Show pages">
-            <button type="button" class="tab @(onlyFlagged ? "" : "active")" @onclick="() => onlyFlagged = false">All pages</button>
-            <button type="button" class="tab @(onlyFlagged ? "active" : "")" @onclick="() => onlyFlagged = true">Flagged (@flagged)</button>
+        <div class="spread" style="flex-wrap:wrap">
+            <div class="tabs" role="group" aria-label="Show pages">
+                <button type="button" class="tab @(show == "all" ? "active" : "")" aria-pressed="@(show == "all")" @onclick="@(() => show = "all")">All · @pages.Count</button>
+                <button type="button" class="tab @(show == "flagged" ? "active" : "")" aria-pressed="@(show == "flagged")" @onclick="@(() => show = "flagged")">Flagged · @flagged</button>
+                <button type="button" class="tab @(show == "marked" ? "active" : "")" aria-pressed="@(show == "marked")" @onclick="@(() => show = "marked")">To redraw · @marked</button>
+            </div>
+            <div class="legend"><span class="l-flag">Flagged by the checks</span><span class="l-redo">Waiting to be redrawn</span></div>
         </div>
 
-        <div class="flip">
-            <section class="page-view @(current.Flagged ? "flagged" : "")" aria-label="Page @current.Number">
-                @if (current.Image is not null)
+        <div class="page-grid">
+            @if (show == "all")
+            {
+                <a class="page-tile cover-tile" href="books/@book.Id/cover">
+                    <span class="sheet">
+                        @if (coverPath is not null)
+                        {
+                            <img src="@Ui.FileUrl(coverPath)" alt="" loading="lazy" />
+                        }
+                        <span class="tag">Edit</span>
+                    </span>
+                    <span>Cover</span>
+                </a>
+            }
+            @foreach (var p in pages)
+            {
+                if ((show == "flagged" && !p.Flagged) || (show == "marked" && !p.RedoRequested))
                 {
-                    <img src="@Ui.FileUrl(current.Image.FilePath)" alt="Drawing for page @current.Number: @current.Subject" />
+                    continue;
                 }
-                else
-                {
-                    <p class="empty">No drawing yet.</p>
-                }
-                <div class="row" style="margin-top:12px">
-                    <button type="button" class="button button-secondary" aria-label="Previous page" @onclick="() => Move(-1, pages)" disabled="@(index == 0)">‹ Previous</button>
-                    <span class="number">@current.Number / @pages.Count</span>
-                    <button type="button" class="button button-secondary" aria-label="Next page" @onclick="() => Move(1, pages)" disabled="@(index >= pages.Count - 1)">Next ›</button>
-                </div>
-            </section>
 
-            <section class="card">
-                <h2>Page @current.Number</h2>
-                <p>@current.Subject</p>
-                <ul class="check-list">
-                    @foreach (var check in current.Checks)
-                    {
-                        <li class="@(check.Passed ? "check-ok" : "check-bad")">@check.Name<small class="muted"> · @check.Detail</small></li>
-                    }
-                </ul>
-                <p class="muted">Redrawn @current.RedoCount of @Page.MaxRedos times@(current.Locked ? " · locked" : "")</p>
-
-                @if (canDecide)
-                {
-                    <label class="checkbox">
-                        <input type="checkbox" checked="@current.Locked" @onchange="e => SetLockAsync(current, (bool)e.Value!)" />
-                        <span>Lock this page (keep it as it is)</span>
-                    </label>
-                    @if (current.RedoRequested)
-                    {
-                        <p class="form-ok">Marked for redo: @current.RedoNote</p>
-                        <button type="button" class="button button-secondary" @onclick="() => UnmarkAsync(current)">Don't redo</button>
-                    }
-                    else if (current.CanRedo)
-                    {
-                        <label class="field">
-                            <span>Redo with a note</span>
-                            <textarea @bind="redoNote" rows="2" placeholder="for example: make the cow smaller, fewer flowers"></textarea>
-                        </label>
-                        <button type="button" class="button button-secondary" @onclick="() => MarkAsync(current)">Mark for redo</button>
-                    }
-                    else
-                    {
-                        <p class="muted">@(current.Locked ? "Unlock the page to redo it." : "This page reached 3 redos. Keep it or reject the book.")</p>
-                    }
-                }
-            </section>
-        </div>
-
-        <section class="card">
-            <h2>All pages</h2>
-            <div class="thumbs">
-                @for (var i = 0; i < pages.Count; i++)
-                {
-                    var p = pages[i];
-                    var at = i;
-                    if (onlyFlagged && !p.Flagged)
-                    {
-                        continue;
-                    }
-
-                    <button type="button" class="thumb-button @(at == index ? "current" : "") @(p.Flagged ? "flagged" : "")" aria-label="@ThumbLabel(p)" @onclick="() => index = at">
+                <a class="page-tile @(p.Flagged ? "flagged" : "") @(p.RedoRequested ? "marked" : "")" href="books/@book.Id/pages/@p.Number" aria-label="@TileLabel(p)">
+                    <span class="sheet">
                         @if (p.Image is not null)
                         {
                             <img src="@Ui.FileUrl(p.Image.FilePath)" alt="" loading="lazy" />
                         }
-                        <span class="badge">@(p.RedoRequested ? "↻" : p.Locked ? "🔒" : p.Number.ToString())</span>
-                    </button>
-                }
-            </div>
-        </section>
+                        @if (p.RedoRequested)
+                        {
+                            <span class="tag tag-redo">Redraw</span>
+                        }
+                        else if (p.Locked)
+                        {
+                            <span class="tag tag-lock">Locked</span>
+                        }
+                        else if (p.Flagged)
+                        {
+                            <span class="tag tag-flag">Check</span>
+                        }
+                    </span>
+                    <span>Page @p.Number</span>
+                </a>
+            }
+        </div>
 
         <section class="card">
             <h2>Files</h2>
-            <div class="row">
+            <div class="files-row">
                 @if (version.InteriorPdfPath is not null)
                 {
                     <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank">Interior PDF</a>
@@ -134,20 +110,24 @@ else
                     <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank">Printable PDF</a>
                 }
             </div>
+            @if (canDecide)
+            {
+                <p class="small">Changed the logo in Settings? <button type="button" class="link-button" @onclick="RebuildAsync" disabled="@Busy">Lay out the files again</button> to use it.</p>
+            }
         </section>
 
         @if (canDecide)
         {
-            <section class="card">
-                <h2>Reject the book</h2>
+            <details class="card">
+                <summary>Reject the whole book</summary>
                 <label class="field"><span>Why (optional)</span><input @bind="rejectNote" /></label>
                 <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject book</button>
-            </section>
+            </details>
 
             <div class="action-bar">
                 @if (marked > 0)
                 {
-                    <button type="button" class="button" @onclick="SendRedosAsync" disabled="@Busy">Redraw @marked page(s)</button>
+                    <button type="button" class="button" @onclick="SendRedosAsync" disabled="@Busy">Redraw @marked @(marked == 1 ? "page" : "pages") now</button>
                 }
                 else
                 {
@@ -163,17 +143,12 @@ else
 
     private Book? book;
     private BookVersion? version;
-    private int index;
-    private bool onlyFlagged;
-    private string? redoNote;
+    private string show = "all";
     private string? rejectNote;
-    private DateTimeOffset openedPage = DateTimeOffset.UtcNow;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        var firstFlagged = version?.Pages.OrderBy(p => p.Number).ToList().FindIndex(p => p.Flagged) ?? -1;
-        index = Math.Max(0, firstFlagged);
         PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
     }
 
@@ -188,63 +163,8 @@ else
         }
     }
 
-    private static string ThumbLabel(Page p) =>
-        $"Page {p.Number}" + (p.Flagged ? ", flagged" : "") + (p.RedoRequested ? ", marked for redo" : "") + (p.Locked ? ", locked" : "");
-
-    private void Move(int step, List<Page> pages)
-    {
-        index = Math.Clamp(index + step, 0, pages.Count - 1);
-        redoNote = null;
-        openedPage = DateTimeOffset.UtcNow;
-    }
-
-    private Task SetLockAsync(Page target, bool locked) => UpdatePageAsync(target, p =>
-    {
-        p.Locked = locked;
-        if (locked)
-        {
-            p.RedoRequested = false;
-        }
-    }, null);
-
-    private async Task MarkAsync(Page target)
-    {
-        if (string.IsNullOrWhiteSpace(redoNote))
-        {
-            Error = "Write what should change, so the redraw can follow it.";
-            return;
-        }
-
-        var note = redoNote.Trim();
-        await UpdatePageAsync(target, p =>
-        {
-            p.RedoRequested = true;
-            p.RedoNote = note;
-        }, ("Redo note", "", note));
-        redoNote = null;
-    }
-
-    private Task UnmarkAsync(Page target) => UpdatePageAsync(target, p => p.RedoRequested = false, null);
-
-    /// <summary>Changes review marks on the current version's page and records the owner's note as human input.</summary>
-    private async Task UpdatePageAsync(Page target, Action<Page> change, (string Field, string Before, string After)? edit)
-    {
-        var by = await UserNameAsync();
-        var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedPage).TotalSeconds);
-        await ActAsync(async sp =>
-        {
-            var db = sp.GetRequiredService<BookStudioDbContext>();
-            var page = await db.Pages.FirstAsync(p => p.Id == target.Id);
-            change(page);
-            if (edit is { } e)
-            {
-                db.HumanEdits.Add(new HumanEdit { BookId = Id, BookVersionId = page.BookVersionId, PageId = page.Id, Field = $"Page {page.Number} {e.Field}", Before = e.Before, After = e.After, Seconds = seconds, By = by });
-            }
-
-            await db.SaveChangesAsync();
-        });
-        await LoadAsync();
-    }
+    private static string TileLabel(Page p) =>
+        $"Page {p.Number}: {p.Subject}" + (p.Flagged ? ", flagged" : "") + (p.RedoRequested ? ", waiting to be redrawn" : "") + (p.Locked ? ", locked" : "");
 
     private async Task SendRedosAsync()
     {
@@ -252,6 +172,12 @@ else
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoDraftAsync(Id, by), "Redrawing the marked pages. This page updates when they're ready.");
         await LoadAsync();
         PollWhile(() => book?.Status == BookStatus.Generating, LoadAsync, 6);
+    }
+
+    private async Task RebuildAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RebuildFilesAsync(Id), "The files were laid out again.");
+        await LoadAsync();
     }
 
     private async Task ApproveAsync()

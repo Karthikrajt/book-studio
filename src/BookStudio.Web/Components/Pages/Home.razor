@@ -7,93 +7,128 @@
 <PageTitle>Today · Book Studio</PageTitle>
 
 <div class="page">
-    <header class="page-header">
-        <p class="eyebrow">@Ui.Day(DateTimeOffset.UtcNow)</p>
-        <h1>Today</h1>
-    </header>
-
-    @foreach (var alert in alerts)
-    {
-        <div class="alert @(alert.Level switch { AlertLevel.Stop => "alert-stop", AlertLevel.Warning => "alert-warning", _ => "" })" role="status">
-            <span>
-                @alert.Message
-                @if (alert.BookId is { } bookId)
-                {
-                    <text> </text><a href="books/@bookId">Open</a>
-                }
-                <br /><small>@Ui.When(alert.At)</small>
-            </span>
-            <button type="button" class="icon-button" aria-label="Dismiss this message" @onclick="() => DismissAsync(alert.Id)">×</button>
+    <section class="hero" aria-labelledby="today-heading">
+        <div>
+            <p class="eyebrow" style="color:#D9D6E8">@Ui.Day(DateTimeOffset.UtcNow)</p>
+            <h1 id="today-heading">@Greeting()@(name is null ? "" : $", {name}")</h1>
         </div>
-    }
-
-    <section class="card" aria-labelledby="waiting-heading">
-        <div class="spread">
-            <h2 id="waiting-heading">Waiting for you</h2>
-            <span class="number">@waiting.Count</span>
+        <p>@Summary()</p>
+        <div class="hero-stats">
+            <a href="books?show=review"><span class="big-number">@waiting.Count</span><span>Waiting for you</span></a>
+            <a href="books?show=making"><span class="big-number">@making.Count</span><span>Being made</span></a>
+            <a href="books?show=live"><span class="big-number">@live</span><span>Live</span></a>
         </div>
-        @if (waiting.Count == 0)
-        {
-            <p>Nothing to decide right now. <a href="ideas/new">Add an idea</a>.</p>
-        }
-        else
-        {
-            <ul class="list">
-                @foreach (var book in waiting)
-                {
-                    <li>
-                        <a class="list-link" href="@Ui.NextLink(book)">
-                            <span>
-                                <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong><br />
-                                <span class="muted">@book.TypeLabel · @(book.StatusNote ?? "Ready")</span>
-                            </span>
-                            <StatusChip Status="book.Status" />
-                        </a>
-                    </li>
-                }
-            </ul>
-        }
     </section>
 
-    @if (packs.Count > 0)
-    {
-        <section class="card" aria-labelledby="packs-heading">
-            <h2 id="packs-heading">KDP upload packs ready</h2>
-            <ul class="list">
-                @foreach (var (bookId, title) in packs)
+    <div class="two-col two-col-wide">
+        <div class="stack">
+            <section class="card" aria-labelledby="waiting-heading">
+                <h2 id="waiting-heading">Waiting for you</h2>
+                @if (waiting.Count == 0)
                 {
-                    <li><a class="list-link" href="books/@bookId/kdp"><span>@title</span><span aria-hidden="true">›</span></a></li>
+                    <div class="empty-state">
+                        <p class="muted">Nothing to decide right now. Start a new book from an idea.</p>
+                        <a class="button button-sun" href="ideas/new">New idea</a>
+                    </div>
                 }
-            </ul>
-        </section>
-    }
-
-    <section class="card" aria-labelledby="making-heading">
-        <h2 id="making-heading">Being made</h2>
-        @if (making.Count == 0)
-        {
-            <p>Nothing is being made.</p>
-        }
-        else
-        {
-            <ul class="list">
-                @foreach (var book in making)
+                else
                 {
-                    <li>
-                        <a class="list-link" href="books/@book.Id">
-                            <span><strong>@book.Title</strong><br /><span class="muted">@book.StatusNote</span></span>
-                            <StatusChip Status="book.Status" />
-                        </a>
-                    </li>
+                    <ul class="list">
+                        @foreach (var book in waiting)
+                        {
+                            <li>
+                                <a class="book-row" href="@Ui.NextLink(book)">
+                                    <BookCover Book="book" />
+                                    <span class="book-row-text">
+                                        <strong>@Ui.BookName(book)</strong>
+                                        <span class="muted small">@ActionText(book)</span>
+                                        <span><StatusChip Status="book.Status" /></span>
+                                    </span>
+                                    <span aria-hidden="true" class="muted">›</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
                 }
-            </ul>
-        }
-    </section>
+            </section>
 
-    <div class="spend-on-phone"><SpendMeter Dark="true" /></div>
+            @if (packs.Count > 0)
+            {
+                <section class="card" aria-labelledby="packs-heading">
+                    <h2 id="packs-heading">Ready to paste into KDP</h2>
+                    <ul class="list">
+                        @foreach (var (bookId, title) in packs)
+                        {
+                            <li><a class="list-link" href="books/@bookId/kdp"><strong>@title</strong><span class="chip chip-listing">Upload pack</span></a></li>
+                        }
+                    </ul>
+                </section>
+            }
 
-    <div class="action-bar">
-        <a class="button" href="ideas/new">New idea</a>
+            <section class="card" aria-labelledby="making-heading">
+                <h2 id="making-heading">Being made</h2>
+                @if (making.Count == 0)
+                {
+                    <p>Nothing is being made right now.</p>
+                }
+                else
+                {
+                    <ul class="list">
+                        @foreach (var book in making)
+                        {
+                            <li>
+                                <a class="book-row" href="books/@book.Id">
+                                    <BookCover Book="book" />
+                                    <span class="book-row-text">
+                                        <strong>@Ui.BookName(book)</strong>
+                                        <span class="muted small">@(book.StatusNote ?? "Working on it")</span>
+                                    </span>
+                                    <StatusChip Status="book.Status" />
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        <div class="stack">
+            <section class="card" aria-labelledby="updates-heading">
+                <div class="spread">
+                    <h2 id="updates-heading">Updates</h2>
+                    @if (alerts.Count > 1)
+                    {
+                        <button type="button" class="button button-secondary button-small" @onclick="DismissAllAsync">Clear all</button>
+                    }
+                </div>
+                @if (alerts.Count == 0)
+                {
+                    <p>You're all caught up.</p>
+                }
+                else
+                {
+                    <ul class="updates">
+                        @foreach (var alert in alerts)
+                        {
+                            <li>
+                                <span class="dot @(alert.Level switch { AlertLevel.Stop => "dot-stop", AlertLevel.Warning => "dot-warning", _ => "" })" aria-hidden="true"></span>
+                                <span class="text">
+                                    @alert.Message
+                                    @if (alert.BookId is { } bookId)
+                                    {
+                                        <text> </text><a href="books/@bookId">Open</a>
+                                    }
+                                    <br /><small>@Ui.When(alert.At)</small>
+                                </span>
+                                <button type="button" class="icon-button" aria-label="Dismiss this update" @onclick="() => DismissAsync(alert.Id)">×</button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <div class="spend-on-phone"><SpendMeter Dark="true" /></div>
+        </div>
     </div>
 </div>
 
@@ -101,25 +136,55 @@
     private List<Alert> alerts = [];
     private List<Book> waiting = [];
     private List<Book> making = [];
+    private int live;
     private List<(Guid, string)> packs = [];
+    private string? name;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        var userName = await UserNameAsync();
+        name = await QueryAsync(db => db.Users.Where(u => u.UserName == userName).Select(u => u.DisplayName).FirstOrDefaultAsync());
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
-        alerts = await QueryAsync(db => db.Alerts.Where(a => !a.Dismissed).OrderByDescending(a => a.At).Take(8).ToListAsync());
-        waiting = await QueryAsync(db => db.Books
-            .Where(b => b.Status == BookStatus.Idea || b.Status == BookStatus.DraftReady || b.Status == BookStatus.ListingReady)
-            .OrderBy(b => b.StatusChangedAt).ToListAsync());
-        making = await QueryAsync(db => db.Books
-            .Where(b => b.Status == BookStatus.IdeaApproved || b.Status == BookStatus.Generating || b.Status == BookStatus.ChecksFailed || b.Status == BookStatus.DraftApproved)
-            .OrderBy(b => b.StatusChangedAt).ToListAsync());
+        alerts = await QueryAsync(db => db.Alerts.Where(a => !a.Dismissed).OrderByDescending(a => a.At).Take(12).ToListAsync());
+        var books = await QueryAsync(db => db.Books
+            .Where(b => b.Status != BookStatus.Retired && b.Status != BookStatus.Rejected)
+            .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .AsSplitQuery().OrderBy(b => b.StatusChangedAt).ToListAsync());
+        waiting = books.Where(b => b.Status is BookStatus.Idea or BookStatus.DraftReady or BookStatus.ListingReady).ToList();
+        making = books.Where(b => b.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved).ToList();
+        live = books.Count(b => b.Status == BookStatus.Live);
         var packRows = await QueryAsync(db => db.PublishJobs
             .Where(j => j.Status == PublishJobStatus.InProgress && j.Listing!.Store == Store.Kdp)
             .Join(db.Books, j => j.Listing!.BookId, b => b.Id, (j, b) => new { b.Id, b.Title })
             .Distinct().ToListAsync());
         packs = packRows.Select(p => (p.Id, p.Title)).ToList();
     }
+
+    private static string Greeting()
+    {
+        var hour = Ui.ToIndia(DateTimeOffset.UtcNow).Hour;
+        return hour >= 17 ? "Good evening" : hour >= 12 ? "Good afternoon" : "Good morning";
+    }
+
+    private string Summary() => (waiting.Count, making.Count) switch
+    {
+        (0, 0) => "All quiet. A good time to start a new book.",
+        (0, _) => $"{making.Count} {(making.Count == 1 ? "book is" : "books are")} being made. Nothing needs you yet.",
+        (1, _) => "One book is waiting for your decision.",
+        _ => $"{waiting.Count} books are waiting for your decision.",
+    };
+
+    private static string ActionText(Book book) => book.Status switch
+    {
+        BookStatus.Idea => book.CurrentVersion is null ? "Preparing the page list…" : "Check the sample page and page list",
+        BookStatus.DraftReady => "Review and edit the pages",
+        BookStatus.ListingReady => "Check the cover, description and prices",
+        _ => book.StatusNote ?? "",
+    };
 
     private async Task DismissAsync(Guid id)
     {
@@ -134,5 +199,16 @@
             }
         });
         alerts.RemoveAll(a => a.Id == id);
+    }
+
+    private async Task DismissAllAsync()
+    {
+        var ids = alerts.Select(a => a.Id).ToList();
+        await ActAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudio.Infrastructure.Data.BookStudioDbContext>();
+            await db.Alerts.Where(a => ids.Contains(a.Id)).ExecuteUpdateAsync(s => s.SetProperty(a => a.Dismissed, true));
+        });
+        alerts.Clear();
     }
 }
