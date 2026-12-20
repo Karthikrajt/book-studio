@@ -105,3 +105,11 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
 - Write a pull request description in plain words: what changed, how to test it on the phone, and anything left open.
 - Don't add a new package, service or paid API without saying why in the pull request.
 - If something in this file is unclear or conflicts with the task, ask in the pull request instead of guessing.
+
+## Spec Kit process (from December 2026)
+
+- The rules for all new work are in `.specify/memory/constitution.md`. This file must agree with it.
+- Work follows `docs/IMPLEMENTATION-ROADMAP.md` one phase at a time. Each phase has `specs/NNN-name/spec.md`,
+  `plan.md` and `tasks.md` (Spec Kit; the `/speckit-*` skills are in `.claude/skills/`).
+- Never start a phase, or the next phase, without the owner's explicit approval in the project thread.
+- After a phase, update the roadmap and the docs under `docs/`.

@@ -1,0 +1,150 @@
+# Implementation roadmap
+
+How Book Studio grows from today's colouring-book app into the full publishing platform, one approved phase at a
+time. The rules for this process are in [`.specify/memory/constitution.md`](../.specify/memory/constitution.md).
+
+## How a phase runs (Spec Kit)
+
+1. **Spec** – `specs/NNN-name/spec.md`: what the owner gets and why, with acceptance criteria (`/speckit-specify`).
+2. **Clarify** (optional) – open questions answered by the owner (`/speckit-clarify`).
+3. **Plan** – `plan.md`: what is reused, exact files, database, API and UI changes, compatibility risks, the
+   constitution check, and the expected AI cost (`/speckit-plan`).
+4. **Tasks** – `tasks.md`: small ordered tasks, tests first for rules (`/speckit-tasks`).
+5. **Owner approval** – the owner says "approve Phase N" in the project thread. Nothing is built before this.
+6. **Implement** – one or more small pull requests (`/speckit-implement`); build and tests must pass.
+7. **Verify and record** – update this file and `docs/`; recommend the next phase. Never start the next phase
+   without a new approval.
+
+The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. They can also be followed by hand.
+
+## Status
+
+| Phase | Name | Status | Spec folder | Complexity |
+| --- | --- | --- | --- | --- |
+| 0 | Project understanding | **Done – waiting for approval** | [report](architecture/PHASE-0-REPORT.md) | – |
+| 1 | Architecture and technical foundation | Spec drafted, not approved | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
+| 2 | Centralised prompt management | Not started | – | M |
+| 3 | Visual bible | Not started | – | M |
+| 4 | Character references | Not started | – | L |
+| 5 | Page illustration engine | Not started | – | M |
+| 6 | Front and back cover generation | Not started | – | L |
+| 7 | Book composition and PDF engine | Not started | – | L |
+| 8 | Quality validation engine | Not started | – | M |
+| 9 | Publishing engine | Not started | – | M |
+| 10 | AI cost and usage management | Not started | – | S–M |
+| 11 | UI/UX improvements | Not started (spread across phases) | – | M |
+| 12 | Production readiness | Not started | – | M |
+
+S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
+
+## Phase notes
+
+### Phase 0 – Project understanding
+
+- **Status:** Done, waiting for the owner's approval of this roadmap and of the Phase 1 spec.
+- **Approved scope:** analysis only, no application code.
+- **Completed:** repository analysis ([Phase 0 report](architecture/PHASE-0-REPORT.md)); Spec Kit 1.5.1 set up
+  (`.specify/`, `.claude/skills/speckit-*`); constitution 1.0.0; this roadmap; Phase 1 spec, plan and tasks drafts.
+- **Files:** `.specify/**`, `.claude/skills/speckit-*/**`, `docs/architecture/PHASE-0-REPORT.md`,
+  `docs/IMPLEMENTATION-ROADMAP.md`, `specs/001-architecture-foundation/*`, a short "Spec Kit" section in `CLAUDE.md`.
+- **Database changes:** none. **Tests:** none run (docs only); CI on `main` (2b3459b) is green.
+- **Known issues:** see report section G.
+- **Next:** Phase 1.
+
+### Phase 1 – Architecture and technical foundation
+
+Keep the structure; make it reliable. Retry passing AI errors, lock jobs per book instead of per job type, reserve
+the cost before each paid call, consistent job logging, fix out-of-date docs. No new interfaces, no new tables.
+Details: [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md).
+
+### Phase 2 – Centralised prompt management
+
+Extend `PromptTemplate` (not a new prompt system): category, system and user text, model settings, output format and
+a JSON schema, `{{Variable}}` fill-ins alongside today's `{name}` ones, an answer validator in `PromptLibrary`, a
+"try this prompt" button using the fake or real model (with its cost shown), and side-by-side version comparison in
+Settings. Adds a `{{Language}}` variable, the first step to Tamil. Existing books keep their recorded prompt versions.
+
+### Phase 3 – Visual bible
+
+A versioned, approvable visual bible per book (style, palette, lighting, backgrounds, characters, rules, things to
+avoid), generated as validated JSON from the book's details. Likely stored on `BookVersion` (JSON column) or a small
+`VisualBible` table: the plan decides by the smallest schema change. It grows today's `BookVersion.Hero` and the
+brand heroes in `BookDefaults.Heroes`. Shown at Gate 1, so the owner approves it with the idea. Cost: one text call.
+
+### Phase 4 – Character references
+
+Use the existing `Character` and `Series.Characters` tables and `AssetKind.CharacterReference`: description,
+versions, approval, lock, and reference sheets (front, side, full body, expressions). Extend `ImageRequest` with
+optional reference images and use them where the provider supports it (to verify against the provider's current
+API). Dishu and Ruva become the first locked brand characters. Cost: about 3–5 pictures per character, once.
+
+### Phase 5 – Page illustration engine
+
+Build on `ColouringGenerator.DrawPageAsync`: pages drawn from the visual bible and character references, generate one,
+all, failed or selected pages, keep every earlier drawing, compare versions, approve and lock pages, progress on the
+book page. No regeneration of pages that passed.
+
+### Phase 6 – Front and back covers
+
+Build on `PaintCoverAsync` and `ColouringBookLayout`: separate front and back art versions, cover approval, more
+editing (author, positions, colours, style), and the visual bible plus character references in cover prompts. Text
+stays code-drawn (already true). Adds a Tamil-capable font (for example Noto Sans Tamil or Mukta Malar, both OFL) and
+checks QuestPDF's shaping of Tamil text.
+
+### Phase 7 – Book composition and PDF engine
+
+Move `PrintSpec` sizes into configuration (trim sizes, paper types, bleed, spine per page, per store). Layout for
+picture storybooks and activity books next to colouring books, wraparound cover from the same numbers, and a PDF check
+(page count, sizes, fonts embedded, images present). Old versions keep their PDFs.
+
+### Phase 8 – Quality validation engine
+
+One quality report per version with Pass, Warning and Failed: deterministic checks first (missing or duplicate pages,
+duplicate pictures by image hash, resolution, print boundaries, PDF checks), then AI checks (character consistency
+against references, style, objects, text). Manual override with an audit record. Regenerate affected items from the
+report.
+
+### Phase 9 – Publishing engine
+
+Package downloads (KDP and Etsy) with a platform checklist, platform rules as configuration, Etsy shop connection
+screen (OAuth), publishing history. Nothing is uploaded without the owner's approval.
+
+### Phase 10 – AI cost and usage
+
+Link costs to assets and operations, read real image costs where the provider reports them, show estimate versus
+actual, cost per published book, retry costs, provider and model comparison, and an "approve this expensive step"
+prompt above a set amount. Parts may move earlier (cost reservation is in Phase 1).
+
+### Phase 11 – UI/UX
+
+Each phase adds its own screens in the current storybook design. This phase is a final pass: progress indicators,
+version comparison, background job status and error messages made consistent. Working screens are kept.
+
+### Phase 12 – Production readiness
+
+Backups of drawings, PDFs and data-protection keys (off the server), restore test, monitoring and error alerts,
+duplicate-job prevention review, rate-limit handling review, migration safety checklist, secrets review, and a
+production-readiness report.
+
+## Dependencies
+
+```
+1 ─► 2 ─► 3 ─► 4 ─► 5 ─┬─► 8 ─► 9
+               │       └─► 7
+               └──────────► 6 ─► 7
+10: any time after 1 (needs 5 for per-asset costs)
+11: inside every phase; final pass after 9
+12: any time after 1; file backups are worth doing early
+```
+
+- Phase 2 before 3: the visual bible needs structured, validated JSON answers.
+- Phase 4 needs reference-image support in `IImageModel`; the provider's API decides how much is possible.
+- Story books and Tamil are not separate phases in the brief. Tamil starts in Phase 2 (language variable) and is
+  completed in Phases 6–7 (fonts, layout). Picture story books need Phases 3–7; they should get their own spec when
+  the owner wants them.
+
+## Open questions for the owner
+
+1. Approve the order above, or move anything (for example file backups from Phase 12 into Phase 1)?
+2. Should Dishu and Ruva be locked brand characters for every book (Phase 4), or per series?
+3. Tamil: whole books in Tamil, or English books with Tamil words?
