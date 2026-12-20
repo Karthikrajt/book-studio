@@ -241,6 +241,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("HelpsKids")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
                     b.Property<string>("Hero")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

@@ -90,6 +90,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.CoverColour).HasMaxLength(9);
             b.Property(x => x.BackCoverText).HasMaxLength(1000);
             b.Property(x => x.Hero).HasMaxLength(BookVersion.MaxHeroLength);
+            b.Property(x => x.HelpsKids).HasMaxLength(BookVersion.MaxHelpsKidsLength);
             b.Ignore(x => x.UsesCoverArt);
             b.HasMany(x => x.Pages).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);
         });

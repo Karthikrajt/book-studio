@@ -12,6 +12,23 @@
             <label class="field"><span>Pen name</span><input @bind="form.PenName" maxlength="100" /></label>
             <label class="field"><span>Age range</span><input @bind="form.AgeRange" maxlength="20" placeholder="3-6" /></label>
             <label class="field"><span>Drawings per book</span><input type="number" min="10" max="80" @bind="form.PageCount" /></label>
+            <label class="field"><span>Author (front cover)</span><input @bind="form.AuthorName" maxlength="80" placeholder="optional" /></label>
+        </div>
+        <label class="field">
+            <span>The brand's heroes</span>
+            <textarea rows="4" @bind="form.Heroes" maxlength="500"></textarea>
+            <span class="field-hint">Their names and looks, put in every book's pictures, blurb and facts. Empty lets the AI invent a character for each book.</span>
+        </label>
+        <div class="grid">
+            <label class="field">
+                <span>Social-media name (back cover)</span>
+                <input @bind="form.FollowHandle" maxlength="60" placeholder="@@yourpage" />
+            </label>
+            <label class="field">
+                <span>Link for the QR code (back cover)</span>
+                <input @bind="form.FollowLink" inputmode="url" maxlength="200" placeholder="https://…" />
+                <span class="field-hint">Both empty hides the follow box.</span>
+            </label>
         </div>
         <h3>Starting prices (US$)</h3>
         <div class="grid">
@@ -26,9 +43,9 @@
             <span class="field-hint">Each new book gets its own blurb from the AI; this text is used only when there isn't one. {count}, {theme} and {ageRange} are filled in.</span>
         </label>
         <label class="field">
-            <span>Back cover checklist ("What's inside")</span>
+            <span>Back cover checklist ("@form.Texts.BackHeading")</span>
             <textarea rows="4" @bind="backBullets"></textarea>
-            <span class="field-hint">One line each, up to 6, each with a tick on the back cover. {count}, {theme} and {ageRange} are filled in.</span>
+            <span class="field-hint">One line each, up to 6, each with a tick on the back cover. Used when the AI wrote none for the book. {count}, {theme} and {ageRange} are filled in.</span>
         </label>
         <label class="field">
             <span>Quick prompts in the page editor</span>
@@ -57,6 +74,10 @@
             <span><strong>Colour picture on the front cover</strong><br /><span class="muted small">One extra AI picture per book, made after Gate 1 and checked like the pages. Off puts a page drawing on the cover.</span></span>
         </label>
         <label class="checkbox">
+            <input type="checkbox" @bind="form.FullPictureCover" />
+            <span><strong>Cover picture fills the whole front</strong><br /><span class="muted small">As in your sample covers: the picture runs edge to edge, with the brand, title, ages and author on cards on top, and a washed-out copy behind the back. No extra AI cost. Off puts it in a white frame, which prints sharper.</span></span>
+        </label>
+        <label class="checkbox">
             <input type="checkbox" @bind="form.BlankBacks" />
             <span><strong>Blank back behind every drawing</strong><br /><span class="muted small">Stops markers spoiling the next picture. Off gives a thinner book with a drawing on every page; then change the back cover text above too.</span></span>
         </label>
@@ -70,7 +91,7 @@
             <label class="field">
                 <span>Company tagline</span>
                 <input @bind="form.Texts.BrandTagline" maxlength="80" placeholder="optional" />
-                <span class="field-hint">Printed next to the logo on the cover and on the last page.</span>
+                <span class="field-hint">Printed under the brand on the covers and on the last page.</span>
             </label>
         </div>
     </section>
@@ -96,7 +117,10 @@
             <label class="field"><span>Name line (title page)</span><input @bind="form.Texts.BelongsTo" maxlength="400" /></label>
             <label class="field"><span>Colour-test heading</span><input @bind="form.Texts.ColourTestHeading" maxlength="400" /></label>
             <label class="field"><span>Colour-test line</span><input @bind="form.Texts.ColourTestLine" maxlength="400" /></label>
-            <label class="field"><span>Back cover heading</span><input @bind="form.Texts.BackHeading" maxlength="400" /></label>
+            <label class="field"><span>Back cover checklist heading</span><input @bind="form.Texts.BackHeading" maxlength="400" /></label>
+            <label class="field"><span>Back cover badge</span><input @bind="form.Texts.BackBadge" maxlength="400" /><span class="field-hint">Split into lines at each ·</span></label>
+            <label class="field"><span>Follow box heading</span><input @bind="form.Texts.FollowHeading" maxlength="400" /><span class="field-hint">{brand} is the pen name.</span></label>
+            <label class="field"><span>Before the author's name</span><input @bind="form.Texts.AuthorLabel" maxlength="400" /></label>
             <label class="field"><span>Last page heading</span><input @bind="form.Texts.ClosingHeading" maxlength="400" /></label>
             <label class="field"><span>Last page line</span><input @bind="form.Texts.ClosingLine" maxlength="400" /></label>
             <label class="field"><span>Certificate name line</span><input @bind="form.Texts.AwardedTo" maxlength="400" /></label>

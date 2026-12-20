@@ -330,6 +330,28 @@ public sealed class DraftEditorTests : IAsyncLifetime
         Assert.Null(await branding.GetLogoAsync());
     }
 
+    [Fact]
+    public async Task Owner_can_change_the_back_cover_checklist()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            var editor = services.Get<DraftEditor>(scope);
+            Assert.NotNull(book.CurrentVersion!.HelpsKids);
+            var edit = new CoverEdit(book.Title, book.Subtitle, null, DraftEditor.CoverNumber(book.CurrentVersion), "#2F6B3A", HelpsKids: "Learn farm animals\n\n Count to ten ");
+            await editor.SaveCoverAsync(bookId, edit, "owner", 5);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => editor.SaveCoverAsync(bookId, edit with { HelpsKids = string.Join('\n', Enumerable.Repeat("x", 7)) }, "owner", 5));
+        }
+
+        using (var scope = services.Scope())
+        {
+            Assert.Equal("Learn farm animals\nCount to ten", (await Load(services, scope, bookId)).CurrentVersion!.HelpsKids);
+        }
+    }
+
     private static async Task<Guid> DraftAsync(TestServices services)
     {
         using (var scope = services.Scope())
