@@ -1142,7 +1142,7 @@ ul.updates .check-bad::before {
     line-height: 1.45;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1440px) {
     .page-list {
         grid-template-columns: 1fr 1fr;
         column-gap: var(--space-8);
@@ -2510,4 +2510,174 @@ ul.swatches .swatch {
 
 .spend-pill.warn .spend-pill-meter > span {
     background: #C2410C;
+}
+
+/* =========================================================================================================
+   24. Main screens (Phase 4)
+   ========================================================================================================= */
+.row-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    color: var(--subtle);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.book-row:hover .row-cta,
+.list-link:hover .row-cta {
+    color: var(--primary);
+}
+
+.hero-stats a.hot {
+    background: var(--warn-bg);
+}
+
+.hero-stats a.hot span:last-child {
+    color: var(--warn-text);
+}
+
+.live-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.live-dot .spinner {
+    width: 12px;
+    height: 12px;
+}
+
+.book-row-text .progress {
+    height: 4px;
+    margin-top: 2px;
+    max-width: 240px;
+}
+
+.tab-count {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    opacity: 0.75;
+}
+
+.required {
+    color: var(--bad-text);
+}
+
+/* New book wizard: three numbered steps. */
+.wizard-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.wizard-steps li {
+    position: relative;
+    min-width: 0;
+}
+
+.wizard-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    border: 0;
+    border-top: 3px solid var(--border);
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--subtle);
+    text-align: left;
+}
+
+button.wizard-step {
+    cursor: pointer;
+}
+
+button.wizard-step:hover {
+    color: var(--primary);
+}
+
+.wizard-dot {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    background: var(--surface-sunken);
+    color: var(--muted);
+}
+
+.wizard-steps .done .wizard-step { border-top-color: var(--ok-solid); color: var(--ok-text); }
+.wizard-steps .done .wizard-dot { background: var(--ok-bg); color: var(--ok-text); }
+.wizard-steps .now .wizard-step { border-top-color: var(--primary); color: var(--text); }
+.wizard-steps .now .wizard-dot { background: var(--primary); color: #FFFFFF; }
+
+@media (max-width: 480px) {
+    .wizard-steps .wizard-step span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.summary-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    margin: 0;
+    font-size: 14px;
+}
+
+.summary-list dt {
+    color: var(--muted);
+}
+
+.summary-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.next-card {
+    border-color: var(--primary-line);
+    box-shadow: 0 0 0 3px var(--primary-tint), var(--shadow);
+}
+
+.next-card-stop {
+    border-color: #EBC9C3;
+    box-shadow: 0 0 0 3px var(--bad-bg), var(--shadow);
+}
+
+.next-card h2 {
+    font-size: 18px;
+}
+
+.working-card h2 {
+    font-size: 17px;
+}
+
+/* A picture that is being made: a page-shaped skeleton with what is happening under it. */
+.image-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 320px;
+}
+
+.image-slot-caption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
 }

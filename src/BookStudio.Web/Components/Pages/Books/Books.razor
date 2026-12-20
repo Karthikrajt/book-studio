@@ -5,50 +5,68 @@
 <PageTitle>Books · Book Studio</PageTitle>
 
 <div class="page">
-    <header class="header-row">
-        <div class="page-header">
-            <p class="eyebrow">Your shelf</p>
-            <h1>Books</h1>
-        </div>
-        <a class="button button-sun" href="ideas/new">New idea</a>
-    </header>
+    <PageHeader Eyebrow="Your shelf" Title="Books" Description="Every book, from idea to live. Open one to see where it is and what comes next.">
+        <Actions>
+            <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
+        </Actions>
+    </PageHeader>
 
     <div class="tabs" role="group" aria-label="Filter books">
         @foreach (var (key, label) in Filters)
         {
-            <button type="button" class="tab @(Show == key ? "active" : "")" aria-pressed="@(Show == key)" @onclick="() => Show = key">@label · @books.Count(b => Matches(b, key))</button>
+            <button type="button" class="tab @(Show == key ? "active" : "")" aria-pressed="@(Show == key)" @onclick="() => Show = key">@label <span class="tab-count">@(books?.Count(b => Matches(b, key)) ?? 0)</span></button>
         }
     </div>
 
-    @{
-        var shown = books.Where(b => Matches(b, Show)).ToList();
-    }
-    @if (shown.Count == 0)
+    @if (books is null)
     {
-        <section class="card empty-state">
-            <p class="muted">No books here yet.</p>
-            <a class="button button-sun" href="ideas/new">Start a book</a>
-        </section>
+        <div class="cover-grid" aria-hidden="true">
+            @for (var i = 0; i < 8; i++)
+            {
+                <div class="skeleton skeleton-page"></div>
+            }
+        </div>
     }
     else
     {
-        <div class="cover-grid">
-            @foreach (var book in shown)
-            {
-                <a class="book-card" href="@Ui.NextLink(book)">
-                    <BookCover Book="book" ShowStatus="true" />
-                    <strong>@Ui.BookName(book)</strong>
-                    <span class="muted">@book.TypeLabel · ages @book.AgeRange@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
-                </a>
-            }
-        </div>
+        var shown = books.Where(b => Matches(b, Show)).ToList();
+        if (shown.Count == 0)
+        {
+            <section class="card">
+                @if (books.Count == 0)
+                {
+                    <EmptyState IconName="books" Title="Your shelf is empty" Text="Start with an idea. Book Studio plans the pages, draws them, and asks you at each of the three gates.">
+                        <a class="button" href="ideas/new"><Icon Name="plus" />Start a book</a>
+                    </EmptyState>
+                }
+                else
+                {
+                    <EmptyState IconName="books" Title="@($"No books in “{Filters.First(f => f.Item1 == Show).Item2}”")" Text="Pick another filter to see the rest of your books.">
+                        <button type="button" class="button button-secondary" @onclick="@(() => Show = "all")">Show all books</button>
+                    </EmptyState>
+                }
+            </section>
+        }
+        else
+        {
+            <div class="cover-grid">
+                @foreach (var book in shown)
+                {
+                    <a class="book-card" href="@Ui.NextLink(book)">
+                        <BookCover Book="book" ShowStatus="true" />
+                        <strong>@Ui.BookName(book)</strong>
+                        <span class="muted">@book.TypeLabel · ages @book.AgeRange@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
+                    </a>
+                }
+            </div>
+        }
     }
 </div>
 
 @code {
     [SupplyParameterFromQuery] public string? Show { get; set; }
 
-    private List<Book> books = [];
+    private List<Book>? books;
 
     private static readonly (string, string)[] Filters =
     [

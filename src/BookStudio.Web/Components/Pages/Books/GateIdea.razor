@@ -10,128 +10,152 @@
 
 @if (book is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton />
 }
 else
 {
     <div class="page">
-        <header class="page-header">
-            <p class="eyebrow"><a href="ideas">Ideas</a> · Gate 1 of 3</p>
-            <h1>@(string.IsNullOrWhiteSpace(book.Title) ? "New idea" : book.Title)</h1>
-            <div class="row"><StatusChip Status="book.Status" /><span class="muted">@book.TypeLabel · ages @book.AgeRange</span></div>
-            <GateSteps Status="book.Status" />
-        </header>
+        <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="@EyebrowText" Title="@HeaderTitle">
+            <Info>
+                <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.TypeLabel · ages @book.AgeRange · @book.Language</span></div>
+            </Info>
+            <ChildContent>
+                <GateSteps Status="book.Status" />
+            </ChildContent>
+        </PageHeader>
 
         <Notice Error="@Error" Message="@Message" />
 
         @if (book.Status != BookStatus.Idea)
         {
             <section class="card">
-                <p>This idea has already been decided. <a href="books/@book.Id">Open the book</a>.</p>
+                <EmptyState IconName="check" Title="This idea has been decided" Text="Its next steps are on the book page.">
+                    <a class="button" href="books/@book.Id">Open the book</a>
+                </EmptyState>
             </section>
         }
         else if (version is null)
         {
-            <section class="card">
-                <h2>Making the page list…</h2>
-                <p>@(book.StatusNote ?? "This takes a minute. The page updates by itself.")</p>
+            <section class="card working-card" role="status" aria-live="polite">
+                <div class="row"><span class="spinner spinner-lg" aria-hidden="true"></span><h2>Writing the page list…</h2></div>
+                <p>@(book.StatusNote ?? "The AI is planning the pages and the look of the book. This takes about a minute and the page updates by itself.")</p>
+                <Skeleton Kind="lines" Count="5" Label="Writing the page list" />
             </section>
         }
         else
         {
-            <div class="flip">
-                @if (sample?.Image is not null || expectSample)
-                {
-                    <section class="card">
-                        <h2>Sample page</h2>
-                        @if (sample?.Image is not null)
+            <div class="two-col two-col-wide">
+                <div class="stack">
+                    <section class="card" aria-labelledby="info-heading">
+                        <h2 id="info-heading">Book information</h2>
+                        <p>@book.Idea</p>
+                        <div class="grid">
+                            <label class="field">
+                                <span>Title</span>
+                                <input @bind="title" @bind:event="oninput" />
+                            </label>
+                            <label class="field">
+                                <span>Subtitle</span>
+                                <input @bind="subtitle" @bind:event="oninput" />
+                            </label>
+                        </div>
+                        @if (title != book.Title || subtitle != (book.Subtitle ?? ""))
                         {
-                            <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
-                            <p>Page 1: @sample.Subject</p>
-                        }
-                        else
-                        {
-                            <p>@(book.StatusNote ?? "Drawing the sample page…")</p>
+                            <div class="row">
+                                <button type="button" class="button button-secondary" @onclick="SaveTitleAsync" disabled="@Busy">Save title</button>
+                                <span class="small muted">Not saved yet.</span>
+                            </div>
                         }
                     </section>
-                }
-                else
-                {
-                    <section class="card">
-                        <h2>Main character</h2>
-                        <p>@(string.IsNullOrWhiteSpace(version.Hero) ? "No main character: each page shows its own subject." : version.Hero)</p>
-                        <p class="small muted">No picture is drawn until you approve, so this step costs only the page plan. To see a sample first, switch on "Draw a sample page at Gate 1" in <a href="settings#page-style">Settings</a>.</p>
+
+                    <section class="card" aria-labelledby="list-heading">
+                        <div class="card-head">
+                            <h2 id="list-heading">Page list</h2>
+                            <span class="muted small">@version.Pages.Count drawings</span>
+                        </div>
+                        <ol class="page-list">
+                            @foreach (var item in version.Pages.OrderBy(p => p.Number))
+                            {
+                                <li class="@(item.Flagged ? "check-bad" : "")">
+                                    @if (!string.IsNullOrWhiteSpace(item.Name))
+                                    {
+                                        <strong>@item.Name</strong><span> · </span>
+                                    }
+                                    @item.Subject
+                                    @if (!string.IsNullOrWhiteSpace(item.Fact))
+                                    {
+                                        <br /><small class="muted">Did you know? @item.Fact</small>
+                                    }
+                                    @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
+                                    {
+                                        <br /><small>@check.Detail</small>
+                                    }
+                                </li>
+                            }
+                        </ol>
                     </section>
-                }
+                </div>
 
-                <VisualBibleCard BookId="book.Id" Version="version" Writing="@WritingBible" Changed="AfterBibleChangeAsync" />
+                <div class="stack">
+                    <section class="card" aria-labelledby="cost-heading">
+                        <h2 id="cost-heading">Cost and size</h2>
+                        <div class="stat-row">
+                            <div class="stat"><span>Drawings</span><span class="big-number">@version.Pages.Count</span></div>
+                            <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
+                            <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
+                        </div>
+                        @if (estimate > bookLimit)
+                        {
+                            <p class="form-error">The estimate is above this book's limit. Fewer drawings, or OK the extra spend on the book page.</p>
+                        }
+                        <p class="small">Target stores: Amazon KDP paperback and an Etsy printable PDF.</p>
+                    </section>
 
-                <section class="card">
-                    <h2>The idea</h2>
-                    <p>@book.Idea</p>
-                    <label class="field">
-                        <span>Title</span>
-                        <input @bind="title" />
-                    </label>
-                    <label class="field">
-                        <span>Subtitle</span>
-                        <input @bind="subtitle" />
-                    </label>
-                    @if (title != book.Title || subtitle != (book.Subtitle ?? ""))
+                    @if (sample?.Image is not null || expectSample)
                     {
-                        <button type="button" class="button button-secondary" @onclick="SaveTitleAsync">Save title</button>
+                        <section class="card" aria-labelledby="sample-heading">
+                            <h2 id="sample-heading">Sample page</h2>
+                            @if (sample?.Image is not null)
+                            {
+                                <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
+                                <p class="small">Page 1: @sample.Subject</p>
+                            }
+                            else
+                            {
+                                <div class="image-slot generating" role="status" aria-live="polite">
+                                    <div class="skeleton skeleton-page"></div>
+                                    <div class="image-slot-caption"><span class="spinner" aria-hidden="true"></span>@(book.StatusNote ?? "Drawing the sample page…")</div>
+                                </div>
+                            }
+                        </section>
                     }
-                    <div class="stat-row">
-                        <div class="stat"><span>Drawings</span><span class="big-number">@version.Pages.Count</span></div>
-                        <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
-                        <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
-                    </div>
-                    @if (estimate > bookLimit)
+                    else
                     {
-                        <p class="form-error">The estimate is above this book's limit. Fewer drawings, or OK the extra spend on the book page.</p>
+                        <section class="card" aria-labelledby="hero-heading">
+                            <h2 id="hero-heading">Main character</h2>
+                            <p>@(string.IsNullOrWhiteSpace(version.Hero) ? "No main character: each page shows its own subject." : version.Hero)</p>
+                            <p class="small muted">No picture is drawn until you approve, so this step costs only the page plan. To see a sample first, switch on "Draw a sample page at Gate 1" in <a href="settings#page-style">Settings</a>.</p>
+                        </section>
                     }
-                    <p>Target stores: Amazon KDP paperback and an Etsy printable PDF.</p>
-                </section>
+
+                    <VisualBibleCard BookId="book.Id" Version="version" Writing="@WritingBible" Changed="AfterBibleChangeAsync" />
+
+                    <section class="card" aria-labelledby="decide-heading">
+                        <h2 id="decide-heading">Not quite right?</h2>
+                        <label class="field">
+                            <span>Note (needed for a new page list)</span>
+                            <textarea @bind="note" @bind:event="oninput" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
+                        </label>
+                        <div class="row">
+                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />New page list with my note</button>
+                            <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
+                        </div>
+                    </section>
+                </div>
             </div>
 
-            <section class="card">
-                <h2>Page list</h2>
-                <ol class="page-list">
-                    @foreach (var item in version.Pages.OrderBy(p => p.Number))
-                    {
-                        <li class="@(item.Flagged ? "check-bad" : "")">
-                            @if (!string.IsNullOrWhiteSpace(item.Name))
-                            {
-                                <strong>@item.Name</strong><span> · </span>
-                            }
-                            @item.Subject
-                            @if (!string.IsNullOrWhiteSpace(item.Fact))
-                            {
-                                <br /><small class="muted">Did you know? @item.Fact</small>
-                            }
-                            @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
-                            {
-                                <br /><small>@check.Detail</small>
-                            }
-                        </li>
-                    }
-                </ol>
-            </section>
-
-            <section class="card">
-                <h2>Decide</h2>
-                <label class="field">
-                    <span>Note (needed for Redo, optional otherwise)</span>
-                    <textarea @bind="note" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
-                </label>
-                <div class="row">
-                    <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@Busy">Redo with note</button>
-                    <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject</button>
-                </div>
-            </section>
-
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready)">Approve idea</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready)" aria-busy="@(Busy ? "true" : null)">@(Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
             </div>
         }
     </div>
@@ -147,6 +171,8 @@ else
 
     /// <summary>The page plan is there, and the sample drawing too when one was asked for.</summary>
     private bool Ready => version is not null && (sample?.Image is not null || !expectSample);
+    private const string EyebrowText = "Gate 1 of 3 · plan the book";
+    private string HeaderTitle => string.IsNullOrWhiteSpace(book?.Title) ? "New idea" : book.Title;
     private decimal estimate;
     private decimal bookLimit;
     private string title = "";

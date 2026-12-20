@@ -7,29 +7,33 @@
 <PageTitle>Today · Book Studio</PageTitle>
 
 <div class="page">
-    <section class="hero" aria-labelledby="today-heading">
-        <div>
-            <p class="eyebrow">@Ui.Day(DateTimeOffset.UtcNow)</p>
-            <h1 id="today-heading">@Greeting()@(name is null ? "" : $", {name}")</h1>
-        </div>
-        <p>@Summary()</p>
-        <div class="hero-stats">
-            <a href="books?show=review"><span class="big-number">@waiting.Count</span><span>Waiting for you</span></a>
-            <a href="books?show=making"><span class="big-number">@making.Count</span><span>Being made</span></a>
-            <a href="books?show=live"><span class="big-number">@live</span><span>Live</span></a>
-        </div>
-    </section>
+    <PageHeader Eyebrow="@Ui.Day(DateTimeOffset.UtcNow)" Title="@($"{Greeting()}{(name is null ? "" : $", {name}")}")" TitleId="today-heading" Description="@Summary()">
+        <Actions>
+            <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
+        </Actions>
+    </PageHeader>
+
+    <div class="hero-stats" aria-label="Your books at a glance">
+        <a href="books?show=review" class="@(waiting.Count > 0 ? "hot" : "")"><span class="big-number">@waiting.Count</span><span>Waiting for you</span></a>
+        <a href="books?show=making"><span class="big-number">@making.Count</span><span>Being made</span></a>
+        <a href="books?show=live"><span class="big-number">@live</span><span>Live</span></a>
+    </div>
 
     <div class="two-col two-col-wide">
         <div class="stack">
             <section class="card" aria-labelledby="waiting-heading">
-                <h2 id="waiting-heading">Waiting for you</h2>
+                <div class="card-head">
+                    <h2 id="waiting-heading">Needs your decision</h2>
+                    @if (waiting.Count > 0)
+                    {
+                        <span class="chip chip-review">@waiting.Count</span>
+                    }
+                </div>
                 @if (waiting.Count == 0)
                 {
-                    <div class="empty-state">
-                        <p class="muted">Nothing to decide right now. Start a new book from an idea.</p>
-                        <a class="button button-sun" href="ideas/new">New idea</a>
-                    </div>
+                    <EmptyState IconName="check" Title="Nothing to decide" Text="When a book needs your approval it shows up here. Start a new book from an idea.">
+                        <a class="button button-secondary" href="ideas/new"><Icon Name="plus" />New book</a>
+                    </EmptyState>
                 }
                 else
                 {
@@ -44,7 +48,7 @@
                                         <span class="muted small">@ActionText(book)</span>
                                         <span><StatusChip Status="book.Status" /></span>
                                     </span>
-                                    <span aria-hidden="true" class="muted">›</span>
+                                    <span class="row-cta">Open<Icon Name="chevron-right" Class="icon-sm" /></span>
                                 </a>
                             </li>
                         }
@@ -66,22 +70,33 @@
             }
 
             <section class="card" aria-labelledby="making-heading">
-                <h2 id="making-heading">Being made</h2>
+                <div class="card-head">
+                    <h2 id="making-heading">Being made</h2>
+                    @if (making.Count > 0)
+                    {
+                        <span class="live-dot small muted"><span class="spinner" aria-hidden="true"></span>Updates by itself</span>
+                    }
+                </div>
                 @if (making.Count == 0)
                 {
-                    <p>Nothing is being made right now.</p>
+                    <p>Nothing is being made right now. Books appear here while their pictures, checks and files are made.</p>
                 }
                 else
                 {
                     <ul class="list">
                         @foreach (var book in making)
                         {
+                            var progress = DrawingProgress.For(book);
                             <li>
                                 <a class="book-row" href="books/@book.Id">
                                     <BookCover Book="book" />
                                     <span class="book-row-text">
                                         <strong>@Ui.BookName(book)</strong>
-                                        <span class="muted small">@(book.StatusNote ?? "Working on it")</span>
+                                        <span class="muted small">@(progress?.Stage ?? book.StatusNote ?? "Working on it")@(progress is { Total: > 1 } ? $" · {progress.Done} of {progress.Total}" : "")</span>
+                                        @if (progress is { Total: > 1 })
+                                        {
+                                            <span class="progress" aria-hidden="true"><span style="width:@(progress.Percent)%"></span></span>
+                                        }
                                     </span>
                                     <StatusChip Status="book.Status" />
                                 </a>
@@ -94,16 +109,16 @@
 
         <div class="stack">
             <section class="card" aria-labelledby="updates-heading">
-                <div class="spread">
+                <div class="card-head">
                     <h2 id="updates-heading">Updates</h2>
                     @if (alerts.Count > 1)
                     {
-                        <button type="button" class="button button-secondary button-small" @onclick="DismissAllAsync">Clear all</button>
+                        <button type="button" class="button button-ghost button-small" @onclick="DismissAllAsync" disabled="@Busy">Clear all</button>
                     }
                 </div>
                 @if (alerts.Count == 0)
                 {
-                    <p>You're all caught up.</p>
+                    <div class="empty-inline"><Icon Name="bell" /><span>You're all caught up.</span></div>
                 }
                 else
                 {
@@ -120,7 +135,7 @@
                                     }
                                     <br /><small>@Ui.When(alert.At)</small>
                                 </span>
-                                <button type="button" class="icon-button" aria-label="Dismiss this update" @onclick="() => DismissAsync(alert.Id)">×</button>
+                                <button type="button" class="icon-button" aria-label="Dismiss this update" @onclick="() => DismissAsync(alert.Id)"><Icon Name="x" Class="icon-sm" /></button>
                             </li>
                         }
                     </ul>
@@ -145,6 +160,7 @@
         var userName = await UserNameAsync();
         name = await QueryAsync(db => db.Users.Where(u => u.UserName == userName).Select(u => u.DisplayName).FirstOrDefaultAsync());
         await LoadAsync();
+        PollWhile(() => making.Count > 0, LoadAsync, 10);
     }
 
     private async Task LoadAsync()
