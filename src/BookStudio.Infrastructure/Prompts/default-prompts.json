@@ -61,7 +61,7 @@
   },
   {
     "key": "ai.test-picture",
-    "notes": "Settings → AI service → Test: the small, low-quality picture.",
+    "notes": "Settings → AI service → Test: one low-quality picture at the book's portrait size.",
     "text": "A simple black outline of a smiling sun on a white background, for a children's colouring book. No text."
   }
 ]

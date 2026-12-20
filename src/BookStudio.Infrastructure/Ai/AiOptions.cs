@@ -25,15 +25,17 @@ public sealed class OpenAiOptions
     public string BaseUrl { get; set; } = "https://api.openai.com/v1/";
     public string TextModel { get; set; } = "gpt-6.1-terra";
     public string VisionModel { get; set; } = "gpt-6.1-terra";
-    public string ImageModel { get; set; } = "gpt-image-1-mini";
+    /// <summary>gpt-image-1 and gpt-image-1-mini were shut down on 1 Dec 2026; 2.6 Flare is a current one.</summary>
+    public string ImageModel { get; set; } = "gpt-image-2.6-flare";
 
     /// <summary>List prices in US dollars per million tokens (from the project plan, Dec 2026). Check the provider's price page and update.</summary>
     public decimal TextInputUsdPerMillion { get; set; } = 1.00m;
     public decimal TextOutputUsdPerMillion { get; set; } = 5.00m;
 
-    /// <summary>List price per portrait image in US dollars, by quality.</summary>
-    public decimal ImageLowUsd { get; set; } = 0.008m;
-    public decimal ImageMediumUsd { get; set; } = 0.0165m;
+    /// <summary>Price per portrait image in US dollars, by quality. Rounded up from published estimates for
+    /// gpt-image-2.6-flare (about $0.025 low, $0.043 medium, $0.053 high at 1024 × 1024), so the spending guards stop early rather than late.</summary>
+    public decimal ImageLowUsd { get; set; } = 0.03m;
+    public decimal ImageMediumUsd { get; set; } = 0.05m;
     public decimal ImageHighUsd { get; set; } = 0.06m;
 
     public int TimeoutSeconds { get; set; } = 180;

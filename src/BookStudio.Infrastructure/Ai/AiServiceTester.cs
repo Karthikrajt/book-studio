@@ -1,5 +1,6 @@
 using BookStudio.Core.Ai;
 using BookStudio.Core.Money;
+using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Prompts;
 
 namespace BookStudio.Infrastructure.Ai;
@@ -26,7 +27,7 @@ public sealed class AiServiceTester(AiGateway ai, PromptLibrary prompts)
         var picture = await prompts.GetAsync("ai.test-picture", cancellationToken);
         lines.Add(await TryAsync("Drawing", ai.ImageModel, async () =>
         {
-            var result = await ai.ImageAsync(null, "AI service test", new ImageRequest(picture.Key, picture.Render(empty), 1024, 1024, ImageQuality.Low), cancellationToken);
+            var result = await ai.ImageAsync(null, "AI service test", new ImageRequest(picture.Key, picture.Render(empty), ColouringGenerator.ImageWidth, ColouringGenerator.ImageHeight, ImageQuality.Low), cancellationToken);
             return $"Drew a {result.Png.Length / 1024} KB picture · ₹{ai.ToInr(result.Usage.CostUsd):0.00}";
         }));
 

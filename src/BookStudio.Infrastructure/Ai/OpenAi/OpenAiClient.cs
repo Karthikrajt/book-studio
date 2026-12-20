@@ -120,16 +120,43 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     private decimal TokenCost(int input, int output) =>
         (input * Settings.TextInputUsdPerMillion + output * Settings.TextOutputUsdPerMillion) / 1_000_000m;
 
-    private async Task<JsonNode> PostAsync(string path, JsonObject body, CancellationToken cancellationToken)
+    /// <summary>The model names the saved key can use, from the service's free model list, sorted.</summary>
+    public async Task<List<string>> ListModelsAsync(CancellationToken cancellationToken = default)
+    {
+        var json = await SendAsync(HttpMethod.Get, "models", null, cancellationToken);
+        return (json["data"]?.AsArray() ?? [])
+            .Select(m => m?["id"]?.GetValue<string>())
+            .OfType<string>()
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>Splits a model list into likely text models and likely drawing models, for the Settings pickers.</summary>
+    public static (List<string> Text, List<string> Image) SplitModels(IEnumerable<string> ids)
+    {
+        string[] notText = ["image", "dall-e", "tts", "whisper", "transcribe", "embedding", "moderation", "realtime", "audio", "search", "sora", "davinci", "babbage", "codex"];
+        var list = ids.ToList();
+        var image = list.Where(id => id.Contains("image", StringComparison.OrdinalIgnoreCase) || id.StartsWith("dall-e", StringComparison.OrdinalIgnoreCase)).ToList();
+        var text = list.Where(id => id.StartsWith("gpt", StringComparison.OrdinalIgnoreCase) || id.StartsWith('o'))
+            .Where(id => !notText.Any(n => id.Contains(n, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        return (text, image);
+    }
+
+    private Task<JsonNode> PostAsync(string path, JsonObject body, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Post, path, body, cancellationToken);
+
+    private async Task<JsonNode> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(Settings.ApiKey))
         {
             throw new AiServiceException("No AI key is set. Add it in Settings, under AI service.");
         }
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(Settings.BaseUrl), path))
+        using var message = new HttpRequestMessage(method, new Uri(new Uri(Settings.BaseUrl), path))
         {
-            Content = JsonContent.Create(body),
+            Content = body is null ? null : JsonContent.Create(body),
         };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Settings.ApiKey);
         HttpResponseMessage response;
