@@ -32,6 +32,12 @@ public sealed record LayoutBook(
 
     public byte[] CoverDrawing => CoverArt ?? Drawings[Math.Clamp(CoverIndex, 0, Drawings.Count - 1)];
 
+    private bool? logoCutOut;
+
+    /// <summary>True when the logo has a see-through background (a round badge, say): it is then printed larger
+    /// and on its own, without the white card that a logo on a white box needs.</summary>
+    public bool LogoCutOut => logoCutOut ??= Logo is not null && BookStudio.Infrastructure.Imaging.LogoImage.HasClearCorners(Logo);
+
     /// <summary>The full-colour cover picture, used on the front instead of a page drawing when set.</summary>
     public byte[]? CoverArt { get; init; }
 
@@ -95,7 +101,7 @@ public static class ColouringBookLayout
                     col.Spacing(14);
                     if (book.Logo is not null)
                     {
-                        col.Item().AlignCenter().Height(1.1f, Unit.Inch).Image(book.Logo).FitArea();
+                        col.Item().AlignCenter().Height(book.LogoCutOut ? 1.7f : 1.1f, Unit.Inch).Image(book.Logo).FitArea();
                     }
 
                     col.Item().PaddingTop(10).AlignCenter().Text(book.Title).FontFamily(TitleFont).FontSize(40).Bold().FontColor(Ink);
@@ -199,7 +205,7 @@ public static class ColouringBookLayout
                     col.Item().PaddingHorizontal(120).Height(26).BorderBottom(1.5f).BorderColor(SoftLine);
                     if (book.Logo is not null)
                     {
-                        col.Item().PaddingTop(30).AlignCenter().Height(0.7f, Unit.Inch).Image(book.Logo).FitArea();
+                        col.Item().PaddingTop(24).AlignCenter().Height(book.LogoCutOut ? 1.1f : 0.7f, Unit.Inch).Image(book.Logo).FitArea();
                     }
 
                     if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
@@ -374,6 +380,22 @@ public static class ColouringBookLayout
     /// with the tagline when there is one.</summary>
     private static void Banner(IContainer container, LayoutBook book)
     {
+        if (book.LogoCutOut)
+        {
+            // A round badge stands on its own, a little larger, with the tagline on a pill beside it.
+            container.Row(row =>
+            {
+                row.Spacing(12);
+                row.AutoItem().AlignMiddle().Height(1.3f, Unit.Inch).Image(book.Logo!).FitArea();
+                if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
+                {
+                    row.AutoItem().AlignMiddle().Background(Colors.White).CornerRadius(999).PaddingVertical(6).PaddingHorizontal(14)
+                        .MaxWidth(2.8f, Unit.Inch).Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(11).FontColor(Ink);
+                }
+            });
+            return;
+        }
+
         container.Background(Colors.White).CornerRadius(999).PaddingVertical(6).PaddingHorizontal(16).Row(row =>
         {
             row.Spacing(10);
@@ -473,7 +495,11 @@ public static class ColouringBookLayout
     /// <summary>The logo on a white badge when there is one, otherwise the pen name.</summary>
     private static void Maker(IContainer container, LayoutBook book, float logoHeight)
     {
-        if (book.Logo is not null)
+        if (book.LogoCutOut)
+        {
+            container.AlignLeft().Height(logoHeight * 1.8f, Unit.Inch).Image(book.Logo!).FitArea();
+        }
+        else if (book.Logo is not null)
         {
             container.AlignLeft().Background(Colors.White).CornerRadius(14).PaddingVertical(6).PaddingHorizontal(10)
                 .Height(logoHeight, Unit.Inch).MaxWidth(2.6f, Unit.Inch).Image(book.Logo).FitArea();

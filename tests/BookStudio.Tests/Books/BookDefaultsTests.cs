@@ -25,7 +25,7 @@ public sealed class BookDefaultsTests : IAsyncLifetime
         await using var services = new TestServices(database);
         using var scope = services.Scope();
         var defaults = await services.Get<BookDefaultsStore>(scope).GetAsync();
-        Assert.Equal("Little Lotus Books", defaults.PenName);
+        Assert.Equal("Dhi-Ruv’s Adventure", defaults.PenName);
         Assert.Equal(6.99m, defaults.KdpPaperbackPriceUsd);
         Assert.False(string.IsNullOrWhiteSpace(defaults.Disclosure.Statement));
         Assert.Equal("12 original pictures about cows, each on its own page with a blank back. Thick, clear outlines and big spaces make colouring easy and fun.",
@@ -103,8 +103,13 @@ public sealed class BookDefaultsTests : IAsyncLifetime
         Assert.Equal(["bigger", "simpler"], saved.QuickPrompts);
         Assert.Equal(20, saved.PageCount);
 
+        // The old stand-in name, if it was saved, gives way to the brand.
+        defaults.PenName = "Little Lotus Books";
+        Assert.Null(await store.SaveAsync(defaults));
+        Assert.Equal("Dhi-Ruv’s Adventure", (await store.GetAsync()).PenName);
+
         await store.ResetAsync();
-        Assert.Equal("Little Lotus Books", (await store.GetAsync()).PenName);
+        Assert.Equal("Dhi-Ruv’s Adventure", (await store.GetAsync()).PenName);
     }
 
     [Fact]
