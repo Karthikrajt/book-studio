@@ -14,7 +14,7 @@ public sealed class BookWorkflow(
     BookStudioDbContext db,
     IBackgroundJobClient jobs,
     Publisher publisher,
-    IOptions<BookStudioOptions> options,
+    BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     TimeProvider clock)
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
@@ -28,7 +28,7 @@ public sealed class BookWorkflow(
             AgeRange = idea.AgeRange.Trim(),
             PageCount = Math.Clamp(idea.PageCount, 10, 80),
             Language = "English",
-            PenName = string.IsNullOrWhiteSpace(idea.PenName) ? options.Value.DefaultPenName : idea.PenName.Trim(),
+            PenName = string.IsNullOrWhiteSpace(idea.PenName) ? (await defaults.GetAsync(cancellationToken)).PenName : idea.PenName.Trim(),
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };

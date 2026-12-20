@@ -1,0 +1,115 @@
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Settings
+@inherits StudioPage
+
+@if (form is not null)
+{
+    <div class="stack">
+    <section class="card" id="books" aria-labelledby="books-heading">
+        <h2 id="books-heading">Book defaults</h2>
+        <p>New books start with these. Each book can still be changed on its own.</p>
+        <div class="grid">
+            <label class="field"><span>Pen name</span><input @bind="form.PenName" maxlength="100" /></label>
+            <label class="field"><span>Age range</span><input @bind="form.AgeRange" maxlength="20" placeholder="3-6" /></label>
+            <label class="field"><span>Drawings per book</span><input type="number" min="10" max="80" @bind="form.PageCount" /></label>
+        </div>
+        <h3>Starting prices (US$)</h3>
+        <div class="grid">
+            <label class="field"><span>KDP colouring paperback</span><input type="number" min="0.99" step="0.01" @bind="form.KdpPaperbackPriceUsd" /></label>
+            <label class="field"><span>Etsy printable PDF</span><input type="number" min="0.99" step="0.01" @bind="form.EtsyPrintablePriceUsd" /></label>
+            <label class="field"><span>KDP story ebook</span><input type="number" min="0.99" step="0.01" @bind="form.StoryEbookPriceUsd" /></label>
+            <label class="field"><span>KDP story paperback</span><input type="number" min="0.99" step="0.01" @bind="form.StoryPaperbackPriceUsd" /></label>
+        </div>
+        <label class="field">
+            <span>Back cover text</span>
+            <textarea rows="3" @bind="form.BackCoverTemplate" maxlength="1000"></textarea>
+            <span class="field-hint">{count}, {theme} and {ageRange} are filled in for each book.</span>
+        </label>
+        <label class="field">
+            <span>Quick prompts in the page editor</span>
+            <textarea rows="4" @bind="quickPrompts"></textarea>
+            <span class="field-hint">One per line, up to 12.</span>
+        </label>
+    </section>
+
+    <section class="card" id="disclosure" aria-labelledby="disclosure-heading">
+        <h2 id="disclosure-heading">AI disclosure</h2>
+        <p>Every new listing and KDP pack starts with these answers. You check them again for each book at Gate 3.</p>
+        <div class="grid">
+            <label class="field"><span>Text</span>@UseSelect(form.Disclosure.Text, v => form.Disclosure.Text = v)</label>
+            <label class="field"><span>Images</span>@UseSelect(form.Disclosure.Images, v => form.Disclosure.Images = v)</label>
+            <label class="field"><span>Translation</span>@UseSelect(form.Disclosure.Translation, v => form.Disclosure.Translation = v)</label>
+        </div>
+        <label class="field"><span>AI tools used</span><input @bind="form.Disclosure.Tools" maxlength="200" /></label>
+        <label class="field"><span>Statement (printed in the book and added to listings)</span><textarea rows="2" @bind="form.Disclosure.Statement" maxlength="500"></textarea></label>
+        <label class="field"><span>Etsy download note</span><textarea rows="2" @bind="form.EtsyDownloadNote" maxlength="500"></textarea></label>
+    </section>
+
+    <section class="card" id="wording" aria-labelledby="wording-heading">
+        <h2 id="wording-heading">Words printed in every book</h2>
+        <p>Used the next time a book's files are laid out.</p>
+        <div class="grid">
+            <label class="field"><span>Cover label</span><input @bind="form.Texts.CoverLabel" maxlength="400" /></label>
+            <label class="field"><span>Name line (title page)</span><input @bind="form.Texts.BelongsTo" maxlength="400" /></label>
+            <label class="field"><span>Colour-test heading</span><input @bind="form.Texts.ColourTestHeading" maxlength="400" /></label>
+            <label class="field"><span>Colour-test line</span><input @bind="form.Texts.ColourTestLine" maxlength="400" /></label>
+            <label class="field"><span>Back cover heading</span><input @bind="form.Texts.BackHeading" maxlength="400" /></label>
+            <label class="field"><span>Last page heading</span><input @bind="form.Texts.ClosingHeading" maxlength="400" /></label>
+            <label class="field"><span>Last page line</span><input @bind="form.Texts.ClosingLine" maxlength="400" /></label>
+            <label class="field"><span>Certificate name line</span><input @bind="form.Texts.AwardedTo" maxlength="400" /></label>
+        </div>
+        <label class="field"><span>Copyright note</span><textarea rows="2" @bind="form.Texts.CopyrightNote" maxlength="400"></textarea></label>
+        <label class="field"><span>About this book</span><textarea rows="2" @bind="form.Texts.AboutBook" maxlength="400"></textarea></label>
+        <label class="field"><span>Tip</span><input @bind="form.Texts.Tip" maxlength="400" /></label>
+        <label class="field"><span>Printable PDF licence</span><textarea rows="2" @bind="form.Texts.PrintableLicence" maxlength="400"></textarea></label>
+    </section>
+
+    <Notice Error="@Error" Message="@Message" />
+    <div class="action-bar">
+        <button type="button" class="button button-secondary" @onclick="ResetAsync" disabled="@Busy">Reset to starting values</button>
+        <button type="button" class="button" @onclick="SaveAsync" disabled="@Busy">Save book settings</button>
+    </div>
+    </div>
+}
+
+@code {
+    private BookDefaults? form;
+    private string quickPrompts = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
+        // Edit a copy, so nothing changes until Save.
+        form = System.Text.Json.JsonSerializer.Deserialize<BookDefaults>(System.Text.Json.JsonSerializer.Serialize(saved))!;
+        quickPrompts = string.Join("\n", form.QuickPrompts);
+    }
+
+    private RenderFragment UseSelect(AiUse value, Action<AiUse> set) => __builder =>
+    {
+        <select value="@value" @onchange="e => set(Enum.Parse<AiUse>((string)e.Value!))">
+            @foreach (var use in Enum.GetValues<AiUse>())
+            {
+                <option value="@use">@AiDisclosure.Describe(use)</option>
+            }
+        </select>
+    };
+
+    private async Task SaveAsync()
+    {
+        form!.QuickPrompts = quickPrompts.Split('\n').ToList();
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<BookDefaultsStore>().SaveAsync(form));
+        Error = problem;
+        Message = problem is null ? "Book settings saved. New books and the next layout use them." : null;
+        await LoadAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<BookDefaultsStore>().ResetAsync(), "Back to the starting values.");
+        await LoadAsync();
+    }
+}

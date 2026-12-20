@@ -13,7 +13,6 @@ using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace BookStudio.Infrastructure.Colouring;
 
@@ -28,7 +27,7 @@ public sealed class ColouringGenerator(
     IFileStore files,
     ContentSafety safety,
     Branding branding,
-    IOptions<BookStudioOptions> options,
+    BookDefaultsStore defaults,
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
 {
@@ -127,10 +126,11 @@ public sealed class ColouringGenerator(
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
                 await db.SaveChangesAsync(cancellationToken);
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
+                var autoNote = (await prompts.GetAsync("colouring.auto-redraw", cancellationToken)).Text.Trim();
                 foreach (var page in failed)
                 {
                     page.RedoCount++;
-                    await DrawPageAsync(book, page, "Keep it simpler, with thick closed outlines and plenty of white space.", cancellationToken);
+                    await DrawPageAsync(book, page, autoNote, cancellationToken);
                 }
 
                 await CheckAllAsync(book, version, cancellationToken);
@@ -223,18 +223,20 @@ public sealed class ColouringGenerator(
         var listing = book.Listings.FirstOrDefault();
         var ordered = version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is not null).ToList();
         var coverIndex = Math.Max(0, ordered.FindIndex(p => p.Number == (version.CoverPageNumber ?? 1)));
+        var settings = await defaults.GetAsync(cancellationToken);
         var layoutBook = new LayoutBook(
             book.Title,
             book.Subtitle,
-            string.IsNullOrWhiteSpace(book.PenName) ? options.Value.DefaultPenName : book.PenName,
+            string.IsNullOrWhiteSpace(book.PenName) ? settings.PenName : book.PenName,
             book.AgeRange,
             clock.GetUtcNow().Year,
-            listing?.AiDisclosure ?? options.Value.DefaultDisclosure,
+            listing?.AiDisclosure ?? settings.Disclosure,
             drawings,
-            string.IsNullOrWhiteSpace(version.BackCoverText) ? BackCoverText(book, drawings.Count) : version.BackCoverText,
+            string.IsNullOrWhiteSpace(version.BackCoverText) ? settings.BackCoverText(drawings.Count, book.Theme, book.AgeRange) : version.BackCoverText,
             CoverColours.For(version.CoverColour, book.Title),
             await branding.GetLogoAsync(cancellationToken),
-            Math.Min(coverIndex, drawings.Count - 1));
+            Math.Min(coverIndex, drawings.Count - 1),
+            settings.Texts);
 
         var interior = ColouringBookLayout.Interior(layoutBook);
         var cover = ColouringBookLayout.Cover(layoutBook);
@@ -250,10 +252,6 @@ public sealed class ColouringGenerator(
         await files.SaveAsync(version.PrintablePdfPath, printable, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
-
-    public static string BackCoverText(Book book, int drawings) =>
-        $"{drawings} original pictures about {book.Theme}, each on its own page with a blank back. " +
-        "Thick, clear outlines and big spaces make colouring easy and fun.";
 
     private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken)
     {

@@ -1,0 +1,178 @@
+using System.Text.Json;
+using BookStudio.Core.Publishing;
+using BookStudio.Infrastructure.Books;
+using Microsoft.Extensions.Options;
+
+namespace BookStudio.Infrastructure.Settings;
+
+/// <summary>Everything about a book the owner can change in Settings: the starting values for new books,
+/// prices, the AI-disclosure answers, and the fixed wording printed in every book.</summary>
+public sealed record BookDefaults
+{
+    public string PenName { get; set; } = "Little Lotus Books";
+    public string AgeRange { get; set; } = "3-6";
+    public int PageCount { get; set; } = 30;
+
+    public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
+    public decimal EtsyPrintablePriceUsd { get; set; } = 3.00m;
+    public decimal StoryEbookPriceUsd { get; set; } = 2.99m;
+    public decimal StoryPaperbackPriceUsd { get; set; } = 9.99m;
+
+    public AiDisclosure Disclosure { get; set; } = new();
+
+    /// <summary>Added to every Etsy description, before the AI statement.</summary>
+    public string EtsyDownloadNote { get; set; } = "This is a digital download (PDF). No physical item will be shipped.";
+
+    /// <summary>The back-cover text new books start with. {count}, {theme} and {ageRange} are filled in.</summary>
+    public string BackCoverTemplate { get; set; } =
+        "{count} original pictures about {theme}, each on its own page with a blank back. Thick, clear outlines and big spaces make colouring easy and fun.";
+
+    /// <summary>Quick additions offered under the prompt box in the page editor, one per line.</summary>
+    public List<string> QuickPrompts { get; set; } = ["make it simpler", "thicker lines", "bigger", "fewer small details", "add a happy face", "more space to colour"];
+
+    public BookTexts Texts { get; set; } = new();
+
+    public string BackCoverText(int count, string theme, string ageRange) =>
+        BackCoverTemplate.Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{theme}", theme, StringComparison.Ordinal)
+            .Replace("{ageRange}", ageRange, StringComparison.Ordinal);
+
+    /// <summary>Checks the values. Returns a problem in plain words, or null.</summary>
+    public string? Problem()
+    {
+        if (string.IsNullOrWhiteSpace(PenName) || PenName.Length > 100)
+        {
+            return "The pen name needs 1 to 100 characters.";
+        }
+
+        if (string.IsNullOrWhiteSpace(AgeRange) || AgeRange.Length > 20)
+        {
+            return "The age range needs 1 to 20 characters, such as 3-6.";
+        }
+
+        if (PageCount is < 10 or > 80)
+        {
+            return "The page count must be between 10 and 80.";
+        }
+
+        if (new[] { KdpPaperbackPriceUsd, EtsyPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd }.Any(p => p is <= 0 or > 1000))
+        {
+            return "Prices must be more than $0 and at most $1,000.";
+        }
+
+        if (BackCoverTemplate.Length is 0 or > 1000)
+        {
+            return "The back-cover text needs 1 to 1,000 characters.";
+        }
+
+        if (EtsyDownloadNote.Length > 500)
+        {
+            return "The Etsy download note can be up to 500 characters.";
+        }
+
+        if (Disclosure.Statement.Length > 500 || Disclosure.Tools.Length > 200)
+        {
+            return "The AI statement can be up to 500 characters and the tools up to 200.";
+        }
+
+        return Texts.Problem();
+    }
+}
+
+/// <summary>The fixed wording printed in every colouring book.</summary>
+public sealed record BookTexts
+{
+    public string CoverLabel { get; set; } = "COLOURING BOOK";
+    public string BelongsTo { get; set; } = "This book belongs to";
+    public string CopyrightNote { get; set; } = "No part of this book may be copied or sold without permission, except that the buyer may colour the pages for personal use.";
+    public string AboutBook { get; set; } = "About this book: every picture was chosen, checked and arranged by the author.";
+    public string Tip { get; set; } = "Tip: place a sheet of card behind the page when using markers.";
+    public string ColourTestHeading { get; set; } = "Test your colours";
+    public string ColourTestLine { get; set; } = "Try each pen or crayon in a box before you start.";
+    public string BackHeading { get; set; } = "What's inside";
+    public string ClosingHeading { get; set; } = "Well done!";
+    public string ClosingLine { get; set; } = "You coloured every page of";
+    public string AwardedTo { get; set; } = "Awarded to";
+    public string PrintableLicence { get; set; } = "For personal use only: print as many copies as you like for your family or classroom; please don't resell or share the file.";
+
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence];
+
+    public string? Problem() =>
+        All.Any(t => t.Length > 400) ? "Each piece of book wording can be up to 400 characters." : null;
+}
+
+/// <summary>Reads and saves <see cref="BookDefaults"/>. A saved copy in the database wins; before the first save,
+/// the values come from configuration (the "Books" section) and the built-in wording.</summary>
+public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioOptions> options)
+{
+    public const string Key = "Books:Defaults";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<BookDefaults> GetAsync(CancellationToken cancellationToken = default)
+    {
+        var saved = await settings.GetAsync(Key, "", cancellationToken);
+        if (saved.Length > 0)
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<BookDefaults>(saved, Json) is { } value)
+                {
+                    return value with { Texts = value.Texts ?? new BookTexts(), Disclosure = value.Disclosure ?? FromConfig().Disclosure };
+                }
+            }
+            catch (JsonException)
+            {
+                // A damaged value falls back to the defaults below rather than breaking every book.
+            }
+        }
+
+        return FromConfig();
+    }
+
+    /// <summary>Saves new defaults. Returns a problem in plain words, or null when saved.</summary>
+    public async Task<string?> SaveAsync(BookDefaults value, CancellationToken cancellationToken = default)
+    {
+        var cleaned = value with
+        {
+            PenName = value.PenName.Trim(),
+            AgeRange = value.AgeRange.Trim(),
+            QuickPrompts = value.QuickPrompts.Select(p => p.Trim()).Where(p => p.Length > 0).Distinct().Take(12).ToList(),
+        };
+        if (cleaned.Problem() is { } problem)
+        {
+            return problem;
+        }
+
+        await settings.SetAsync(Key, JsonSerializer.Serialize(cleaned, Json), cancellationToken);
+        await settings.SaveAsync(cancellationToken);
+        return null;
+    }
+
+    public async Task ResetAsync(CancellationToken cancellationToken = default)
+    {
+        await settings.SetAsync(Key, "", cancellationToken);
+        await settings.SaveAsync(cancellationToken);
+    }
+
+    private BookDefaults FromConfig()
+    {
+        var o = options.Value;
+        return new BookDefaults
+        {
+            PenName = o.DefaultPenName,
+            KdpPaperbackPriceUsd = o.KdpPaperbackPriceUsd,
+            EtsyPrintablePriceUsd = o.EtsyPrintablePriceUsd,
+            Disclosure = Copy(o.DefaultDisclosure),
+        };
+    }
+
+    private static AiDisclosure Copy(AiDisclosure d) => new()
+    {
+        Text = d.Text,
+        Images = d.Images,
+        Translation = d.Translation,
+        Tools = d.Tools,
+        Statement = d.Statement,
+    };
+}

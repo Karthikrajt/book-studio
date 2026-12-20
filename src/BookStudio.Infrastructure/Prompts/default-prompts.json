@@ -28,5 +28,10 @@
     "key": "listing.write",
     "notes": "Writes the store description, keywords and categories for Gate 3.",
     "text": "Write a store listing for a children's book. Title: {title}. Type: {type}. Theme: {theme}. Ages: {ageRange}. Pages: {pageCount}. Page subjects: {subjects}. The description is 150 to 300 words, honest and matching the content exactly, with short paragraphs and a short bullet list. Give exactly 7 keywords (no brand or author names, no misleading words), 2 KDP categories, and 13 Etsy tags of at most 20 characters each. Return JSON: {\"description\": string, \"keywords\": [string], \"categories\": [string], \"etsyTags\": [string]}."
+  },
+  {
+    "key": "colouring.auto-redraw",
+    "text": "Keep it simpler, with thick closed outlines and plenty of white space.",
+    "notes": "Added to the line-art prompt when a page fails the automatic checks and is redrawn once without asking."
   }
 ]

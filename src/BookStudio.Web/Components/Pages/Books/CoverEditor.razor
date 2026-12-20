@@ -1,7 +1,6 @@
 @page "/books/{Id:guid}/cover"
 @using BookStudio.Core.Books
 @using BookStudio.Infrastructure.Books
-@using BookStudio.Infrastructure.Colouring
 @using BookStudio.Infrastructure.Settings
 @inherits StudioPage
 
@@ -139,7 +138,9 @@ else
         {
             title = book.Title;
             subtitle = book.Subtitle;
-            backText = version.BackCoverText ?? ColouringGenerator.BackCoverText(book, version.Pages.Count);
+            await using var defaultsScope = ScopeFactory.CreateAsyncScope();
+            var defaults = await defaultsScope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
+            backText = version.BackCoverText ?? defaults.BackCoverText(version.Pages.Count, book.Theme, book.AgeRange);
             colour = CoverColours.For(version.CoverColour, book.Title);
             coverPage = version.CoverPageNumber ?? 1;
         }

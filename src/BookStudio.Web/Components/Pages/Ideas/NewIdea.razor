@@ -76,11 +76,10 @@
             <label class="field">
                 <span>Age range</span>
                 <InputSelect @bind-Value="form.AgeRange">
-                    <option>3-5</option>
-                    <option>3-6</option>
-                    <option>4-8</option>
-                    <option>6-10</option>
-                    <option>Adults</option>
+                    @foreach (var range in AgeRanges)
+                    {
+                        <option>@range</option>
+                    }
                 </InputSelect>
             </label>
             <label class="field">
@@ -94,7 +93,8 @@
         </label>
         <label class="field">
             <span>Pen name (optional)</span>
-            <InputText @bind-Value="form.PenName" />
+            <InputText @bind-Value="form.PenName" placeholder="@defaultPenName" />
+            <span class="field-hint">Leave empty to use "@defaultPenName" (change it in Settings).</span>
         </label>
         <ValidationSummary />
         <div class="action-bar">
@@ -105,6 +105,21 @@
 
 @code {
     private readonly IdeaForm form = new();
+    private string defaultPenName = "";
+    private List<string> AgeRanges = ["3-5", "3-6", "4-8", "6-10", "Adults"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
+        defaultPenName = defaults.PenName;
+        form.AgeRange = defaults.AgeRange;
+        form.PageCount = defaults.PageCount;
+        if (!AgeRanges.Contains(defaults.AgeRange))
+        {
+            AgeRanges.Insert(0, defaults.AgeRange);
+        }
+    }
     private string? hint;
     private bool suggesting;
     private List<Suggestion> suggestions = [];
