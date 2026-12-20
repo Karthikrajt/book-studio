@@ -24,13 +24,13 @@ Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different
 
 ## Part 2 – Try it and compare in Settings (US2, US3, US4) – PR 2
 
-- [ ] T010 [US2] `PromptLibrary.TryAsync` (or a method on the Settings component's service scope): estimate, run through
+- [x] T010 [US2] `PromptLibrary.TryAsync` (or a method on the Settings component's service scope): estimate, run through
   `AiGateway` with no book, return answer, problems and cost; tests: monthly limit blocks it, cost row written
-- [ ] T011 [US2] `PromptTryPanel.razor`: estimate → confirm → answer, picture or check result, "matches / doesn't
+- [x] T011 [US2] `PromptTryPanel.razor`: estimate → confirm → answer, picture or check result, "matches / doesn't
   match the expected format", actual cost; works with unsaved wording
-- [ ] T012 [US3] Word-level diff helper (tested) and `PromptComparePanel.razor` (stacked on 390 px, side by side on
+- [x] T012 [US3] Word-level diff helper (tested) and `PromptComparePanel.razor` (stacked on 390 px, side by side on
   desktop); usage counts per version
-- [ ] T013 [US4] Settings card grouped by category; edit system part, temperature, answer length and schema (invalid
+- [x] T013 [US4] Settings card grouped by category; edit system part, temperature, answer length and schema (invalid
   JSON refused); saved together as one new version
 
 ## Part 3 – Language (US5) – PR 3

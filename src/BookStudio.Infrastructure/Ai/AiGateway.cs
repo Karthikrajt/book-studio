@@ -112,6 +112,13 @@ public sealed class AiGateway(
         return result;
     }
 
+    /// <summary>The most a call could cost, in rupees, from list prices: shown before the owner confirms a paid try.</summary>
+    public decimal EstimateInr(TextRequest request) => ToInr(textModel.EstimateCostUsd(request));
+
+    public decimal EstimateInr(ImageRequest request) => ToInr(imageModel.EstimateCostUsd(request));
+
+    public decimal EstimateInr(VisionRequest request) => ToInr(visionModel.EstimateCostUsd(request));
+
     public decimal ToInr(decimal usd) => Math.Round(usd * options.Value.UsdToInr, 2);
 
     /// <summary>Key of the PostgreSQL advisory lock that makes "check the limits, then reserve" one step, so two

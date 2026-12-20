@@ -23,7 +23,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | --- | --- | --- | --- | --- |
 | 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
-| 2 | Centralised prompt management | **In progress** (approved 2026-12-20; Part 1 of 3 built) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
+| 2 | Centralised prompt management | **In progress** (approved 2026-12-20; Parts 1 and 2 of 3 built) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | Not started | – | M |
 | 4 | Character references | Not started | – | L |
 | 5 | Page illustration engine | Not started | – | M |
@@ -82,7 +82,15 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
   the page list, the listing and idea suggestions; system part and temperature sent only when set; built-in
   categories, schemas and sample fill-ins (added as a new version only to prompts still on built-in wording).
   Tests: 166 → 194, all passing.
-- **Next:** Part 2 (Try it and compare in Settings), Part 3 (Language field, record).
+- **Part 2 (built):** Settings → AI prompts is grouped by category; text prompts have "More settings" (system part,
+  temperature, longest answer, expected answer as JSON schema; a bad schema is refused). **Try it** (`PromptTrial`,
+  `PromptTryPanel.razor`) runs the wording being edited, saved or not, with the prompt's sample fill-ins: it shows the
+  most it can cost first, then the answer, picture (saved under `prompt-tests/`) or check result, whether a JSON answer
+  matches, and the real cost. It goes through `AiGateway` (spending guard; cost row "prompt test: key" with no book)
+  and never changes a book or the saved prompt. **Compare versions** (`WordDiff`, `PromptComparePanel.razor`) marks
+  removed and added words, stacked on the phone and side by side on desktop, with the books and pictures each version
+  made. No database change. Tests: `PromptTrialTests`, `WordDiffTests`.
+- **Next:** Part 3 (Language field, record).
 - **Outside the roadmap:** a picture-story-books change was built on 2026-12-20 before this roadmap was seen, and is
   kept as a patch (not merged). Picture stories stay planned for after Phases 3–7, unless the owner asks otherwise.
 

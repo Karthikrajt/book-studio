@@ -1692,3 +1692,83 @@ fieldset.stack { border: 0; padding: 0; margin: 0; min-width: 0; }
 .pick-bad span {
     color: #A32A1E;
 }
+
+/* Settings → AI prompts: groups, Try it and Compare versions */
+.prompt-group {
+    margin: 20px 0 8px;
+    font-size: 1rem;
+    color: var(--muted, #625D73);
+}
+
+.try-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--surface-soft, #F5F1EA);
+}
+
+.try-panel > .stack {
+    width: 100%;
+}
+
+.try-picture {
+    max-width: 100%;
+    max-height: 420px;
+    border-radius: 12px;
+    border: 1px solid var(--border, #ECE6DC);
+    background: #FFFFFF;
+}
+
+.pre-wrap {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+}
+
+.diff {
+    line-height: 1.7;
+    word-break: break-word;
+    padding: 12px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid var(--border, #ECE6DC);
+}
+
+.compare-panel ins,
+.diff ins {
+    background: #E3F4E8;
+    color: #1F6B3A;
+    text-decoration: none;
+    border-radius: 4px;
+    padding: 0 2px;
+}
+
+.compare-panel del,
+.diff del {
+    background: #FBE4E0;
+    color: #A32A1E;
+    border-radius: 4px;
+    padding: 0 2px;
+}
+
+.diff-columns {
+    display: grid;
+    gap: 12px;
+}
+
+.diff-columns h4 {
+    margin: 8px 0 4px;
+}
+
+@media (min-width: 1024px) {
+    .diff-columns {
+        grid-template-columns: 1fr 1fr;
+    }
+}

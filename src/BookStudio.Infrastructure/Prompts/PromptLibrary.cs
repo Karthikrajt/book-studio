@@ -33,6 +33,21 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
         await db.PromptTemplates.AsNoTracking().Where(p => p.Key == key).OrderByDescending(p => p.Version).ToListAsync(cancellationToken);
 
+    /// <summary>How many books and pictures each version of a prompt made, by version number. Only pictures record
+    /// their prompt version, so text prompts show none.</summary>
+    public async Task<Dictionary<int, (int Books, int Pictures)>> UsageAsync(string key, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.Assets.AsNoTracking()
+            .Where(a => a.PromptKey == key && a.PromptVersion != null)
+            .GroupBy(a => a.PromptVersion!.Value)
+            .Select(g => new { Version = g.Key, Books = g.Select(a => a.BookId).Distinct().Count(), Pictures = g.Count() })
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(r => r.Version, r => (r.Books, r.Pictures));
+    }
+
+    /// <summary>The Settings group names, in the order the steps happen.</summary>
+    public static readonly IReadOnlyList<string> Categories = ["Ideas", "Planning", "Drawing", "Covers", "Checks", "Listings", "Service tests"];
+
     /// <summary>A friendly name and what each prompt is for, for the Settings screen.</summary>
     public static (string Name, string About) Describe(string key)
     {

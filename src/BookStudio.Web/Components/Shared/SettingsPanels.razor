@@ -53,57 +53,93 @@
 
 <section class="card" id="prompts" aria-labelledby="prompts-heading">
     <h2 id="prompts-heading">AI prompts</h2>
-    <p>The exact words sent to the AI for each step. Each saved change is a new version, and every drawing and text records the version that made it. Words in {curly brackets} are filled in by the app; keep them.</p>
-    <ul class="list">
-        @foreach (var prompt in prompts)
-        {
-            var (name, about) = PromptLibrary.Describe(prompt.Key);
-            <li>
-                <div class="spread">
-                    <span>
-                        <strong>@name</strong> <span class="chip chip-idle">v@(prompt.Version)</span><br />
-                        <span class="muted small">@about</span>
-                    </span>
-                    <button type="button" class="button button-secondary button-small" @onclick="() => EditAsync(prompt)" aria-expanded="@(editing == prompt.Key)">@(editing == prompt.Key ? "Close" : "Edit")</button>
-                </div>
-                @if (editing == prompt.Key)
-                {
-                    <div class="form" style="margin-top:12px">
-                        <label class="field">
-                            <span>Wording</span>
-                            <textarea rows="10" @bind="editText"></textarea>
-                            <span class="field-hint">Fill-ins: @(Placeholders(prompt.Text) is { Count: > 0 } fills ? string.Join(", ", fills) : "none")</span>
-                        </label>
-                        @if (Placeholders(prompt.Text).Except(Placeholders(editText)).ToList() is { Count: > 0 } missing)
-                        {
-                            <p class="form-error">These fill-ins are missing from your wording: @string.Join(", ", missing)</p>
-                        }
-                        <div class="row">
-                            <button type="button" class="button" @onclick="SavePromptAsync" disabled="@(Busy || editText.Trim() == prompt.Text.Trim())">Save as v@(prompt.Version + 1)</button>
-                            <button type="button" class="button button-secondary" @onclick="() => editing = null">Cancel</button>
-                        </div>
-                        @if (history.Count > 1)
-                        {
-                            <details>
-                                <summary>Earlier versions (@(history.Count - 1))</summary>
-                                <ul class="list">
-                                    @foreach (var old in history.Where(h => h.Version != prompt.Version))
-                                    {
-                                        <li>
-                                            <div class="spread">
-                                                <span><strong>v@(old.Version)</strong> <span class="muted small">@old.Notes</span></span>
-                                                <button type="button" class="button button-secondary button-small" @onclick="() => editText = old.Text">Use this wording</button>
-                                            </div>
-                                        </li>
-                                    }
-                                </ul>
-                            </details>
-                        }
+    <p>The exact words sent to the AI for each step. Each saved change is a new version, and every drawing and text records the version that made it. Words in {curly brackets} or {{double brackets}} are filled in by the app; keep them.</p>
+    @foreach (var group in PromptGroups())
+    {
+        <h3 class="prompt-group">@group.Key</h3>
+        <ul class="list">
+            @foreach (var prompt in group)
+            {
+                var (name, about) = PromptLibrary.Describe(prompt.Key);
+                <li>
+                    <div class="spread">
+                        <span>
+                            <strong>@name</strong> <span class="chip chip-idle">v@(prompt.Version)</span><br />
+                            <span class="muted small">@about</span>
+                        </span>
+                        <button type="button" class="button button-secondary button-small" @onclick="() => EditAsync(prompt)" aria-expanded="@(editing == prompt.Key)">@(editing == prompt.Key ? "Close" : "Edit")</button>
                     </div>
-                }
-            </li>
-        }
-    </ul>
+                    @if (editing == prompt.Key)
+                    {
+                        <div class="form" style="margin-top:12px">
+                            <label class="field">
+                                <span>Wording</span>
+                                <textarea rows="10" @bind="editText" @bind:event="oninput"></textarea>
+                                <span class="field-hint">Fill-ins: @(PromptTemplate.Placeholders(prompt.Text) is { Count: > 0 } fills ? string.Join(", ", fills) : "none")</span>
+                            </label>
+                            @if (MissingFillIns(prompt) is { Count: > 0 } missing)
+                            {
+                                <p class="form-error">These fill-ins are missing from your wording: @string.Join(", ", missing)</p>
+                            }
+                            @if (IsTextPrompt(prompt))
+                            {
+                                <details>
+                                    <summary>More settings</summary>
+                                    <div class="form">
+                                        <label class="field">
+                                            <span>System part</span>
+                                            <textarea rows="4" @bind="editSystem" @bind:event="oninput"></textarea>
+                                            <span class="field-hint">Standing instructions sent before the wording. Leave empty to send none.</span>
+                                        </label>
+                                        <div class="grid">
+                                            <label class="field">
+                                                <span>Temperature (0 to 2)</span>
+                                                <input type="number" min="0" max="2" step="0.1" @bind="editTemperature" />
+                                                <span class="field-hint">Lower is more predictable. Empty uses the default.</span>
+                                            </label>
+                                            <label class="field">
+                                                <span>Longest answer (tokens)</span>
+                                                <input type="number" min="1" max="32000" step="100" @bind="editMaxTokens" />
+                                                <span class="field-hint">Empty uses the default.</span>
+                                            </label>
+                                        </div>
+                                        <label class="field">
+                                            <span>Expected answer (JSON schema)</span>
+                                            <textarea rows="6" class="mono" @bind="editSchema" @bind:event="oninput"></textarea>
+                                            <span class="field-hint">Answers that don't match are tried once more, then the step stops. Leave empty to skip the check.</span>
+                                        </label>
+                                    </div>
+                                </details>
+                            }
+                            <div class="row">
+                                <button type="button" class="button" @onclick="SavePromptAsync" disabled="@(Busy || !Changed(prompt))">Save as v@(prompt.Version + 1)</button>
+                                <button type="button" class="button button-secondary" @onclick="() => editing = null">Cancel</button>
+                            </div>
+                            <PromptTryPanel @key="@($"{prompt.Key}-{tryVersion}")" Template="@Draft(prompt)" />
+                            <PromptComparePanel History="@history" Usage="@usage" />
+                            @if (history.Count > 1)
+                            {
+                                <details>
+                                    <summary>Earlier versions (@(history.Count - 1))</summary>
+                                    <ul class="list">
+                                        @foreach (var old in history.Where(h => h.Version != prompt.Version))
+                                        {
+                                            <li>
+                                                <div class="spread">
+                                                    <span><strong>v@(old.Version)</strong> <span class="muted small">@old.Notes@Used(old.Version)</span></span>
+                                                    <button type="button" class="button button-secondary button-small" @onclick="() => UseVersion(old)">Use this wording</button>
+                                                </div>
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
 </section>
 
 @code {
@@ -210,6 +246,16 @@
     }
 
     private List<PromptTemplate> history = [];
+    private Dictionary<int, (int Books, int Pictures)> usage = [];
+    private string? editSystem;
+    private decimal? editTemperature;
+    private int? editMaxTokens;
+    private string? editSchema;
+    private int tryVersion;
+
+    private IEnumerable<IGrouping<string, PromptTemplate>> PromptGroups() =>
+        prompts.GroupBy(p => p.Category ?? "Other")
+            .OrderBy(g => PromptLibrary.Categories.ToList().IndexOf(g.Key) is var i && i < 0 ? int.MaxValue : i);
 
     private async Task EditAsync(PromptTemplate prompt)
     {
@@ -220,19 +266,82 @@
         }
 
         editing = prompt.Key;
-        editText = prompt.Text;
+        Load(prompt);
         await using var scope = ScopeFactory.CreateAsyncScope();
-        history = await scope.ServiceProvider.GetRequiredService<PromptLibrary>().HistoryAsync(prompt.Key);
+        var library = scope.ServiceProvider.GetRequiredService<PromptLibrary>();
+        history = await library.HistoryAsync(prompt.Key);
+        usage = await library.UsageAsync(prompt.Key);
     }
 
-    private static List<string> Placeholders(string text) =>
-        System.Text.RegularExpressions.Regex.Matches(text, @"\{([A-Za-z][A-Za-z0-9]*)\}").Select(m => "{" + m.Groups[1].Value + "}").Distinct().ToList();
+    private void Load(PromptTemplate version)
+    {
+        editText = version.Text;
+        editSystem = version.SystemText;
+        editTemperature = version.Temperature;
+        editMaxTokens = version.MaxOutputTokens;
+        editSchema = version.JsonSchema;
+        tryVersion++;
+    }
+
+    private void UseVersion(PromptTemplate old) => Load(old);
+
+    private static bool IsTextPrompt(PromptTemplate prompt) =>
+        prompt.OutputFormat is null or PromptOutputFormats.Text or PromptOutputFormats.Json;
+
+    private string Used(int version) =>
+        usage.TryGetValue(version, out var u) ? $" · made {u.Pictures} picture(s) in {u.Books} book(s)" : "";
+
+    private List<string> MissingFillIns(PromptTemplate prompt) =>
+        PromptTemplate.Placeholders(prompt.Text + " " + prompt.SystemText)
+            .Except(PromptTemplate.Placeholders(editText + " " + editSystem), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private bool Changed(PromptTemplate prompt) =>
+        editText.Trim() != prompt.Text.Trim()
+        || Blank(editSystem) != Blank(prompt.SystemText)
+        || editTemperature != prompt.Temperature
+        || editMaxTokens != prompt.MaxOutputTokens
+        || Blank(editSchema) != Blank(prompt.JsonSchema);
+
+    /// <summary>The prompt as it is being edited, not saved, so "Try it" can test a change before it is kept.</summary>
+    private PromptTemplate Draft(PromptTemplate prompt) => new()
+    {
+        Key = prompt.Key,
+        Version = prompt.Version,
+        Text = editText,
+        Category = prompt.Category,
+        OutputFormat = prompt.OutputFormat,
+        SampleValues = prompt.SampleValues,
+        SystemText = Blank(editSystem),
+        Temperature = editTemperature,
+        MaxOutputTokens = editMaxTokens,
+        JsonSchema = Blank(editSchema),
+        Active = false,
+    };
 
     private async Task SavePromptAsync()
     {
+        if (editTemperature is < 0 or > 2)
+        {
+            Error = "Temperature must be between 0 and 2.";
+            return;
+        }
+
+        if (editMaxTokens is < 1)
+        {
+            Error = "The longest answer must be at least 1 token.";
+            return;
+        }
+
         var key = editing!;
-        await ActAsync(sp => sp.GetRequiredService<PromptLibrary>().SaveNewVersionAsync(key, editText.Trim(), "Edited in Settings"), "Prompt saved as a new version.");
-        editing = null;
-        await LoadAsync();
+        var settings = new PromptSettings(editSystem, editTemperature, editMaxTokens, editSchema);
+        var saved = await ActAsync(sp => sp.GetRequiredService<PromptLibrary>().SaveNewVersionAsync(key, editText.Trim(), "Edited in Settings", settings: settings), "Prompt saved as a new version.");
+        if (saved)
+        {
+            editing = null;
+            await LoadAsync();
+        }
     }
 }
