@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft – waiting for the owner's approval
+**Status**: Approved 2026-12-20, built
 
 **Input**: Phase 1 of the owner's upgrade brief: "Strengthen the existing architecture without introducing
 unnecessary complexity", based on the findings in `docs/architecture/PHASE-0-REPORT.md` (section G).

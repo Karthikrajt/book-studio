@@ -21,8 +21,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 
 | Phase | Name | Status | Spec folder | Complexity |
 | --- | --- | --- | --- | --- |
-| 0 | Project understanding | **Done – waiting for approval** | [report](architecture/PHASE-0-REPORT.md) | – |
-| 1 | Architecture and technical foundation | Spec drafted, not approved | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
+| 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
+| 1 | Architecture and technical foundation | **Built – waiting for the owner to review and merge** | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
 | 2 | Centralised prompt management | Not started | – | M |
 | 3 | Visual bible | Not started | – | M |
 | 4 | Character references | Not started | – | L |
@@ -41,7 +41,7 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
 
 ### Phase 0 – Project understanding
 
-- **Status:** Done, waiting for the owner's approval of this roadmap and of the Phase 1 spec.
+- **Status:** Done. The owner approved the roadmap and Phase 1 on 2026-12-20.
 - **Approved scope:** analysis only, no application code.
 - **Completed:** repository analysis ([Phase 0 report](architecture/PHASE-0-REPORT.md)); Spec Kit 1.5.1 set up
   (`.specify/`, `.claude/skills/speckit-*`); constitution 1.0.0; this roadmap; Phase 1 spec, plan and tasks drafts.
@@ -53,9 +53,25 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
 
 ### Phase 1 – Architecture and technical foundation
 
-Keep the structure; make it reliable. Retry passing AI errors, lock jobs per book instead of per job type, reserve
-the cost before each paid call, consistent job logging, fix out-of-date docs. No new interfaces, no new tables.
-Details: [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md).
+- **Status:** Built, waiting for the owner to review and merge. Approved 2026-12-20 (decision card).
+- **Approved scope:** [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md): retry
+  short-lived AI errors, reserve the cost before each paid call, lock book jobs per book, log scopes, doc fixes.
+- **Completed:** all tasks T001–T014 (see `tasks.md`). How it works: [`architecture/RELIABILITY.md`](architecture/RELIABILITY.md).
+- **Files modified:** `Core/Ai/AiServiceException.cs`, `Infrastructure/Ai/AiOptions.cs`, `Ai/AiService.cs`,
+  `Ai/OpenAi/OpenAiClient.cs`, `Ai/AiGateway.cs`, `Jobs/BookJobs.cs`, `DependencyInjection.cs`,
+  `Colouring/ColouringGenerator.cs`, `Listings/ListingBuilder.cs`, `src/bookstudio.json`, `Worker/appsettings.json`,
+  `README.md`, `CLAUDE.md`, `docs/AI-AND-STORES.md`. **Created:** `Infrastructure/Jobs/BookJobLock.cs`,
+  `docs/architecture/RELIABILITY.md`, `tests/.../Jobs/BookJobLockTests.cs`.
+- **Database changes:** none (no migration). Uses PostgreSQL advisory locks only.
+- **Tests:** 139 → 166 test cases, all passing locally with PostgreSQL 16 (`dotnet build` and `dotnet test`,
+  Release). New: retries and waits (`OpenAiClientTests`), busy stop note (`AiFailureTests`), reservation, parallel
+  calls and release on failure (`AiGatewayTests`), per-book locks (`BookJobLockTests`).
+- **Changes from the plan:** a failed call's reservation is removed rather than set to zero; stale reservations are
+  kept as estimates (not cleared), because the provider may have charged them; `BuildListing` is locked too; the
+  per-book lock is an advisory lock (`BookJobLock`) rather than Hangfire's attribute.
+- **Known issues:** the Settings "Test" button now also retries busy errors, so it can take up to about 40 seconds
+  when the service is busy. Jobs are still queued after the save, not inside it (low risk, left for Phase 12).
+- **Next recommended phase:** Phase 2, centralised prompt management.
 
 ### Phase 2 – Centralised prompt management
 

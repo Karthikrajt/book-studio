@@ -1,7 +1,7 @@
 # Phase 0 report: how Book Studio works today
 
 Written 20 December 2026 from `main` at commit `2b3459b` (after PR #13). No application code was changed.
-CI and the deploy on that commit are green. 96 xUnit tests (facts and theories) exist; they need PostgreSQL.
+CI and the deploy on that commit are green. The suite has 139 xUnit test cases (96 test methods); they need PostgreSQL.
 
 Status words used below: **Done** (fully implemented), **Partial**, **Planned** (in the domain model or a disabled
 option, but no working flow), **Missing**, **Improve** (works, but needs improvement).

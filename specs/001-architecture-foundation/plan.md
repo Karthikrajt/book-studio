@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/001-architecture-foundation` | **Date**: 2026-12-20 | **Spec**: [spec.md](spec.md)
 
-**Status**: Draft – waiting for the owner's approval. Nothing here is built yet.
+**Status**: Approved 2026-12-20 and built (see "Changes from the plan" in the roadmap).
 
 ## Summary
 

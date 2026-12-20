@@ -6,11 +6,11 @@ A private web app that turns an idea into a sale-ready children's book, with the
 
 | Project | What it is |
 | --- | --- |
-| `src/BookStudio.Core` | Domain types and rules, such as the allowed book status moves |
-| `src/BookStudio.Infrastructure` | Database, AI clients, files and stores (added in later tasks) |
+| `src/BookStudio.Core` | Domain types, rules (book status moves, spending, store caps) and the AI interfaces |
+| `src/BookStudio.Infrastructure` | Database and migrations, AI clients and the spending gateway, prompts, the colouring-book generator, PDF layout, images, publishing, settings, backup, and the job code |
 | `src/BookStudio.Web` | Blazor web app: phone layout with a bottom bar, desktop layout with a sidebar |
-| `src/BookStudio.Worker` | Background jobs (placeholder for now) |
-| `tests/BookStudio.Tests` | xUnit tests |
+| `src/BookStudio.Worker` | Runs the background jobs (Hangfire): generating, listings, publishing, backups, summaries |
+| `tests/BookStudio.Tests` | xUnit tests with fake AI and a throw-away PostgreSQL database |
 
 ## Build and run
 
@@ -32,3 +32,7 @@ Every pull request runs the build and tests on GitHub Actions (`.github/workflow
 ## Deploy
 
 Every merge to `main` deploys to the VPS, reached at `https://<server IP>` (`.github/workflows/deploy.yml`). The one-time VPS setup and how deploys work are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+## Plans
+
+New work follows [`docs/IMPLEMENTATION-ROADMAP.md`](docs/IMPLEMENTATION-ROADMAP.md), one approved phase at a time, using Spec Kit (`specs/`, rules in `.specify/memory/constitution.md`).

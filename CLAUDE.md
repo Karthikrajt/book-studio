@@ -19,8 +19,8 @@ Book Studio is a private web app that turns a one-line idea into a sale-ready ch
 - **Worker**: a .NET worker service running Hangfire, with Hangfire's storage in PostgreSQL.
 - **Database**: PostgreSQL with EF Core (Npgsql). Migrations live in Infrastructure.
 - **Files**: the local disk on the VPS under `/var/bookstudio/files`, behind an `IFileStore` interface.
-- **PDF**: QuestPDF. **Images**: ImageSharp. **EPUB**: a small EPUB writer or Pandoc. Check each library's licence before adding it.
-- **Auth**: ASP.NET Core Identity with a single owner account and a required TOTP authenticator code. There is no public sign-up.
+- **PDF**: QuestPDF. **Images**: StbImageSharp to read images plus the app's own PNG writer and line-art clean-up (ImageSharp's current versions need a paid licence key). **EPUB**: a small EPUB writer or Pandoc. Check each library's licence before adding it.
+- **Auth**: ASP.NET Core Identity with at most two accounts (the owner first, who is the admin; `Auth__MaxUsers`) and a required TOTP authenticator code. There is no public sign-up.
 - **Hosting**: one Square Brothers VPS (Ubuntu 24.04, India) running Nginx as a reverse proxy, HTTPS from a Let's Encrypt IP-address certificate, and two systemd services (web and worker). There is no domain name: the site is at `https://<server IP>`.
 - **CI/CD**: GitHub Actions builds and tests every pull request, and a merge to `main` deploys over SSH.
 
