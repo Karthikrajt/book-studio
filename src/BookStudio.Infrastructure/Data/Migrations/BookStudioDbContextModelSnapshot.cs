@@ -73,6 +73,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("BookId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CharacterId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("CheckNotes")
                         .HasColumnType("text");
 
@@ -114,8 +117,19 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<int?>("PromptVersion")
                         .HasColumnType("integer");
 
+                    b.Property<int>("RedoCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReferenceCharacterIds")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
                     b.Property<long?>("Seed")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("View")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("Width")
                         .HasColumnType("integer");
@@ -123,6 +137,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BookId");
+
+                    b.HasIndex("CharacterId");
 
                     b.ToTable("Assets");
                 });
@@ -282,9 +298,25 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsBrand")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("LineageId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -297,11 +329,22 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("SeriesId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ReferenceAssetId");
 
                     b.HasIndex("SeriesId");
+
+                    b.HasIndex("LineageId", "Version")
+                        .IsUnique();
 
                     b.ToTable("Characters");
                 });

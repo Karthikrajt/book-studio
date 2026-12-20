@@ -1,16 +1,16 @@
 # Tasks: Character references (Phase 4)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Part 1 built
 
 Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different files). Each part is one pull request.
 
 ## Part 1 – Characters in Settings (US1) – PR 1
 
-- [ ] T001 [US1] Tests first: a character's versions, lock and archive rules; Dishu and Ruva seeded once as draft brand
+- [x] T001 [US1] Tests first: a character's versions, lock and archive rules; Dishu and Ruva seeded once as draft brand
   characters
-- [ ] T002 [US1] `Character` and `Asset` columns; migration `AddCharacterReferences` (additive)
-- [ ] T003 [US1] `CharacterStudio`: add, edit draft, new version, archive; start-up seeding of Dishu and Ruva
-- [ ] T004 [US1] `CharactersPanel.razor` in Settings: list, add, edit (no pictures yet)
+- [x] T002 [US1] `Character` and `Asset` columns; migration `AddCharacterReferences` (additive)
+- [x] T003 [US1] `CharacterStudio`: add, edit draft, new version, archive; start-up seeding of Dishu and Ruva
+- [x] T004 [US1] `CharactersPanel.razor` in Settings: list, add, edit (no pictures yet)
 
 ## Part 2 – Reference pictures (US2) – PR 2
 

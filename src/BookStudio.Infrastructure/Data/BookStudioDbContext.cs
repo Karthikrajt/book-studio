@@ -79,7 +79,10 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
 
         builder.Entity<Character>(b =>
         {
-            b.Property(x => x.Name).HasMaxLength(100);
+            b.Property(x => x.Name).HasMaxLength(Character.MaxNameLength);
+            b.Property(x => x.ApprovedBy).HasMaxLength(256);
+            b.HasIndex(x => new { x.LineageId, x.Version }).IsUnique();
+            b.Ignore(x => x.CanChange);
             b.HasOne(x => x.ReferenceAsset).WithMany().HasForeignKey(x => x.ReferenceAssetId).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -120,7 +123,10 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.FilePath).HasMaxLength(500);
             b.Property(x => x.Model).HasMaxLength(100);
             b.Property(x => x.PromptKey).HasMaxLength(100);
+            b.Property(x => x.View).HasMaxLength(20);
+            b.Property(x => x.ReferenceCharacterIds).HasMaxLength(400);
             b.HasIndex(x => x.BookId);
+            b.HasIndex(x => x.CharacterId);
         });
 
         builder.Entity<Approval>(b =>

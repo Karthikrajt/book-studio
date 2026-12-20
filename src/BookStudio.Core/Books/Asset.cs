@@ -34,5 +34,14 @@ public sealed class Asset
     /// when not checked this way.</summary>
     public bool? CheckPassed { get; set; }
     public string? CheckNotes { get; set; }
+    /// <summary>For a character's reference picture: which character version and which view (front, side,
+    /// full body or expressions), and how many times the owner had it redrawn.</summary>
+    public Guid? CharacterId { get; set; }
+    public string? View { get; set; }
+    public int RedoCount { get; set; }
+
+    /// <summary>For a page or cover drawn with reference pictures: the character versions used, comma-separated ids.</summary>
+    public string? ReferenceCharacterIds { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
