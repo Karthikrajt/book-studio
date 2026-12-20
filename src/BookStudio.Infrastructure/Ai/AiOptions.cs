@@ -38,6 +38,10 @@ public sealed class OpenAiOptions
     public decimal ImageMediumUsd { get; set; } = 0.05m;
     public decimal ImageHighUsd { get; set; } = 0.06m;
 
+    /// <summary>Extra price per reference picture sent with a drawing, in US dollars. A 1024 × 1024 input picture is
+    /// about 1,024 image input tokens at $8 per million (Dec 2026), so about $0.008; rounded up.</summary>
+    public decimal ImageReferenceUsd { get; set; } = 0.009m;
+
     public int TimeoutSeconds { get; set; } = 180;
 
     /// <summary>How many more times a call is tried after a short-lived error (busy, server error, time-out).

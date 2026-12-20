@@ -174,7 +174,9 @@ else
         title = book.Title;
         subtitle = book.Subtitle ?? "";
         await using var scope = ScopeFactory.CreateAsyncScope();
-        estimate = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateBookInr(book);
+        // Character reference pictures sent with each drawing add a little to every page and the cover.
+        var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
+        estimate = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateBookInr(book, references.PerPage, references.Cover);
         bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
         expectSample = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1

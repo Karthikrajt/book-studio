@@ -6,6 +6,7 @@ using BookStudio.Core.Common;
 using BookStudio.Core.Money;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Characters;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Imaging;
 using BookStudio.Infrastructure.Layout;
@@ -28,6 +29,7 @@ public sealed class ColouringGenerator(
     ContentSafety safety,
     Branding branding,
     BookDefaultsStore defaults,
+    CharacterReferences characters,
     AppSettings settings,
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
@@ -457,7 +459,10 @@ public sealed class ColouringGenerator(
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
             ["VisualBible"] = book.CurrentVersion?.VisualBible?.PromptText(forCover: false) ?? "",
         };
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
+        // The locked characters' pictures (none for a book without them: the request is then as before).
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        values["References"] = references.WhoIsWho;
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}", request, cancellationToken);
 
         var asset = new Asset
@@ -470,6 +475,7 @@ public sealed class ColouringGenerator(
             Model = result.Model,
             Seed = result.Seed,
             Dpi = PrintSpec.Dpi,
+            ReferenceCharacterIds = references.CharacterIds,
             CreatedAt = clock.GetUtcNow(),
         };
         await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), result.Png, cancellationToken);
@@ -551,7 +557,9 @@ public sealed class ColouringGenerator(
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: true) ?? "",
         };
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
+        var references = await characters.ForBookAsync(book, forCover: true, cancellationToken);
+        values["References"] = references.WhoIsWho;
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -567,6 +575,7 @@ public sealed class ColouringGenerator(
             Width = size.Width,
             Height = size.Height,
             Dpi = CoverRules.EffectiveDpi(size.Width, size.Height),
+            ReferenceCharacterIds = references.CharacterIds,
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.CoverArt(book.Id, asset.Id);

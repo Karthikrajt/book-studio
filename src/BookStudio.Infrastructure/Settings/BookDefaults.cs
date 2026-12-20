@@ -85,6 +85,12 @@ public sealed record BookDefaults
     /// book). Off puts one of the page drawings on the cover instead.</summary>
     public bool ColourCover { get; set; } = true;
 
+    /// <summary>How many approved pictures of each locked character go with every page drawing (0 to 2): 1 sends the
+    /// full-body view, 2 adds the front view. Each costs about ₹0.75 per drawing. The cover always gets at least one.</summary>
+    public int CharacterPicturesPerPage { get; set; } = 1;
+
+    public const int MaxCharacterPicturesPerPage = 2;
+
     /// <summary>Leave the back of every drawing blank so markers don't spoil the next picture. Off makes a
     /// thinner, cheaper book with a drawing on every page.</summary>
     public bool BlankBacks { get; set; } = true;
@@ -97,6 +103,11 @@ public sealed record BookDefaults
     /// <summary>Checks the values. Returns a problem in plain words, or null.</summary>
     public string? Problem()
     {
+        if (CharacterPicturesPerPage is < 0 or > MaxCharacterPicturesPerPage)
+        {
+            return $"Character pictures per drawing must be 0 to {MaxCharacterPicturesPerPage}.";
+        }
+
         if (string.IsNullOrWhiteSpace(PenName) || PenName.Length > 100)
         {
             return "The pen name needs 1 to 100 characters.";

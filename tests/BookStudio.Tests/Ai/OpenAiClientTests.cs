@@ -75,6 +75,45 @@ public sealed class OpenAiClientTests
     }
 
     [Fact]
+    public async Task A_drawing_without_references_goes_to_generations_unchanged()
+    {
+        var handler = new Handler($$"""{"data":[{"b64_json":"{{Convert.ToBase64String([1])}}"}]}""");
+        await ((IImageModel)Client(handler)).GenerateAsync(new ImageRequest("k", "a cow", 1024, 1536));
+
+        Assert.EndsWith("/v1/images/generations", handler.Last!.RequestUri!.AbsolutePath);
+        var body = System.Text.Json.Nodes.JsonNode.Parse(handler.LastBody!)!.AsObject();
+        Assert.Equal(["model", "prompt", "n", "size", "quality"], body.Select(p => p.Key));
+    }
+
+    [Fact]
+    public async Task A_drawing_with_references_goes_to_edits_with_the_pictures()
+    {
+        var handler = new Handler($$"""{"data":[{"b64_json":"{{Convert.ToBase64String([9])}}"}]}""");
+        var request = new ImageRequest("k", "Dishu flies a kite", 1024, 1536, References: [[1, 2], [3, 4]]);
+        var result = await ((IImageModel)Client(handler)).GenerateAsync(request);
+
+        Assert.Equal([9], result.Png);
+        Assert.EndsWith("/v1/images/edits", handler.Last!.RequestUri!.AbsolutePath);
+        var body = System.Text.Json.Nodes.JsonNode.Parse(handler.LastBody!)!;
+        var images = body["images"]!.AsArray();
+        Assert.Equal(2, images.Count);
+        Assert.Equal("data:image/png;base64," + Convert.ToBase64String([1, 2]), images[0]!["image_url"]!.GetValue<string>());
+        Assert.Equal("Dishu flies a kite", body["prompt"]!.GetValue<string>());
+        Assert.Equal("1024x1536", body["size"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Each_reference_picture_adds_its_input_cost_to_the_estimate()
+    {
+        var client = (IImageModel)Client(new Handler("{}"));
+        var plain = client.EstimateCostUsd(new ImageRequest("k", "a cow", 1024, 1536));
+        var two = client.EstimateCostUsd(new ImageRequest("k", "a cow", 1024, 1536, References: [[1], [2]]));
+
+        Assert.Equal(2 * new OpenAiOptions().ImageReferenceUsd, two - plain);
+        Assert.True(new OpenAiOptions().ImageReferenceUsd > 0);
+    }
+
+    [Fact]
     public async Task Missing_key_fails_before_any_request()
     {
         var handler = new Handler("{}");

@@ -136,8 +136,9 @@ Ruva locked. A book with no locked characters gets exactly today's request, with
     Dishu and Ruva, made once.
   - Each page drawn with references also pays for its input pictures. That is about ₹0.5–1.5 more per page at
     today's prices: roughly ₹15–45 more for a 30-page book, plus about 30% for redraws, inside its ₹150 limit.
-  - The exact price will be checked against the provider's price page before Part 3, and the setting will be filled
-    in.
+  - Checked before Part 3: a reference picture is about 1,024 input tokens at $8 per million, about ₹0.75–0.8 each,
+    so the first guess was low. On 2026-12-20 the owner chose 1 picture per character with each page (full body),
+    about ₹1.6 more per page for Dishu and Ruva. Settings → Books can change it to 0 (cover only) or 2.
 - Phase 5 (the page engine) builds on this: choosing which characters are in which page, and a likeness check.
 - Out of scope: per-page character choice (Phase 5), a likeness check (Phase 8), and uploading my own drawings of a
   character (could follow later).

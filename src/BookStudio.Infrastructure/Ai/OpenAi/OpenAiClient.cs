@@ -28,7 +28,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         ImageQuality.Low => Settings.ImageLowUsd,
         ImageQuality.High => Settings.ImageHighUsd,
         _ => Settings.ImageMediumUsd,
-    };
+    } + request.ReferenceCount * Settings.ImageReferenceUsd;
 
     public decimal EstimateCostUsd(VisionRequest request) =>
         TokenCost(request.Question.Length / 3 + 1200, 400);
@@ -70,7 +70,23 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             ["size"] = ImageSize(request.Width, request.Height),
             ["quality"] = request.Quality.ToString().ToLowerInvariant(),
         };
-        var json = await PostAsync("images/generations", body, cancellationToken);
+
+        // With reference pictures the edit endpoint is used: it takes up to 16 input pictures with the prompt.
+        // Without them the request is exactly as before.
+        var path = "images/generations";
+        if (request.ReferenceCount > 0)
+        {
+            var images = new JsonArray();
+            foreach (var png in request.References!.Take(16))
+            {
+                images.Add(new JsonObject { ["image_url"] = "data:image/png;base64," + Convert.ToBase64String(png) });
+            }
+
+            body["images"] = images;
+            path = "images/edits";
+        }
+
+        var json = await PostAsync(path, body, cancellationToken);
         var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
             ?? throw new AiServiceException("The image service returned no image.");
         return new ImageResult(Convert.FromBase64String(b64), Settings.ImageModel, request.Seed,

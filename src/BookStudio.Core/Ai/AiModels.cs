@@ -29,14 +29,20 @@ public enum ImageQuality
     High,
 }
 
-/// <summary>A request to an image model.</summary>
+/// <summary>A request to an image model. <paramref name="References"/> are pictures (PNG) the model is shown with the
+/// prompt, such as a character's approved reference pictures; null or empty draws from the words alone.</summary>
 public sealed record ImageRequest(
     string PromptKey,
     string Prompt,
     int Width,
     int Height,
     ImageQuality Quality = ImageQuality.Medium,
-    long? Seed = null);
+    long? Seed = null,
+    IReadOnlyList<byte[]>? References = null)
+{
+    /// <summary>The number of reference pictures sent with the prompt (approved character pictures).</summary>
+    public int ReferenceCount => References?.Count ?? 0;
+}
 
 /// <summary>A generated image as PNG bytes.</summary>
 public sealed record ImageResult(byte[] Png, string Model, long? Seed, AiUsage Usage);
