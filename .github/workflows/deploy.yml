@@ -23,6 +23,8 @@ jobs:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      # SSH port of the VPS (a repository variable). Leave it unset for port 22.
+      VPS_PORT: ${{ vars.VPS_PORT }}
       # The site's address. Leave the SITE_URL variable unset to use https://<VPS_HOST>, the server's IP.
       SITE_URL: ${{ vars.SITE_URL }}
     steps:
@@ -65,10 +67,13 @@ jobs:
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           # Pin the server's host key instead of trusting whatever answers.
-          printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+          port=${VPS_PORT:-22}
+          if [ "$port" = 22 ]; then known_host=$VPS_HOST; else known_host="[$VPS_HOST]:$port"; fi
+          printf '%s %s\n' "$known_host" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
           {
             echo "Host vps"
             echo "  HostName $VPS_HOST"
+            echo "  Port $port"
             echo "  User deploy"
             echo "  IdentityFile ~/.ssh/deploy_key"
             echo "  IdentitiesOnly yes"

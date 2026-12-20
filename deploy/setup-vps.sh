@@ -273,6 +273,16 @@ if $new_key; then
 else
     echo "(unchanged; to see it again: sudo cat $DEPLOY_KEY)"
 fi
+if [[ ${ssh_ports[0]} != 22 ]]; then
+    cat <<DONE
+
+SSH listens on port ${ssh_ports[0]}, so also add a repository VARIABLE
+(Settings > Secrets and variables > Actions > Variables tab > New repository variable):
+
+VPS_PORT
+${ssh_ports[0]}
+DONE
+fi
 cat <<DONE
 
 Once the secrets are saved, run the "Deploy" workflow on GitHub
