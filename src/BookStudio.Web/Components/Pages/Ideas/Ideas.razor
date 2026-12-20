@@ -5,41 +5,47 @@
 <PageTitle>Ideas · Book Studio</PageTitle>
 
 <div class="page">
-    <header class="page-header spread">
-        <div>
-            <p class="eyebrow">Gate 1</p>
-            <h1>Ideas</h1>
-        </div>
-        <a class="button" href="ideas/new">New idea</a>
-    </header>
+    <PageHeader Eyebrow="Step 1 of every book" Title="Ideas" Description="Ideas waiting for your decision at Gate 1. Open one to check its page list and the look of the book.">
+        <Actions>
+            <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
+        </Actions>
+    </PageHeader>
 
-    <section class="card">
-        @if (ideas.Count == 0)
-        {
-            <p>No ideas waiting. <a href="ideas/new">Add one</a> or ask for suggestions.</p>
-        }
-        else
-        {
+    @if (ideas is null)
+    {
+        <Skeleton Kind="lines" Count="4" />
+    }
+    else if (ideas.Count == 0)
+    {
+        <section class="card">
+            <EmptyState IconName="idea" Title="No ideas waiting" Text="Write an idea in one line, or ask the AI for suggestions. Its page list is ready for you to check in about a minute.">
+                <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        <section class="card">
             <ul class="list">
                 @foreach (var book in ideas)
                 {
                     <li>
                         <a class="list-link" href="books/@book.Id/idea">
-                            <span>
-                                <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong><br />
-                                <span class="muted">@book.TypeLabel · ages @book.AgeRange · @book.PageCount pages · @(book.StatusNote ?? "Ready for Gate 1")</span>
+                            <span class="book-row-text">
+                                <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong>
+                                <span class="muted small">@book.TypeLabel · ages @book.AgeRange · @book.PageCount pages · @(book.StatusNote ?? "Ready for your decision")</span>
                             </span>
-                            <StatusChip Status="book.Status" />
+                            <span class="row-cta"><StatusChip Status="book.Status" /><Icon Name="chevron-right" Class="icon-sm" /></span>
                         </a>
                     </li>
                 }
             </ul>
-        }
-    </section>
+        </section>
+    }
 </div>
 
 @code {
-    private List<Book> ideas = [];
+    private List<Book>? ideas;
 
     protected override async Task OnInitializedAsync() =>
         ideas = await QueryAsync(db => db.Books.Where(b => b.Status == BookStatus.Idea).OrderByDescending(b => b.CreatedAt).ToListAsync());

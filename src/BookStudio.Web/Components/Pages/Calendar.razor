@@ -8,10 +8,7 @@
 <PageTitle>Calendar · Book Studio</PageTitle>
 
 <div class="page">
-    <header class="page-header">
-        <p class="eyebrow">Publishing</p>
-        <h1>Calendar</h1>
-    </header>
+    <PageHeader Eyebrow="Publishing" Title="Calendar" Description="When each approved book goes to its store, within each store's weekly limit." />
 
     <section class="card">
         <h2>Weekly limits</h2>
@@ -33,7 +30,9 @@
 
     @if (jobs.Count == 0)
     {
-        <section class="card"><p>Nothing is scheduled. Books get a slot when you approve them at Gate 3.</p></section>
+        <section class="card">
+            <EmptyState IconName="calendar" Title="Nothing is scheduled" Text="Books get a publishing slot when you approve them at Gate 3. The slots keep within each store's weekly limit." />
+        </section>
     }
     @foreach (var day in jobs.GroupBy(j => Ui.ToIndia(j.ScheduledFor).Date).OrderBy(g => g.Key))
     {

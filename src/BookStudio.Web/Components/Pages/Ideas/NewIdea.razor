@@ -12,109 +12,202 @@
 
 <PageTitle>New idea · Book Studio</PageTitle>
 
-<div class="page">
-    <header class="page-header">
-        <p class="eyebrow"><a href="ideas">Ideas</a></p>
-        <h1>New idea</h1>
-    </header>
+<div class="page page-narrow">
+    <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="New book" Title="Start a new book" Description="Three short steps. Nothing is drawn until you approve the page list at Gate 1." />
+
+    <ol class="wizard-steps" aria-label="Steps">
+        @for (var i = 0; i < StepNames.Length; i++)
+        {
+            var n = i + 1;
+            var state = n < step ? "done" : n == step ? "now" : "todo";
+            <li class="@state" aria-current="@(n == step ? "step" : null)">
+                @if (n < step)
+                {
+                    <button type="button" class="wizard-step" @onclick="() => step = n"><span class="wizard-dot"><Icon Name="check" Class="icon-sm" /></span><span>@StepNames[i]</span></button>
+                }
+                else
+                {
+                    <span class="wizard-step"><span class="wizard-dot">@n</span><span>@StepNames[i]</span></span>
+                }
+            </li>
+        }
+    </ol>
 
     <Notice Error="@Error" Message="@Message" />
 
-    <section class="card">
-        <h2>Need inspiration?</h2>
-        <p>Get 5 suggestions from the AI. Tap one to fill in the form.</p>
-        <label class="field">
-            <span>Hint (optional)</span>
-            <input @bind="hint" placeholder="for example: Pongal, ages 3-5" />
-        </label>
-        <button type="button" class="button button-secondary" @onclick="SuggestAsync" disabled="@Busy">@(Busy && suggesting ? "Thinking…" : "Suggest ideas")</button>
-        @if (suggestions.Count > 0)
-        {
-            <ul class="list">
-                @foreach (var s in suggestions)
-                {
-                    <li>
-                        <button type="button" class="list-link tab-reset" @onclick="() => Pick(s)">
-                            <span>
-                                <strong>@s.Title</strong><br />
-                                <span class="muted">@s.Type · ages @s.AgeRange · @s.PageCount pages · @s.Why</span>
-                            </span>
-                            <span aria-hidden="true">›</span>
-                        </button>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
-
-    <EditForm Model="form" OnValidSubmit="CreateAsync" class="card form" FormName="new-idea">
+    <EditForm Model="form" OnValidSubmit="CreateAsync" class="stack" FormName="new-idea">
         <DataAnnotationsValidator />
-        <h2>Your idea</h2>
-        <label class="field">
-            <span>Type</span>
-            <InputSelect @bind-Value="form.Type">
-                <option value="@BookType.Colouring">Colouring book</option>
-                <option value="@BookType.Activity" disabled>Activity book (later)</option>
-                <option value="@BookType.PictureStory" disabled>Picture story (later)</option>
-                <option value="@BookType.StoryCollection" disabled>Story collection (later)</option>
-            </InputSelect>
-            <span class="field-hint">Colouring books first; story books come in a later phase.</span>
-        </label>
-        <label class="field">
-            <span>The idea in one line</span>
-            <InputTextArea @bind-Value="form.Idea" rows="2" placeholder="Farm animals doing everyday things, for toddlers" />
-        </label>
-        <label class="field">
-            <span>Theme</span>
-            <InputText @bind-Value="form.Theme" placeholder="farm animals" />
-        </label>
-        <label class="field">
-            <span>Title (leave empty to let the AI suggest one)</span>
-            <InputText @bind-Value="form.Title" />
-        </label>
-        <div class="grid">
-            <label class="field">
-                <span>Age range</span>
-                <InputSelect @bind-Value="form.AgeRange">
-                    @foreach (var range in AgeRanges)
+
+        @if (step == 1)
+        {
+            <section class="card form" aria-labelledby="idea-heading">
+                <div>
+                    <h2 id="idea-heading">Book information</h2>
+                    <p>What is the book about? One line is enough.</p>
+                </div>
+                <label class="field">
+                    <span>The idea in one line <span class="required" aria-hidden="true">*</span></span>
+                    <InputTextArea @bind-Value="form.Idea" rows="2" placeholder="Farm animals doing everyday things, for toddlers" aria-required="true" />
+                    @if (ideaMissing)
                     {
-                        <option>@range</option>
+                        <span class="validation-message">Write the idea in a line.</span>
                     }
-                </InputSelect>
-            </label>
-            <label class="field">
-                <span>Drawings</span>
-                <InputNumber @bind-Value="form.PageCount" min="10" max="80" />
-            </label>
-            <label class="field">
-                <span>Language</span>
-                <InputSelect @bind-Value="form.Language" aria-describedby="language-hint">
-                    @foreach (var language in BookLanguages.Offered)
+                </label>
+                <div class="grid">
+                    <label class="field">
+                        <span>Theme</span>
+                        <InputText @bind-Value="form.Theme" placeholder="farm animals" />
+                    </label>
+                    <label class="field">
+                        <span>Title</span>
+                        <InputText @bind-Value="form.Title" placeholder="Empty lets the AI suggest one" />
+                    </label>
+                </div>
+            </section>
+
+            <details class="card" open="@(suggestions.Count > 0)">
+                <summary><Icon Name="sparkles" />Need inspiration? Get 5 ideas from the AI</summary>
+                <p>One small paid text call. Tap a suggestion to fill in the form.</p>
+                <label class="field">
+                    <span>Hint (optional)</span>
+                    <input @bind="hint" placeholder="for example: Pongal, ages 3-5" />
+                </label>
+                <button type="button" class="button button-secondary" @onclick="SuggestAsync" disabled="@Busy" aria-busy="@(Busy && suggesting ? "true" : null)">@(Busy && suggesting ? "Thinking of ideas…" : "Suggest ideas")</button>
+                @if (Busy && suggesting)
+                {
+                    <Skeleton Kind="lines" Count="3" Label="Thinking of ideas" />
+                }
+                else if (suggestions.Count > 0)
+                {
+                    <ul class="list">
+                        @foreach (var s in suggestions)
+                        {
+                            <li>
+                                <button type="button" class="list-link tab-reset" @onclick="() => Pick(s)">
+                                    <span class="book-row-text">
+                                        <strong>@s.Title</strong>
+                                        <span class="muted small">@s.Type · ages @s.AgeRange · @s.PageCount pages · @s.Why</span>
+                                    </span>
+                                    <span class="row-cta">Use<Icon Name="chevron-right" Class="icon-sm" /></span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </details>
+        }
+        else if (step == 2)
+        {
+            <section class="card form" aria-labelledby="settings-heading">
+                <div>
+                    <h2 id="settings-heading">Book settings</h2>
+                    <p>Who the book is for and how big it is.</p>
+                </div>
+                <label class="field">
+                    <span>Type</span>
+                    <InputSelect @bind-Value="form.Type">
+                        <option value="@BookType.Colouring">Colouring book</option>
+                        <option value="@BookType.Activity" disabled>Activity book (later)</option>
+                        <option value="@BookType.PictureStory" disabled>Picture story (later)</option>
+                        <option value="@BookType.StoryCollection" disabled>Story collection (later)</option>
+                    </InputSelect>
+                    <span class="field-hint">Colouring books first; story books come in a later phase.</span>
+                </label>
+                <div class="grid">
+                    <label class="field">
+                        <span>Age range</span>
+                        <InputSelect @bind-Value="form.AgeRange">
+                            @foreach (var range in AgeRanges)
+                            {
+                                <option>@range</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <label class="field">
+                        <span>Drawings</span>
+                        <InputNumber @bind-Value="form.PageCount" min="10" max="80" />
+                        <span class="field-hint">Between 10 and 80.</span>
+                    </label>
+                </div>
+                <label class="field">
+                    <span>Language</span>
+                    <InputSelect @bind-Value="form.Language" aria-describedby="language-hint">
+                        @foreach (var language in BookLanguages.Offered)
+                        {
+                            <option>@language</option>
+                        }
+                    </InputSelect>
+                    <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
+                </label>
+            </section>
+        }
+        else
+        {
+            <section class="card form" aria-labelledby="publish-heading">
+                <div>
+                    <h2 id="publish-heading">Series and author</h2>
+                    <p>Optional. Books in the same series share their look.</p>
+                </div>
+                <label class="field">
+                    <span>Series (optional)</span>
+                    <InputText @bind-Value="form.Series" placeholder="Little Colouring Friends" />
+                </label>
+                <label class="field">
+                    <span>Pen name (optional)</span>
+                    <InputText @bind-Value="form.PenName" placeholder="@defaultPenName" />
+                    <span class="field-hint">Leave empty to use "@defaultPenName" (change it in Settings).</span>
+                </label>
+            </section>
+
+            <section class="card card-soft" aria-labelledby="summary-heading">
+                <h2 id="summary-heading">Check and start</h2>
+                <dl class="summary-list">
+                    <dt>Idea</dt><dd>@form.Idea</dd>
+                    <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
+                    <dt>Book</dt><dd>Colouring book · ages @form.AgeRange · @form.PageCount drawings · @form.Language</dd>
+                    @if (!string.IsNullOrWhiteSpace(form.Series))
                     {
-                        <option>@language</option>
+                        <dt>Series</dt><dd>@form.Series</dd>
                     }
-                </InputSelect>
-                <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
-            </label>
-        </div>
-        <label class="field">
-            <span>Series (optional)</span>
-            <InputText @bind-Value="form.Series" placeholder="Little Colouring Friends" />
-        </label>
-        <label class="field">
-            <span>Pen name (optional)</span>
-            <InputText @bind-Value="form.PenName" placeholder="@defaultPenName" />
-            <span class="field-hint">Leave empty to use "@defaultPenName" (change it in Settings).</span>
-        </label>
-        <ValidationSummary />
+                </dl>
+                <p class="small">Next: the AI writes the page list and the look of the book (a small text cost). You check both at Gate 1 before any picture is drawn.</p>
+            </section>
+            <ValidationSummary />
+        }
+
         <div class="action-bar">
-            <button type="submit" class="button" disabled="@Busy">Make the page list</button>
+            @if (step > 1)
+            {
+                <button type="button" class="button button-secondary" @onclick="() => step--" disabled="@Busy"><Icon Name="chevron-left" Class="icon-sm" />Back</button>
+            }
+            @if (step < StepNames.Length)
+            {
+                <button type="button" class="button" @onclick="Next">Next<Icon Name="chevron-right" Class="icon-sm" /></button>
+            }
+            else
+            {
+                <button type="submit" class="button" disabled="@Busy" aria-busy="@(Busy && !suggesting ? "true" : null)">@(Busy && !suggesting ? "Starting…" : "Make the page list")</button>
+            }
         </div>
     </EditForm>
 </div>
 
 @code {
     private readonly IdeaForm form = new();
+    private static readonly string[] StepNames = ["Book information", "Book settings", "Series and author"];
+    private int step = 1;
+    private bool ideaMissing;
+
+    /// <summary>Moves on only when the step's required answers are there.</summary>
+    private void Next()
+    {
+        ideaMissing = step == 1 && string.IsNullOrWhiteSpace(form.Idea);
+        if (!ideaMissing)
+        {
+            step++;
+        }
+    }
+
     private string defaultPenName = "";
     private List<string> AgeRanges = ["3-5", "3-6", "4-8", "6-10", "Adults"];
 
@@ -166,6 +259,7 @@
         form.AgeRange = s.AgeRange;
         form.PageCount = Math.Clamp(s.PageCount, 10, 80);
         form.Series = s.Series;
+        ideaMissing = false;
     }
 
     private async Task CreateAsync()

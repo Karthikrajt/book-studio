@@ -9,28 +9,34 @@
 
 @if (book is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton />
 }
 else if (listing is null)
 {
-    <div class="page"><p class="empty">This book has no KDP listing yet. <a href="books/@book.Id">Back to the book</a></p></div>
+    <div class="page">
+        <section class="card">
+            <EmptyState IconName="store" Title="No KDP listing yet" Text="The upload pack is made after you approve the listing at Gate 3.">
+                <a class="button button-secondary" href="books/@book.Id">Back to the book</a>
+            </EmptyState>
+        </section>
+    </div>
 }
 else
 {
     var version = book.CurrentVersion;
     var d = listing.AiDisclosure;
     <div class="page">
-        <header class="page-header">
-            <p class="eyebrow"><a href="books/@book.Id">@book.Title</a></p>
-            <h1>KDP upload pack</h1>
-            <div class="row">
-                <StatusChip Status="book.Status" />
-                @if (job is not null)
-                {
-                    <span class="muted">Slot: @Ui.When(job.ScheduledFor) · @job.Status</span>
-                }
-            </div>
-        </header>
+        <PageHeader BackHref="@BookHref" BackLabel="@book.Title" Eyebrow="Publish · Amazon KDP" Title="KDP upload pack" Description="Everything KDP asks for, ready to copy. Download the files, paste each field, then press Publish in KDP yourself.">
+            <Info>
+                <div class="row">
+                    <StatusChip Status="book.Status" />
+                    @if (job is not null)
+                    {
+                        <span class="muted small">Slot: @Ui.When(job.ScheduledFor) · @job.Status</span>
+                    }
+                </div>
+            </Info>
+        </PageHeader>
 
         <Notice Error="@Error" Message="@Message" />
 
@@ -143,6 +149,7 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private Book? book;
+    private string BookHref => $"books/{Id}";
     private Listing? listing;
     private PublishJob? job;
     private string? series;

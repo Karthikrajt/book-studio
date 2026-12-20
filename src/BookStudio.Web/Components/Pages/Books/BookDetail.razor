@@ -11,33 +11,38 @@
 
 @if (book is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton />
 }
 else
 {
     var version = book.CurrentVersion;
+    var stopped = book.StatusNote is { } sn && (sn.StartsWith("Waiting:") || sn.StartsWith("Stopped:"));
     <div class="page">
-        <a class="back-link" href="books">‹ Books</a>
+        <a class="back-link" href="books"><Icon Name="chevron-left" Class="icon-sm" />Books</a>
         <div class="book-hero">
             <BookCover Book="book" />
             <header class="page-header">
                 <StatusChip Status="book.Status" />
                 <h1>@Ui.BookName(book)</h1>
-                <p class="muted">@book.TypeLabel · ages @book.AgeRange · @book.PenName</p>
-                <GateSteps Status="book.Status" />
+                <p class="muted">@book.TypeLabel · ages @book.AgeRange · @book.PenName@(version is null ? "" : $" · {version.Pages.Count} pages")</p>
             </header>
         </div>
+        <GateSteps Status="book.Status" />
 
         <Notice Error="@Error" Message="@Message" />
 
         <ProgressBar Book="book" />
 
-        <section class="card">
-            <h2>What happens now</h2>
-            <p>@NowText(book)</p>
+        <section class="card next-card @(stopped ? "next-card-stop" : "")" aria-labelledby="now-heading">
+            <div class="card-head">
+                <div>
+                    <p class="eyebrow">Next step</p>
+                    <h2 id="now-heading">@NowText(book)</h2>
+                </div>
+            </div>
             @if (book.StatusNote is { Length: > 0 } statusNote)
             {
-                <p class="@(statusNote.StartsWith("Waiting:") || statusNote.StartsWith("Stopped:") ? "form-error" : "")">@statusNote</p>
+                <p class="@(stopped ? "form-error" : "")">@statusNote</p>
                 @if (statusNote.StartsWith("Stopped:"))
                 {
                     <p><a href="settings#ai">Open Settings → AI service</a></p>
@@ -47,26 +52,26 @@ else
                 @switch (book.Status)
                 {
                     case BookStatus.Idea:
-                        <a class="button" href="books/@book.Id/idea">Open Gate 1</a>
+                        <a class="button" href="books/@book.Id/idea">Open Gate 1<Icon Name="arrow-right" Class="icon-sm" /></a>
                         break;
                     case BookStatus.DraftReady:
-                        <a class="button" href="books/@book.Id/review">Open Gate 2</a>
-                        <a class="button button-secondary" href="books/@book.Id/cover">Edit the cover</a>
+                        <a class="button" href="books/@book.Id/review">Review the pages<Icon Name="arrow-right" Class="icon-sm" /></a>
+                        <a class="button button-secondary" href="books/@book.Id/cover"><Icon Name="palette" Class="icon-sm" />Edit the cover</a>
                         break;
                     case BookStatus.ListingReady:
-                        <a class="button" href="books/@book.Id/listing">Open Gate 3</a>
+                        <a class="button" href="books/@book.Id/listing">Open Gate 3<Icon Name="arrow-right" Class="icon-sm" /></a>
                         break;
                     case BookStatus.Queued:
                     case BookStatus.Publishing:
-                        <a class="button" href="books/@book.Id/kdp">KDP upload pack</a>
+                        <a class="button" href="books/@book.Id/kdp">KDP upload pack<Icon Name="arrow-right" Class="icon-sm" /></a>
                         break;
                     case BookStatus.InStoreReview:
-                        <button type="button" class="button" @onclick="MarkLiveAsync" disabled="@Busy">The store accepted it: mark live</button>
-                        <button type="button" class="button button-danger" @onclick="StoreRejectedAsync" disabled="@Busy">The store rejected it</button>
+                        <button type="button" class="button" @onclick="MarkLiveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">The store accepted it: mark live</button>
+                        <ConfirmButton Label="The store rejected it" Question="Mark this book as rejected by the store? It can only be retired after this." ConfirmLabel="Yes, the store rejected it" Disabled="@Busy" OnConfirm="StoreRejectedAsync" />
                         break;
                     case BookStatus.Live:
                     case BookStatus.Rejected:
-                        <button type="button" class="button button-secondary" @onclick="RetireAsync" disabled="@Busy">Retire</button>
+                        <ConfirmButton Label="Retire" Question="Retire this book? It leaves the active lists. This can't be undone." ConfirmLabel="Yes, retire it" Disabled="@Busy" OnConfirm="RetireAsync" />
                         break;
                 }
                 @if (book.StatusNote?.StartsWith("Waiting:") == true && !book.OverBudgetApproved && book.StatusNote.Contains("limit") && !book.StatusNote.Contains("this month"))
@@ -75,58 +80,56 @@ else
                 }
                 @if (book.Status is BookStatus.Idea or BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved)
                 {
-                    <button type="button" class="button button-secondary" @onclick="ResumeAsync" disabled="@Busy">Try the current step again</button>
+                    <button type="button" class="button button-secondary" @onclick="ResumeAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Try the current step again</button>
                 }
             </div>
         </section>
 
         <div class="stat-row">
-            <div class="stat"><span>AI cost</span><span class="big-number">@Ui.Rupees(cost)</span></div>
-            <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(limit)</span></div>
+            <div class="stat"><span>AI cost</span><span class="big-number">@Ui.Rupees(cost)</span><span class="small muted">of @Ui.Rupees(limit) book limit</span></div>
             <div class="stat"><span>Versions</span><span class="big-number">@book.Versions.Count</span></div>
             <div class="stat"><span>Your edits</span><span class="big-number">@edits</span></div>
         </div>
 
-        @if (version is not null)
-        {
-            <section class="card">
-                <h2>Files (version @version.Number)</h2>
+        <section class="card" aria-labelledby="files-heading">
+            <div class="card-head">
+                <h2 id="files-heading">Files@(version is null ? "" : $" · version {version.Number}")</h2>
+            </div>
+            @if (version?.InteriorPdfPath is null)
+            {
+                <div class="empty-inline"><Icon Name="file" /><span>The print files appear here once the drawings are checked and laid out.</span></div>
+            }
+            else
+            {
                 <div class="files-row">
-                    @if (version.InteriorPdfPath is not null)
-                    {
-                        <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank">Interior PDF</a>
-                    }
+                    <a class="button button-secondary" href="@Ui.FileUrl(version.InteriorPdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Interior PDF</a>
                     @if (version.CoverPdfPath is not null)
                     {
-                        <a class="button button-secondary" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank">Cover PDF</a>
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.CoverPdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Cover PDF</a>
                     }
                     @if (version.PrintablePdfPath is not null)
                     {
-                        <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank">Printable PDF</a>
-                    }
-                    @if (version.InteriorPdfPath is null)
-                    {
-                        <p>No files yet.</p>
+                        <a class="button button-secondary" href="@Ui.FileUrl(version.PrintablePdfPath)" target="_blank"><Icon Name="file" Class="icon-sm" />Printable PDF</a>
                     }
                 </div>
-            </section>
-        }
+            }
+        </section>
 
         @if (jobs.Count > 0)
         {
-            <section class="card">
-                <h2>Publishing</h2>
+            <section class="card" aria-labelledby="publishing-heading">
+                <h2 id="publishing-heading">Publishing</h2>
                 <ul class="list">
                     @foreach (var job in jobs)
                     {
                         <li class="spread">
-                            <span>
-                                <strong>@Ui.StoreName(job.Listing!.Store) · @Ui.FormatName(job.Listing.Format)</strong><br />
-                                <span class="muted">@Ui.When(job.ScheduledFor) · @job.Status@(job.StoreId is null ? "" : $" · {job.StoreId}")@(job.Error is null ? "" : $" · {job.Error}")</span>
+                            <span class="book-row-text">
+                                <strong>@Ui.StoreName(job.Listing!.Store) · @Ui.FormatName(job.Listing.Format)</strong>
+                                <span class="muted small">@Ui.When(job.ScheduledFor) · @job.Status@(job.StoreId is null ? "" : $" · {job.StoreId}")@(job.Error is null ? "" : $" · {job.Error}")</span>
                             </span>
                             @if (job.Listing.Store == Store.Kdp)
                             {
-                                <a href="books/@book.Id/kdp">Pack</a>
+                                <a class="button button-secondary button-small" href="books/@book.Id/kdp">Pack</a>
                             }
                         </li>
                     }
@@ -134,50 +137,56 @@ else
             </section>
         }
 
-        <section class="card">
-            <h2>Approval log</h2>
-            @if (book.Approvals.Count == 0)
-            {
-                <p>No decisions yet.</p>
-            }
-            else
-            {
+        <div class="two-col">
+            <section class="card" aria-labelledby="approvals-heading">
+                <h2 id="approvals-heading">Approval log</h2>
+                @if (book.Approvals.Count == 0)
+                {
+                    <div class="empty-inline"><Icon Name="check" /><span>No decisions yet. Your approvals at the three gates are listed here.</span></div>
+                }
+                else
+                {
+                    <ul class="list">
+                        @foreach (var a in book.Approvals.OrderByDescending(a => a.At))
+                        {
+                            <li>
+                                <strong>Gate @a.Gate: @a.Decision</strong> <span class="muted small">· @a.By · @Ui.When(a.At) · version @a.VersionNumber</span>
+                                @if (a.Note is not null)
+                                {
+                                    <br /><span class="muted small">@a.Note</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="card" aria-labelledby="versions-heading">
+                <h2 id="versions-heading">Versions</h2>
+                @if (book.Versions.Count == 0)
+                {
+                    <div class="empty-inline"><Icon Name="layers" /><span>The first version is made with the page list.</span></div>
+                }
                 <ul class="list">
-                    @foreach (var a in book.Approvals.OrderByDescending(a => a.At))
+                    @{ var ordered = book.Versions.OrderBy(v => v.Number).ToList(); }
+                    @for (var i = ordered.Count - 1; i >= 0; i--)
                     {
+                        var v = ordered[i];
                         <li>
-                            <strong>Gate @a.Gate: @a.Decision</strong> <span class="muted">· @a.By · @Ui.When(a.At) · version @a.VersionNumber</span>
-                            @if (a.Note is not null)
+                            <strong>Version @v.Number</strong> <span class="muted small">· @Ui.When(v.CreatedAt) · @v.Notes</span>
+                            @if (i > 0)
                             {
-                                <br /><span class="muted">@a.Note</span>
+                                <br /><span class="muted small">@string.Join(" · ", VersionDiff.Between(ordered[i - 1], v))</span>
+                            }
+                            @if (v.InteriorPdfPath is { } interior && v != book.CurrentVersion)
+                            {
+                                <br /><a class="small" href="@Ui.FileUrl(interior)" target="_blank" rel="noopener">Open this version's interior PDF</a>
                             }
                         </li>
                     }
                 </ul>
-            }
-        </section>
-
-        <section class="card">
-            <h2>Versions</h2>
-            <ul class="list">
-                @{ var ordered = book.Versions.OrderBy(v => v.Number).ToList(); }
-                @for (var i = ordered.Count - 1; i >= 0; i--)
-                {
-                    var v = ordered[i];
-                    <li>
-                        <strong>Version @v.Number</strong> <span class="muted">· @Ui.When(v.CreatedAt) · @v.Notes</span>
-                        @if (i > 0)
-                        {
-                            <br /><span class="muted small">@string.Join(" · ", VersionDiff.Between(ordered[i - 1], v))</span>
-                        }
-                        @if (v.InteriorPdfPath is { } interior && v != book.CurrentVersion)
-                        {
-                            <br /><a class="small" href="@Ui.FileUrl(interior)" target="_blank" rel="noopener">Open this version's interior PDF</a>
-                        }
-                    </li>
-                }
-            </ul>
-        </section>
+            </section>
+        </div>
     </div>
 }
 

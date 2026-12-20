@@ -11,20 +11,31 @@
 
 @if (book is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton />
 }
 else
 {
     var canDecide = book.Status == BookStatus.ListingReady;
     <div class="page">
-        <header class="page-header">
-            <p class="eyebrow"><a href="books/@book.Id">@book.Title</a> · Gate 3 of 3</p>
-            <h1>Listing</h1>
-            <div class="row"><StatusChip Status="book.Status" /><span class="muted">@book.StatusNote</span></div>
-            <GateSteps Status="book.Status" />
-        </header>
+        <PageHeader BackHref="@BookHref" BackLabel="@book.Title" Eyebrow="Gate 3 of 3 · store listing" Title="Listing" Description="Check the cover, the words the stores show, the prices and the AI answers. Approving schedules the book in the first free publishing slot.">
+            <Info>
+                <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.StatusNote</span></div>
+            </Info>
+            <ChildContent>
+                <GateSteps Status="book.Status" />
+            </ChildContent>
+        </PageHeader>
 
         <Notice Error="@Error" Message="@Message" />
+
+        @if (book.Status == BookStatus.DraftApproved && forms.Count == 0)
+        {
+            <section class="card working-card" role="status" aria-live="polite">
+                <div class="row"><span class="spinner spinner-lg" aria-hidden="true"></span><h2>Writing the store listing…</h2></div>
+                <p>The AI is writing the description, keywords and categories for each store. The page updates by itself.</p>
+                <Skeleton Kind="lines" Count="6" Label="Writing the store listing" />
+            </section>
+        }
 
         <div class="flip">
             <section class="card">
@@ -32,6 +43,10 @@ else
                 @if (coverPath is not null)
                 {
                     <img class="thumb sample" src="@Ui.FileUrl(coverPath)" alt="Front cover of @book.Title" />
+                }
+                else
+                {
+                    <div class="empty-inline"><Icon Name="image" /><span>The cover appears once the files are laid out.</span></div>
                 }
                 <div class="row">
                     @if (book.CurrentVersion?.CoverPdfPath is { } cover)
@@ -95,15 +110,18 @@ else
         {
             <section class="card">
                 <h2>Other choices</h2>
-                <button type="button" class="button button-secondary" @onclick="SaveAsync" disabled="@Busy">Save changes</button>
+                <div class="row">
+                    <button type="button" class="button button-secondary" @onclick="SaveAsync" disabled="@Busy">Save changes</button>
+                    <span class="small muted">Saves your edits without approving.</span>
+                </div>
                 <label class="field"><span>Note for a rewrite, or why you reject</span><textarea @bind="note" rows="2"></textarea></label>
                 <div class="row">
-                    <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@Busy">Rewrite with note</button>
-                    <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject book</button>
+                    <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@Busy"><Icon Name="refresh" Class="icon-sm" />Rewrite with note</button>
+                    <ConfirmButton Label="Reject book" Question="Reject the whole book? It moves to Rejected and won't be published." ConfirmLabel="Yes, reject the book" Disabled="@Busy" OnConfirm="RejectAsync" />
                 </div>
             </section>
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy">Approve and schedule</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Approve and schedule</button>
             </div>
         }
     </div>
@@ -113,6 +131,7 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private Book? book;
+    private string BookHref => $"books/{Id}";
     private string? coverPath;
     private List<ListingForm> forms = [];
     private string? note;

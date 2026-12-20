@@ -16,7 +16,7 @@
             {
                 <p class="muted">@Description</p>
             }
-            @Meta
+            @Info
         </div>
         @if (Actions is not null)
         {
@@ -35,7 +35,7 @@
     [Parameter] public string? TitleId { get; set; }
 
     /// <summary>Small extra line under the title, such as a status chip.</summary>
-    [Parameter] public RenderFragment? Meta { get; set; }
+    [Parameter] public RenderFragment? Info { get; set; }
 
     /// <summary>Buttons and links on the right of the title.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
