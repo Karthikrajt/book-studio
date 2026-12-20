@@ -82,6 +82,18 @@ versions are kept.
 
 A new built-in wording reaches a prompt only if the owner never saved that prompt in Settings.
 
+## The look of the book (visual bible)
+
+When an idea is prepared, the app also writes the book's look: style, lines, backgrounds, cover colours and light,
+characters, rules and things never to show (prompt "Look of the book", one text call, about ₹0.5–1). The brand's
+heroes from Settings are always its characters, word for word. The next book in a series starts from the look of the
+series' last book approved at Gate 1, with no call.
+
+Gate 1 shows it under "Look of the book". **Edit** saves a new version and records your change; **New look** asks
+the AI again with your note (one call). After Gate 1 the look can't change. Every page drawing gets the look without
+the colours (pages are black and white); the cover gets the colours and light too. Books made before the look
+existed are drawn exactly as before.
+
 ## Etsy (draft listings)
 
 Create an app at etsy.com/developers, connect your shop once with OAuth (scopes `listings_w listings_r`), then add:

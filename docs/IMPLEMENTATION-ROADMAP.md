@@ -24,7 +24,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
 | 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
-| 3 | Visual bible | **In progress** (approved 2026-12-20; Part 1 of 3 built) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
+| 3 | Visual bible | **Done** (PRs #21, #22 and #23) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
 | 4 | Character references | Not started | – | L |
 | 5 | Page illustration engine | Not started | – | M |
 | 6 | Front and back cover generation | Not started | – | L |
@@ -121,14 +121,28 @@ Settings. Adds a `{{Language}}` variable, the first step to Tamil. Existing book
 
 ### Phase 3 – Visual bible
 
-- **Status:** in progress. Approved 2026-12-20 with both recommended answers (its own prompt; a series book reuses
+- **Status:** done. Approved 2026-12-20 with both recommended answers (its own prompt; a series book reuses
   the series' approved bible). Spec: [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md).
 - **Part 1 (built):** `Core/Books/VisualBible.cs`; `BookVersion.VisualBibleJson` (migration `AddVisualBible`, one
   nullable column), copied to each new version; built-in prompt `book.visual-bible` (Planning, JSON schema) made
   through `AiGateway.PromptJsonAsync` in `PrepareIdeaAsync`, before anything is saved; brand heroes replace its
   characters; a series book copies the latest Gate-1-approved bible of its series (no call); the Gate 1 estimate
   counts the call. Tests: `VisualBibleTests`; 211 → 219.
-- **Next:** Part 2 (use the bible in page and cover prompts), Part 3 (Gate 1 card: view, edit, redo).
+- **Part 2 (built):** `colouring.line-art` and `colouring.cover-art` end with `{{VisualBible}}` (old wordings under
+  `replaces`); pages get the style, lines, backgrounds, characters, rules and things to avoid; the cover also gets the
+  colours and light. Books without a bible get exactly the old prompt. Tests: `VisualBiblePictureTests`.
+- **Part 3 (built):** `VisualBibleCard.razor` on Gate 1 (view with colour swatches, safety word list, Edit, "New
+  look" with a note); `BookWorkflow.SaveVisualBibleAsync` (new version + `HumanEdit` "Visual bible") and
+  `RedoVisualBibleAsync` → job `RedoVisualBible` → `ColouringGenerator.RedoVisualBibleAsync` (bible only, new
+  version). Only while the book is at `Idea`. The Gate 1 approval's `VersionNumber` names the approved bible.
+  Tests: `VisualBibleGateTests`.
+- **Database changes:** one additive migration, `AddVisualBible` (`BookVersions.VisualBibleJson`, nullable).
+- **Tests:** 211 → 227, all passing locally.
+- **Changes from the plan:** the safety word list is shown on the Gate 1 card instead of being stored; the approval
+  note was left as it is because the approval already records the version.
+- **Known issues:** the Gate 1 card was checked by build and tests, not in a browser. A page redrawn at Gate 2 uses
+  the bible of the book's current version, which is the approved one, because the bible can't change after Gate 1.
+- **Next recommended phase:** Phase 4, character references. It needs the owner's approval before it starts.
 
 A versioned, approvable visual bible per book (style, palette, lighting, backgrounds, characters, rules, things to
 avoid), generated as validated JSON from the book's details. Likely stored on `BookVersion` (JSON column) or a small
