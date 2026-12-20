@@ -6,7 +6,10 @@
       "BaseUrl": "https://api.openai.com/v1/",
       "TextModel": "gpt-6.1-terra",
       "VisionModel": "gpt-6.1-terra",
-      "ImageModel": "gpt-image-2.6-flare"
+      "ImageModel": "gpt-image-2.6-flare",
+      "Retries": 3,
+      "RetryDelaysSeconds": [ 2, 8, 30 ],
+      "MaxRetryWaitSeconds": 60
     }
   },
   "Spending": {

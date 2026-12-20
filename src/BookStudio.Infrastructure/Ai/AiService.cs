@@ -235,6 +235,9 @@ public sealed class AiServiceStore(
                 ImageMediumUsd = saved.ImageMediumUsd,
                 ImageHighUsd = saved.ImageHighUsd,
                 TimeoutSeconds = server.OpenAi.TimeoutSeconds,
+                Retries = server.OpenAi.Retries,
+                RetryDelaysSeconds = server.OpenAi.RetryDelaysSeconds,
+                MaxRetryWaitSeconds = server.OpenAi.MaxRetryWaitSeconds,
             },
         };
     }

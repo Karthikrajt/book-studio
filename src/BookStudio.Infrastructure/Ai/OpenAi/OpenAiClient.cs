@@ -147,6 +147,8 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     private Task<JsonNode> PostAsync(string path, JsonObject body, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, path, body, cancellationToken);
 
+    /// <summary>Sends one call, trying again after short-lived errors (busy, server error, time-out, no connection)
+    /// as set in <see cref="OpenAiOptions.Retries"/>. Refusals that need a fix fail at once.</summary>
     private async Task<JsonNode> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(Settings.ApiKey))
@@ -154,11 +156,40 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             throw new AiServiceException("No AI key is set. Add it in Settings, under AI service.");
         }
 
-        using var message = new HttpRequestMessage(method, new Uri(new Uri(Settings.BaseUrl), path))
+        var settings = Settings;
+        var retries = Math.Max(0, settings.Retries);
+        for (var attempt = 0; ; attempt++)
+        {
+            var (json, error, retryAfter) = await SendOnceAsync(settings, method, path, body, cancellationToken);
+            if (json is not null)
+            {
+                return json;
+            }
+
+            if (!error!.Transient)
+            {
+                throw error;
+            }
+
+            if (attempt >= retries)
+            {
+                throw retries == 0
+                    ? error
+                    : new AiServiceException($"The AI service was busy or unreachable after {retries + 1} tries. {error.Message}", error, transient: true);
+            }
+
+            await Task.Delay(settings.RetryDelay(attempt + 1, retryAfter), cancellationToken);
+        }
+    }
+
+    private async Task<(JsonNode? Json, AiServiceException? Error, TimeSpan? RetryAfter)> SendOnceAsync(
+        OpenAiOptions settings, HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(method, new Uri(new Uri(settings.BaseUrl), path))
         {
             Content = body is null ? null : JsonContent.Create(body),
         };
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Settings.ApiKey);
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
         HttpResponseMessage response;
         try
         {
@@ -166,11 +197,11 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new AiServiceException($"The AI service took longer than {Settings.TimeoutSeconds} seconds to answer ({path}).", ex);
+            return (null, new AiServiceException($"The AI service took longer than {settings.TimeoutSeconds} seconds to answer ({path}).", ex, transient: true), null);
         }
         catch (HttpRequestException ex)
         {
-            throw new AiServiceException($"Could not reach the AI service at {Settings.BaseUrl}: {ex.Message}", ex);
+            return (null, new AiServiceException($"Could not reach the AI service at {settings.BaseUrl}: {ex.Message}", ex, transient: true), null);
         }
 
         using (response)
@@ -179,18 +210,41 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             if (!response.IsSuccessStatusCode)
             {
                 // The body holds the provider's error message; it never contains our key.
-                throw new AiServiceException($"The AI service answered {(int)response.StatusCode} for {path}: {ErrorMessage(text)}");
+                var error = new AiServiceException(
+                    $"The AI service answered {(int)response.StatusCode} for {path}: {ErrorMessage(text)}",
+                    transient: IsTransient((int)response.StatusCode, text));
+                return (null, error, RetryAfter(response));
             }
 
             try
             {
-                return JsonNode.Parse(text) ?? throw new AiServiceException("The AI service returned an empty answer.");
+                return (JsonNode.Parse(text) ?? throw new AiServiceException("The AI service returned an empty answer."), null, null);
             }
             catch (JsonException ex)
             {
-                throw new AiServiceException($"The AI service's answer could not be read: {Truncate(text, 200)}", ex);
+                return (null, new AiServiceException($"The AI service's answer could not be read: {Truncate(text, 200)}", ex), null);
             }
         }
+    }
+
+    /// <summary>True for answers worth trying again: busy (429, except a used-up quota, which needs the owner),
+    /// a time-out (408) or a server error (500, 502, 503, 504).</summary>
+    internal static bool IsTransient(int status, string body) => status switch
+    {
+        429 => !body.Contains("insufficient_quota", StringComparison.OrdinalIgnoreCase),
+        408 or 500 or 502 or 503 or 504 => true,
+        _ => false,
+    };
+
+    private static TimeSpan? RetryAfter(HttpResponseMessage response)
+    {
+        var header = response.Headers.RetryAfter;
+        if (header?.Delta is { } delta)
+        {
+            return delta;
+        }
+
+        return header?.Date is { } date ? date - DateTimeOffset.UtcNow : null;
     }
 
     /// <summary>The provider's own error message when the body is OpenAI-style JSON, otherwise the start of the body.</summary>

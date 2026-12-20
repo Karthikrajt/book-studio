@@ -101,4 +101,116 @@ public sealed class OpenAiClientTests
     [InlineData(1000, 1050, "1024x1024")]
     public void Picks_the_nearest_supported_size(int w, int h, string expected) =>
         Assert.Equal(expected, OpenAiClient.ImageSize(w, h));
+
+    /// <summary>Answers each request with the next response in the list, and counts the requests.</summary>
+    private sealed class Sequence(params Func<HttpResponseMessage>[] answers) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var answer = answers[Math.Min(Calls, answers.Length - 1)];
+            Calls++;
+            return Task.FromResult(answer());
+        }
+    }
+
+    private static Func<HttpResponseMessage> Answer(HttpStatusCode status, string body = """{"error":{"message":"Busy, try again"}}""") =>
+        () => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private static readonly Func<HttpResponseMessage> Ok =
+        Answer(HttpStatusCode.OK, """{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}""");
+
+    private static Func<HttpResponseMessage> Throws(Exception ex) => () => throw ex;
+
+    /// <summary>A client with no waits between retries, so tests stay fast.</summary>
+    private static OpenAiClient Retrying(HttpMessageHandler handler, int retries = 3) =>
+        new(new HttpClient(handler), new AiServiceCache(Options.Create(new AiOptions
+        {
+            Provider = "OpenAi",
+            OpenAi = new OpenAiOptions { ApiKey = "test-key", Retries = retries, RetryDelaysSeconds = [0], MaxRetryWaitSeconds = 0 },
+        })));
+
+    private static Task<TextResult> Ask(OpenAiClient client) =>
+        client.CompleteAsync(new TextRequest("k", "Hello", new Dictionary<string, string>()));
+
+    [Fact]
+    public async Task A_busy_answer_is_tried_again_and_then_works()
+    {
+        var handler = new Sequence(Answer(HttpStatusCode.TooManyRequests), Answer(HttpStatusCode.TooManyRequests), Ok);
+        var result = await Ask(Retrying(handler));
+
+        Assert.Equal("{}", result.Text);
+        Assert.Equal(3, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    public async Task Server_errors_are_tried_again(HttpStatusCode status)
+    {
+        var handler = new Sequence(Answer(status), Ok);
+        await Ask(Retrying(handler));
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task A_time_out_or_lost_connection_is_tried_again()
+    {
+        var handler = new Sequence(Throws(new TaskCanceledException("timed out")), Throws(new HttpRequestException("reset")), Ok);
+        await Ask(Retrying(handler));
+        Assert.Equal(3, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, """{"error":{"message":"Incorrect API key"}}""")]
+    [InlineData(HttpStatusCode.NotFound, """{"error":{"message":"The model does not exist"}}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"message":"Your request was rejected by the safety system"}}""")]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"message":"You exceeded your current quota","code":"insufficient_quota"}}""")]
+    public async Task Refusals_that_need_a_fix_are_not_tried_again(HttpStatusCode status, string body)
+    {
+        var handler = new Sequence(Answer(status, body), Ok);
+        var error = await Assert.ThrowsAsync<AiServiceException>(() => Ask(Retrying(handler)));
+
+        Assert.Equal(1, handler.Calls);
+        Assert.False(error.Transient);
+        Assert.Contains(((int)status).ToString(), error.Message);
+    }
+
+    [Fact]
+    public async Task After_the_last_retry_the_error_says_the_service_was_busy()
+    {
+        var handler = new Sequence(Answer(HttpStatusCode.ServiceUnavailable));
+        var error = await Assert.ThrowsAsync<AiServiceException>(() => Ask(Retrying(handler, retries: 3)));
+
+        Assert.Equal(4, handler.Calls);
+        Assert.True(error.Transient);
+        Assert.StartsWith("The AI service was busy or unreachable after 4 tries.", error.Message);
+        Assert.Contains("Busy, try again", error.Message);
+    }
+
+    [Fact]
+    public async Task Retries_can_be_turned_off()
+    {
+        var handler = new Sequence(Answer(HttpStatusCode.ServiceUnavailable), Ok);
+        await Assert.ThrowsAsync<AiServiceException>(() => Ask(Retrying(handler, retries: 0)));
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(1, null, 2)]
+    [InlineData(2, null, 8)]
+    [InlineData(3, null, 30)]
+    [InlineData(4, null, 30)]
+    [InlineData(1, 20, 20)]
+    [InlineData(1, 600, 60)]
+    public void Waits_grow_and_honour_retry_after_up_to_the_cap(int retry, int? retryAfterSeconds, int expectedSeconds)
+    {
+        var options = new OpenAiOptions();
+        var wait = options.RetryDelay(retry, retryAfterSeconds is { } s ? TimeSpan.FromSeconds(s) : null);
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), wait);
+    }
 }

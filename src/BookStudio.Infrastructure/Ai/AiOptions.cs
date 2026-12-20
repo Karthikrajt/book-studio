@@ -39,4 +39,24 @@ public sealed class OpenAiOptions
     public decimal ImageHighUsd { get; set; } = 0.06m;
 
     public int TimeoutSeconds { get; set; } = 180;
+
+    /// <summary>How many more times a call is tried after a short-lived error (busy, server error, time-out).
+    /// Failed calls are not charged by the provider. 0 turns retries off.</summary>
+    public int Retries { get; set; } = 3;
+
+    /// <summary>Seconds to wait before each retry; the last value is used again if there are more retries.</summary>
+    public int[] RetryDelaysSeconds { get; set; } = [2, 8, 30];
+
+    /// <summary>The longest wait before a retry, also when the service asks for a longer one (Retry-After).</summary>
+    public int MaxRetryWaitSeconds { get; set; } = 60;
+
+    /// <summary>The wait before retry number <paramref name="retry"/> (1 = first), honouring the service's own
+    /// Retry-After when it sends one, and never longer than <see cref="MaxRetryWaitSeconds"/>.</summary>
+    public TimeSpan RetryDelay(int retry, TimeSpan? retryAfter)
+    {
+        var seconds = RetryDelaysSeconds.Length == 0 ? 0 : RetryDelaysSeconds[Math.Min(retry, RetryDelaysSeconds.Length) - 1];
+        var wait = retryAfter ?? TimeSpan.FromSeconds(seconds);
+        var max = TimeSpan.FromSeconds(Math.Max(0, MaxRetryWaitSeconds));
+        return wait < TimeSpan.Zero ? TimeSpan.Zero : wait > max ? max : wait;
+    }
 }

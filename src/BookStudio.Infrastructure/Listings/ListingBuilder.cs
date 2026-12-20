@@ -62,7 +62,7 @@ public sealed class ListingBuilder(
         }
         catch (AiServiceException ex)
         {
-            book.StatusNote = BookStudio.Infrastructure.Colouring.ColouringGenerator.StoppedNote(ex.Message);
+            book.StatusNote = BookStudio.Infrastructure.Colouring.ColouringGenerator.StoppedNote(ex);
             await db.SaveChangesAsync(cancellationToken);
             return;
         }
