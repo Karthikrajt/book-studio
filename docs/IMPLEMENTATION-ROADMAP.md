@@ -143,8 +143,11 @@ production-readiness report.
   completed in Phases 6–7 (fonts, layout). Picture story books need Phases 3–7; they should get their own spec when
   the owner wants them.
 
-## Open questions for the owner
+## Owner decisions (20 December 2026)
 
-1. Approve the order above, or move anything (for example file backups from Phase 12 into Phase 1)?
-2. Should Dishu and Ruva be locked brand characters for every book (Phase 4), or per series?
-3. Tamil: whole books in Tamil, or English books with Tamil words?
+1. **Phase order:** approved as listed above.
+2. **Dishu and Ruva:** locked brand characters in every book (Phase 4 makes them the first locked characters;
+   Phase 3's visual bible always includes them).
+3. **Language:** English is the default for every book. The owner can choose another language (Tamil first) for a
+   book when needed. Phase 2 adds the language choice and `{{Language}}` prompt variable; Phases 6–7 add the Tamil font
+   and layout.
