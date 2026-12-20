@@ -48,7 +48,8 @@ public sealed class ColouringPipelineTests : IAsyncLifetime
             Assert.Equal(12, book.CurrentVersion!.Pages.Count);
             Assert.All(book.CurrentVersion.Pages, p => Assert.Null(p.ImageAssetId));
             Assert.False(string.IsNullOrWhiteSpace(book.Title));
-            Assert.Equal(["page list"], await services.Db(scope).Costs.Where(c => c.BookId == bookId).Select(c => c.Purpose).ToListAsync());
+            Assert.Equal(["page list", "visual bible"], await services.Db(scope).Costs.Where(c => c.BookId == bookId).OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => c.Purpose).ToListAsync());
+            Assert.NotNull(book.CurrentVersion.VisualBible);
         }
 
         // A draft can't be approved before Gate 1.

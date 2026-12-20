@@ -35,6 +35,12 @@ public sealed class BookVersion
 
     public const int MaxHeroLength = 500;
 
+    /// <summary>The book's written look (<see cref="VisualBible"/>) as JSON, agreed at Gate 1. Null for books made
+    /// before the visual bible, which are drawn exactly as before.</summary>
+    public string? VisualBibleJson { get; set; }
+
+    public VisualBible? VisualBible => VisualBible.Parse(VisualBibleJson);
+
     /// <summary>What this book helps children with, one line each, written by the AI with the page list and
     /// printed on the back cover ("This Book Helps Kids"). Null uses the checklist in Settings.</summary>
     public string? HelpsKids { get; set; }
@@ -64,6 +70,7 @@ public sealed class BookVersion
         CoverColour = CoverColour,
         BackCoverText = BackCoverText,
         Hero = Hero,
+        VisualBibleJson = VisualBibleJson,
         HelpsKids = HelpsKids,
         CoverArtAssetId = CoverArtAssetId,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),

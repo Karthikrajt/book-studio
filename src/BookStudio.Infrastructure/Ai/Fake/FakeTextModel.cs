@@ -20,6 +20,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "ideas.suggest" => SuggestIdeas(),
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
+            "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>() },
             _ => new { text = "This is placeholder text from the fake AI model." },
         };
@@ -73,6 +74,24 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         string[] helps = [$"Explore {theme}", "Learn new words", "Develop creativity through colouring", "Build focus and patience"];
         return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", hero, blurb, helps, pages };
     }
+
+    private static object VisualBible(string theme, string heroes) => new
+    {
+        style = $"Stand-in style: cute rounded cartoon about {theme}, chunky simple shapes, big friendly eyes.",
+        lineRules = "Thick even black outlines, every shape closed, little detail, lots of white space.",
+        backgrounds = "Simple backgrounds with two or three big shapes, such as a hill, a tree or the sun.",
+        palette = new[]
+        {
+            new { name = "Sunshine yellow", hex = "#FFC845" },
+            new { name = "Sky blue", hex = "#6EC6F0" },
+            new { name = "Leaf green", hex = "#7BC96F" },
+            new { name = "Berry pink", hex = "#F27BA5" },
+        },
+        lighting = "Soft, warm morning light.",
+        characters = heroes == "none" ? [] : new[] { new { name = "Hero", look = heroes } },
+        rules = new[] { "Faces are always smiling", "The main subject fills most of the page", "One scene per page" },
+        avoid = new[] { "Text or letters", "Known characters, brands or logos", "Anything scary" },
+    };
 
     private static string Capitalise(string text) =>
         string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));

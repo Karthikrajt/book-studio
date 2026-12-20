@@ -168,6 +168,117 @@
     ]
   },
   {
+    "key": "book.visual-bible",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Writes the look of the book (style, lines, backgrounds, cover colours, characters, rules, things to avoid) after the page list. Shown at Gate 1 and sent with every picture.",
+    "text": "Write the visual bible for a children's {type} for ages {ageRange}: the short written look that every picture in the book will follow, so all pages and the cover look like one book. Theme: {theme}. Owner's idea: {idea}. Title: {title}. Main characters: {heroes}. Some page subjects: {subjects}. {note} Give: style (one or two sentences: the drawing style, shapes and faces); lineRules (outline weight, how much detail, how much white space; colouring pages are black outlines on white); backgrounds (how busy the backgrounds are and what kind of places they show); palette (4 to 6 cheerful cover colours, each with a name and a hex value like #FFC845); lighting (the cover's light in a few words); characters (each main character's name and look in one sentence: kind, age, hair or fur, clothes and colours; if main characters are described above, use them unchanged; if none, describe at most one original friendly character only if the theme needs one, else give an empty list); rules (3 to 8 short rules every picture follows, such as \"faces always smiling\"); avoid (3 to 8 things no picture may show; always include text or letters, known characters, brands or logos, and anything scary). Write in English. Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Return JSON: {\"style\": string, \"lineRules\": string, \"backgrounds\": string, \"palette\": [{\"name\": string, \"hex\": string}], \"lighting\": string, \"characters\": [{\"name\": string, \"look\": string}], \"rules\": [string], \"avoid\": [string]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "style",
+        "lineRules",
+        "palette",
+        "rules",
+        "avoid"
+      ],
+      "properties": {
+        "style": {
+          "type": "string",
+          "minLength": 5
+        },
+        "lineRules": {
+          "type": "string",
+          "minLength": 5
+        },
+        "backgrounds": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "palette": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hex": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "lighting": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "characters": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "look"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "look": {
+                "type": "string",
+                "minLength": 5
+              }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "avoid": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      }
+    },
+    "samples": {
+      "type": "colouring book",
+      "ageRange": "3-6",
+      "theme": "farm animals",
+      "idea": "Farm animals doing everyday things",
+      "title": "Farm Friends Colouring Book",
+      "heroes": "none",
+      "subjects": "a cow in a meadow; a hen by the barn; a pig in the mud",
+      "note": ""
+    }
+  },
+  {
     "key": "colouring.line-art",
     "category": "Drawing",
     "outputFormat": "image",

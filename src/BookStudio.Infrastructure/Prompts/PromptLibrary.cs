@@ -27,7 +27,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "colouring.page-list", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "check.text-safety", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "check.text-safety", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -55,6 +55,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
         {
             "ideas.suggest" => "Idea suggestions",
             "colouring.page-list" => "Page list",
+            "book.visual-bible" => "Look of the book (visual bible)",
             "colouring.line-art" => "Colouring page drawing",
             "colouring.auto-redraw" => "Automatic redraw note",
             "colouring.vision-check" => "Picture check",
