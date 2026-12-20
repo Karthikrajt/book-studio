@@ -127,4 +127,42 @@ public sealed class CoverLayoutTests
         Assert.Contains("bottom-right corner clear for a round \"Ages 4-8\" badge", text);
         Assert.DoesNotContain("right edge around the middle", text);
     }
+
+    [Fact]
+    public void With_painted_words_the_front_prints_only_the_logo_and_the_badge()
+    {
+        var book = FullBook(Solid(200, 200, 20, 160, 40)) with { WordsInPicture = true };
+        var png = ImageResult.FromMemory(ColouringBookLayout.FrontCoverImage(book, 40), ColorComponents.RedGreenBlue);
+
+        Assert.True(Printed(png, 0.05, 0.0, 0.95, 0.6) < 0.01, "Words are printed over a picture that already has them.");
+        Assert.True(Printed(png, 0.03, 0.82, 0.22, 0.97) > 0.5, "No logo in the bottom-left corner.");
+        Assert.True(Printed(png, 0.80, 0.84, 0.95, 0.96) > 0.5, "No ages badge in the bottom-right corner.");
+    }
+
+    [Fact]
+    public void The_painted_words_prompt_spells_out_every_word_and_is_marked()
+    {
+        var text = CoverLayoutPrompt.ForPaintedWords("Dhi-Ruv’s Adventure", "Everyday India in Colour", "Monsoon Puddle Friends", "A Rainy Garden Colouring Adventure", "4-8", withLogo: true);
+        Assert.True(CoverLayoutPrompt.HasPaintedWords(text));
+        Assert.Contains("\"Dhi-Ruv’s Adventure\"", text);
+        Assert.Contains("\"Adventure\" in white on a red ribbon", text);
+        Assert.Contains("\"Everyday India in Colour\"", text);
+        Assert.Contains("\"Monsoon\" in navy blue and \"Puddle Friends\" in red", text);
+        Assert.Contains("\"A Rainy Garden Colouring Adventure\"", text);
+        Assert.Contains("bottom-left corner clear", text);
+        Assert.Contains("do not draw the logo", text);
+        Assert.False(CoverLayoutPrompt.HasPaintedWords(CoverLayoutPrompt.For("B", null, "T", null, "3-6", withLogo: false)));
+    }
+
+    [Fact]
+    public void The_cover_check_asks_for_the_exact_painted_words()
+    {
+        var words = CoverLayoutPrompt.PaintedWords("Dhi-Ruv’s Adventure", " ", "Monsoon Puddle Friends", null);
+        Assert.Equal(["Dhi-Ruv’s Adventure", "Monsoon Puddle Friends"], words);
+        var rule = CoverLayoutPrompt.TextRule(words);
+        Assert.Contains("\"Monsoon Puddle Friends\"", rule);
+        Assert.Contains("misspelt", rule);
+        Assert.Equal("no text or letters", CoverLayoutPrompt.TextRule(null));
+    }
 }
+

@@ -53,6 +53,10 @@ public sealed record LayoutBook(
     /// <summary>The cover picture fills the whole front (and, washed out, the back), with the words on cards on top.</summary>
     public bool FullPicture { get; init; }
 
+    /// <summary>The cover picture already has the brand, series, title and subtitle painted in: the front then
+    /// prints only the logo, the ages badge and the author.</summary>
+    public bool WordsInPicture { get; init; }
+
     /// <summary>The series name, printed on a ribbon on the front. Null prints none.</summary>
     public string? Series { get; init; }
 
@@ -554,6 +558,16 @@ public static class ColouringBookLayout
                 .Column(col =>
                 {
                     col.Spacing(6);
+                    if (book.WordsInPicture)
+                    {
+                        if (!string.IsNullOrWhiteSpace(book.Author))
+                        {
+                            col.Item().ExtendVertical().AlignBottom().AlignCenter().Element(e => AuthorPill(e, book));
+                        }
+
+                        return;
+                    }
+
                     col.Item().AlignCenter().Element(e => FrontBrand(e, book));
                     col.Item().PaddingTop(4).AlignCenter().MaxWidth(7.2f, Unit.Inch).Background(Wood).Border(4).BorderColor(WoodDark).CornerRadius(24)
                         .PaddingVertical(10).PaddingHorizontal(24).Column(sign =>
@@ -589,13 +603,17 @@ public static class ColouringBookLayout
                     if (!string.IsNullOrWhiteSpace(book.Author))
                     {
                         // Between the logo and the ages badge.
-                        col.Item().ExtendVertical().AlignBottom().AlignCenter().MaxWidth(3.6f, Unit.Inch).Background(Cream).Border(2.5f).BorderColor(Leaf).CornerRadius(999)
-                            .PaddingVertical(6).PaddingHorizontal(20)
-                            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(15).FontColor(Navy).AlignCenter();
+                        col.Item().ExtendVertical().AlignBottom().AlignCenter().Element(e => AuthorPill(e, book));
                     }
                 });
         });
     }
+
+    /// <summary>"Author: …" on a cream pill, between the logo and the ages badge.</summary>
+    private static void AuthorPill(IContainer container, LayoutBook book) =>
+        container.MaxWidth(3.6f, Unit.Inch).Background(Cream).Border(2.5f).BorderColor(Leaf).CornerRadius(999)
+            .PaddingVertical(6).PaddingHorizontal(20)
+            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(15).FontColor(Navy).AlignCenter();
 
     /// <summary>Distance of the logo and the ages badge from the trimmed bottom corners of the front.</summary>
     private const float CornerInset = 0.35f;

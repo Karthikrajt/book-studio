@@ -128,8 +128,9 @@ public sealed class VisualBiblePictureTests : IAsyncLifetime
     [Fact]
     public void The_picture_prompts_differ_from_their_old_wording_only_by_the_bible_and_the_references()
     {
-        // The cover prompt has one newer wording on top (the cover layout), so its chain starts one step back.
-        foreach (var (key, skip) in new[] { ("colouring.line-art", 0), ("colouring.cover-art", 1) })
+        // The cover prompt has two newer wordings on top (the cover layout, then the cover text rule), so its
+        // chain starts two steps back.
+        foreach (var (key, skip) in new[] { ("colouring.line-art", 0), ("colouring.cover-art", 2) })
         {
             var seed = PromptLibrary.LoadDefaults().Single(d => d.Key == key);
             var wordings = new[] { seed.Text }.Concat(seed.Replaces!).Skip(skip).ToList();

@@ -33,6 +33,11 @@ public sealed record BookDefaults
     /// sample covers). Off puts it in a white frame, which prints sharper.</summary>
     public bool FullPictureCover { get; set; } = true;
 
+    /// <summary>With a full-picture cover: the AI paints the brand, series, title and subtitle into the cover
+    /// picture (as in the owner's sample covers), and the app prints only the logo, the ages badge and the author.
+    /// The cover check reads the painted words back and flags any spelling mistake. Off prints every word.</summary>
+    public bool CoverWordsInPicture { get; set; } = true;
+
     /// <summary>Which version of these settings was last saved; older saved settings get the newer starting
     /// wording where they still had the old starting value. Null for settings saved before this was added.</summary>
     public int? Revision { get; set; }
