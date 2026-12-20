@@ -31,51 +31,96 @@ public sealed class AiGateway(
     /// <summary>The drawing model in use now, for showing to the owner.</summary>
     public string ImageModel => imageModel.Model;
 
-    public async Task<TextResult> TextAsync(Guid? bookId, string purpose, TextRequest request, CancellationToken cancellationToken = default)
+    public Task<TextResult> TextAsync(Guid? bookId, string purpose, TextRequest request, CancellationToken cancellationToken = default) =>
+        CallAsync(bookId, "text", textModel.Provider, textModel.Model, purpose, textModel.EstimateCostUsd(request),
+            () => textModel.CompleteAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+
+    public Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default) =>
+        CallAsync(bookId, "image", imageModel.Provider, imageModel.Model, purpose, imageModel.EstimateCostUsd(request),
+            () => imageModel.GenerateAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+
+    public Task<VisionResult> VisionAsync(Guid? bookId, string purpose, VisionRequest request, CancellationToken cancellationToken = default) =>
+        CallAsync(bookId, "vision", visionModel.Provider, visionModel.Model, purpose, visionModel.EstimateCostUsd(request),
+            () => visionModel.ReviewAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+
+    /// <summary>Marks a cost row whose call is still running (or whose app stopped during the call).</summary>
+    public const string ReservedMark = " (reserved)";
+
+    /// <summary>One paid call: check the spending guards and reserve the estimated cost in one locked step, make the
+    /// call, then replace the reservation with the actual cost. A failed call (nothing charged) removes its
+    /// reservation. If the app stops during the call, the reservation stays, so the cost is never lost.</summary>
+    private async Task<T> CallAsync<T>(
+        Guid? bookId, string service, string provider, string model, string purpose, decimal estimateUsd,
+        Func<Task<T>> call, Func<T, (string Model, AiUsage Usage)> describe, CancellationToken cancellationToken)
     {
-        await GuardAsync(bookId, textModel.EstimateCostUsd(request), purpose, cancellationToken);
-        var result = await textModel.CompleteAsync(request, cancellationToken);
-        await RecordAsync(bookId, "text", textModel.Provider, result.Model, purpose, result.Usage, cancellationToken);
+        var cost = await ReserveAsync(bookId, service, provider, model, purpose, estimateUsd, cancellationToken);
+        T result;
+        try
+        {
+            result = await call();
+        }
+        catch
+        {
+            db.Costs.Remove(cost);
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+
+        var (usedModel, usage) = describe(result);
+        cost.Model = usedModel;
+        cost.Purpose = Purpose(purpose);
+        cost.InputTokens = usage.InputTokens;
+        cost.OutputTokens = usage.OutputTokens;
+        cost.Images = usage.Images;
+        cost.AmountUsd = usage.CostUsd;
+        cost.AmountInr = ToInr(usage.CostUsd);
+        await db.SaveChangesAsync(CancellationToken.None);
         return result;
     }
 
-    public async Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default)
-    {
-        await GuardAsync(bookId, imageModel.EstimateCostUsd(request), purpose, cancellationToken);
-        var result = await imageModel.GenerateAsync(request, cancellationToken);
-        await RecordAsync(bookId, "image", imageModel.Provider, result.Model, purpose, result.Usage, cancellationToken);
-        return result;
-    }
-
-    public async Task<VisionResult> VisionAsync(Guid? bookId, string purpose, VisionRequest request, CancellationToken cancellationToken = default)
-    {
-        await GuardAsync(bookId, visionModel.EstimateCostUsd(request), purpose, cancellationToken);
-        var result = await visionModel.ReviewAsync(request, cancellationToken);
-        await RecordAsync(bookId, "vision", visionModel.Provider, result.Model, purpose, result.Usage, cancellationToken);
-        return result;
-    }
-
-    /// <summary>The rupee amount for a dollar price.</summary>
     public decimal ToInr(decimal usd) => Math.Round(usd * options.Value.UsdToInr, 2);
 
-    private async Task GuardAsync(Guid? bookId, decimal estimateUsd, string purpose, CancellationToken cancellationToken)
+    /// <summary>Key of the PostgreSQL advisory lock that makes "check the limits, then reserve" one step, so two
+    /// jobs running at once can't both slip under a limit.</summary>
+    internal const long SpendLockKey = 0x426F6F6B5370656EL;
+
+    private async Task<Cost> ReserveAsync(Guid? bookId, string service, string provider, string model, string purpose, decimal estimateUsd, CancellationToken cancellationToken)
     {
         var limits = await settings.GetSpendLimitsAsync(cancellationToken);
         var monthStart = SpendRules.MonthStart(clock.GetUtcNow());
-        var spentThisMonth = await db.Costs.Where(c => c.At >= monthStart).SumAsync(c => c.AmountInr, cancellationToken);
-
         Book? book = null;
-        decimal spentOnBook = 0;
-        if (bookId is { } id)
-        {
-            book = await db.Books.FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
-            spentOnBook = await db.Costs.Where(c => c.BookId == id).SumAsync(c => c.AmountInr, cancellationToken);
-        }
+        SpendVerdict verdict;
 
-        var verdict = SpendRules.Check(limits, spentThisMonth, spentOnBook, book?.Type, book?.OverBudgetApproved ?? false, ToInr(estimateUsd));
-        if (verdict == SpendVerdict.Allowed)
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            return;
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock({0})", [SpendLockKey], cancellationToken);
+            var spentThisMonth = await db.Costs.Where(c => c.At >= monthStart).SumAsync(c => c.AmountInr, cancellationToken);
+            decimal spentOnBook = 0;
+            if (bookId is { } id)
+            {
+                book = await db.Books.FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+                spentOnBook = await db.Costs.Where(c => c.BookId == id).SumAsync(c => c.AmountInr, cancellationToken);
+            }
+
+            verdict = SpendRules.Check(limits, spentThisMonth, spentOnBook, book?.Type, book?.OverBudgetApproved ?? false, ToInr(estimateUsd));
+            if (verdict == SpendVerdict.Allowed)
+            {
+                var cost = new Cost
+                {
+                    BookId = bookId,
+                    Service = service,
+                    Provider = provider,
+                    Model = model,
+                    Purpose = Purpose(purpose, ReservedMark),
+                    AmountUsd = estimateUsd,
+                    AmountInr = ToInr(estimateUsd),
+                    At = clock.GetUtcNow(),
+                };
+                db.Costs.Add(cost);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return cost;
+            }
         }
 
         var message = verdict == SpendVerdict.MonthlyLimitReached
@@ -84,6 +129,12 @@ public sealed class AiGateway(
         await RaiseAlertOnceAsync(verdict == SpendVerdict.MonthlyLimitReached ? AlertLevel.Stop : AlertLevel.Warning, message, bookId, cancellationToken);
         logger.LogWarning("Spending guard stopped a paid AI call ({Verdict}) for {Purpose}", verdict, purpose);
         throw new SpendLimitException(verdict, message);
+    }
+
+    private static string Purpose(string purpose, string mark = "")
+    {
+        var max = 200 - mark.Length;
+        return (purpose.Length > max ? purpose[..max] : purpose) + mark;
     }
 
     private async Task RaiseAlertOnceAsync(AlertLevel level, string message, Guid? bookId, CancellationToken cancellationToken)
@@ -95,24 +146,5 @@ public sealed class AiGateway(
             db.Alerts.Add(new Alert { Level = level, Message = message, BookId = bookId, At = clock.GetUtcNow() });
             await db.SaveChangesAsync(cancellationToken);
         }
-    }
-
-    private async Task RecordAsync(Guid? bookId, string service, string provider, string model, string purpose, AiUsage usage, CancellationToken cancellationToken)
-    {
-        db.Costs.Add(new Cost
-        {
-            BookId = bookId,
-            Service = service,
-            Provider = provider,
-            Model = model,
-            Purpose = purpose.Length > 200 ? purpose[..200] : purpose,
-            InputTokens = usage.InputTokens,
-            OutputTokens = usage.OutputTokens,
-            Images = usage.Images,
-            AmountUsd = usage.CostUsd,
-            AmountInr = ToInr(usage.CostUsd),
-            At = clock.GetUtcNow(),
-        });
-        await db.SaveChangesAsync(cancellationToken);
     }
 }

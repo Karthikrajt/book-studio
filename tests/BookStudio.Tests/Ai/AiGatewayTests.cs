@@ -5,6 +5,7 @@ using BookStudio.Core.Money;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Tests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BookStudio.Tests.Ai;
 
@@ -82,5 +83,96 @@ public sealed class AiGatewayTests : IAsyncLifetime
         await db.SaveChangesAsync();
         await gateway.TextAsync(book.Id, "two", Request);
         Assert.Equal(2, await db.Costs.CountAsync(c => c.BookId == book.Id));
+    }
+
+    /// <summary>A text model that waits at a gate, so tests can hold calls in flight.</summary>
+    private sealed class GatedTextModel(Gate gate) : ITextModel
+    {
+        public string Provider => "fake";
+
+        public string Model => "gated";
+
+        public decimal EstimateCostUsd(TextRequest request) => 1m;
+
+        public async Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
+        {
+            gate.Entered.Release();
+            await gate.Open.Task.WaitAsync(cancellationToken);
+            if (gate.Fail)
+            {
+                throw new AiServiceException("Refused");
+            }
+
+            return new TextResult("{}", Model, new AiUsage(10, 5, 0, 0.5m));
+        }
+    }
+
+    private sealed class Gate
+    {
+        public SemaphoreSlim Entered { get; } = new(0);
+        public TaskCompletionSource Open { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Fail { get; init; }
+    }
+
+    private TestServices Gated(Gate gate, string monthlyLimit) => new(database, new() { ["Spending:MonthlyLimitInr"] = monthlyLimit },
+        s => s.AddScoped<ITextModel>(_ => new GatedTextModel(gate)));
+
+    [Fact]
+    public async Task A_running_call_holds_its_estimated_cost_and_then_records_the_actual_cost()
+    {
+        var gate = new Gate();
+        await using var services = Gated(gate, "1000");
+        using var scope = services.Scope();
+        var call = services.Get<AiGateway>(scope).TextAsync(null, "page list", Request);
+        await gate.Entered.WaitAsync();
+
+        using (var look = services.Scope())
+        {
+            var reserved = await services.Db(look).Costs.SingleAsync();
+            Assert.Equal(90m, reserved.AmountInr);                       // $1 estimate
+            Assert.Equal("page list" + AiGateway.ReservedMark, reserved.Purpose);
+        }
+
+        gate.Open.SetResult();
+        await call;
+        using (var look = services.Scope())
+        {
+            var settled = await services.Db(look).Costs.SingleAsync();
+            Assert.Equal(45m, settled.AmountInr);                        // $0.50 actual
+            Assert.Equal("page list", settled.Purpose);
+            Assert.Equal(10, settled.InputTokens);
+        }
+    }
+
+    [Fact]
+    public async Task Two_calls_at_once_cannot_both_slip_under_the_monthly_limit()
+    {
+        var gate = new Gate();
+        await using var services = Gated(gate, "100");                    // room for one ₹90 estimate
+        using var one = services.Scope();
+        using var two = services.Scope();
+
+        var first = Task.Run(() => services.Get<AiGateway>(one).TextAsync(null, "one", Request));
+        var second = Task.Run(() => services.Get<AiGateway>(two).TextAsync(null, "two", Request));
+        var stopped = await Task.WhenAny(first, second);                  // the call that was refused ends first
+        await Assert.ThrowsAsync<SpendLimitException>(() => stopped);
+
+        gate.Open.SetResult();
+        await (stopped == first ? second : first);
+        using var look = services.Scope();
+        Assert.Equal(1, await services.Db(look).Costs.CountAsync());
+    }
+
+    [Fact]
+    public async Task A_failed_call_releases_its_reservation()
+    {
+        var gate = new Gate { Fail = true };
+        await using var services = Gated(gate, "1000");
+        using var scope = services.Scope();
+        gate.Open.SetResult();
+
+        await Assert.ThrowsAsync<AiServiceException>(() => services.Get<AiGateway>(scope).TextAsync(null, "page list", Request));
+        using var look = services.Scope();
+        Assert.Equal(0, await services.Db(look).Costs.CountAsync());
     }
 }
