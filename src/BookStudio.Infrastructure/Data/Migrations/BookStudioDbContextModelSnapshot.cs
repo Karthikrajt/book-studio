@@ -212,8 +212,19 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BackCoverText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<Guid>("BookId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CoverColour")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<int?>("CoverPageNumber")
+                        .HasColumnType("integer");
 
                     b.Property<string>("CoverPdfPath")
                         .HasColumnType("text");
@@ -350,6 +361,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
 
                     b.Property<bool>("RedoRequested")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("RedoSubject")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Subject")
                         .IsRequired()

@@ -68,6 +68,8 @@ public static class DependencyInjection
         services.AddScoped<IVisionModel>(sp => UsesFake(sp) ? new FakeVisionModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
 
         services.AddScoped<AppSettings>();
+        services.AddScoped<Branding>();
+        services.AddScoped<DraftEditor>();
         services.AddScoped<AiGateway>();
         services.AddScoped<CostEstimator>();
         services.AddScoped<PromptLibrary>();

@@ -1,0 +1,256 @@
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Infrastructure.Colouring;
+using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Imaging;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookStudio.Infrastructure.Books;
+
+/// <summary>The owner's edits to a draft at Gate 2: a new prompt for one page, their own drawing for a page,
+/// and the cover (title, back text, colour, which picture). Changes to the contents make a new version, so
+/// old versions are never overwritten, and every change is logged as a <see cref="HumanEdit"/>.</summary>
+public sealed class DraftEditor(
+    BookStudioDbContext db,
+    BookWorkflow workflow,
+    ColouringGenerator generator,
+    ContentSafety safety,
+    IFileStore files,
+    TimeProvider clock)
+{
+    public const int MaxUploadBytes = 15 * 1024 * 1024;
+
+    /// <summary>Asks for one page to be redrawn with the owner's prompt, and optionally a new description of
+    /// what it shows. With <paramref name="now"/>, the redraw starts at once (with any other marked pages).</summary>
+    public async Task RedrawPageAsync(Guid bookId, int pageNumber, string? subject, string prompt, bool now, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var page = PageOf(version, pageNumber);
+        prompt = prompt.Trim();
+        subject = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim();
+        if (subject == page.Subject)
+        {
+            subject = null;
+        }
+
+        if (prompt.Length == 0 && subject is null)
+        {
+            throw new InvalidOperationException("Write what should change on this page, so the redraw can follow it.");
+        }
+
+        if (!page.CanRedo)
+        {
+            throw new InvalidOperationException(page.Locked
+                ? "This page is locked. Unlock it to redraw it."
+                : $"Page {page.Number} was already redrawn {Page.MaxRedos} times. Upload your own drawing, keep it, or reject the book.");
+        }
+
+        if (subject is not null && safety.Check(subject) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That description can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        if (prompt.Length > 0 && safety.Check(prompt) is { Count: > 0 } promptProblems)
+        {
+            throw new InvalidOperationException("That prompt can't be used in a children's book: " + string.Join("; ", promptProblems));
+        }
+
+        page.RedoRequested = true;
+        page.RedoNote = prompt.Length > 0 ? Truncate(prompt, 1000) : "Draw the new description";
+        page.RedoSubject = subject is null ? null : Truncate(subject, 500);
+        if (subject is not null)
+        {
+            Edit(book, version, page, $"Page {page.Number} subject", page.Subject, subject, by, seconds);
+        }
+
+        if (prompt.Length > 0)
+        {
+            Edit(book, version, page, $"Page {page.Number} prompt", "", prompt, by, seconds);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (now)
+        {
+            await workflow.RedoDraftAsync(bookId, by, cancellationToken);
+        }
+    }
+
+    /// <summary>Puts the owner's own drawing on a page. It is cleaned up like an AI drawing, checked, and
+    /// saved in a new version; the print files are laid out again.</summary>
+    public async Task ReplaceDrawingAsync(Guid bookId, int pageNumber, byte[] image, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        if (image.Length == 0 || image.Length > MaxUploadBytes)
+        {
+            throw new InvalidOperationException("Use a PNG or JPEG of up to 15 MB.");
+        }
+
+        GreyBitmap cleaned;
+        try
+        {
+            cleaned = LineArtProcessor.Clean(image);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not InvalidOperationException)
+        {
+            throw new InvalidOperationException("That file could not be read as a picture. Use a PNG or JPEG.");
+        }
+
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        PageOf(current, pageNumber);
+        var version = NextVersion(book, current, $"Page {pageNumber}: the owner's own drawing");
+        var page = PageOf(version, pageNumber);
+
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = AssetKind.LineArt,
+            Prompt = "Drawing uploaded by the owner",
+            Model = "owner upload",
+            Width = cleaned.Width,
+            Height = cleaned.Height,
+            Dpi = PrintSpec.Dpi,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), image, cancellationToken);
+        asset.FilePath = BookFiles.Page(book.Id, asset.Id);
+        await files.SaveAsync(asset.FilePath, cleaned.ToPng(PrintSpec.Dpi), cancellationToken);
+        db.Assets.Add(asset);
+
+        var before = page.ImageAssetId?.ToString() ?? "";
+        page.Image = asset;
+        page.ImageAssetId = asset.Id;
+        page.RedoRequested = false;
+        page.RedoSubject = null;
+        page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. PageChecker.CheckImage(cleaned, book.AgeRange)];
+        Edit(book, version, page, $"Page {page.Number} drawing", before, $"Own drawing {asset.Id}", by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await generator.LayoutAsync(book, version, cancellationToken);
+    }
+
+    /// <summary>Saves the owner's cover changes and lays the files out again. Title and subtitle belong to
+    /// the book; the colour, cover picture and back text belong to a new version.</summary>
+    public async Task SaveCoverAsync(Guid bookId, CoverEdit edit, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        var title = edit.Title.Trim();
+        var subtitle = string.IsNullOrWhiteSpace(edit.Subtitle) ? null : edit.Subtitle.Trim();
+        var back = string.IsNullOrWhiteSpace(edit.BackCoverText) ? null : edit.BackCoverText.Trim();
+        if (title.Length is 0 or > 200 || subtitle?.Length > 200 || back?.Length > 1000)
+        {
+            throw new InvalidOperationException("The title needs 1 to 200 characters, the subtitle up to 200 and the back text up to 1,000.");
+        }
+
+        if (safety.Check($"{title} {subtitle} {back}") is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That text can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        if (current.Pages.All(p => p.Number != edit.CoverPageNumber))
+        {
+            throw new InvalidOperationException("Pick one of the book's pages for the cover.");
+        }
+
+        var colour = CoverColours.All.Any(c => c.Hex == edit.CoverColour) ? edit.CoverColour : null;
+        var currentBack = current.BackCoverText ?? ColouringGenerator.BackCoverText(book, current.Pages.Count);
+        var versionChanged = edit.CoverPageNumber != (current.CoverPageNumber ?? 1)
+            || colour != CoverColours.For(current.CoverColour, book.Title)
+            || (back is not null && back != currentBack);
+
+        var version = versionChanged ? NextVersion(book, current, "Cover changed by the owner") : current;
+        if (title != book.Title)
+        {
+            Edit(book, version, null, "Title", book.Title, title, by, seconds);
+            book.Title = title;
+        }
+
+        if (subtitle != book.Subtitle)
+        {
+            Edit(book, version, null, "Subtitle", book.Subtitle ?? "", subtitle ?? "", by, seconds);
+            book.Subtitle = subtitle;
+        }
+
+        if (versionChanged)
+        {
+            if (edit.CoverPageNumber != (current.CoverPageNumber ?? 1))
+            {
+                Edit(book, version, null, "Cover picture", $"page {current.CoverPageNumber ?? 1}", $"page {edit.CoverPageNumber}", by, seconds);
+            }
+
+            if (colour != CoverColours.For(current.CoverColour, book.Title))
+            {
+                Edit(book, version, null, "Cover colour", current.CoverColour ?? "", colour ?? "", by, seconds);
+            }
+
+            if (back is not null && back != currentBack)
+            {
+                Edit(book, version, null, "Back cover text", currentBack, back, by, seconds);
+                version.BackCoverText = back;
+            }
+
+            version.CoverPageNumber = edit.CoverPageNumber;
+            version.CoverColour = colour ?? version.CoverColour;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await generator.LayoutAsync(book, version, cancellationToken);
+    }
+
+    /// <summary>Lays out the current draft's files again, for example after a new logo was uploaded.</summary>
+    public async Task RebuildFilesAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        await generator.LayoutAsync(book, version, cancellationToken);
+    }
+
+    private BookVersion NextVersion(Book book, BookVersion current, string notes)
+    {
+        var version = current.CopyAsNext(notes);
+        version.Number = book.Versions.Max(v => v.Number) + 1;
+        foreach (var page in version.Pages)
+        {
+            page.Image = current.Pages.First(p => p.Number == page.Number).Image;
+        }
+
+        db.BookVersions.Add(version);
+        book.Versions.Add(version);
+        return version;
+    }
+
+    private void Edit(Book book, BookVersion version, Page? page, string field, string before, string after, string by, int seconds) =>
+        db.HumanEdits.Add(new HumanEdit
+        {
+            BookId = book.Id,
+            BookVersionId = version.Id,
+            PageId = page?.Id,
+            Field = field,
+            Before = before,
+            After = after,
+            Seconds = Math.Clamp(seconds, 0, 3600),
+            By = by,
+            At = clock.GetUtcNow(),
+        });
+
+    private static Page PageOf(BookVersion version, int number) =>
+        version.Pages.FirstOrDefault(p => p.Number == number) ?? throw new InvalidOperationException($"The book has no page {number}.");
+
+    private async Task<(Book Book, BookVersion Version)> LoadDraftAsync(Guid bookId, CancellationToken cancellationToken)
+    {
+        var book = await db.Books
+            .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .Include(b => b.Listings)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken)
+            ?? throw new InvalidOperationException("The book was not found.");
+        if (book.Status != BookStatus.DraftReady)
+        {
+            throw new InvalidOperationException("Pages can be changed while the draft is waiting for your review at Gate 2.");
+        }
+
+        return (book, book.CurrentVersion ?? throw new InvalidOperationException("The book has no pages yet."));
+    }
+
+    private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
+}
+
+/// <summary>The cover fields the owner can change at Gate 2.</summary>
+public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour);

@@ -87,6 +87,8 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.HasIndex(x => new { x.BookId, x.Number }).IsUnique();
             b.Property(x => x.ManuscriptJson).HasColumnType("jsonb");
+            b.Property(x => x.CoverColour).HasMaxLength(9);
+            b.Property(x => x.BackCoverText).HasMaxLength(1000);
             b.HasMany(x => x.Pages).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -94,6 +96,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.HasIndex(x => new { x.BookVersionId, x.Number }).IsUnique();
             b.Property(x => x.Subject).HasMaxLength(500);
+            b.Property(x => x.RedoSubject).HasMaxLength(500);
             b.HasOne(x => x.Image).WithMany().HasForeignKey(x => x.ImageAssetId).OnDelete(DeleteBehavior.SetNull);
             b.Property(x => x.Checks).HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, Json),

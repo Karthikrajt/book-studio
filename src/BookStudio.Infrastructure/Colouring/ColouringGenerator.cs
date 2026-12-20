@@ -10,6 +10,7 @@ using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Imaging;
 using BookStudio.Infrastructure.Layout;
 using BookStudio.Infrastructure.Prompts;
+using BookStudio.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -26,6 +27,7 @@ public sealed class ColouringGenerator(
     PromptLibrary prompts,
     IFileStore files,
     ContentSafety safety,
+    Branding branding,
     IOptions<BookStudioOptions> options,
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
@@ -174,11 +176,17 @@ public sealed class ColouringGenerator(
             {
                 if (page.CanRedo)
                 {
+                    if (!string.IsNullOrWhiteSpace(page.RedoSubject))
+                    {
+                        page.Subject = Truncate(page.RedoSubject.Trim(), 500);
+                    }
+
                     page.RedoCount++;
                     await DrawPageAsync(book, page, page.RedoNote, cancellationToken);
                 }
 
                 page.RedoRequested = false;
+                page.RedoSubject = null;
                 await db.SaveChangesAsync(cancellationToken);
             }
 
@@ -213,6 +221,8 @@ public sealed class ColouringGenerator(
         }
 
         var listing = book.Listings.FirstOrDefault();
+        var ordered = version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is not null).ToList();
+        var coverIndex = Math.Max(0, ordered.FindIndex(p => p.Number == (version.CoverPageNumber ?? 1)));
         var layoutBook = new LayoutBook(
             book.Title,
             book.Subtitle,
@@ -221,11 +231,14 @@ public sealed class ColouringGenerator(
             clock.GetUtcNow().Year,
             listing?.AiDisclosure ?? options.Value.DefaultDisclosure,
             drawings,
-            BackCoverText(book, drawings.Count));
+            string.IsNullOrWhiteSpace(version.BackCoverText) ? BackCoverText(book, drawings.Count) : version.BackCoverText,
+            CoverColours.For(version.CoverColour, book.Title),
+            await branding.GetLogoAsync(cancellationToken),
+            Math.Min(coverIndex, drawings.Count - 1));
 
         var interior = ColouringBookLayout.Interior(layoutBook);
-        var cover = ColouringBookLayout.Cover(layoutBook, drawings[0]);
-        var front = ColouringBookLayout.FrontCoverImage(layoutBook, drawings[0]);
+        var cover = ColouringBookLayout.Cover(layoutBook);
+        var front = ColouringBookLayout.FrontCoverImage(layoutBook);
         var printable = ColouringBookLayout.Printable(layoutBook, front);
 
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
@@ -238,7 +251,7 @@ public sealed class ColouringGenerator(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static string BackCoverText(Book book, int drawings) =>
+    public static string BackCoverText(Book book, int drawings) =>
         $"{drawings} original pictures about {book.Theme}, each on its own page with a blank back. " +
         "Thick, clear outlines and big spaces make colouring easy and fun.";
 

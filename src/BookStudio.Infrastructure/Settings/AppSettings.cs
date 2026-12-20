@@ -55,6 +55,8 @@ public sealed class AppSettings(BookStudioDbContext db, IConfiguration configura
         }
     }
 
+    public Task SaveAsync(CancellationToken cancellationToken = default) => db.SaveChangesAsync(cancellationToken);
+
     private decimal Decimal(Dictionary<string, string> saved, string key, decimal fallback)
     {
         var text = saved.GetValueOrDefault(key) ?? configuration[key];

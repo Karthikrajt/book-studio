@@ -28,6 +28,10 @@ public sealed class Page
     /// <summary>Set when the owner asked for this page to be redrawn and it hasn't been yet.</summary>
     public bool RedoRequested { get; set; }
 
+    /// <summary>A new description of what the page shows, from the owner, used by the next redraw.
+    /// The subject only changes on the new version, so old versions keep matching their drawings.</summary>
+    public string? RedoSubject { get; set; }
+
     /// <summary>Results of the automatic checks.</summary>
     public List<PageCheck> Checks { get; set; } = [];
 
@@ -48,6 +52,7 @@ public sealed class Page
         RedoCount = RedoCount,
         RedoNote = RedoNote,
         RedoRequested = RedoRequested,
+        RedoSubject = RedoSubject,
         Checks = Checks.Select(c => c with { }).ToList(),
     };
 }

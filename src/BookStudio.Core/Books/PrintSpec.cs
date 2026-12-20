@@ -22,11 +22,14 @@ public static class PrintSpec
     /// <summary>Pixel size for a full-page drawing at 300 DPI inside the safe margins.</summary>
     public static (int Width, int Height) DrawingPixels => ((int)((TrimWidth - 2 * 0.75) * Dpi), (int)((TrimHeight - 2 * 0.75) * Dpi));
 
-    /// <summary>Interior page count: title page, copyright page, each drawing plus its blank back,
-    /// and a closing page, rounded up to an even number and at least <see cref="MinPages"/>.</summary>
+    /// <summary>Pages before the first drawing: title page, copyright page, a colour-test page and its blank back.</summary>
+    public const int FrontMatterPages = 4;
+
+    /// <summary>Interior page count: the front matter, each drawing plus its blank back, and a closing
+    /// certificate page, rounded up to an even number and at least <see cref="MinPages"/>.</summary>
     public static int InteriorPages(int drawings)
     {
-        var pages = 2 + drawings * 2 + 1;
+        var pages = FrontMatterPages + drawings * 2 + 1;
         pages = Math.Max(pages, MinPages);
         return pages % 2 == 0 ? pages : pages + 1;
     }

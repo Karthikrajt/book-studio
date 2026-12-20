@@ -31,6 +31,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Prompts\default-prompts.json" />
+    <!-- Book fonts: Fredoka (titles) and Nunito (text), both SIL Open Font License 1.1 (see the OFL files). -->
+    <EmbeddedResource Include="Layout\Fonts\*.ttf" />
     <InternalsVisibleTo Include="BookStudio.Tests" />
   </ItemGroup>
 

@@ -20,6 +20,15 @@ public sealed class BookVersion
     public string? CoverPdfPath { get; set; }
     public string? PrintablePdfPath { get; set; }
 
+    /// <summary>Which page's drawing goes on the front cover. Null means page 1.</summary>
+    public int? CoverPageNumber { get; set; }
+
+    /// <summary>The cover's background colour, as a hex value from <see cref="CoverColours"/>. Null picks one from the title.</summary>
+    public string? CoverColour { get; set; }
+
+    /// <summary>The owner's back-cover text. Null uses the text the app writes.</summary>
+    public string? BackCoverText { get; set; }
+
     public List<Page> Pages { get; set; } = [];
 
     /// <summary>Makes the next version: a copy of every page that later steps may change.
@@ -30,6 +39,9 @@ public sealed class BookVersion
         Number = Number + 1,
         Notes = notes,
         ManuscriptJson = ManuscriptJson,
+        CoverPageNumber = CoverPageNumber,
+        CoverColour = CoverColour,
+        BackCoverText = BackCoverText,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
     };
 }

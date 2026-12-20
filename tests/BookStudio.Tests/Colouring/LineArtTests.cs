@@ -100,7 +100,7 @@ public sealed class LayoutTests
         var book = new BookStudio.Infrastructure.Layout.LayoutBook("Cows", "Ten cows", "Pen", "3-6", 2026,
             new BookStudio.Core.Publishing.AiDisclosure { Statement = "Made with AI." }, Enumerable.Repeat(page, 10).ToList(), "Back text");
 
-        var cover = BookStudio.Infrastructure.Layout.ColouringBookLayout.Cover(book, page);
+        var cover = BookStudio.Infrastructure.Layout.ColouringBookLayout.Cover(book);
         var interior = BookStudio.Infrastructure.Layout.ColouringBookLayout.Interior(book);
 
         Assert.Equal(1, CountPages(cover));
