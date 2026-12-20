@@ -86,6 +86,16 @@
                 <span>Drawings</span>
                 <InputNumber @bind-Value="form.PageCount" min="10" max="80" />
             </label>
+            <label class="field">
+                <span>Language</span>
+                <InputSelect @bind-Value="form.Language" aria-describedby="language-hint">
+                    @foreach (var language in BookLanguages.Offered)
+                    {
+                        <option>@language</option>
+                    }
+                </InputSelect>
+                <span class="field-hint" id="language-hint">Tamil comes once its font is added to the printed books.</span>
+            </label>
         </div>
         <label class="field">
             <span>Series (optional)</span>
@@ -165,7 +175,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName, form.Language), by);
             id = book.Id;
         });
         if (ok)
@@ -198,6 +208,8 @@
 
         [StringLength(100)]
         public string? PenName { get; set; }
+
+        public string Language { get; set; } = BookLanguages.English;
     }
 
     private sealed record Suggestion(string Title, string Type, string Theme, string AgeRange, int PageCount, string Series, string Why);

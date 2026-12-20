@@ -337,7 +337,7 @@
 
         var key = editing!;
         var settings = new PromptSettings(editSystem, editTemperature, editMaxTokens, editSchema);
-        var saved = await ActAsync(sp => sp.GetRequiredService<PromptLibrary>().SaveNewVersionAsync(key, editText.Trim(), "Edited in Settings", settings: settings), "Prompt saved as a new version.");
+        var saved = await ActAsync(sp => sp.GetRequiredService<PromptLibrary>().SaveNewVersionAsync(key, editText.Trim(), PromptLibrary.EditedInSettings, settings: settings), "Prompt saved as a new version.");
         if (saved)
         {
             editing = null;

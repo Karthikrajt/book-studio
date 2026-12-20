@@ -23,7 +23,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | --- | --- | --- | --- | --- |
 | 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
-| 2 | Centralised prompt management | **In progress** (approved 2026-12-20; Parts 1 and 2 of 3 built) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
+| 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | Not started | – | M |
 | 4 | Character references | Not started | – | L |
 | 5 | Page illustration engine | Not started | – | M |
@@ -75,8 +75,8 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
 
 ### Phase 2 – Centralised prompt management
 
-- **Status:** in progress. Approved 2026-12-20 with both recommended answers (English only until the Tamil font;
-  retry a bad answer once). Spec: [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md).
+- **Status:** done. Approved 2026-12-20 with both recommended answers (English only until the Tamil font; retry a bad
+  answer once). Spec: [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md).
 - **Part 1 (built):** structured prompt fields (migration `AddPromptStructure`, 7 nullable columns), `{{Name}}`
   fill-ins, `JsonAnswerChecker`, `AiGateway.PromptJsonAsync` (check, retry once, stop with a clear note) used by
   the page list, the listing and idea suggestions; system part and temperature sent only when set; built-in
@@ -90,7 +90,27 @@ S = a few days of small PRs, M = about a week, L = more than a week. Rough, for 
   and never changes a book or the saved prompt. **Compare versions** (`WordDiff`, `PromptComparePanel.razor`) marks
   removed and added words, stacked on the phone and side by side on desktop, with the books and pictures each version
   made. No database change. Tests: `PromptTrialTests`, `WordDiffTests`.
-- **Next:** Part 3 (Language field, record).
+- **Part 3 (built):** each book has a language (`NewIdea.Language` → the existing `Book.Language`; New idea offers
+  `BookLanguages.Offered`, English only; any other language is refused). `colouring.page-list` and `listing.write`
+  gain one `{{Language}}` sentence (old wordings under `replaces`), filled by the generator and the listing builder.
+  For an English book the prompts read as before apart from that sentence. A prompt saved in Settings is never
+  replaced by a new built-in wording, even when its words are an old built-in wording.
+- **Files created:** `Core/Books/BookLanguages.cs`, `Infrastructure/Prompts/JsonAnswerChecker.cs`, `PromptTrial.cs`,
+  `WordDiff.cs`, migration `AddPromptStructure`, `Web/Components/Shared/PromptTryPanel.razor`,
+  `PromptComparePanel.razor`, tests `PromptTemplateTests`, `JsonAnswerCheckerTests`, `PromptJsonTests`,
+  `PromptTrialTests`, `WordDiffTests`, `BookLanguageTests`. **Modified:** `PromptTemplate`, `AiModels`,
+  `AiServiceException`, `AiGateway`, `OpenAiClient`, `PromptLibrary`, `default-prompts.json`, `ColouringGenerator`,
+  `ListingBuilder`, `BookWorkflow`, `NewIdea.razor`, `SettingsPanels.razor`, `app.css`, `docs/AI-AND-STORES.md`.
+- **Database changes:** one additive migration, `AddPromptStructure` (7 nullable columns on `PromptTemplates`).
+  Existing prompts and books are unchanged; built-in prompts the owner never edited get their structure as a new
+  version.
+- **Tests:** 166 → 211, all passing locally with PostgreSQL 16 and in CI.
+- **Changes from the plan:** Try it is a small `PromptTrial` service rather than a `PromptLibrary` method; Compare
+  shows the two versions (stacked on the phone) with removed and added words marked, plus changed settings.
+- **Known issues:** the new screens were checked by build and tests, not in a browser (sign-in needs the owner's
+  authenticator code). Only picture prompts record their version on the book's assets, so "made N books" counts
+  pictures only. Test pictures under `prompt-tests/` are never cleaned up (small; Phase 12).
+- **Next recommended phase:** Phase 3, the visual bible. It needs the owner's approval before it starts.
 - **Outside the roadmap:** a picture-story-books change was built on 2026-12-20 before this roadmap was seen, and is
   kept as a patch (not merged). Picture stories stay planned for after Phases 3–7, unless the owner asks otherwise.
 

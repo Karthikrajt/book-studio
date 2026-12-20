@@ -114,6 +114,9 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     /// (its active wording is an older built-in one, listed under "replaces") gets the new built-in wording as
     /// its next version. A prompt still on today's built-in wording but without its structure (category,
     /// expected answer, sample fill-ins) gets them as a new version. Prompts the owner edited are never changed.</summary>
+    /// <summary>The note on every version saved from Settings → AI prompts.</summary>
+    public const string EditedInSettings = "Edited in Settings";
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var all = await db.PromptTemplates.ToListAsync(cancellationToken);
@@ -127,7 +130,9 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             }
 
             var active = versions.Where(v => v.Active).OrderByDescending(v => v.Version).FirstOrDefault();
-            var oldBuiltIn = active is not null && seed.Replaces?.Contains(active.Text.Trim()) == true;
+            // A version saved in Settings is the owner's own, even when its wording is an old built-in one (they
+            // may have changed only its settings, or chosen that wording on purpose).
+            var oldBuiltIn = active is not null && active.Notes != EditedInSettings && seed.Replaces?.Contains(active.Text.Trim()) == true;
             var missingStructure = active is not null && active.Text.Trim() == seed.Text.Trim() && seed.HasStructure && !HasStructure(active);
             if (oldBuiltIn || missingStructure)
             {

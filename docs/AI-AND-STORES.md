@@ -61,6 +61,27 @@ Spending guards work the same with real AI: the monthly limit (₹9,500) and per
 ₹300 story) are checked before every paid call, and can be changed in Settings. Also set a hard monthly limit
 in the provider's own billing page (the plan says ₹10,000).
 
+## Changing, trying and comparing prompts
+
+Settings → AI prompts holds every prompt the app sends, grouped by step (Ideas, Planning, Drawing, Covers, Checks,
+Listings, Service tests). Each save is a new version; every picture records the version that made it, and old
+versions are kept.
+
+- **Edit**: the wording, and for text prompts (under "More settings") the system part, the temperature, the longest
+  answer and the expected answer (a JSON schema). A schema that isn't valid JSON is refused.
+- **Expected answers**: the page list, the listing, idea suggestions and the text safety check have one. An answer
+  that doesn't match is asked for once more; if the second is wrong too, the step stops with a clear note, and both
+  calls are charged as normal.
+- **Try it**: runs the wording on screen (saved or not) with the prompt's sample fill-ins. It shows the most it can
+  cost before it runs, then the answer, the picture or the check result, whether the answer matches, and the real
+  cost. Tries count towards the monthly limit and appear on Money as "prompt test: …" with no book. Test pictures
+  are kept under `prompt-tests/` in the file store.
+- **Compare versions**: two versions word by word, with how many books and pictures each one made.
+- **Language**: each book has a language, chosen on New idea. The page list and the listing ask the AI to write in
+  `{{Language}}`. Only English is offered until a Tamil font is embedded in the printed books (Phases 6–7).
+
+A new built-in wording reaches a prompt only if the owner never saved that prompt in Settings.
+
 ## Etsy (draft listings)
 
 Create an app at etsy.com/developers, connect your shop once with OAuth (scopes `listings_w listings_r`), then add:
