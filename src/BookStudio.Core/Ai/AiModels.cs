@@ -9,12 +9,16 @@ public sealed record AiUsage(int InputTokens = 0, int OutputTokens = 0, int Imag
 /// <param name="Variables">The values filled into the template. Fakes use them to give sensible answers.</param>
 /// <param name="Json">Ask for a JSON object back.</param>
 /// <param name="MaxOutputTokens">Upper limit on the answer's length.</param>
+/// <param name="System">Standing instructions sent as a separate system message. Null sends none.</param>
+/// <param name="Temperature">How free the model is. Null leaves the provider's default.</param>
 public sealed record TextRequest(
     string PromptKey,
     string Prompt,
     IReadOnlyDictionary<string, string> Variables,
     bool Json = true,
-    int MaxOutputTokens = 4000);
+    int MaxOutputTokens = 4000,
+    string? System = null,
+    decimal? Temperature = null);
 
 public sealed record TextResult(string Text, string Model, AiUsage Usage);
 

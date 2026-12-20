@@ -39,8 +39,17 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         {
             ["model"] = Settings.TextModel,
             ["max_completion_tokens"] = request.MaxOutputTokens,
-            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = request.Prompt }),
+            ["messages"] = string.IsNullOrWhiteSpace(request.System)
+                ? new JsonArray(new JsonObject { ["role"] = "user", ["content"] = request.Prompt })
+                : new JsonArray(
+                    new JsonObject { ["role"] = "system", ["content"] = request.System },
+                    new JsonObject { ["role"] = "user", ["content"] = request.Prompt }),
         };
+        if (request.Temperature is { } temperature)
+        {
+            body["temperature"] = temperature;
+        }
+
         if (request.Json)
         {
             body["response_format"] = new JsonObject { ["type"] = "json_object" };

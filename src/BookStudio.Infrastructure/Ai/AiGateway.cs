@@ -43,6 +43,40 @@ public sealed class AiGateway(
         CallAsync(bookId, "vision", visionModel.Provider, visionModel.Model, purpose, visionModel.EstimateCostUsd(request),
             () => visionModel.ReviewAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
 
+    /// <summary>Sends a stored JSON prompt (with its system part and model settings) and checks the answer against
+    /// the prompt's expected answer before it is used. An answer that doesn't fit is asked for once more (a normal,
+    /// guarded call); if that one doesn't fit either, an <see cref="AiServiceException"/> marked as a bad answer
+    /// says which part was wrong, and nothing is returned.</summary>
+    /// <param name="extra">Text added after the filled-in prompt, such as the owner's note for a redo.</param>
+    public async Task<TextResult> PromptJsonAsync(
+        Guid? bookId, string purpose, BookStudio.Core.Prompts.PromptTemplate template, IReadOnlyDictionary<string, string> values,
+        string? extra = null, CancellationToken cancellationToken = default)
+    {
+        var prompt = template.Render(values) + (string.IsNullOrWhiteSpace(extra) ? "" : extra);
+        var request = new TextRequest(template.Key, prompt, values,
+            Json: true,
+            MaxOutputTokens: template.MaxOutputTokens ?? 4000,
+            System: template.RenderSystem(values),
+            Temperature: template.Temperature);
+
+        var result = await TextAsync(bookId, purpose, request, cancellationToken);
+        var problems = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, result.Text);
+        if (problems.Count == 0)
+        {
+            return result;
+        }
+
+        logger.LogWarning("Answer to prompt {PromptKey} v{Version} didn't fit ({Problems}); asking once more", template.Key, template.Version, string.Join("; ", problems));
+        result = await TextAsync(bookId, purpose + " (retry)", request, cancellationToken);
+        problems = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, result.Text);
+        if (problems.Count == 0)
+        {
+            return result;
+        }
+
+        throw new AiServiceException($"The AI's answer didn't match the expected format, twice: {string.Join("; ", problems)}.", badAnswer: true);
+    }
+
     /// <summary>Marks a cost row whose call is still running (or whose app stopped during the call).</summary>
     public const string ReservedMark = " (reserved)";
 

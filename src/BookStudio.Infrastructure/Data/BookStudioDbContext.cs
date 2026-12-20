@@ -173,6 +173,9 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.Property(x => x.Key).HasMaxLength(100);
             b.HasIndex(x => new { x.Key, x.Version }).IsUnique();
+            b.Property(x => x.Category).HasMaxLength(50);
+            b.Property(x => x.OutputFormat).HasMaxLength(20);
+            b.Property(x => x.Temperature).HasPrecision(3, 2);
         });
 
         builder.Entity<Setting>(b =>
