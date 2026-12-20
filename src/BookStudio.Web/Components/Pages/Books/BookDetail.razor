@@ -160,9 +160,21 @@ else
         <section class="card">
             <h2>Versions</h2>
             <ul class="list">
-                @foreach (var v in book.Versions.OrderByDescending(v => v.Number))
+                @{ var ordered = book.Versions.OrderBy(v => v.Number).ToList(); }
+                @for (var i = ordered.Count - 1; i >= 0; i--)
                 {
-                    <li><strong>Version @v.Number</strong> <span class="muted">· @Ui.When(v.CreatedAt) · @v.Notes</span></li>
+                    var v = ordered[i];
+                    <li>
+                        <strong>Version @v.Number</strong> <span class="muted">· @Ui.When(v.CreatedAt) · @v.Notes</span>
+                        @if (i > 0)
+                        {
+                            <br /><span class="muted small">@string.Join(" · ", VersionDiff.Between(ordered[i - 1], v))</span>
+                        }
+                        @if (v.InteriorPdfPath is { } interior && v != book.CurrentVersion)
+                        {
+                            <br /><a class="small" href="@Ui.FileUrl(interior)" target="_blank" rel="noopener">Open this version's interior PDF</a>
+                        }
+                    </li>
                 }
             </ul>
         </section>
