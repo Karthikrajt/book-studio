@@ -2623,10 +2623,13 @@ button.wizard-step:hover {
 .wizard-steps .now .wizard-dot { background: var(--primary); color: #FFFFFF; }
 
 @media (max-width: 480px) {
-    .wizard-steps .wizard-step span:last-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+    /* Phone: number above the name, so the full step name fits on two short lines. */
+    .wizard-steps .wizard-step {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        font-size: 0.875rem;
+        line-height: 1.25;
     }
 }
 

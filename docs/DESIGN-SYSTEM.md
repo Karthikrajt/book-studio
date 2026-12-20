@@ -57,3 +57,25 @@ Inter everywhere (400, 500, 600, 700). Page title 24 px (28 px on desktop), card
 
 The page editor stays on the page after "Redraw this page now", shows "Generating your illustration…" with the
 current stage, and swaps in the new drawing (green outline, "Your new drawing is ready") as soon as it is saved.
+
+### Cover designer (Phase 6)
+
+- `CoverEditor.razor` shows the cover at its printed shape (`.cover-stage`, `--page-ratio`), with Front, Back and
+  Full spread views (`.spread`, aspect 17.6 / 11.25 for the 8.5 × 11 in KDP wrap).
+- Controls are numbered sections (`.section-num`): front cover words, front picture, colour, back cover, KDP cover
+  check, logo. A cover picture that is still being painted shows a `.pick-pending` tile.
+- The save button names the state: "Save cover", or "(no changes)" when nothing changed.
+
+### Errors and edge states (Phase 7)
+
+- `MainLayout` wraps every screen in an `ErrorBoundary`. An unexpected crash shows an `.error-card` with Try again and
+  Go to Today; moving to another screen clears it.
+- `StudioPage.ActAsync` logs unexpected exceptions and shows a plain message; the owner's input stays on screen.
+- The not-found page uses the same `.error-card` with an `EmptyState`.
+- Anything absolutely positioned (such as `.sr-only` text) inside a scrolling strip needs a positioned parent, or the
+  phone page scrolls sideways. `.journey` and `.journey-step` are `position: relative` for this reason.
+
+### Checking a change
+
+Check each changed screen at 390, 820 and 1280 px and confirm `document.documentElement.scrollWidth` equals the
+window width (no sideways scrolling).
