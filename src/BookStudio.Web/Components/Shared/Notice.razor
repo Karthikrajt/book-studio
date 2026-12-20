@@ -1,13 +1,25 @@
+@* The result of the last action: an error (with an optional retry) or a confirmation. *@
 @if (!string.IsNullOrEmpty(Error))
 {
-    <p class="form-error" role="alert">@Error</p>
+    <div class="form-error notice" role="alert">
+        <Icon Name="alert" Class="icon-sm" />
+        <div class="notice-body">@Error</div>
+        @if (OnRetry.HasDelegate)
+        {
+            <button type="button" class="button button-secondary button-small" @onclick="OnRetry">Try again</button>
+        }
+    </div>
 }
 @if (!string.IsNullOrEmpty(Message))
 {
-    <p class="form-ok" role="status">@Message</p>
+    <div class="form-ok notice" role="status">
+        <Icon Name="check" Class="icon-sm" />
+        <div class="notice-body">@Message</div>
+    </div>
 }
 
 @code {
     [Parameter] public string? Error { get; set; }
     [Parameter] public string? Message { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
 }

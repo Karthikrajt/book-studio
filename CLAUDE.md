@@ -73,10 +73,15 @@ deploy/                        VPS setup script, systemd units, nginx config
 
 The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 px and wider).
 
-- **Colours** (December 2026 "storybook" redesign): background `#FBF8F3`, surface `#FFFFFF`, soft surface `#F5F1EA`, border `#ECE6DC`, text `#1E1B2E`, muted text `#625D73`, primary `#4F3BD1` (hover `#3E2DB0`, tint `#EEEBFD`), sunshine accent `#FFC845` (with dark text only), dark panel `#1E1B2E`.
+- **Design system** (December 2026 UI/UX redesign; full reference in `docs/DESIGN-SYSTEM.md`): tokens at the top of
+  `wwwroot/app.css`, shared components in `Components/Shared` (`Icon`, `PageHeader`, `EmptyState`, `Skeleton`,
+  `ConfirmButton`, `Notice`). Use them instead of new one-off styles.
+- **Colours**: background `#F7F7FA`, surface `#FFFFFF`, soft surface `#F3F3F7`, border `#E4E4EC`, text `#16151F`,
+  muted text `#5B5970`, primary `#4F3BD1` (hover `#3E2DB0`, tint `#EEEBFD`), sunshine accent `#FFC845` (brand dot only).
 - **Status colours** (background / text): In review `#FFF1D6 / #8A4B00`, Listing `#EEEBFD / #3E2DB0`, Live `#E3F4E8 / #1F6B3A`, Making `#E4EEFB / #1D4E89`, Rejected `#FBE4E0 / #A32A1E`.
-- **Fonts**: Fredoka for headings and numbers, Inter for everything else. Printed books use Fredoka for titles and Nunito for text (both embedded, SIL OFL).
-- **Shape**: cards with a 20 px radius, a 1 px border and a soft shadow; buttons at least 48 px high with a 14 px radius; primary actions sit at the bottom of the phone screen. Books are shown by their covers wherever possible.
+- **Fonts**: Inter for all interface text, Fredoka only for the "Book Studio" brand word. Printed books use Fredoka for titles and Nunito for text (both embedded, SIL OFL).
+- **Shape**: cards with a 14 px radius, a 1 px border and a light shadow; buttons and inputs 44 px high (48 px on touch screens) with a 10 px radius; primary actions sit at the bottom of the phone screen. Books are shown by their covers wherever possible.
+- **States**: never a blank screen: `Skeleton` while loading, `EmptyState` with a next action, busy buttons (`aria-busy`), `ConfirmButton` before anything destructive.
 - **Mobile navigation**: a floating bottom bar with Today, Ideas, a round "New idea" button, Books and Money.
 - **Desktop navigation**: a dark left sidebar with a "New idea" button, Today, Ideas, Books, Calendar, Money and Settings, plus the AI-spend meter.
 - **Screens**:

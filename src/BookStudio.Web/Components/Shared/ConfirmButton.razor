@@ -1,0 +1,48 @@
+@* A destructive action that asks first, inside the page (no browser dialog): the first tap shows what will happen
+   and a "Yes" button; only that runs the action. *@
+@if (!asking)
+{
+    <button type="button" class="button button-danger @Class" disabled="@Disabled" @onclick="() => asking = true">@Label</button>
+}
+else
+{
+    <div class="confirm" role="alertdialog" aria-label="@Label">
+        <p>@Question</p>
+        <div class="row">
+            <button type="button" class="button button-danger-solid" disabled="@Disabled" aria-busy="@(running ? "true" : null)" @onclick="RunAsync">@(running ? BusyLabel : ConfirmLabel)</button>
+            <button type="button" class="button button-secondary" disabled="@running" @onclick="() => asking = false">Cancel</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Question { get; set; } = "";
+    [Parameter] public string ConfirmLabel { get; set; } = "Yes, do it";
+    [Parameter] public string BusyLabel { get; set; } = "Working…";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    private bool asking;
+    private bool running;
+
+    private async Task RunAsync()
+    {
+        if (running)
+        {
+            return;
+        }
+
+        running = true;
+        try
+        {
+            await OnConfirm.InvokeAsync();
+        }
+        finally
+        {
+            running = false;
+            asking = false;
+        }
+    }
+}
