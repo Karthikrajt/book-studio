@@ -14,6 +14,38 @@ public static class ColourPicture
         return info is { } i ? (i.Width, i.Height) : (0, 0);
     }
 
+    /// <summary>Cuts a picture to a width-to-height <paramref name="aspect"/>, keeping the middle across and,
+    /// from top to bottom, taking <paramref name="topShare"/> of the cut from the top (the sky above the title).</summary>
+    public static byte[] CropToAspect(byte[] image, double aspect, double topShare, int dpi)
+    {
+        var source = ImageResult.FromMemory(image, ColorComponents.RedGreenBlue);
+        var (w, h) = (source.Width, source.Height);
+        int cw = w, ch = h;
+        if (w / (double)h > aspect)
+        {
+            cw = (int)Math.Round(h * aspect);
+        }
+        else
+        {
+            ch = (int)Math.Round(w / aspect);
+        }
+
+        if (cw == w && ch == h)
+        {
+            return image;
+        }
+
+        var left = (w - cw) / 2;
+        var top = (int)Math.Round((h - ch) * Math.Clamp(topShare, 0, 1));
+        var output = new byte[cw * ch * 3];
+        for (var y = 0; y < ch; y++)
+        {
+            Buffer.BlockCopy(source.Data, ((top + y) * w + left) * 3, output, y * cw * 3, cw * 3);
+        }
+
+        return PngWriter.WriteRgb(cw, ch, output, dpi);
+    }
+
     /// <summary>Enlarges a picture <paramref name="factor"/> times with smooth (bilinear) blending, as an RGB PNG.</summary>
     public static byte[] Enlarge(byte[] image, int factor, int dpi)
     {

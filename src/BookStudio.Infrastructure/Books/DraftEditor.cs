@@ -221,7 +221,19 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("The title needs 1 to 200 characters, the subtitle up to 200 and the back text up to 1,000.");
         }
 
-        if (safety.Check($"{title} {subtitle} {back}") is { Count: > 0 } problems)
+        string? helps = null;
+        if (edit.HelpsKids is not null)
+        {
+            var lines = edit.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (lines.Length > 6 || lines.Any(l => l.Length > 80))
+            {
+                throw new InvalidOperationException("The back cover checklist can have up to 6 lines of up to 80 characters.");
+            }
+
+            helps = string.Join('\n', lines);
+        }
+
+        if (safety.Check($"{title} {subtitle} {back} {helps}") is { Count: > 0 } problems)
         {
             throw new InvalidOperationException("That text can't be used in a children's book: " + string.Join("; ", problems));
         }
@@ -252,7 +264,8 @@ public sealed class DraftEditor(
         var versionChanged = edit.CoverPageNumber != CoverNumber(current)
             || artChanged
             || colour != CoverColours.For(current.CoverColour, book.Title)
-            || (back is not null && back != currentBack);
+            || (back is not null && back != currentBack)
+            || (helps is not null && helps != (current.HelpsKids ?? ""));
 
         var version = versionChanged ? NextVersion(book, current, "Cover changed by the owner") : current;
         if (title != book.Title)
@@ -283,6 +296,12 @@ public sealed class DraftEditor(
             {
                 Edit(book, version, null, "Back cover text", currentBack, back, by, seconds);
                 version.BackCoverText = back;
+            }
+
+            if (helps is not null && helps != (current.HelpsKids ?? ""))
+            {
+                Edit(book, version, null, "Back cover checklist", current.HelpsKids ?? "", helps, by, seconds);
+                version.HelpsKids = helps.Length == 0 ? null : helps;
             }
 
             version.CoverPageNumber = edit.CoverPageNumber;
@@ -360,4 +379,5 @@ public sealed class DraftEditor(
 /// <summary>The cover fields the owner can change at Gate 2.</summary>
 /// <param name="CoverArtId">Which colour cover picture, when <paramref name="CoverPageNumber"/> is
 /// <see cref="BookVersion.CoverArtPage"/>. Null keeps the current one.</param>
-public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour, Guid? CoverArtId = null);
+/// <param name="HelpsKids">The back cover checklist, one line each; null leaves it as it is, empty uses the one in Settings.</param>
+public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour, Guid? CoverArtId = null, string? HelpsKids = null);

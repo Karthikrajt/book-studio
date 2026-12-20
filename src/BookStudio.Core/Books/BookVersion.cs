@@ -35,6 +35,12 @@ public sealed class BookVersion
 
     public const int MaxHeroLength = 500;
 
+    /// <summary>What this book helps children with, one line each, written by the AI with the page list and
+    /// printed on the back cover ("This Book Helps Kids"). Null uses the checklist in Settings.</summary>
+    public string? HelpsKids { get; set; }
+
+    public const int MaxHelpsKidsLength = 600;
+
     /// <summary>The full-colour front-cover picture, when one was made.</summary>
     public Guid? CoverArtAssetId { get; set; }
 
@@ -58,6 +64,7 @@ public sealed class BookVersion
         CoverColour = CoverColour,
         BackCoverText = BackCoverText,
         Hero = Hero,
+        HelpsKids = HelpsKids,
         CoverArtAssetId = CoverArtAssetId,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
     };

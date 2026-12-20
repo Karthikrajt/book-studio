@@ -50,6 +50,24 @@ public sealed record LayoutBook(
     /// <summary>Leave the back of every drawing blank.</summary>
     public bool BlankBacks { get; init; } = true;
 
+    /// <summary>The cover picture fills the whole front (and, washed out, the back), with the words on cards on top.</summary>
+    public bool FullPicture { get; init; }
+
+    /// <summary>The series name, printed on a ribbon on the front. Null prints none.</summary>
+    public string? Series { get; init; }
+
+    /// <summary>"Author: …" on the front. Null prints none.</summary>
+    public string? Author { get; init; }
+
+    /// <summary>The social-media name in the follow box on the back. Null with no <see cref="FollowQr"/> hides the box.</summary>
+    public string? FollowHandle { get; init; }
+
+    /// <summary>A QR code (PNG) for the follow box, or null.</summary>
+    public byte[]? FollowQr { get; init; }
+
+    /// <summary>True when the front shows the full-picture design.</summary>
+    public bool FullPictureFront => FullPicture && CoverArt is not null;
+
     public LayoutPage PageAt(int index) => index < Pages.Count ? Pages[index] : new LayoutPage(null, null);
 }
 
@@ -346,6 +364,12 @@ public static class ColouringBookLayout
     /// edges that is cut off when printed.</summary>
     private static void Front(IContainer container, LayoutBook book, float bleed)
     {
+        if (book.FullPictureFront)
+        {
+            FullFront(container, book, bleed);
+            return;
+        }
+
         container.Background(book.CoverColour).Layers(layers =>
         {
             layers.Layer().Svg(Confetti(book.Title, 850, 1100)).FitArea();
@@ -431,6 +455,12 @@ public static class ColouringBookLayout
     /// the age badge and the maker. The bottom-right corner stays empty for the barcode KDP prints there.</summary>
     private static void Back(IContainer container, LayoutBook book, float bleed)
     {
+        if (book.FullPictureFront)
+        {
+            FullBack(container, book, bleed);
+            return;
+        }
+
         var samples = Enumerable.Range(0, book.Drawings.Count).Where(i => book.CoverArt is not null || i != book.CoverIndex).Take(4).Select(i => book.Drawings[i]).ToList();
         container.Background(book.CoverColour).Layers(layers =>
         {
@@ -487,6 +517,217 @@ public static class ColouringBookLayout
                 });
         });
     }
+
+    private const string Navy = "#1B2A7A";
+    private const string Wood = "#E9B56B";
+    private const string WoodDark = "#8A5A2B";
+    private const string Cream = "#FFF8E7";
+    private const string Plum = "#5B2A86";
+    private const string Leaf = "#3C8D2F";
+    private const string Berry = "#A3261B";
+
+    /// <summary>The front as in the brand's sample covers: the colour picture fills it edge to edge, with the
+    /// brand header, the series ribbon, the title on a wooden sign, a round ages badge and the author on top.
+    /// Every word is printed as sharp text over the picture.</summary>
+    private static void FullFront(IContainer container, LayoutBook book, float bleed)
+    {
+        container.Background(book.CoverColour).Layers(layers =>
+        {
+            layers.Layer().Image(book.CoverArt!).FitUnproportionally();
+            layers.Layer().PaddingTop(4.6f + bleed, Unit.Inch).PaddingRight(0.4f + bleed, Unit.Inch).AlignRight().AlignTop().Element(e => PlumAgeBadge(e, book));
+            layers.PrimaryLayer()
+                .PaddingTop(0.3f + bleed, Unit.Inch).PaddingBottom(0.35f + bleed, Unit.Inch)
+                .PaddingLeft(0.45f, Unit.Inch).PaddingRight(0.45f + bleed, Unit.Inch)
+                .Column(col =>
+                {
+                    col.Spacing(8);
+                    col.Item().AlignCenter().Element(e => BrandHeader(e, book, 0.95f));
+                    if (!string.IsNullOrWhiteSpace(book.Series))
+                    {
+                        col.Item().AlignCenter().Background(Plum).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(4).PaddingHorizontal(22)
+                            .Text(book.Series).FontFamily(TitleFont).SemiBold().FontSize(15).FontColor(Colors.White);
+                    }
+
+                    col.Item().PaddingTop(2).AlignCenter().MaxWidth(7.2f, Unit.Inch).Background(Wood).Border(4).BorderColor(WoodDark).CornerRadius(24)
+                        .PaddingVertical(10).PaddingHorizontal(24).Column(sign =>
+                        {
+                            sign.Spacing(6);
+                            sign.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(TitleSize(book.Title)).LineHeight(1.05f).FontColor(Navy).AlignCenter();
+                            sign.Item().AlignCenter().Background(Cream).Border(2).BorderColor(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(18)
+                                .Text(book.Words.CoverLabel).FontFamily(TitleFont).Bold().FontSize(16).LetterSpacing(0.05f).FontColor(Berry);
+                        });
+                    if (!string.IsNullOrWhiteSpace(book.Subtitle))
+                    {
+                        col.Item().AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(5).PaddingHorizontal(18)
+                            .Text(book.Subtitle).FontFamily(TitleFont).SemiBold().FontSize(14).FontColor(Ink);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(book.Author))
+                    {
+                        col.Item().ExtendVertical().AlignBottom().AlignCenter().Background(Cream).Border(2.5f).BorderColor(Leaf).CornerRadius(999)
+                            .PaddingVertical(6).PaddingHorizontal(24)
+                            .Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontFamily(TitleFont).SemiBold().FontSize(16).FontColor(Navy);
+                    }
+                });
+        });
+    }
+
+    /// <summary>The back as in the brand's samples, on a washed-out copy of the cover picture (no extra AI
+    /// picture): the brand header, the blurb on a cream card, sample pages beside a wooden "This Book Helps Kids"
+    /// sign, then the follow box and a small badge. The bottom-right corner stays clear for KDP's barcode.</summary>
+    private static void FullBack(IContainer container, LayoutBook book, float bleed)
+    {
+        var samples = Enumerable.Range(0, book.Drawings.Count).Take(4).Select(i => book.Drawings[i]).ToList();
+        container.Background(Cream).Layers(layers =>
+        {
+            layers.Layer().Image(book.CoverArt!).FitUnproportionally();
+            layers.Layer().Background("#BFFFFFFF");
+            layers.PrimaryLayer()
+                .PaddingTop(0.35f + bleed, Unit.Inch).PaddingBottom(0.4f + bleed, Unit.Inch)
+                .PaddingLeft(0.5f + bleed, Unit.Inch).PaddingRight(0.5f, Unit.Inch)
+                .Column(col =>
+                {
+                    col.Spacing(12);
+                    col.Item().AlignCenter().Element(e => BrandHeader(e, book, 0.75f));
+                    col.Item().Background(Cream).Border(3).BorderColor(Sun).CornerRadius(28).PaddingVertical(14).PaddingHorizontal(20).Column(card =>
+                    {
+                        card.Spacing(6);
+                        card.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(20).FontColor(Navy).AlignCenter();
+                        card.Item().Text(book.BackCoverText).FontSize(14).LineHeight(1.4f).FontColor(Ink).AlignCenter();
+                    });
+
+                    col.Item().Row(row =>
+                    {
+                        row.Spacing(12);
+                        if (samples.Count > 0)
+                        {
+                            row.RelativeItem().Column(grid =>
+                            {
+                                grid.Spacing(8);
+                                foreach (var pair in samples.Chunk(2))
+                                {
+                                    grid.Item().Row(r =>
+                                    {
+                                        r.Spacing(8);
+                                        foreach (var sample in pair)
+                                        {
+                                            r.RelativeItem().Height(1.75f, Unit.Inch).Background(Colors.White).Border(1.5f).BorderColor(Sun).CornerRadius(12).Padding(5)
+                                                .AlignCenter().AlignMiddle().Image(sample).FitArea();
+                                        }
+
+                                        if (pair.Length == 1)
+                                        {
+                                            r.RelativeItem();
+                                        }
+                                    });
+                                }
+                            });
+                        }
+
+                        if (book.BackBullets.Count > 0)
+                        {
+                            row.ConstantItem(3.5f, Unit.Inch).Background(Wood).Border(3).BorderColor(WoodDark).CornerRadius(20).Padding(7)
+                                .Background(Cream).CornerRadius(14).Padding(12).Column(list =>
+                                {
+                                    list.Spacing(8);
+                                    list.Item().Text(book.Words.BackHeading).FontFamily(TitleFont).Bold().FontSize(17).FontColor(Berry);
+                                    foreach (var line in book.BackBullets)
+                                    {
+                                        list.Item().Row(r =>
+                                        {
+                                            r.Spacing(8);
+                                            r.ConstantItem(17).AlignMiddle().Svg(GreenTick);
+                                            r.RelativeItem().AlignMiddle().Text(line).FontSize(13).FontColor(Ink);
+                                        });
+                                    }
+                                });
+                        }
+                    });
+
+                    col.Item().ExtendVertical().AlignBottom().Row(row =>
+                    {
+                        row.Spacing(10);
+                        if (book.FollowQr is not null || !string.IsNullOrWhiteSpace(book.FollowHandle))
+                        {
+                            row.AutoItem().AlignBottom().Background(Colors.White).Border(2).BorderColor(Sun).CornerRadius(18).Padding(10).Row(follow =>
+                            {
+                                follow.Spacing(10);
+                                if (book.FollowQr is not null)
+                                {
+                                    follow.ConstantItem(0.95f, Unit.Inch).Height(0.95f, Unit.Inch).Image(book.FollowQr).FitArea();
+                                }
+
+                                follow.AutoItem().AlignMiddle().MaxWidth(2.1f, Unit.Inch).Column(words =>
+                                {
+                                    words.Spacing(4);
+                                    words.Item().Text(book.Words.FollowHeading.Replace("{brand}", book.PenName, StringComparison.Ordinal)).FontFamily(TitleFont).Bold().FontSize(13).FontColor(Navy);
+                                    if (!string.IsNullOrWhiteSpace(book.FollowHandle))
+                                    {
+                                        words.Item().Text(book.FollowHandle).FontSize(12).SemiBold().FontColor(Ink);
+                                    }
+                                });
+                            });
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(book.Words.BackBadge))
+                        {
+                            row.AutoItem().AlignBottom().Width(1.5f, Unit.Inch).Background(Cream).Border(2.5f).BorderColor(Wood).CornerRadius(14).PaddingVertical(10).PaddingHorizontal(8)
+                                .Column(badge =>
+                                {
+                                    foreach (var word in book.Words.BackBadge.Split('·', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                                    {
+                                        badge.Item().AlignCenter().Text(word).FontFamily(TitleFont).Bold().FontSize(14).FontColor(Navy).AlignCenter();
+                                    }
+                                });
+                        }
+
+                        // KDP prints the barcode in a 2 × 1.2 in box at the bottom right: keep it clear.
+                        row.RelativeItem();
+                        row.ConstantItem(2.3f, Unit.Inch);
+                    });
+                });
+        });
+    }
+
+    /// <summary>The brand at the top of a full-picture cover: the logo, the pen name and the tagline on a
+    /// white card.</summary>
+    private static void BrandHeader(IContainer container, LayoutBook book, float logoHeight)
+    {
+        container.Background("#F2FFFFFF").Border(2).BorderColor(Sun).CornerRadius(26).PaddingVertical(6).PaddingHorizontal(16).Row(row =>
+        {
+            row.Spacing(12);
+            if (book.Logo is not null)
+            {
+                row.AutoItem().AlignMiddle().Height(logoHeight, Unit.Inch).MaxWidth(1.6f, Unit.Inch).Image(book.Logo).FitArea();
+            }
+
+            row.AutoItem().AlignMiddle().Column(words =>
+            {
+                words.Spacing(4);
+                words.Item().AlignCenter().Text(book.PenName).FontFamily(TitleFont).Bold().FontSize(logoHeight * 25).FontColor(Navy);
+                if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
+                {
+                    words.Item().AlignCenter().Background(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(12)
+                        .Text(book.Words.BrandTagline).FontFamily(TitleFont).SemiBold().FontSize(11).FontColor(Ink);
+                }
+            });
+        });
+    }
+
+    /// <summary>A round plum badge, "Ages" over the age range, as in the brand's samples.</summary>
+    private static void PlumAgeBadge(IContainer container, LayoutBook book)
+    {
+        const float size = 1.25f;
+        container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Plum).Border(4).BorderColor(Colors.White).CornerRadius(size * 36)
+            .AlignCenter().AlignMiddle().Column(col =>
+            {
+                col.Item().AlignCenter().Text("Ages").FontFamily(TitleFont).Bold().FontSize(15).FontColor(Colors.White);
+                col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 28 : 19).FontColor(Colors.White);
+            });
+    }
+
+    private const string GreenTick =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"10\" fill=\"#3C8D2F\"/><path d=\"M5.5 10.5 L8.7 13.5 L14.5 6.8\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 
     /// <summary>A round sunshine tick for the back-cover checklist.</summary>
     private const string Tick =

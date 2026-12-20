@@ -11,6 +11,32 @@ public sealed record BookDefaults
 {
     public string PenName { get; set; } = "Dhi-Ruv’s Adventure";
     public string AgeRange { get; set; } = "3-6";
+
+    /// <summary>The brand's own heroes, put in every book's pictures and words. Empty lets the AI invent a
+    /// character for each book.</summary>
+    public string Heroes { get; set; } = DefaultHeroes;
+
+    public const string DefaultHeroes =
+        "Two Indian brothers. Dishu, the older boy (about 6): short wavy dark-brown hair, big brown eyes, a red polo shirt with a small grey elephant on it. Ruva, his little brother (about 4): curly brown hair, big brown eyes, a yellow t-shirt with a small blue car on it. Both are cheerful, kind and curious.";
+
+    /// <summary>"Author: …" on the front cover. Empty prints nothing.</summary>
+    public string AuthorName { get; set; } = "";
+
+    /// <summary>The social-media name printed on the back, such as @dhiruvsadventure. Empty hides the follow box.</summary>
+    public string FollowHandle { get; set; } = "";
+
+    /// <summary>A web address printed as a QR code in the follow box. Empty prints no code.</summary>
+    public string FollowLink { get; set; } = "";
+
+    /// <summary>The cover picture fills the whole front, with the words on cards on top (as in the brand's
+    /// sample covers). Off puts it in a white frame, which prints sharper.</summary>
+    public bool FullPictureCover { get; set; } = true;
+
+    /// <summary>Which version of these settings was last saved; older saved settings get the newer starting
+    /// wording where they still had the old starting value. Null for settings saved before this was added.</summary>
+    public int? Revision { get; set; }
+
+    public const int CurrentRevision = 2;
     public int PageCount { get; set; } = 30;
 
     public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
@@ -101,6 +127,21 @@ public sealed record BookDefaults
             return "The back-cover checklist can have up to 6 lines of up to 120 characters.";
         }
 
+        if (Heroes.Length > 500)
+        {
+            return "The heroes' description can be up to 500 characters.";
+        }
+
+        if (AuthorName.Length > 80 || FollowHandle.Length > 60)
+        {
+            return "The author's name can be up to 80 characters and the social-media name up to 60.";
+        }
+
+        if (FollowLink.Length > 0 && (FollowLink.Length > 200 || !Uri.TryCreate(FollowLink, UriKind.Absolute, out var link) || link.Scheme != Uri.UriSchemeHttps))
+        {
+            return "The follow link must be a web address starting with https://, up to 200 characters.";
+        }
+
         if (EtsyDownloadNote.Length > 500)
         {
             return "The Etsy download note can be up to 500 characters.";
@@ -125,7 +166,16 @@ public sealed record BookTexts
     public string Tip { get; set; } = "Tip: place a sheet of card behind the page when using markers.";
     public string ColourTestHeading { get; set; } = "Test your colours";
     public string ColourTestLine { get; set; } = "Try each pen or crayon in a box before you start.";
-    public string BackHeading { get; set; } = "What's inside";
+    public string BackHeading { get; set; } = "This Book Helps Kids:";
+
+    /// <summary>The small box on the back, next to the follow box.</summary>
+    public string BackBadge { get; set; } = "Colour · Learn · Celebrate!";
+
+    /// <summary>The heading of the follow box on the back. {brand} is the pen name.</summary>
+    public string FollowHeading { get; set; } = "Follow {brand}";
+
+    /// <summary>Before the name on the front cover, as in "Author: …".</summary>
+    public string AuthorLabel { get; set; } = "Author:";
     public string ClosingHeading { get; set; } = "Well done!";
     public string ClosingLine { get; set; } = "You coloured every page of";
     public string AwardedTo { get; set; } = "Awarded to";
@@ -138,9 +188,11 @@ public sealed record BookTexts
 
     /// <summary>A short line about the company, printed next to the logo on the cover and at the end. Empty
     /// prints nothing.</summary>
-    public string BrandTagline { get; set; } = "";
+    public string BrandTagline { get; set; } = DefaultTagline;
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline];
+    public const string DefaultTagline = "Two Little Brothers. Endless Adventures!";
+
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
@@ -180,7 +232,24 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
                 {
                     // "Little Lotus Books" was only a stand-in until the owner's brand was known.
                     var penName = value.PenName == BookStudioOptions.OldPlaceholderPenName ? options.Value.DefaultPenName : value.PenName;
-                    return value with { PenName = penName, Texts = value.Texts ?? new BookTexts(), Disclosure = value.Disclosure ?? FromConfig().Disclosure };
+                    var texts = value.Texts ?? new BookTexts();
+
+                    // Settings saved before the brand's sample covers keep their own wording, except the two
+                    // starting values that the samples replaced: no tagline, and "What's inside".
+                    if (value.Revision is null or < BookDefaults.CurrentRevision)
+                    {
+                        if (texts.BrandTagline.Length == 0)
+                        {
+                            texts = texts with { BrandTagline = BookTexts.DefaultTagline };
+                        }
+
+                        if (texts.BackHeading == "What's inside")
+                        {
+                            texts = texts with { BackHeading = new BookTexts().BackHeading };
+                        }
+                    }
+
+                    return value with { PenName = penName, Texts = texts, Disclosure = value.Disclosure ?? FromConfig().Disclosure };
                 }
             }
             catch (JsonException)
@@ -197,6 +266,11 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
     {
         var cleaned = value with
         {
+            Revision = BookDefaults.CurrentRevision,
+            Heroes = value.Heroes.Trim(),
+            AuthorName = value.AuthorName.Trim(),
+            FollowHandle = value.FollowHandle.Trim(),
+            FollowLink = value.FollowLink.Trim(),
             PenName = value.PenName.Trim(),
             AgeRange = value.AgeRange.Trim(),
             QuickPrompts = value.QuickPrompts.Select(p => p.Trim()).Where(p => p.Length > 0).Distinct().Take(12).ToList(),

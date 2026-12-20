@@ -47,8 +47,10 @@ public sealed class ColouringGenerator(
         try
         {
             var template = await prompts.GetAsync("colouring.page-list", cancellationToken);
+            var brandHeroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
             var values = new Dictionary<string, string>
             {
+                ["heroes"] = brandHeroes.Length > 0 ? brandHeroes : "none",
                 ["theme"] = book.Theme,
                 ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
                 ["ageRange"] = book.AgeRange,
@@ -73,7 +75,9 @@ public sealed class ColouringGenerator(
                 Number = (book.Versions.Count == 0 ? 0 : book.Versions.Max(v => v.Number)) + 1,
                 Notes = string.IsNullOrWhiteSpace(note) ? "Page list for Gate 1" : $"New page list: {note}",
                 ManuscriptJson = result.Text,
-                Hero = plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
+                // The brand's own heroes, word for word, so every picture is drawn from the same description.
+                Hero = brandHeroes.Length > 0 ? Truncate(brandHeroes, BookVersion.MaxHeroLength) : plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
+                HelpsKids = plan.Helps.Count == 0 ? null : Truncate(string.Join('\n', plan.Helps), BookVersion.MaxHelpsKidsLength),
                 BackCoverText = plan.Blurb is null ? null : Truncate(plan.Blurb, 1000),
                 Pages = plan.Pages.Select((p, i) => new Page
                 {
@@ -253,17 +257,27 @@ public sealed class ColouringGenerator(
     {
         var drawings = new List<byte[]>();
         var words = new List<LayoutPage>();
+        var settings = await defaults.GetAsync(cancellationToken);
         byte[]? coverArt = null;
         if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
         {
             // KDP wants 300 DPI: a smaller picture is enlarged smoothly for print.
             coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
-            var (w, h) = ColourPicture.Size(coverArt);
-            coverArt = ColourPicture.Enlarge(coverArt, CoverRules.UpscaleFactor(w, h), CoverRules.PrintDpi);
+            if (settings.FullPictureCover)
+            {
+                // Cut to the front's shape (mostly from the sky at the top), then enlarge.
+                coverArt = ColourPicture.CropToAspect(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight, 0.75, CoverRules.PrintDpi);
+                var (fw, fh) = ColourPicture.Size(coverArt);
+                coverArt = ColourPicture.Enlarge(coverArt, CoverRules.FullPictureUpscaleFactor(fw, fh), CoverRules.PrintDpi);
+            }
+            else
+            {
+                var (w, h) = ColourPicture.Size(coverArt);
+                coverArt = ColourPicture.Enlarge(coverArt, CoverRules.UpscaleFactor(w, h), CoverRules.PrintDpi);
+            }
         }
 
         var coverIndex = 0;
-        var settings = await defaults.GetAsync(cancellationToken);
         foreach (var page in version.Pages.OrderBy(p => p.Number))
         {
             var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
@@ -304,7 +318,14 @@ public sealed class ColouringGenerator(
             Pages = words,
             BlankBacks = settings.BlankBacks,
             CoverArt = coverArt,
-            BackBullets = settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange),
+            BackBullets = string.IsNullOrWhiteSpace(version.HelpsKids)
+                ? settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange)
+                : version.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            FullPicture = settings.FullPictureCover,
+            Series = book.Series?.Name is { Length: > 0 } series ? series : null,
+            Author = settings.AuthorName.Length > 0 ? settings.AuthorName : null,
+            FollowHandle = settings.FollowHandle.Length > 0 ? settings.FollowHandle : null,
+            FollowQr = settings.FollowLink.Length > 0 ? QrCode.Png(settings.FollowLink) : null,
         };
 
         var interior = ColouringBookLayout.Interior(layoutBook);
@@ -471,7 +492,7 @@ public sealed class ColouringGenerator(
         }
 
         // Book-level text: the title and subtitle must be safe too.
-        var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText}");
+        var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText} {version.HelpsKids}");
         if (titleProblems.Count > 0)
         {
             db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Check the title of \"{book.Title}\": {string.Join("; ", titleProblems)}" });
@@ -552,6 +573,7 @@ public sealed class ColouringGenerator(
         await db.Books
             .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
             .Include(b => b.Listings)
+            .Include(b => b.Series)
             .AsSplitQuery()
             .FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken)
         ?? throw new InvalidOperationException($"Book {bookId} not found.");
@@ -571,7 +593,14 @@ public sealed class ColouringGenerator(
             throw new JsonException("The page list has no pages.");
         }
 
-        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), Text(node["blurb"]), pages);
+        var helps = (node["helps"] as JsonArray ?? [])
+            .Select(Text)
+            .OfType<string>()
+            .Select(h => h.Replace('\n', ' '))
+            .Where(h => h.Length <= 80)
+            .Take(6)
+            .ToList();
+        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), Text(node["blurb"]), pages) { Helps = helps };
     }
 
     /// <summary>A string value, trimmed, or null when it is missing, empty or not a string.</summary>
@@ -580,7 +609,11 @@ public sealed class ColouringGenerator(
 
     internal sealed record PlannedPage(string Subject, string? Name, string? Fact);
 
-    internal sealed record PlannedBook(string? Title, string? Subtitle, string? Hero, string? Blurb, List<PlannedPage> Pages);
+    internal sealed record PlannedBook(string? Title, string? Subtitle, string? Hero, string? Blurb, List<PlannedPage> Pages)
+    {
+        /// <summary>What the book helps children with, for the back cover.</summary>
+        public List<string> Helps { get; init; } = [];
+    }
 
     private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
 }

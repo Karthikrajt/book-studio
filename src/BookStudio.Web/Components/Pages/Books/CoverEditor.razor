@@ -69,7 +69,12 @@ else
                     <label class="field">
                         <span>Back cover text</span>
                         <textarea rows="4" @bind="backText" maxlength="1000" disabled="@(!canEdit)"></textarea>
-                        <span class="field-hint">Written by the AI for this book. The "What's inside" checklist under it comes from <a href="settings#books">Settings</a>.</span>
+                        <span class="field-hint">Written by the AI for this book.</span>
+                    </label>
+                    <label class="field">
+                        <span>Back cover checklist</span>
+                        <textarea rows="4" @bind="helpsText" disabled="@(!canEdit)"></textarea>
+                        <span class="field-hint">One line each, up to 6, written by the AI for this book. Empty uses the checklist in <a href="settings#books">Settings</a>.</span>
                     </label>
                 </section>
 
@@ -180,6 +185,7 @@ else
     private string title = "";
     private string? subtitle;
     private string? backText;
+    private string helpsText = "";
     private string colour = "";
     private int coverPage = 1;
     private Guid? coverArtId;
@@ -200,6 +206,7 @@ else
             await using var defaultsScope = ScopeFactory.CreateAsyncScope();
             var defaults = await defaultsScope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
             backText = version.BackCoverText ?? defaults.BackCoverText(version.Pages.Count, book.Theme, book.AgeRange);
+            helpsText = version.HelpsKids ?? "";
             colour = CoverColours.For(version.CoverColour, book.Title);
             coverPage = DraftEditor.CoverNumber(version);
             coverArtId = version.CoverArtAssetId;
@@ -226,10 +233,11 @@ else
         if (version is not null)
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
-            var blankBacks = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).BlankBacks;
+            var style = await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
+            var blankBacks = style.BlankBacks;
             var drawn = version.Pages.Count(p => p.ImageAssetId is not null);
             var art = version.UsesCoverArt ? coverOptions.FirstOrDefault(a => a.Id == version.CoverArtAssetId) : null;
-            checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks), art?.Width, art?.Height);
+            checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks), art?.Width, art?.Height, style.FullPictureCover);
         }
     }
 
@@ -249,7 +257,7 @@ else
     {
         var by = await UserNameAsync();
         var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);
-        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour, coverPage == BookVersion.CoverArtPage ? coverArtId : null);
+        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour, coverPage == BookVersion.CoverArtPage ? coverArtId : null, helpsText);
         await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SaveCoverAsync(Id, edit, by, seconds), "Cover saved. The files were laid out again.");
         await LoadAsync();
     }

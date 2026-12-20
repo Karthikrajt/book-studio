@@ -18,6 +18,7 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
     <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
     <!-- Reads PNG/JPEG/WebP-free images from the AI for line-art clean-up (Unlicense or MIT, fully managed).
          ImageSharp was not used: its current versions need a paid licence key to build in Release. -->
     <PackageReference Include="StbImageSharp" Version="2.30.16" />
