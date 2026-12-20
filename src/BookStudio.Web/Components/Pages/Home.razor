@@ -1,18 +1,138 @@
 @page "/"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Common
+@using BookStudio.Core.Publishing
+@inherits StudioPage
 
 <PageTitle>Today · Book Studio</PageTitle>
 
 <div class="page">
     <header class="page-header">
-        <p class="eyebrow">Book Studio</p>
+        <p class="eyebrow">@Ui.Day(DateTimeOffset.UtcNow)</p>
         <h1>Today</h1>
     </header>
 
-    <section class="card">
-        <h2>The project is set up</h2>
-        <p>
-            This is a placeholder page. The next tasks add sign-in, the database, the idea screen and the three approval gates.
-        </p>
-        <a class="button" href="health">Check the app is running</a>
+    @foreach (var alert in alerts)
+    {
+        <div class="alert @(alert.Level switch { AlertLevel.Stop => "alert-stop", AlertLevel.Warning => "alert-warning", _ => "" })" role="status">
+            <span>
+                @alert.Message
+                @if (alert.BookId is { } bookId)
+                {
+                    <text> </text><a href="books/@bookId">Open</a>
+                }
+                <br /><small>@Ui.When(alert.At)</small>
+            </span>
+            <button type="button" class="icon-button" aria-label="Dismiss this message" @onclick="() => DismissAsync(alert.Id)">×</button>
+        </div>
+    }
+
+    <section class="card" aria-labelledby="waiting-heading">
+        <div class="spread">
+            <h2 id="waiting-heading">Waiting for you</h2>
+            <span class="number">@waiting.Count</span>
+        </div>
+        @if (waiting.Count == 0)
+        {
+            <p>Nothing to decide right now. <a href="ideas/new">Add an idea</a>.</p>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var book in waiting)
+                {
+                    <li>
+                        <a class="list-link" href="@Ui.NextLink(book)">
+                            <span>
+                                <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong><br />
+                                <span class="muted">@book.TypeLabel · @(book.StatusNote ?? "Ready")</span>
+                            </span>
+                            <StatusChip Status="book.Status" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
     </section>
+
+    @if (packs.Count > 0)
+    {
+        <section class="card" aria-labelledby="packs-heading">
+            <h2 id="packs-heading">KDP upload packs ready</h2>
+            <ul class="list">
+                @foreach (var (bookId, title) in packs)
+                {
+                    <li><a class="list-link" href="books/@bookId/kdp"><span>@title</span><span aria-hidden="true">›</span></a></li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="card" aria-labelledby="making-heading">
+        <h2 id="making-heading">Being made</h2>
+        @if (making.Count == 0)
+        {
+            <p>Nothing is being made.</p>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var book in making)
+                {
+                    <li>
+                        <a class="list-link" href="books/@book.Id">
+                            <span><strong>@book.Title</strong><br /><span class="muted">@book.StatusNote</span></span>
+                            <StatusChip Status="book.Status" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <div class="spend-on-phone"><SpendMeter Dark="true" /></div>
+
+    <div class="action-bar">
+        <a class="button" href="ideas/new">New idea</a>
+    </div>
 </div>
+
+@code {
+    private List<Alert> alerts = [];
+    private List<Book> waiting = [];
+    private List<Book> making = [];
+    private List<(Guid, string)> packs = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        alerts = await QueryAsync(db => db.Alerts.Where(a => !a.Dismissed).OrderByDescending(a => a.At).Take(8).ToListAsync());
+        waiting = await QueryAsync(db => db.Books
+            .Where(b => b.Status == BookStatus.Idea || b.Status == BookStatus.DraftReady || b.Status == BookStatus.ListingReady)
+            .OrderBy(b => b.StatusChangedAt).ToListAsync());
+        making = await QueryAsync(db => db.Books
+            .Where(b => b.Status == BookStatus.IdeaApproved || b.Status == BookStatus.Generating || b.Status == BookStatus.ChecksFailed || b.Status == BookStatus.DraftApproved)
+            .OrderBy(b => b.StatusChangedAt).ToListAsync());
+        var packRows = await QueryAsync(db => db.PublishJobs
+            .Where(j => j.Status == PublishJobStatus.InProgress && j.Listing!.Store == Store.Kdp)
+            .Join(db.Books, j => j.Listing!.BookId, b => b.Id, (j, b) => new { b.Id, b.Title })
+            .Distinct().ToListAsync());
+        packs = packRows.Select(p => (p.Id, p.Title)).ToList();
+    }
+
+    private async Task DismissAsync(Guid id)
+    {
+        await ActAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudio.Infrastructure.Data.BookStudioDbContext>();
+            var alert = await db.Alerts.FindAsync(id);
+            if (alert is not null)
+            {
+                alert.Dismissed = true;
+                await db.SaveChangesAsync();
+            }
+        });
+        alerts.RemoveAll(a => a.Id == id);
+    }
+}

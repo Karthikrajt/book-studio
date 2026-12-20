@@ -1,0 +1,279 @@
+@page "/books/{Id:guid}/listing"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Data
+@using Microsoft.Extensions.Options
+@inherits StudioPage
+@inject IOptions<StoreRulesOptions> Stores
+
+<PageTitle>Gate 3 · Book Studio</PageTitle>
+
+@if (book is null)
+{
+    <p class="empty">Loading…</p>
+}
+else
+{
+    var canDecide = book.Status == BookStatus.ListingReady;
+    <div class="page">
+        <header class="page-header">
+            <p class="eyebrow"><a href="books/@book.Id">@book.Title</a> · Gate 3 of 3</p>
+            <h1>Listing</h1>
+            <div class="row"><StatusChip Status="book.Status" /><span class="muted">@book.StatusNote</span></div>
+        </header>
+
+        <Notice Error="@Error" Message="@Message" />
+
+        <div class="flip">
+            <section class="card">
+                <h2>Cover</h2>
+                @if (coverPath is not null)
+                {
+                    <img class="thumb sample" src="@Ui.FileUrl(coverPath)" alt="Front cover of @book.Title" />
+                }
+                <div class="row">
+                    @if (book.CurrentVersion?.CoverPdfPath is { } cover)
+                    {
+                        <a class="button button-secondary" href="@Ui.FileUrl(cover)" target="_blank">Full cover PDF</a>
+                    }
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Publishing slots</h2>
+                <p>After you approve, each listing gets the first slot that stays within the store's weekly limit:</p>
+                <ul class="list">
+                    @foreach (var form in forms)
+                    {
+                        var rule = Stores.Value.For(form.Store);
+                        var cap = rule.CapFor(form.Format);
+                        <li>@Ui.StoreName(form.Store) @Ui.FormatName(form.Format): @(cap is null ? "no weekly limit" : $"{cap} new titles a week, week starts {rule.WeekStartsOn} {rule.WeekResetsAtUtc:hh\\:mm} UTC")</li>
+                    }
+                </ul>
+            </section>
+        </div>
+
+        @foreach (var form in forms)
+        {
+            <section class="card">
+                <h2>@Ui.StoreName(form.Store) · @Ui.FormatName(form.Format)</h2>
+                <label class="field"><span>Title</span><input @bind="form.Title" disabled="@(!canDecide)" /></label>
+                <label class="field"><span>Subtitle</span><input @bind="form.Subtitle" disabled="@(!canDecide)" /></label>
+                <label class="field">
+                    <span>Description</span>
+                    <textarea @bind="form.Description" rows="10" disabled="@(!canDecide)"></textarea>
+                    <span class="field-hint">@WordCount(form.Description) words (aim for 150–300)</span>
+                </label>
+                <label class="field">
+                    <span>@(form.Store == Store.Etsy ? "Tags (up to 13, one per line)" : "Keywords (7, one per line)")</span>
+                    <textarea @bind="form.Keywords" rows="7" disabled="@(!canDecide)"></textarea>
+                </label>
+                <label class="field">
+                    <span>Categories (one per line)</span>
+                    <textarea @bind="form.Categories" rows="2" disabled="@(!canDecide)"></textarea>
+                </label>
+                <div class="grid">
+                    <label class="field">
+                        <span>Price (@form.Currency)</span>
+                        <input type="number" step="0.01" min="0.99" @bind="form.Price" disabled="@(!canDecide)" />
+                    </label>
+                </div>
+                <h3>AI disclosure</h3>
+                <div class="grid">
+                    <label class="field"><span>Text</span><select @bind="form.Disclosure.Text" disabled="@(!canDecide)">@AiOptions()</select></label>
+                    <label class="field"><span>Images</span><select @bind="form.Disclosure.Images" disabled="@(!canDecide)">@AiOptions()</select></label>
+                    <label class="field"><span>Translation</span><select @bind="form.Disclosure.Translation" disabled="@(!canDecide)">@AiOptions()</select></label>
+                </div>
+                <label class="field"><span>AI tools used</span><input @bind="form.Disclosure.Tools" disabled="@(!canDecide)" /></label>
+                <label class="field"><span>AI statement (goes in the book and the listing)</span><textarea @bind="form.Disclosure.Statement" rows="2" disabled="@(!canDecide)"></textarea></label>
+            </section>
+        }
+
+        @if (canDecide)
+        {
+            <section class="card">
+                <h2>Other choices</h2>
+                <button type="button" class="button button-secondary" @onclick="SaveAsync" disabled="@Busy">Save changes</button>
+                <label class="field"><span>Note for a rewrite, or why you reject</span><textarea @bind="note" rows="2"></textarea></label>
+                <div class="row">
+                    <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@Busy">Rewrite with note</button>
+                    <button type="button" class="button button-danger" @onclick="RejectAsync" disabled="@Busy">Reject book</button>
+                </div>
+            </section>
+            <div class="action-bar">
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy">Approve and schedule</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Book? book;
+    private string? coverPath;
+    private List<ListingForm> forms = [];
+    private string? note;
+    private readonly DateTimeOffset opened = DateTimeOffset.UtcNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.DraftApproved, LoadAsync, 4);
+    }
+
+    private async Task LoadAsync()
+    {
+        book = await QueryAsync(db => db.Books.Include(b => b.Listings).Include(b => b.Versions)
+            .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        if (book is null)
+        {
+            Navigation.NavigateTo("books");
+            return;
+        }
+
+        coverPath = book.CurrentVersion is { } v ? BookFiles.FrontCover(book.Id, v.Number) : null;
+        forms = book.Listings.OrderBy(l => l.Store).ThenBy(l => l.Format).Select(ListingForm.From).ToList();
+    }
+
+    private static RenderFragment AiOptions() => builder =>
+    {
+        var i = 0;
+        foreach (var use in Enum.GetValues<AiUse>())
+        {
+            builder.OpenElement(i++, "option");
+            builder.AddAttribute(i++, "value", use.ToString());
+            builder.AddContent(i++, AiDisclosure.Describe(use));
+            builder.CloseElement();
+        }
+    };
+
+    private static int WordCount(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+
+    /// <summary>Saves the owner's edits. Every changed field is logged as human input.</summary>
+    private async Task<bool> SaveCoreAsync(IServiceProvider sp)
+    {
+        var by = await UserNameAsync();
+        var db = sp.GetRequiredService<BookStudioDbContext>();
+        var listings = await db.Listings.Where(l => l.BookId == Id).ToListAsync();
+        var versionId = await db.BookVersions.Where(v => v.BookId == Id).OrderByDescending(v => v.Number).Select(v => v.Id).FirstAsync();
+        var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - opened).TotalSeconds);
+        foreach (var form in forms)
+        {
+            var listing = listings.First(l => l.Id == form.Id);
+            void Edit(string field, string before, string after)
+            {
+                if (before != after)
+                {
+                    db.HumanEdits.Add(new HumanEdit { BookId = Id, BookVersionId = versionId, Field = $"{form.Store} {field}", Before = before, After = after, By = by, Seconds = seconds });
+                }
+            }
+
+            var keywords = Lines(form.Keywords, form.Store == Store.Etsy ? 13 : 7);
+            var categories = Lines(form.Categories, 3);
+            Edit("title", listing.Title, form.Title.Trim());
+            Edit("subtitle", listing.Subtitle ?? "", form.Subtitle?.Trim() ?? "");
+            Edit("description", listing.Description, form.Description.Trim());
+            Edit("keywords", string.Join("\n", listing.Keywords), string.Join("\n", keywords));
+            Edit("categories", string.Join("\n", listing.Categories), string.Join("\n", categories));
+            Edit("price", listing.Price.ToString("0.00"), form.Price.ToString("0.00"));
+            listing.Title = form.Title.Trim();
+            listing.Subtitle = string.IsNullOrWhiteSpace(form.Subtitle) ? null : form.Subtitle.Trim();
+            listing.Description = form.Description.Trim();
+            listing.Keywords = keywords;
+            listing.Categories = categories;
+            listing.Price = form.Price;
+            listing.AiDisclosure = new AiDisclosure
+            {
+                Text = form.Disclosure.Text,
+                Images = form.Disclosure.Images,
+                Translation = form.Disclosure.Translation,
+                Tools = form.Disclosure.Tools.Trim(),
+                Statement = form.Disclosure.Statement.Trim(),
+            };
+            listing.UpdatedAt = DateTimeOffset.UtcNow;
+            if (form.Store == Store.Kdp && keywords.Count != 7)
+            {
+                throw new InvalidOperationException("KDP needs exactly 7 keywords.");
+            }
+
+            if (string.IsNullOrWhiteSpace(listing.AiDisclosure.Statement))
+            {
+                throw new InvalidOperationException("The AI statement can't be empty: every listing must disclose AI use.");
+            }
+        }
+
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    private static List<string> Lines(string text, int max) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(max).ToList();
+
+    private async Task SaveAsync() => await ActAsync(SaveCoreAsync, "Saved.");
+
+    private async Task ApproveAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(async sp =>
+        {
+            await SaveCoreAsync(sp);
+            await sp.GetRequiredService<BookWorkflow>().ApproveListingAsync(Id, by, null);
+        }))
+        {
+            Navigation.NavigateTo($"books/{Id}");
+        }
+    }
+
+    private async Task RewriteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            Error = "Write a note for the rewrite.";
+            return;
+        }
+
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoListingAsync(Id, by, note!), "Rewriting the listing with your note. Reload in a minute.");
+    }
+
+    private async Task RejectAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RejectAsync(Id, by, note)))
+        {
+            Navigation.NavigateTo($"books/{Id}");
+        }
+    }
+
+    private sealed class ListingForm
+    {
+        public Guid Id { get; set; }
+        public Store Store { get; set; }
+        public BookFormat Format { get; set; }
+        public string Title { get; set; } = "";
+        public string? Subtitle { get; set; }
+        public string Description { get; set; } = "";
+        public string Keywords { get; set; } = "";
+        public string Categories { get; set; } = "";
+        public decimal Price { get; set; }
+        public string Currency { get; set; } = "USD";
+        public AiDisclosure Disclosure { get; set; } = new();
+
+        public static ListingForm From(Listing l) => new()
+        {
+            Id = l.Id,
+            Store = l.Store,
+            Format = l.Format,
+            Title = l.Title,
+            Subtitle = l.Subtitle,
+            Description = l.Description,
+            Keywords = string.Join("\n", l.Keywords),
+            Categories = string.Join("\n", l.Categories),
+            Price = l.Price,
+            Currency = l.Currency,
+            Disclosure = new AiDisclosure { Text = l.AiDisclosure.Text, Images = l.AiDisclosure.Images, Translation = l.AiDisclosure.Translation, Tools = l.AiDisclosure.Tools, Statement = l.AiDisclosure.Statement },
+        };
+    }
+}

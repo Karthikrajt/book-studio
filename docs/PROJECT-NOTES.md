@@ -27,19 +27,19 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 ## Phase 1 tasks (one Claude Code session each)
 
 1. [x] Solution skeleton, status rules, CI (branch `task-1-skeleton`)
-2. [ ] VPS setup script and deploy pipeline; test page live at the server's IP with HTTPS
-3. [ ] Login with 2-factor; only the owner can sign in
-4. [ ] Data model and migrations (books, versions, pages, assets, approvals, jobs, costs)
-5. [ ] Job queue, cost tracking and the monthly spend guard
-6. [ ] AI interfaces with real and fake clients
-7. [ ] Idea Studio and the Gate 1 screen
-8. [ ] Colouring generator: page list, line art, clean-up
-9. [ ] Quality checks for colouring pages
-10. [ ] Print PDF (8.5 × 11 in, blank backs) and cover
-11. [ ] Gate 2 review: page flip, redo with a note, lock page
-12. [ ] Listing builder and the Gate 3 screen
-13. [ ] KDP listing pack and Etsy draft listing
-14. [ ] Nightly backup
+2. [x] VPS setup script and deploy pipeline; test page live at the server's IP with HTTPS
+3. [x] Login with 2-factor; only the owner can sign in
+4. [x] Data model and migrations (books, versions, pages, assets, approvals, jobs, costs)
+5. [x] Job queue, cost tracking and the monthly spend guard
+6. [x] AI interfaces with real and fake clients
+7. [x] Idea Studio and the Gate 1 screen
+8. [x] Colouring generator: page list, line art, clean-up
+9. [x] Quality checks for colouring pages
+10. [x] Print PDF (8.5 × 11 in, blank backs) and cover
+11. [x] Gate 2 review: page flip, redo with a note, lock page
+12. [x] Listing builder and the Gate 3 screen
+13. [x] KDP listing pack and Etsy draft listing
+14. [x] Nightly backup
 
 ## Notes from task 1
 
@@ -57,3 +57,16 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - Data-protection keys are kept in `/var/bookstudio/keys`, so the task 3 sign-in survives deploys.
 - `/version` shows the running commit.
 - The GitHub repository is public. That's fine as long as no secret is ever committed.
+
+## Notes from tasks 3-14 (one pull request, built while the owner was away)
+
+- Sign-in: Identity on PostgreSQL. The first account needs a one-time code from `/var/bookstudio/setup-code.txt`; every page needs password + authenticator code. Up to 2 people (`Auth__MaxUsers`).
+- The web app applies database migrations when it starts, so the deploy script didn't need to change.
+- AI is behind `ITextModel`, `IImageModel`, `IVisionModel`. Fake models are the default until keys are set (see `docs/AI-AND-STORES.md`). All paid calls go through `AiGateway`, which checks the spending guards and writes a `Cost` row first.
+- Jobs: Hangfire in PostgreSQL (schema `hangfire`). The worker runs them; the web app only queues them. Dashboard at `/jobs` (owner only).
+- Generation starts as soon as Gate 1 is approved, not at a fixed night time. With 2 jobs at a time this is fine for 1-2 books a day.
+- Images: line art is cleaned to pure black and white at 300 DPI in plain C# (`GreyBitmap`), with StbImageSharp to read files. ImageSharp was dropped because its current versions need a paid licence key to build.
+- PDFs: QuestPDF (Community licence). Interior 8.5 x 11 in with blank backs, full cover with spine, printable PDF for Etsy.
+- Shared settings (store caps, spending defaults, AI model names) are in `src/bookstudio.json`; environment variables override them.
+- Tests that touch the database need PostgreSQL (`TEST_DATABASE`); CI starts one.
+- Story books (picture stories, collections) are not built yet; the New idea screen only offers colouring books.

@@ -49,6 +49,10 @@ Then open `https://<server IP>/account/setup`, type the code, your name, email a
 
 To add a second person, go to **Settings → People who can sign in**. They sign in with the email and password you set and then set up their own authenticator. The app allows 2 people; set `Auth__MaxUsers` in `/etc/bookstudio/bookstudio.env` to change that.
 
+### 6. Real AI and Etsy (later)
+
+The app runs with stand-in AI until keys are added. See `docs/AI-AND-STORES.md`.
+
 ## What is where on the VPS
 
 | Path | What |
@@ -58,6 +62,7 @@ To add a second person, go to **Settings → People who can sign in**. They sign
 | `/etc/bookstudio/bookstudio.env` | Server settings and secrets (database connection string). Never committed |
 | `/var/bookstudio/files` | Book files (images, PDFs) |
 | `/var/bookstudio/keys` | Sign-in cookie keys, so deploys don't sign you out |
+| `/var/bookstudio/backups` | Nightly database dumps (see `docs/BACKUP.md`) |
 | `/var/bookstudio/setup-code.txt` | One-time code for the first account; deleted once it exists |
 | `/etc/nginx/sites-available/bookstudio` | Nginx site (from `deploy/nginx/bookstudio.conf`) |
 

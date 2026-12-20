@@ -1,0 +1,9 @@
+@using BookStudio.Core.Books
+@{
+    var (css, label) = Ui.Status(Status);
+}
+<span class="chip @css">@label</span>
+
+@code {
+    [Parameter, EditorRequired] public BookStatus Status { get; set; }
+}

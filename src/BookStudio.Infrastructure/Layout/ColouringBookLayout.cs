@@ -141,7 +141,7 @@ public static class ColouringBookLayout
                     }
                 });
 
-                row.ConstantItem(panel, Unit.Inch).Element(e => Front(e, book, frontDrawing, bleedRight: true));
+                row.ConstantItem(panel, Unit.Inch).Element(e => Front(e, book, frontDrawing));
             });
         })).GeneratePdf();
     }
@@ -152,7 +152,7 @@ public static class ColouringBookLayout
         var images = Document.Create(doc => doc.Page(page =>
         {
             page.Size(new PageSize((float)PrintSpec.TrimWidth, (float)PrintSpec.TrimHeight, Unit.Inch));
-            page.Content().Element(e => Front(e, book, frontDrawing, bleedRight: false));
+            page.Content().Element(e => Front(e, book, frontDrawing));
         })).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png });
         return images.First();
     }
@@ -191,11 +191,12 @@ public static class ColouringBookLayout
         }).GeneratePdf();
     }
 
-    private static void Front(IContainer container, LayoutBook book, byte[] drawing, bool bleedRight)
+    private static void Front(IContainer container, LayoutBook book, byte[] drawing)
     {
-        container.Background(Colors.White).Column(col =>
+        // Decoration keeps the title band and the footer on the page and gives the drawing what is left.
+        container.Background(Colors.White).Decoration(d =>
         {
-            col.Item().Background(Primary).PaddingVertical(0.5f, Unit.Inch).PaddingHorizontal(0.6f, Unit.Inch).Column(title =>
+            d.Before().Background(Primary).PaddingVertical(0.5f, Unit.Inch).PaddingHorizontal(0.6f, Unit.Inch).Column(title =>
             {
                 title.Spacing(6);
                 title.Item().AlignCenter().Text(book.Title).FontSize(30).Bold().FontColor(Colors.White);
@@ -204,8 +205,8 @@ public static class ColouringBookLayout
                     title.Item().AlignCenter().Text(book.Subtitle).FontSize(14).FontColor(Colors.White);
                 }
             });
-            col.Item().Extend().Padding(0.6f, Unit.Inch).AlignCenter().AlignMiddle().Image(drawing).FitArea();
-            col.Item().Background(DarkPanel).PaddingVertical(0.3f, Unit.Inch).AlignCenter()
+            d.Content().Padding(0.6f, Unit.Inch).AlignCenter().AlignMiddle().Image(drawing).FitArea();
+            d.After().Background(DarkPanel).PaddingVertical(0.3f, Unit.Inch).AlignCenter()
                 .Text($"{book.PenName} · Ages {book.AgeRange}").FontSize(13).FontColor(Colors.White);
         });
     }

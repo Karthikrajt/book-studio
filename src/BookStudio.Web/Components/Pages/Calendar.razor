@@ -1,0 +1,71 @@
+@page "/calendar"
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Books
+@using Microsoft.Extensions.Options
+@inherits StudioPage
+@inject IOptions<StoreRulesOptions> Stores
+
+<PageTitle>Calendar · Book Studio</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <p class="eyebrow">Publishing</p>
+        <h1>Calendar</h1>
+    </header>
+
+    <section class="card">
+        <h2>Weekly limits</h2>
+        <ul class="list">
+            @foreach (var rule in Stores.Value.Rules)
+            {
+                foreach (var (format, cap) in rule.WeeklyCaps)
+                {
+                    var week = rule.WeekStart(DateTimeOffset.UtcNow);
+                    var used = jobs.Count(j => j.Listing!.Store == rule.Store && j.Listing.Format == format && rule.WeekStart(j.ScheduledFor) == week);
+                    <li class="spread">
+                        <span>@Ui.StoreName(rule.Store) · @Ui.FormatName(format)<br /><small class="muted">Week from @Ui.When(week)</small></span>
+                        <span class="number">@used / @cap this week</span>
+                    </li>
+                }
+            }
+        </ul>
+    </section>
+
+    @if (jobs.Count == 0)
+    {
+        <section class="card"><p>Nothing is scheduled. Books get a slot when you approve them at Gate 3.</p></section>
+    }
+    @foreach (var day in jobs.GroupBy(j => Ui.ToIndia(j.ScheduledFor).Date).OrderBy(g => g.Key))
+    {
+        <section class="card">
+            <h2>@day.Key.ToString("dddd d MMMM", System.Globalization.CultureInfo.InvariantCulture)</h2>
+            <ul class="list">
+                @foreach (var job in day)
+                {
+                    var title = titles.GetValueOrDefault(job.Listing!.BookId, "");
+                    <li>
+                        <a class="list-link" href="books/@job.Listing.BookId">
+                            <span><strong>@title</strong><br /><span class="muted">@Ui.StoreName(job.Listing.Store) · @Ui.FormatName(job.Listing.Format) · @Ui.When(job.ScheduledFor)</span></span>
+                            <span class="chip @(job.Status switch { PublishJobStatus.Live => "chip-live", PublishJobStatus.Failed => "chip-rejected", PublishJobStatus.InProgress => "chip-review", _ => "chip-listing" })">@job.Status</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    private List<PublishJob> jobs = [];
+    private Dictionary<Guid, string> titles = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var from = DateTimeOffset.UtcNow.AddDays(-14);
+        jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing)
+            .Where(j => j.ScheduledFor >= from && j.Status != PublishJobStatus.Cancelled)
+            .OrderBy(j => j.ScheduledFor).ToListAsync());
+        var ids = jobs.Select(j => j.Listing!.BookId).Distinct().ToList();
+        titles = await QueryAsync(db => db.Books.Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Title));
+    }
+}

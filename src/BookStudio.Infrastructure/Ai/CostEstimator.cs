@@ -1,0 +1,20 @@
+using BookStudio.Core.Ai;
+using BookStudio.Core.Books;
+
+namespace BookStudio.Infrastructure.Ai;
+
+/// <summary>Estimates what a book will cost in AI calls, shown at Gate 1 before any money is spent on drawings.</summary>
+public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionModel vision, AiGateway gateway)
+{
+    /// <summary>Drawings plus checks for every page, a 30% allowance for redraws, and the listing text.</summary>
+    public decimal EstimateBookInr(Book book)
+    {
+        var pages = Math.Max(1, book.PageCount);
+        var none = new Dictionary<string, string>();
+        var drawing = image.EstimateCostUsd(new ImageRequest("colouring.line-art", new string('x', 400), 1024, 1536));
+        var check = vision.EstimateCostUsd(new VisionRequest("colouring.vision-check", new string('x', 300), []));
+        var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
+        var usd = pages * (drawing + check) * 1.3m + listing;
+        return gateway.ToInr(usd);
+    }
+}

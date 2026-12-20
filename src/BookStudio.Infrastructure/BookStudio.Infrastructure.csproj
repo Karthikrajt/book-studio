@@ -17,8 +17,9 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
     <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
-    <!-- Image decode/encode for line-art clean-up and checks. Six Labors Split License: Apache 2.0 for businesses under $1M revenue. -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <!-- Reads PNG/JPEG/WebP-free images from the AI for line-art clean-up (Unlicense or MIT, fully managed).
+         ImageSharp was not used: its current versions need a paid licence key to build in Release. -->
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
     <!-- Print PDFs. QuestPDF Community licence: free for businesses under $1M revenue. -->
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
     <!-- Only needed to create migrations with dotnet-ef; not shipped. -->
@@ -30,6 +31,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Prompts\default-prompts.json" />
+    <InternalsVisibleTo Include="BookStudio.Tests" />
   </ItemGroup>
 
 </Project>

@@ -69,6 +69,7 @@ public static class DependencyInjection
 
         services.AddScoped<AppSettings>();
         services.AddScoped<AiGateway>();
+        services.AddScoped<CostEstimator>();
         services.AddScoped<PromptLibrary>();
         services.AddScoped<ColouringGenerator>();
         services.AddScoped<ListingBuilder>();

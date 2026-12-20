@@ -14,14 +14,18 @@ A private web app that turns an idea into a sale-ready children's book, with the
 
 ## Build and run
 
-Needs the .NET 10 SDK.
+Needs the .NET 10 SDK and PostgreSQL.
 
 ```bash
+export ConnectionStrings__Default="Host=localhost;Database=bookstudio;Username=bookstudio;Password=..."
+export TEST_DATABASE="Host=localhost;Username=postgres;Password=..."   # a user who may create databases
 dotnet build BookStudio.slnx
 dotnet test BookStudio.slnx
-dotnet run --project src/BookStudio.Web      # open the URL it prints; /health returns "ok"
-dotnet run --project src/BookStudio.Worker   # logs "worker started"
+dotnet run --project src/BookStudio.Web      # creates the tables; first visit /account/setup with the code in src/BookStudio.Web/App_Data/setup-code.txt
+dotnet run --project src/BookStudio.Worker   # runs the background jobs
 ```
+
+Without AI keys the app uses stand-in AI (placeholder drawings, no cost). See [`docs/AI-AND-STORES.md`](docs/AI-AND-STORES.md).
 
 Every pull request runs the build and tests on GitHub Actions (`.github/workflows/ci.yml`).
 

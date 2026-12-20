@@ -1,11 +1,7 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
-
 namespace BookStudio.Infrastructure.Imaging;
 
 /// <summary>A greyscale picture as a plain byte array (0 = black, 255 = white), with the few drawing and
-/// clean-up steps colouring pages need. ImageSharp is only used to read and write PNG files.</summary>
+/// clean-up steps colouring pages need.</summary>
 public sealed class GreyBitmap
 {
     public int Width { get; }
@@ -33,44 +29,79 @@ public sealed class GreyBitmap
         set => Pixels[y * Width + x] = value;
     }
 
-    /// <summary>Reads any image ImageSharp understands (PNG, JPEG, WebP) as greyscale.
-    /// Transparent areas count as white.</summary>
+    /// <summary>Reads a PNG or JPEG as greyscale. Transparent areas count as white.</summary>
     public static GreyBitmap FromImageBytes(byte[] bytes)
     {
-        using var image = Image.Load<Rgba32>(bytes);
-        var rgba = new Rgba32[image.Width * image.Height];
-        image.CopyPixelDataTo(rgba);
-        var pixels = new byte[rgba.Length];
-        for (var i = 0; i < rgba.Length; i++)
+        var image = StbImageSharp.ImageResult.FromMemory(bytes, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        var data = image.Data;
+        var pixels = new byte[image.Width * image.Height];
+        for (var i = 0; i < pixels.Length; i++)
         {
-            var p = rgba[i];
-            var lum = (0.299 * p.R + 0.587 * p.G + 0.114 * p.B) / 255.0;
-            var alpha = p.A / 255.0;
+            var r = data[i * 4];
+            var g = data[i * 4 + 1];
+            var b = data[i * 4 + 2];
+            var alpha = data[i * 4 + 3] / 255.0;
+            var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
             pixels[i] = (byte)Math.Round(255 * (lum * alpha + (1 - alpha)));
         }
 
         return new GreyBitmap(image.Width, image.Height, pixels);
     }
 
-    public byte[] ToPng(int dpi = 300)
-    {
-        using var image = Image.LoadPixelData<L8>(Pixels, Width, Height);
-        image.Metadata.HorizontalResolution = dpi;
-        image.Metadata.VerticalResolution = dpi;
-        image.Metadata.ResolutionUnits = SixLabors.ImageSharp.Metadata.PixelResolutionUnit.PixelsPerInch;
-        using var stream = new MemoryStream();
-        image.SaveAsPng(stream);
-        return stream.ToArray();
-    }
+    /// <summary>Writes an 8-bit greyscale PNG with its print resolution.</summary>
+    public byte[] ToPng(int dpi = 300) => PngWriter.WriteGrey(Width, Height, Pixels, dpi);
 
-    /// <summary>A resized copy (high-quality resampling, then the caller thresholds again).</summary>
+    /// <summary>A resized copy: area averaging when shrinking, bilinear when enlarging.
+    /// The caller thresholds again afterwards.</summary>
     public GreyBitmap Resize(int width, int height)
     {
-        using var image = Image.LoadPixelData<L8>(Pixels, Width, Height);
-        image.Mutate(x => x.Resize(width, height, KnownResamplers.Lanczos3));
-        var pixels = new byte[width * height];
-        image.CopyPixelDataTo(pixels);
-        return new GreyBitmap(width, height, pixels);
+        var result = new GreyBitmap(width, height);
+        var sx = (double)Width / width;
+        var sy = (double)Height / height;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                double value;
+                if (sx >= 1 && sy >= 1)
+                {
+                    // Average every source pixel that falls in this target pixel.
+                    var x0 = (int)(x * sx);
+                    var y0 = (int)(y * sy);
+                    var x1 = Math.Min(Width, Math.Max(x0 + 1, (int)((x + 1) * sx)));
+                    var y1 = Math.Min(Height, Math.Max(y0 + 1, (int)((y + 1) * sy)));
+                    long sum = 0;
+                    for (var yy = y0; yy < y1; yy++)
+                    {
+                        var row = yy * Width;
+                        for (var xx = x0; xx < x1; xx++)
+                        {
+                            sum += Pixels[row + xx];
+                        }
+                    }
+
+                    value = (double)sum / ((x1 - x0) * (y1 - y0));
+                }
+                else
+                {
+                    var fx = Math.Clamp((x + 0.5) * sx - 0.5, 0, Width - 1);
+                    var fy = Math.Clamp((y + 0.5) * sy - 0.5, 0, Height - 1);
+                    var ix = (int)fx;
+                    var iy = (int)fy;
+                    var jx = Math.Min(ix + 1, Width - 1);
+                    var jy = Math.Min(iy + 1, Height - 1);
+                    var tx = fx - ix;
+                    var ty = fy - iy;
+                    var top = Pixels[iy * Width + ix] * (1 - tx) + Pixels[iy * Width + jx] * tx;
+                    var bottom = Pixels[jy * Width + ix] * (1 - tx) + Pixels[jy * Width + jx] * tx;
+                    value = top * (1 - ty) + bottom * ty;
+                }
+
+                result.Pixels[y * width + x] = (byte)Math.Round(value);
+            }
+        }
+
+        return result;
     }
 
     // ---- Drawing (used by the fake image model) ----

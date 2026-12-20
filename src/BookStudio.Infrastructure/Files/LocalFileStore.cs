@@ -5,7 +5,7 @@ namespace BookStudio.Infrastructure.Files;
 /// <summary>Keeps files on the local disk under one root folder (on the VPS: /var/bookstudio/files).</summary>
 public sealed class LocalFileStore(string root) : IFileStore
 {
-    private readonly string root = Path.GetFullPath(root);
+    private readonly string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
 
     public async Task SaveAsync(string path, byte[] content, CancellationToken cancellationToken = default)
     {
