@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<AiServiceTester>();
         services.AddScoped<CostEstimator>();
         services.AddScoped<PromptLibrary>();
+        services.AddScoped<PromptTrial>();
         services.AddScoped<ColouringGenerator>();
         services.AddScoped<ListingBuilder>();
         services.AddScoped<Publisher>();

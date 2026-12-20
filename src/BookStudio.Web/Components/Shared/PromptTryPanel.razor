@@ -1,0 +1,79 @@
+@using BookStudio.Core.Prompts
+@using BookStudio.Infrastructure.Prompts
+@inherits StudioPage
+
+@* "Try it" for one prompt: the estimate first, then (after a confirm) the answer, its shape check and the cost. *@
+<div class="try-panel">
+    @if (!PromptTrial.CanTry(Template))
+    {
+        <p class="muted small">This prompt is added to another prompt, so it can't be tried on its own.</p>
+    }
+    else if (estimate is null)
+    {
+        <button type="button" class="button button-secondary" @onclick="EstimateAsync" disabled="@Busy">Try it</button>
+        <span class="muted small">Runs this wording with sample fill-ins. You see the cost first.</span>
+    }
+    else if (result is null)
+    {
+        <p>This try costs up to <strong>@Ui.Rupees(estimate.Value)</strong> and counts towards this month's AI limit. No book is changed.</p>
+        <div class="row">
+            <button type="button" class="button" @onclick="RunAsync" disabled="@Busy">@(Busy ? "Trying…" : "Run it")</button>
+            <button type="button" class="button button-secondary" @onclick="Reset" disabled="@Busy">Cancel</button>
+        </div>
+    }
+    else
+    {
+        <div class="stack">
+            <p class="@(result.Problems.Count == 0 ? "form-ok" : "form-error")">
+                @if (Template.OutputFormat == PromptOutputFormats.Json)
+                {
+                    @(result.Problems.Count == 0 ? "The answer matches the expected format." : "The answer doesn't match the expected format: " + string.Join("; ", result.Problems))
+                }
+                else
+                {
+                    @("Done.")
+                }
+                Cost @Ui.Rupees(result.CostInr).
+            </p>
+            @if (result.PicturePath is not null)
+            {
+                <img class="try-picture" src="@Ui.FileUrl(result.PicturePath)" alt="Picture made by this prompt" />
+            }
+            @if (result.Answer is not null)
+            {
+                <label class="field"><span>Answer</span><textarea rows="8" readonly>@result.Answer</textarea></label>
+            }
+            <details>
+                <summary>The prompt as sent</summary>
+                @if (result.System is not null)
+                {
+                    <p class="small"><strong>System part:</strong> @result.System</p>
+                }
+                <p class="small pre-wrap">@result.Prompt</p>
+            </details>
+            <button type="button" class="button button-secondary" @onclick="Reset">Try again</button>
+        </div>
+    }
+    <Notice Error="@Error" Message="@null" />
+</div>
+
+@code {
+    /// <summary>The prompt to try: the saved version, or the wording being edited (not saved yet).</summary>
+    [Parameter, EditorRequired] public PromptTemplate Template { get; set; } = default!;
+
+    private decimal? estimate;
+    private PromptTrialResult? result;
+
+    private void Reset()
+    {
+        estimate = null;
+        result = null;
+        Error = null;
+    }
+
+    private Task EstimateAsync() =>
+        ActAsync(async sp => estimate = await sp.GetRequiredService<PromptTrial>().EstimateInrAsync(Template));
+
+    private Task RunAsync() =>
+        ActAsync(async sp => result = await sp.GetRequiredService<PromptTrial>().RunAsync(Template));
+}

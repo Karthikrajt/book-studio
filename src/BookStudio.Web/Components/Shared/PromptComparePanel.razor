@@ -1,0 +1,126 @@
+@using BookStudio.Core.Prompts
+@using BookStudio.Infrastructure.Prompts
+
+@* Two versions of one prompt, word by word: added words green, removed words struck through. *@
+@if (History.Count > 1)
+{
+    <details class="compare-panel">
+        <summary>Compare versions</summary>
+        <div class="grid">
+            <label class="field">
+                <span>Older</span>
+                <select @bind="from">
+                    @foreach (var v in History)
+                    {
+                        <option value="@v.Version">v@(v.Version)@Used(v.Version)</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span>Newer</span>
+                <select @bind="to">
+                    @foreach (var v in History)
+                    {
+                        <option value="@v.Version">v@(v.Version)@Used(v.Version)</option>
+                    }
+                </select>
+            </label>
+        </div>
+        @if (Find(from) is { } a && Find(to) is { } b)
+        {
+            var diff = WordDiff.Compare(a.Text, b.Text);
+            <div class="diff-columns">
+                <div>
+                    <h4 class="small">v@(a.Version)</h4>
+                    <p class="diff">
+                        @foreach (var (change, word) in diff.Where(d => d.Change != WordChange.Added))
+                        {
+                            @if (change == WordChange.Removed)
+                            {
+                                <del>@word</del>
+                            }
+                            else
+                            {
+                                <span>@word</span>
+                            }
+                            @(" ")
+                        }
+                    </p>
+                </div>
+                <div>
+                    <h4 class="small">v@(b.Version)</h4>
+                    <p class="diff">
+                        @foreach (var (change, word) in diff.Where(d => d.Change != WordChange.Removed))
+                        {
+                            @if (change == WordChange.Added)
+                            {
+                                <ins>@word</ins>
+                            }
+                            else
+                            {
+                                <span>@word</span>
+                            }
+                            @(" ")
+                        }
+                    </p>
+                </div>
+            </div>
+            @foreach (var line in SettingChanges(a, b))
+            {
+                <p class="small">@line</p>
+            }
+            <p class="muted small"><del>Struck-through</del> words are only in v@(a.Version); <ins>green</ins> words are only in v@(b.Version).</p>
+        }
+    </details>
+}
+
+@code {
+    /// <summary>Every version of the prompt, newest first.</summary>
+    [Parameter, EditorRequired] public List<PromptTemplate> History { get; set; } = [];
+
+    /// <summary>Books and pictures made by each version.</summary>
+    [Parameter] public Dictionary<int, (int Books, int Pictures)> Usage { get; set; } = [];
+
+    private int from;
+    private int to;
+    private string? key;
+
+    protected override void OnParametersSet()
+    {
+        var newKey = History.FirstOrDefault()?.Key;
+        if (newKey != key && History.Count > 1)
+        {
+            key = newKey;
+            to = History[0].Version;
+            from = History[1].Version;
+        }
+    }
+
+    private PromptTemplate? Find(int version) => History.FirstOrDefault(v => v.Version == version);
+
+    private string Used(int version) =>
+        Usage.TryGetValue(version, out var u) ? $" · {u.Books} book(s), {u.Pictures} picture(s)" : "";
+
+    private static IEnumerable<string> SettingChanges(PromptTemplate a, PromptTemplate b)
+    {
+        if ((a.SystemText ?? "") != (b.SystemText ?? ""))
+        {
+            yield return "The system part changed.";
+        }
+
+        if (a.Temperature != b.Temperature)
+        {
+            yield return $"Temperature: {a.Temperature?.ToString() ?? "default"} → {b.Temperature?.ToString() ?? "default"}.";
+        }
+
+        if (a.MaxOutputTokens != b.MaxOutputTokens)
+        {
+            yield return $"Answer length: {a.MaxOutputTokens?.ToString() ?? "default"} → {b.MaxOutputTokens?.ToString() ?? "default"}.";
+        }
+
+        if ((a.JsonSchema ?? "") != (b.JsonSchema ?? ""))
+        {
+            yield return "The expected answer changed.";
+        }
+    }
+}
