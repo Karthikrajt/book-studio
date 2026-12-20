@@ -90,6 +90,16 @@
             <input type="checkbox" @bind="form.BlankBacks" />
             <span><strong>Blank back behind every drawing</strong><br /><span class="muted small">Stops markers spoiling the next picture. Off gives a thinner book with a drawing on every page; then change the back cover text above too.</span></span>
         </label>
+        <label class="field">
+            <span>Paper</span>
+            <select @bind="form.Paper">
+                @foreach (var paper in BookStudio.Core.Books.PrintSpec.Papers.Keys)
+                {
+                    <option value="@paper">@paper</option>
+                }
+            </select>
+            <span class="field-hint">Sets the spine width on the cover (KDP's numbers). White suits colouring books. Books already past Gate 2 keep their files.</span>
+        </label>
         <div class="grid">
             <label class="field">
                 <span>Page heading</span>

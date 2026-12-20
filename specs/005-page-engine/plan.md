@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/005-page-engine` | **Date**: 2026-12-20 | **Spec**: [spec.md](spec.md)
 
-**Status**: Draft, waiting for the owner's approval.
+**Status**: Approved 2026-12-20 ("finish all the remaining phases"), built.
 
 ## Summary
 

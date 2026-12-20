@@ -237,7 +237,7 @@ else
             var blankBacks = style.BlankBacks;
             var drawn = version.Pages.Count(p => p.ImageAssetId is not null);
             var art = version.UsesCoverArt ? coverOptions.FirstOrDefault(a => a.Id == version.CoverArtAssetId) : null;
-            checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks), art?.Width, art?.Height, style.FullPictureCover);
+            checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks), art?.Width, art?.Height, style.FullPictureCover, style.Paper);
         }
     }
 

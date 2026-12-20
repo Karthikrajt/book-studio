@@ -26,14 +26,14 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | **Done** (PRs #21, #22 and #23) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
 | 4 | Character references | **Built** (PR #25 and the two after it); the owner locks Dishu and Ruva | [`specs/004-character-references`](../specs/004-character-references/spec.md) | L |
-| 5 | Page illustration engine | **Planned** 2026-12-20; waiting for the owner's approval | [`specs/005-page-engine`](../specs/005-page-engine/spec.md) | M |
-| 6 | Front and back cover generation | Not started | – | L |
-| 7 | Book composition and PDF engine | Not started | – | L |
-| 8 | Quality validation engine | Not started | – | M |
-| 9 | Publishing engine | Not started | – | M |
-| 10 | AI cost and usage management | Not started | – | S–M |
-| 11 | UI/UX improvements | Not started (spread across phases) | – | M |
-| 12 | Production readiness | Not started | – | M |
+| 5 | Page illustration engine | **Built** (compact, PR after #28) | [`specs/005-page-engine`](../specs/005-page-engine/spec.md) | M |
+| 6 | Front and back cover generation | **Built** (compact: Tamil font) | [`specs/006-covers`](../specs/006-covers/spec.md) | L |
+| 7 | Book composition and PDF engine | **Built** (compact: paper, print checks) | [`specs/007-pdf-engine`](../specs/007-pdf-engine/spec.md) | L |
+| 8 | Quality validation engine | **Built** (compact) | [`specs/008-quality-report`](../specs/008-quality-report/spec.md) | M |
+| 9 | Publishing engine | **Built** (compact; Etsy OAuth open) | [`specs/009-publishing`](../specs/009-publishing/spec.md) | M |
+| 10 | AI cost and usage management | **Built** (compact) | [`specs/010-ai-cost`](../specs/010-ai-cost/spec.md) | S–M |
+| 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
+| 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -171,6 +171,38 @@ Settings. Adds a `{{Language}}` variable, the first step to Tamil. Existing book
 - **Known issues:** checked by build and tests, not in a browser or against the real image service. The owner still
   has to make and lock Dishu's and Ruva's pictures on the phone; until then books are drawn as before.
 - **Next recommended phase:** Phase 5, the page illustration engine. It needs the owner's approval before it starts.
+
+### Phases 5–12 – compact build
+
+- **Status:** Built in one pull request on branch `claude/project-thread-52jlzw` (one commit per phase), waiting for
+  the owner's review and merge. Approved 2026-12-20: the owner asked to "finish all the remaining phases, in short".
+- **Approved scope:** each phase in a compact form; each `specs/NNN-*/spec.md` says what was left out and why.
+- **Completed:**
+  - **5** Earlier drawings per page (use one again for free), group redraw of ticked or flagged pages with one note,
+    lock or unlock many pages, redraw estimate, drawing progress bar. `Asset.Origin`.
+  - **6** Noto Sans Tamil (OFL) embedded as the fallback font in every printed text style; Tamil offered next to
+    English (English stays the default).
+  - **7** Paper setting (white or cream) drives the spine and cover size; `PdfInspector` and `PrintCheck` read the
+    finished PDFs (page count, size, embedded fonts, pictures, cover size); results in the KDP pack.
+  - **8** Quality report at Gate 2 (Pass, Warning, Failed): missing pages, same picture twice (file hash), same
+    subject twice, sharpness, page checks, print files. The owner can accept a failed check with a note (logged as
+    a HumanEdit), never a safety check.
+  - **9** Store listing limits in `bookstudio.json` (title, keyword count and length, description, price) checked
+    at Gate 3 save and approval; keywords fitted to the store; "Download everything (zip)" after Gate 3; publishing
+    history in the KDP pack.
+  - **10** `Cost.EstimateUsd`, redraw marks on drawing costs, AI cost report on Money (by step, by model, estimate
+    against actual, redraws, per published book), one warning a month at 80% of the monthly limit.
+  - **11** The book page says what changed in each version and links to older interior PDFs.
+  - **12** Weekly zip of book files and data-protection keys, alert when a job fails for good, backup copy and
+    restore steps in `docs/BACKUP.md`, [production readiness report](deployment/PRODUCTION-READINESS.md).
+- **Database changes:** two additive migrations: `AddAssetOrigin` (Assets.Origin) and `AddCostEstimate`
+  (Costs.EstimateUsd). Override fields live in the existing page-check JSON.
+- **Tests:** 247 → 285, all passing locally (`dotnet build` 0 warnings).
+- **Cost:** nothing new; the reports and checks make no AI calls.
+- **Known issues:** checked by build and tests, not in a browser or against the real AI and stores. Still open:
+  Etsy shop connection (OAuth) and sales import, automatic off-server backup copy, an uptime check, layouts for
+  picture story books (story books aren't built yet).
+- **Next:** the owner reviews and merges the pull request; story books are the next big piece of work.
 
 A versioned, approvable visual bible per book (style, palette, lighting, backgrounds, characters, rules, things to
 avoid), generated as validated JSON from the book's details. Likely stored on `BookVersion` (JSON column) or a small

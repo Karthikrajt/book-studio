@@ -94,7 +94,7 @@ public sealed class ListingBuilder(
             listing.Description = store == Store.Etsy
                 ? description + "\n\n" + settings.EtsyDownloadNote + "\n\n" + disclosure.Statement
                 : description;
-            listing.Keywords = words;
+            listing.Keywords = FitKeywords(words, stores.Value.For(store).Listing);
             listing.Categories = categories;
             listing.AiDisclosure = new AiDisclosure
             {
@@ -118,6 +118,30 @@ public sealed class ListingBuilder(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Keeps the keywords within the store's limits: too-long ones are shortened at a word break, and
+    /// only as many as the store takes are kept.</summary>
+    public static List<string> FitKeywords(IEnumerable<string> words, ListingLimits limits)
+    {
+        var fitted = new List<string>();
+        foreach (var word in words.Select(w => w.Trim()).Where(w => w.Length > 0))
+        {
+            var text = word;
+            if (limits.MaxKeywordLength > 0 && text.Length > limits.MaxKeywordLength)
+            {
+                var cut = text[..limits.MaxKeywordLength];
+                var space = cut.LastIndexOf(' ');
+                text = (space > 0 ? cut[..space] : cut).Trim();
+            }
+
+            if (!fitted.Contains(text, StringComparer.OrdinalIgnoreCase))
+            {
+                fitted.Add(text);
+            }
+        }
+
+        return limits.Keywords > 0 ? fitted.Take(limits.Keywords).ToList() : fitted;
     }
 
     private static IEnumerable<(Store, BookFormat, decimal, string, List<string>)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags)

@@ -36,6 +36,82 @@ public sealed class StoreRule
     }
 
     public int? CapFor(BookFormat format) => WeeklyCaps.TryGetValue(format, out var cap) ? cap : null;
+
+    /// <summary>The store's listing limits (title, keywords, description, price). Defaults are generous; the real
+    /// numbers come from configuration.</summary>
+    public ListingLimits Listing { get; set; } = new();
+}
+
+/// <summary>A store's limits on a listing. Zero means no limit.</summary>
+public sealed class ListingLimits
+{
+    /// <summary>Title and subtitle together.</summary>
+    public int MaxTitleLength { get; set; }
+
+    /// <summary>Exactly this many keywords when <see cref="ExactKeywords"/>, otherwise at most.</summary>
+    public int Keywords { get; set; } = 7;
+
+    public bool ExactKeywords { get; set; }
+
+    public int MaxKeywordLength { get; set; }
+
+    public int MaxDescriptionLength { get; set; }
+
+    public decimal MinPrice { get; set; }
+
+    public decimal MaxPrice { get; set; }
+}
+
+/// <summary>Checks a listing against its store's limits before Gate 3 can approve it.</summary>
+public static class ListingRules
+{
+    public static List<string> Problems(Listing listing, StoreRule rule)
+    {
+        var limits = rule.Listing;
+        var problems = new List<string>();
+        var title = listing.Title.Length + (listing.Subtitle?.Length ?? 0);
+        if (listing.Title.Trim().Length == 0)
+        {
+            problems.Add("The title is empty.");
+        }
+
+        if (limits.MaxTitleLength > 0 && title > limits.MaxTitleLength)
+        {
+            problems.Add($"Title and subtitle are {title} characters; {rule.Store} allows {limits.MaxTitleLength}.");
+        }
+
+        if (limits.ExactKeywords && listing.Keywords.Count != limits.Keywords)
+        {
+            problems.Add($"{rule.Store} needs exactly {limits.Keywords} keywords ({listing.Keywords.Count} given).");
+        }
+        else if (limits.Keywords > 0 && listing.Keywords.Count > limits.Keywords)
+        {
+            problems.Add($"{rule.Store} allows at most {limits.Keywords} keywords ({listing.Keywords.Count} given).");
+        }
+
+        if (limits.MaxKeywordLength > 0)
+        {
+            problems.AddRange(listing.Keywords.Where(k => k.Length > limits.MaxKeywordLength)
+                .Select(k => $"Keyword \"{k}\" is {k.Length} characters; {rule.Store} allows {limits.MaxKeywordLength}."));
+        }
+
+        if (limits.MaxDescriptionLength > 0 && listing.Description.Length > limits.MaxDescriptionLength)
+        {
+            problems.Add($"The description is {listing.Description.Length} characters; {rule.Store} allows {limits.MaxDescriptionLength}.");
+        }
+
+        if (limits.MinPrice > 0 && listing.Price < limits.MinPrice)
+        {
+            problems.Add($"The price is below {rule.Store}'s minimum of {limits.MinPrice:0.00} {listing.Currency}.");
+        }
+
+        if (limits.MaxPrice > 0 && listing.Price > limits.MaxPrice)
+        {
+            problems.Add($"The price is above {rule.Store}'s maximum of {limits.MaxPrice:0.00} {listing.Currency}.");
+        }
+
+        return problems;
+    }
 }
 
 /// <summary>Finds publishing slots that never pass a store's weekly cap.</summary>

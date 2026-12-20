@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft, waiting for the owner's approval
+**Status**: Approved 2026-12-20 ("finish all the remaining phases"), built
 
 **Input**: Phase 5 of `docs/IMPLEMENTATION-ROADMAP.md`. Build on `ColouringGenerator.DrawPageAsync`: pages drawn
 from the visual bible and character references; generate one, all, failed or selected pages; keep every earlier
@@ -168,3 +168,12 @@ Questions for the owner, each with a recommended answer:
      asks, so the AI cost per page stays capped.
    - (b) The automatic redraw doesn't count, so I always keep 3 of my own. It costs up to 1 more drawing (about ₹4.5)
      on each page that fails a check, and it needs a change to the hard rule in `CLAUDE.md` and the constitution.
+
+## Answers used (2026-12-20)
+
+The owner approved all remaining phases without answering the two questions, so the recommended answers apply:
+1. (a) "Approve draft" still approves the whole book; Select mode adds group Lock.
+2. (a) Automatic redraws still count towards the 3 per page, and are now shown as automatic.
+
+Known limit: a drawing replaced by the automatic redraw inside the same version is kept on file but is not listed
+under "Earlier drawings" (the list is built from the book's versions).

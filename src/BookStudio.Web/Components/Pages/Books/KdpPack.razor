@@ -70,7 +70,7 @@ else
         <section class="card">
             <h2>2. Paperback content</h2>
             @Field("ISBN", "Get a free KDP ISBN")
-            @Field("Print options: ink and paper", "Black & white interior with white paper")
+            @Field("Print options: ink and paper", $"Black & white interior with {paper.ToLowerInvariant()} paper")
             @Field("Trim size", "8.5 x 11 in (21.59 x 27.94 cm)")
             @Field("Bleed settings", "No bleed")
             @Field("Paperback cover finish", "Matte")
@@ -83,7 +83,22 @@ else
                 {
                     <a class="button button-secondary" href="@Ui.FileUrl(cover, download: true)">Download cover PDF</a>
                 }
+                <a class="button button-secondary" href="books/@book.Id/package/kdp" download>Download everything (zip)</a>
             </div>
+            @if (printChecks.Count > 0)
+            {
+                <h3>Print file checks</h3>
+                <ul class="check-list">
+                    @foreach (var check in printChecks)
+                    {
+                        <li class="@(check.Passed ? "check-ok" : "check-bad")"><strong>@check.Name</strong>: @check.Detail</li>
+                    }
+                </ul>
+                @if (printChecks.Any(c => !c.Passed))
+                {
+                    <p class="form-error">Fix the failed print checks (lay the book out again from the draft) before uploading to KDP.</p>
+                }
+            }
             <h3>AI-generated content (always answer)</h3>
             @Field("Did you use AI tools to create text?", $"{AiDisclosure.Describe(d.Text)}")
             @Field("Did you use AI tools to create images?", $"{AiDisclosure.Describe(d.Images)}")
@@ -108,6 +123,19 @@ else
                 <button type="button" class="button" @onclick="MarkSubmittedAsync" disabled="@Busy">I published it in KDP</button>
             </div>
         }
+
+        @if (history.Count > 0)
+        {
+            <section class="card">
+                <h2>Publishing history</h2>
+                <ul class="check-list">
+                    @foreach (var h in history)
+                    {
+                        <li>@Ui.When(h.CreatedAt) · @Ui.StoreName(h.Listing!.Store) @Ui.FormatName(h.Listing.Format) · slot @Ui.When(h.ScheduledFor) · <strong>@h.Status</strong>@(h.StoreId is null ? "" : $" · {h.StoreId}")@(h.Error is null ? "" : $" · {h.Error}")</li>
+                    }
+                </ul>
+            </section>
+        }
     </div>
 }
 
@@ -120,16 +148,26 @@ else
     private string? series;
     private string? storeId;
     private string? copied;
+    private List<PageCheck> printChecks = [];
+    private string paper = PrintSpec.WhitePaper;
+    private List<PublishJob> history = [];
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
-        book = await QueryAsync(db => db.Books.Include(b => b.Listings).Include(b => b.Versions).Include(b => b.Series)
+        book = await QueryAsync(db => db.Books.Include(b => b.Listings).Include(b => b.Versions).ThenInclude(v => v.Pages).Include(b => b.Series)
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
         listing = book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp && l.Format == BookFormat.Paperback)
             ?? book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp);
         series = book?.Series?.Name;
+        history = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing).Where(j => j.Listing!.BookId == Id).OrderByDescending(j => j.CreatedAt).ToListAsync());
+        if (book?.CurrentVersion is { } current)
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            paper = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync()).Paper;
+            printChecks = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Layout.PrintChecker>().CheckAsync(current);
+        }
         if (listing is not null)
         {
             var listingId = listing.Id;

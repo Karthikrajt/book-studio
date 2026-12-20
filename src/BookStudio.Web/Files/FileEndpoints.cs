@@ -30,6 +30,24 @@ public static class FileEndpoints
                 return Results.NotFound();
             }
         });
+
+        endpoints.MapGet("/books/{id:guid}/package/{store}", async (Guid id, string store, BookStudio.Infrastructure.Publishing.PublishingPackage package, CancellationToken cancellationToken) =>
+        {
+            if (!Enum.TryParse<BookStudio.Core.Publishing.Store>(store, ignoreCase: true, out var which))
+            {
+                return Results.NotFound();
+            }
+
+            try
+            {
+                var (name, zip) = await package.BuildAsync(id, which, cancellationToken);
+                return Results.File(zip, "application/zip", name);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Text(ex.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        });
         return endpoints;
     }
 }

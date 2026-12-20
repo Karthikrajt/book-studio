@@ -86,6 +86,9 @@ public static class DependencyInjection
         services.AddScoped<Branding>();
         services.AddScoped<BookDefaultsStore>();
         services.AddScoped<DraftEditor>();
+        services.AddScoped<BookStudio.Infrastructure.Layout.PrintChecker>();
+        services.AddScoped<QualityReporter>();
+        services.AddScoped<BookStudio.Infrastructure.Publishing.PublishingPackage>();
         services.AddScoped<AiGateway>();
         services.AddScoped<AiServiceTester>();
         services.AddScoped<CostEstimator>();
@@ -98,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<Publisher>();
         services.AddScoped<BookWorkflow>();
         services.AddScoped<DatabaseBackup>();
+        services.AddScoped<FilesBackup>();
         services.AddScoped<BookJobLock>();
         services.AddScoped<BookJobs>();
         services.AddHttpClient<EtsyClient>();

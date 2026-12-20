@@ -1,3 +1,4 @@
+using BookStudio.Core.Books;
 using System.Text.Json;
 using BookStudio.Core.Publishing;
 using BookStudio.Infrastructure.Books;
@@ -95,6 +96,10 @@ public sealed record BookDefaults
     /// thinner, cheaper book with a drawing on every page.</summary>
     public bool BlankBacks { get; set; } = true;
 
+    /// <summary>The paper the paperback is printed on ("White" or "Cream"); it sets the spine width. White suits
+    /// colouring books.</summary>
+    public string Paper { get; set; } = PrintSpec.WhitePaper;
+
     public BookTexts Texts { get; set; } = new();
 
     /// <summary>The back-cover text for books without their own blurb.</summary>
@@ -103,6 +108,11 @@ public sealed record BookDefaults
     /// <summary>Checks the values. Returns a problem in plain words, or null.</summary>
     public string? Problem()
     {
+        if (!PrintSpec.Papers.ContainsKey(Paper ?? ""))
+        {
+            return "Choose white or cream paper.";
+        }
+
         if (CharacterPicturesPerPage is < 0 or > MaxCharacterPicturesPerPage)
         {
             return $"Character pictures per drawing must be 0 to {MaxCharacterPicturesPerPage}.";

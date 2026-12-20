@@ -96,6 +96,35 @@
         </EditForm>
     </section>
 
+    @if (report is not null && report.ByOperation.Count > 0)
+    {
+        <section class="card">
+            <h2>AI cost report (this month)</h2>
+            <div class="stat-row">
+                <div class="stat"><span>Actual</span><span class="big-number">@Ui.Rupees(report.TotalInr)</span></div>
+                <div class="stat"><span>Estimated before the calls</span><span class="big-number">$@report.EstimatedUsd.ToString("0.00")</span></div>
+                <div class="stat"><span>Redraws</span><span class="big-number">@Ui.Rupees(report.RedrawInr)</span></div>
+                <div class="stat"><span>Per published book</span><span class="big-number">@(report.PerPublishedBookInr is { } per ? Ui.Rupees(per) : "–")</span></div>
+            </div>
+            @foreach (var (heading, column, lines) in new[] { ("By step", "Step", report.ByOperation), ("By model", "Model", report.ByModel) })
+            {
+                <h3>@heading</h3>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>@column</th><th>Calls</th><th>Cost</th><th>Estimate</th></tr></thead>
+                        <tbody>
+                            @foreach (var line in lines)
+                            {
+                                <tr><td>@line.Name</td><td class="number">@line.Calls</td><td class="number">@Ui.Rupees(line.Inr)</td><td class="number">$@line.EstimateUsd.ToString("0.000")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <p class="muted small">You get a warning when this month's spending passes @SpendRules.WarnAtShare.ToString("P0") of the limit. Redraws count both automatic redraws after a failed check and yours.</p>
+        </section>
+    }
+
     <section class="card">
         <h2>Recent AI calls</h2>
         <div class="table-wrap">
@@ -122,6 +151,7 @@
     private List<Cost> recent = [];
     private List<(Guid, string)> books = [];
     private SaleForm sale = new();
+    private CostReport? report;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -146,6 +176,9 @@
         var sales = await QueryAsync(db => db.Sales.Where(s => s.BookId != null).GroupBy(s => s.BookId!.Value)
             .Select(g => new { BookId = g.Key, Revenue = g.Sum(s => s.RevenueInr) }).ToDictionaryAsync(x => x.BookId, x => x.Revenue));
         var titles = bookList.ToDictionary(b => b.Id, b => b.Title);
+        var monthRows = await QueryAsync(db => db.Costs.Where(c => c.At >= monthStart).ToListAsync());
+        var published = await QueryAsync(db => db.Books.Where(b => b.Status == BookStudio.Core.Books.BookStatus.Live || b.Status == BookStudio.Core.Books.BookStatus.InStoreReview).Select(b => b.Id).ToListAsync());
+        report = CostReport.Build(monthRows, published, costs.ToDictionary(c => c.BookId, c => c.Cost));
         perBook = costs.Select(c => new BookRow(c.BookId, titles.GetValueOrDefault(c.BookId, "?"), c.Calls, c.Cost, sales.GetValueOrDefault(c.BookId)))
             .OrderByDescending(r => r.Cost).ToList();
     }

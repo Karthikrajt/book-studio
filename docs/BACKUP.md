@@ -9,9 +9,28 @@ If a dump fails, a warning shows on the Today screen.
 You can also start one now: open `https://<server IP>/jobs`, **Recurring jobs**, tick `nightly-backup`, **Trigger now**.
 
 The dump holds the whole database: books, pages, approvals, costs, sign-in accounts and the job queue.
-The drawings and PDFs live in `/var/bookstudio/files`, which is not in the dump. Turn on your VPS provider's
-weekly snapshot for those (the plan's "VPS weekly backup"). Copying the dumps to a cloud folder is a
-later step, once a cloud folder is chosen.
+
+Every Sunday at 3:00 AM India time (Saturday 21:30 UTC) the worker also zips the book files
+(`/var/bookstudio/files`: drawings, PDFs, logo) and the data-protection keys (`/var/bookstudio/keys`: without
+them the AI key saved in Settings can't be read after a restore) into
+`/var/bookstudio/backups/bookstudio-files-YYYYMMDD-HHMM.zip`. The newest 2 are kept (`Backup__KeepFiles`).
+If it fails, a warning shows on the Today screen. Start one now with `weekly-files-backup` in **Recurring jobs**.
+
+## Copy the backups off the server
+
+Backups on the same disk don't survive a lost server. Once a week, from your own computer:
+
+```bash
+ssh -p <SSH port> <you>@<server IP> 'sudo ls -t /var/bookstudio/backups | head -3'
+ssh -p <SSH port> <you>@<server IP> 'sudo cat /var/bookstudio/backups/<newest .dump>' > bookstudio.dump
+ssh -p <SSH port> <you>@<server IP> 'sudo cat /var/bookstudio/backups/<newest files .zip>' > bookstudio-files.zip
+```
+
+Keep the provider's weekly VPS snapshot on as a second copy. An automatic copy to a cloud folder is still open
+(it needs a cloud account and its key).
+
+To restore the files: stop both services, unzip `files/` into `/var/bookstudio/files` and `keys/` into
+`/var/bookstudio/keys`, then `chown -R bookstudio:bookstudio /var/bookstudio/files /var/bookstudio/keys` and start them.
 
 ## Restore (tested)
 

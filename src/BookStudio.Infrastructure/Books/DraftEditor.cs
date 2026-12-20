@@ -109,6 +109,7 @@ public sealed class DraftEditor(
             Kind = AssetKind.LineArt,
             Prompt = "Drawing uploaded by the owner",
             Model = "owner upload",
+            Origin = AssetOrigins.Upload,
             Width = cleaned.Width,
             Height = cleaned.Height,
             Dpi = PrintSpec.Dpi,
@@ -318,6 +319,153 @@ public sealed class DraftEditor(
         await generator.LayoutAsync(book, version, cancellationToken);
     }
 
+    /// <summary>Every drawing a page number has had in this book's versions, newest first, with why it was made.
+    /// Can be read at any status; only Gate 2 can use one (<see cref="UseEarlierDrawingAsync"/>).</summary>
+    public async Task<List<PageDrawing>> PageHistoryAsync(Guid bookId, int pageNumber, CancellationToken cancellationToken = default)
+    {
+        var pages = await db.Pages.AsNoTracking()
+            .Where(p => p.Number == pageNumber && p.ImageAssetId != null && db.BookVersions.Any(v => v.Id == p.BookVersionId && v.BookId == bookId))
+            .Include(p => p.Image)
+            .ToListAsync(cancellationToken);
+        var versions = await db.BookVersions.AsNoTracking().Where(v => v.BookId == bookId)
+            .ToDictionaryAsync(v => v.Id, v => v.Number, cancellationToken);
+        var current = versions.Count == 0 ? (Guid?)null : versions.MaxBy(v => v.Value).Key;
+        var currentAsset = pages.FirstOrDefault(p => p.BookVersionId == current)?.ImageAssetId;
+        return pages
+            .Where(p => p.Image is not null)
+            .GroupBy(p => p.ImageAssetId!.Value)
+            .Select(g =>
+            {
+                var latest = g.MaxBy(p => versions.GetValueOrDefault(p.BookVersionId))!;
+                return new PageDrawing(latest.Image!, AssetOrigins.Describe(latest.Image!), latest.Subject, latest.Checks, g.Key == currentAsset);
+            })
+            .OrderByDescending(d => d.Asset.CreatedAt)
+            .ToList();
+    }
+
+    /// <summary>Puts an earlier drawing of the page back, free: no AI call, no redraw used. It makes a new version
+    /// with the drawing's old check results, logs a <see cref="HumanEdit"/> and lays out the files again.</summary>
+    public async Task UseEarlierDrawingAsync(Guid bookId, int pageNumber, Guid assetId, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var history = await PageHistoryAsync(bookId, pageNumber, cancellationToken);
+        var chosen = history.FirstOrDefault(d => d.Asset.Id == assetId)
+            ?? throw new InvalidOperationException("That drawing doesn't belong to this page.");
+        if (chosen.Current)
+        {
+            return;
+        }
+
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        if (PageOf(current, pageNumber).Locked)
+        {
+            throw new InvalidOperationException("This page is locked. Unlock it to change its drawing.");
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: an earlier drawing brought back");
+        var page = PageOf(version, pageNumber);
+        var before = page.ImageAssetId?.ToString() ?? "";
+        var asset = await db.Assets.FirstAsync(a => a.Id == assetId, cancellationToken);
+        page.Image = asset;
+        page.ImageAssetId = asset.Id;
+        page.RedoRequested = false;
+        page.RedoSubject = null;
+        page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"),
+            .. chosen.Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat")).Select(c => c with { })];
+        Edit(book, version, page, $"Page {page.Number} drawing", before, $"Earlier drawing {asset.Id}", by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+        await generator.LayoutAsync(book, version, cancellationToken);
+    }
+
+    /// <summary>Marks several pages for a redraw with one note and starts one redraw job. Locked pages and pages
+    /// with no redraws left are skipped and named. A flagged page with no note uses its failed check as the note.</summary>
+    public async Task<GroupRedraw> RedrawPagesAsync(Guid bookId, IReadOnlyCollection<int> pageNumbers, string? note, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (note is not null && safety.Check(note) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That note can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+        var marked = new List<int>();
+        var skipped = new List<string>();
+        foreach (var number in pageNumbers.Distinct().Order())
+        {
+            var page = PageOf(version, number);
+            if (page.Locked)
+            {
+                skipped.Add($"page {number} (locked)");
+                continue;
+            }
+
+            if (!page.CanRedo(maxRedos))
+            {
+                skipped.Add($"page {number} (no redraws left)");
+                continue;
+            }
+
+            var failed = page.Checks.Where(c => !c.Passed).Select(c => c.Detail ?? c.Name).ToList();
+            page.RedoRequested = true;
+            page.RedoNote = Truncate(note ?? (failed.Count > 0 ? "Fix: " + string.Join("; ", failed) : "Draw it again, clearer and simpler"), 1000);
+            Edit(book, version, page, $"Page {page.Number} prompt", "", page.RedoNote, by, seconds / Math.Max(1, pageNumbers.Count));
+            marked.Add(number);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (marked.Count > 0)
+        {
+            await workflow.RedoDraftAsync(bookId, by, cancellationToken);
+        }
+
+        return new GroupRedraw(marked, skipped);
+    }
+
+    /// <summary>Locks or unlocks several pages at once. Locking doesn't change the contents, so no new version.</summary>
+    public async Task LockPagesAsync(Guid bookId, IReadOnlyCollection<int> pageNumbers, bool locked, CancellationToken cancellationToken = default)
+    {
+        var (_, version) = await LoadDraftAsync(bookId, cancellationToken);
+        foreach (var number in pageNumbers.Distinct())
+        {
+            PageOf(version, number).Locked = locked;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The owner accepts a failed automatic check on a page, with a note. The contents don't change, so no
+    /// new version; the decision is logged as a <see cref="HumanEdit"/>. Children's-safety checks can't be accepted.</summary>
+    public async Task OverrideCheckAsync(Guid bookId, int pageNumber, string checkName, string note, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        note = note.Trim();
+        if (note.Length == 0)
+        {
+            throw new InvalidOperationException("Say in a few words why the page is fine as it is.");
+        }
+
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var page = PageOf(version, pageNumber);
+        var check = page.Checks.FirstOrDefault(c => c.Name == checkName && !c.Passed)
+            ?? throw new InvalidOperationException("That check didn't fail on this page.");
+        if (!check.CanOverride)
+        {
+            throw new InvalidOperationException("Children's-safety checks can't be accepted. Redraw the page instead.");
+        }
+
+        if (check.Overridden)
+        {
+            return;
+        }
+
+        var checks = page.Checks.Select(c => c with { }).ToList();
+        var copy = checks.First(c => c.Name == checkName && !c.Passed);
+        copy.Overridden = true;
+        copy.OverrideNote = Truncate(note, 300);
+        page.Checks = checks;
+        Edit(book, version, page, $"Check accepted: {checkName}", check.Detail ?? "Failed", copy.OverrideNote, by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Lays out the current draft's files again, for example after a new logo was uploaded.</summary>
     public async Task RebuildFilesAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
@@ -383,3 +531,10 @@ public sealed class DraftEditor(
 /// <see cref="BookVersion.CoverArtPage"/>. Null keeps the current one.</param>
 /// <param name="HelpsKids">The back cover checklist, one line each; null leaves it as it is, empty uses the one in Settings.</param>
 public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour, Guid? CoverArtId = null, string? HelpsKids = null);
+
+/// <summary>One drawing a page has had: the picture, why it was made, the description it was drawn for, its check
+/// results then, and whether it is on the page now.</summary>
+public sealed record PageDrawing(Asset Asset, string Origin, string Subject, List<PageCheck> Checks, bool Current);
+
+/// <summary>The pages a group redraw marked, and the ones it skipped with the reason.</summary>
+public sealed record GroupRedraw(List<int> Marked, List<string> Skipped);

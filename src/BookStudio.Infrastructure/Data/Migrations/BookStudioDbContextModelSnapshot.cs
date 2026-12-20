@@ -106,6 +106,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Origin")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasColumnType("text");
@@ -552,6 +556,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
 
                     b.Property<Guid?>("BookId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("EstimateUsd")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
 
                     b.Property<int>("Images")
                         .HasColumnType("integer");
