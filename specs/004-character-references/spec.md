@@ -107,7 +107,9 @@ Ruva locked. A book with no locked characters gets exactly today's request, with
 - **FR-002**: `Asset` MUST gain a nullable `CharacterId` and `View` for reference pictures. Page and cover assets MUST
   record the character versions used (a nullable `ReferenceCharacterIds` text column).
 - **FR-003**: A new built-in image prompt, `character.sheet`, with `{{Name}}`, `{{Description}}`, `{{View}}` and
-  `{{VisualStyle}}`, MUST make each view through `AiGateway`, with a cost row with no book.
+  `{{Note}}`, MUST make each view through `AiGateway`, with a cost row with no book. A new vision prompt,
+  `character.sheet-check`, MUST check each view. (Built: `{{VisualStyle}}` was dropped, because the house style is
+  written into the prompt itself and can be changed in Settings.)
 - **FR-004**: `ImageRequest` MUST gain optional reference pictures. `OpenAiClient` MUST send a request with
   references to `images/edits` and a request without them to `images/generations`, exactly as today. The fakes
   record the references.

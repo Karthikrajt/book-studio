@@ -126,7 +126,8 @@ public sealed class PromptTrial(AiGateway ai, BookStudioDbContext db, IFileStore
     /// page drawing. Null when the app has made none yet.</summary>
     private async Task<byte[]?> SamplePictureAsync(PromptTemplate template, CancellationToken cancellationToken)
     {
-        var kind = template.Key.Contains("cover", StringComparison.OrdinalIgnoreCase) ? AssetKind.Cover : AssetKind.LineArt;
+        var kind = template.Key.StartsWith("character.", StringComparison.Ordinal) ? AssetKind.CharacterReference
+            : template.Key.Contains("cover", StringComparison.OrdinalIgnoreCase) ? AssetKind.Cover : AssetKind.LineArt;
         var paths = await db.Assets.AsNoTracking().Where(a => a.Kind == kind).OrderByDescending(a => a.CreatedAt)
             .Select(a => a.FilePath).Take(5).ToListAsync(cancellationToken);
         foreach (var path in paths.Where(files.Exists))

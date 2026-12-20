@@ -1,6 +1,6 @@
 # Tasks: Character references (Phase 4)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Part 1 built
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 2026-12-20; Parts 1 and 2 built
 
 Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different files). Each part is one pull request.
 
@@ -14,11 +14,12 @@ Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different
 
 ## Part 2 – Reference pictures (US2) – PR 2
 
-- [ ] T005 [US2] Tests first: 4 views make 4 assets and 4 cost rows with no book; the monthly limit stops it; redraw
+- [x] T005 [US2] Tests first: 4 views make 4 assets and 4 cost rows with no book; the monthly limit stops it; redraw
   limit per view; a failed check blocks approval; a locked version can't change
-- [ ] T006 [US2] `character.sheet` prompt (`{{Name}}`, `{{Description}}`, `{{View}}`, `{{VisualStyle}}`)
-- [ ] T007 [US2] `CharacterStudio`: make pictures, redraw a view, check each view, approve and lock
-- [ ] T008 [US2] Panel: estimate, 4-view grid, redraw with a note, approve and lock
+- [x] T006 [US2] `character.sheet` prompt (`{{Name}}`, `{{Description}}`, `{{View}}`, `{{Note}}`) and
+  `character.sheet-check`
+- [x] T007 [US2] `CharacterStudio`: make pictures, redraw a view, check each view, approve and lock
+- [x] T008 [US2] Panel: estimate, 4-view grid, redraw with a note, approve and lock
 
 ## Part 3 – Drawing with references (US3) – PR 3
 

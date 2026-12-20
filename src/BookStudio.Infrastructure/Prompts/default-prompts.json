@@ -340,6 +340,31 @@
     }
   },
   {
+    "key": "character.sheet",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "Draws one view (front, side, full body or expressions) of a character's reference pictures in Settings → Characters. Approved pictures are sent with every drawing of that character.",
+    "text": "Character reference picture for a children's picture book. The character is {{Name}}: {{Description}} Show: {{View}}. Cute rounded cartoon style with bold, clean dark outlines, flat cheerful colours and a friendly face with big eyes. Plain pure white background, the character alone and centred, with nothing else in the picture. Keep every detail of the description exactly: hair, face, clothes, colours and size. No text, letters, labels, logos, signatures or frames. Original design only: not a known character, brand or real person. {{Note}}",
+    "samples": {
+      "Name": "Dishu",
+      "Description": "An Indian boy of about 6: short wavy dark-brown hair, big brown eyes, a red polo shirt with a small grey elephant on it.",
+      "View": "a head-and-shoulders portrait facing the viewer, smiling",
+      "Note": ""
+    }
+  },
+  {
+    "key": "character.sheet-check",
+    "category": "Checks",
+    "outputFormat": "vision",
+    "notes": "Asks a vision model whether a character's reference picture is safe and matches its description before it can be approved.",
+    "text": "This should be a reference picture of an original children's book character, {{Name}}: {{Description}} It should show: {{View}}. Does it pass ALL of these: the character matches the description, cheerful and safe for young children, nothing scary, violent or romantic, a plain background, no text, letters or labels, no known characters, brands, logos or real people?",
+    "samples": {
+      "Name": "Dishu",
+      "Description": "An Indian boy of about 6 in a red polo shirt.",
+      "View": "a head-and-shoulders portrait facing the viewer, smiling"
+    }
+  },
+  {
     "key": "check.text-safety",
     "category": "Checks",
     "outputFormat": "json",

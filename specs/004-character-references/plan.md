@@ -36,7 +36,7 @@ must still run against the migrated database
 | Series link | `Series.Characters` (FK exists) | unchanged; brand characters have no series |
 | Reference pictures | `Asset` with `AssetKind.CharacterReference` | nullable `CharacterId`, `View`, `RedoCount`; page and cover assets get nullable `ReferenceCharacterIds` |
 | Making pictures | `AiGateway.ImageAsync`, `PromptLibrary`, `default-prompts.json` | new image prompt `character.sheet` (category Drawing) |
-| Checking pictures | `colouring.cover-check` vision prompt and `PageChecker` | each view gets the existing cover check (text, logos, safety) |
+| Checking pictures | the vision check pattern of `colouring.cover-check` | new vision prompt `character.sheet-check` (matches the words, safe, no text or logos); the result is kept on the picture |
 | Spending | `AiGateway` guards, `SpendLimits.RedosPerPage` (0–3) | the same redo limit per view; costs have no book |
 | Reference input | `Core/Ai/ImageRequest` | optional `IReadOnlyList<byte[]>? References` (default null) |
 | Provider | `OpenAiClient.GenerateAsync` | with references, POST `images/edits` (JSON, `images: [{image_url: data URL}]`); otherwise unchanged |
