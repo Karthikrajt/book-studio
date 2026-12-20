@@ -15,6 +15,7 @@ public sealed class BookWorkflow(
     IBackgroundJobClient jobs,
     Publisher publisher,
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
+    Microsoft.Extensions.Options.IOptions<StoreRulesOptions> stores,
     TimeProvider clock)
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
@@ -164,6 +165,12 @@ public sealed class BookWorkflow(
         if (book.Listings.Count == 0)
         {
             throw new InvalidOperationException("The book has no listing yet.");
+        }
+
+        var problems = book.Listings.SelectMany(l => BookStudio.Core.Publishing.ListingRules.Problems(l, stores.Value.For(l.Store))).ToList();
+        if (problems.Count > 0)
+        {
+            throw new InvalidOperationException("Fix the listing first: " + string.Join(" ", problems));
         }
 
         Log(book, 3, ApprovalDecision.Approved, by, note);

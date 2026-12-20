@@ -67,7 +67,7 @@ else
                     <span class="field-hint">@WordCount(form.Description) words (aim for 150–300)</span>
                 </label>
                 <label class="field">
-                    <span>@(form.Store == Store.Etsy ? "Tags (up to 13, one per line)" : "Keywords (7, one per line)")</span>
+                    <span>@KeywordLabel(form.Store)</span>
                     <textarea @bind="form.Keywords" rows="7" disabled="@(!canDecide)"></textarea>
                 </label>
                 <label class="field">
@@ -171,7 +171,8 @@ else
                 }
             }
 
-            var keywords = Lines(form.Keywords, form.Store == Store.Etsy ? 13 : 7);
+            var limits = Stores.Value.For(form.Store).Listing;
+            var keywords = Lines(form.Keywords, Math.Max(limits.Keywords, 1) + 5);
             var categories = Lines(form.Categories, 3);
             Edit("title", listing.Title, form.Title.Trim());
             Edit("subtitle", listing.Subtitle ?? "", form.Subtitle?.Trim() ?? "");
@@ -194,9 +195,9 @@ else
                 Statement = form.Disclosure.Statement.Trim(),
             };
             listing.UpdatedAt = DateTimeOffset.UtcNow;
-            if (form.Store == Store.Kdp && keywords.Count != 7)
+            if (ListingRules.Problems(listing, Stores.Value.For(form.Store)) is { Count: > 0 } problems)
             {
-                throw new InvalidOperationException("KDP needs exactly 7 keywords.");
+                throw new InvalidOperationException(string.Join(" ", problems));
             }
 
             if (string.IsNullOrWhiteSpace(listing.AiDisclosure.Statement))
@@ -207,6 +208,14 @@ else
 
         await db.SaveChangesAsync();
         return true;
+    }
+
+    private string KeywordLabel(Store store)
+    {
+        var limits = Stores.Value.For(store).Listing;
+        var noun = store == Store.Etsy ? "Tags" : "Keywords";
+        var length = limits.MaxKeywordLength > 0 ? $", up to {limits.MaxKeywordLength} letters each" : "";
+        return $"{noun} ({(limits.ExactKeywords ? "exactly" : "up to")} {limits.Keywords}, one per line{length})";
     }
 
     private static List<string> Lines(string text, int max) =>

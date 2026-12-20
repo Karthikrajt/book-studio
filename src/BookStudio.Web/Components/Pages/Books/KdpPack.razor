@@ -83,6 +83,7 @@ else
                 {
                     <a class="button button-secondary" href="@Ui.FileUrl(cover, download: true)">Download cover PDF</a>
                 }
+                <a class="button button-secondary" href="books/@book.Id/package/kdp" download>Download everything (zip)</a>
             </div>
             @if (printChecks.Count > 0)
             {
@@ -122,6 +123,19 @@ else
                 <button type="button" class="button" @onclick="MarkSubmittedAsync" disabled="@Busy">I published it in KDP</button>
             </div>
         }
+
+        @if (history.Count > 0)
+        {
+            <section class="card">
+                <h2>Publishing history</h2>
+                <ul class="check-list">
+                    @foreach (var h in history)
+                    {
+                        <li>@Ui.When(h.CreatedAt) · @Ui.StoreName(h.Listing!.Store) @Ui.FormatName(h.Listing.Format) · slot @Ui.When(h.ScheduledFor) · <strong>@h.Status</strong>@(h.StoreId is null ? "" : $" · {h.StoreId}")@(h.Error is null ? "" : $" · {h.Error}")</li>
+                    }
+                </ul>
+            </section>
+        }
     </div>
 }
 
@@ -136,6 +150,7 @@ else
     private string? copied;
     private List<PageCheck> printChecks = [];
     private string paper = PrintSpec.WhitePaper;
+    private List<PublishJob> history = [];
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -146,6 +161,7 @@ else
         listing = book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp && l.Format == BookFormat.Paperback)
             ?? book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp);
         series = book?.Series?.Name;
+        history = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing).Where(j => j.Listing!.BookId == Id).OrderByDescending(j => j.CreatedAt).ToListAsync());
         if (book?.CurrentVersion is { } current)
         {
             await using var scope = ScopeFactory.CreateAsyncScope();

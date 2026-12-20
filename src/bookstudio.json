@@ -8,7 +8,11 @@
       "VisionModel": "gpt-6.1-terra",
       "ImageModel": "gpt-image-2.6-flare",
       "Retries": 3,
-      "RetryDelaysSeconds": [ 2, 8, 30 ],
+      "RetryDelaysSeconds": [
+        2,
+        8,
+        30
+      ],
       "MaxRetryWaitSeconds": 60
     }
   },
@@ -21,24 +25,52 @@
   "Books": {
     "DefaultPenName": "Dhi-Ruv’s Adventure",
     "KdpPaperbackPriceUsd": 6.99,
-    "EtsyPrintablePriceUsd": 3.00
+    "EtsyPrintablePriceUsd": 3.0
   },
   "Stores": [
     {
       "Store": "Kdp",
-      "WeeklyCaps": { "Paperback": 2, "Ebook": 2 },
+      "WeeklyCaps": {
+        "Paperback": 2,
+        "Ebook": 2
+      },
       "WeekStartsOn": "Sunday",
       "WeekResetsAtUtc": "00:00:00",
       "HasApi": false,
-      "Formats": [ "Paperback", "Ebook" ]
+      "Formats": [
+        "Paperback",
+        "Ebook"
+      ],
+      "Listing": {
+        "MaxTitleLength": 200,
+        "Keywords": 7,
+        "ExactKeywords": true,
+        "MaxKeywordLength": 50,
+        "MaxDescriptionLength": 4000,
+        "MinPrice": 0.99,
+        "MaxPrice": 250
+      }
     },
     {
       "Store": "Etsy",
-      "WeeklyCaps": { "PrintablePdf": 8 },
+      "WeeklyCaps": {
+        "PrintablePdf": 8
+      },
       "WeekStartsOn": "Monday",
       "WeekResetsAtUtc": "00:00:00",
       "HasApi": true,
-      "Formats": [ "PrintablePdf" ]
+      "Formats": [
+        "PrintablePdf"
+      ],
+      "Listing": {
+        "MaxTitleLength": 140,
+        "Keywords": 13,
+        "ExactKeywords": false,
+        "MaxKeywordLength": 20,
+        "MaxDescriptionLength": 0,
+        "MinPrice": 0.2,
+        "MaxPrice": 50000
+      }
     }
   ],
   "Etsy": {
