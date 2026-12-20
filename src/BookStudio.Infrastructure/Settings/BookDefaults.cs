@@ -36,6 +36,10 @@ public sealed record BookDefaults
     /// <summary>Print the page's fact in a "Did you know?" box under each drawing.</summary>
     public bool ShowFacts { get; set; } = true;
 
+    /// <summary>Draw page 1 as a sample at Gate 1 (one paid picture, plus one more for every Redo). Off by
+    /// default: Gate 1 shows the plan, names, facts and cost, and nothing is drawn until the idea is approved.</summary>
+    public bool SampleAtGate1 { get; set; }
+
     /// <summary>Make a full-colour picture for the front cover after Gate 1 (one extra paid AI picture per
     /// book). Off puts one of the page drawings on the cover instead.</summary>
     public bool ColourCover { get; set; } = true;

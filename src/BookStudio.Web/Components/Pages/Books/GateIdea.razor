@@ -40,18 +40,29 @@ else
         else
         {
             <div class="flip">
-                <section class="card">
-                    <h2>Sample page</h2>
-                    @if (sample?.Image is not null)
-                    {
-                        <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
-                        <p>Page 1: @sample.Subject</p>
-                    }
-                    else
-                    {
-                        <p>@(book.StatusNote ?? "Drawing the sample page…")</p>
-                    }
-                </section>
+                @if (sample?.Image is not null || expectSample)
+                {
+                    <section class="card">
+                        <h2>Sample page</h2>
+                        @if (sample?.Image is not null)
+                        {
+                            <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
+                            <p>Page 1: @sample.Subject</p>
+                        }
+                        else
+                        {
+                            <p>@(book.StatusNote ?? "Drawing the sample page…")</p>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <section class="card">
+                        <h2>Main character</h2>
+                        <p>@(string.IsNullOrWhiteSpace(version.Hero) ? "No main character: each page shows its own subject." : version.Hero)</p>
+                        <p class="small muted">No picture is drawn until you approve, so this step costs only the page plan. To see a sample first, switch on "Draw a sample page at Gate 1" in <a href="settings#page-style">Settings</a>.</p>
+                    </section>
+                }
 
                 <section class="card">
                     <h2>The idea</h2>
@@ -87,7 +98,15 @@ else
                     @foreach (var item in version.Pages.OrderBy(p => p.Number))
                     {
                         <li class="@(item.Flagged ? "check-bad" : "")">
+                            @if (!string.IsNullOrWhiteSpace(item.Name))
+                            {
+                                <strong>@item.Name</strong><span> · </span>
+                            }
                             @item.Subject
+                            @if (!string.IsNullOrWhiteSpace(item.Fact))
+                            {
+                                <br /><small class="muted">Did you know? @item.Fact</small>
+                            }
                             @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
                             {
                                 <br /><small>@check.Detail</small>
@@ -110,7 +129,7 @@ else
             </section>
 
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || sample?.Image is null)">Approve idea</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready)">Approve idea</button>
             </div>
         }
     </div>
@@ -122,6 +141,10 @@ else
     private Book? book;
     private BookVersion? version;
     private Page? sample;
+    private bool expectSample;
+
+    /// <summary>The page plan is there, and the sample drawing too when one was asked for.</summary>
+    private bool Ready => version is not null && (sample?.Image is not null || !expectSample);
     private decimal estimate;
     private decimal bookLimit;
     private string title = "";
@@ -131,7 +154,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Idea && (version is null || sample?.Image is null), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && !Ready, LoadAsync);
     }
 
     private async Task LoadAsync()
@@ -151,6 +174,9 @@ else
         await using var scope = ScopeFactory.CreateAsyncScope();
         estimate = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateBookInr(book);
         bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
+        // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
+        expectSample = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
+            && book.StatusNote?.StartsWith("Waiting:", StringComparison.Ordinal) != true;
     }
 
     private async Task SaveTitleAsync()
@@ -199,7 +225,7 @@ else
         note = null;
         await LoadAsync();
         var current = version?.Number;
-        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || sample?.Image is null), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready), LoadAsync);
     }
 
     private async Task RejectAsync()

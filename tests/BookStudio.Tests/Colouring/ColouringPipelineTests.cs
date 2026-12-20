@@ -39,16 +39,16 @@ public sealed class ColouringPipelineTests : IAsyncLifetime
             Assert.Contains("PrepareIdea", services.Jobs.Names);
         }
 
-        // Gate 1 preparation: a page list and one sample drawing.
+        // Gate 1 preparation: a page list only. No picture is drawn (or paid for) before the idea is approved.
         using (var scope = services.Scope())
         {
             await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(bookId, null);
             var book = await Load(services, scope, bookId);
             Assert.Equal(BookStatus.Idea, book.Status);
             Assert.Equal(12, book.CurrentVersion!.Pages.Count);
-            Assert.NotNull(book.CurrentVersion.Pages.Single(p => p.Number == 1).ImageAssetId);
-            Assert.Null(book.CurrentVersion.Pages.Single(p => p.Number == 2).ImageAssetId);
+            Assert.All(book.CurrentVersion.Pages, p => Assert.Null(p.ImageAssetId));
             Assert.False(string.IsNullOrWhiteSpace(book.Title));
+            Assert.Equal(["page list"], await services.Db(scope).Costs.Where(c => c.BookId == bookId).Select(c => c.Purpose).ToListAsync());
         }
 
         // A draft can't be approved before Gate 1.
@@ -136,6 +136,35 @@ public sealed class ColouringPipelineTests : IAsyncLifetime
             Assert.Equal(BookStatus.InStoreReview, (await Load(services, scope, bookId)).Status);
             await services.Get<Publisher>(scope).MarkLiveAsync(bookId);
             Assert.Equal(BookStatus.Live, (await Load(services, scope, bookId)).Status);
+        }
+    }
+
+    [Fact]
+    public async Task Gate_1_draws_a_sample_page_only_when_settings_ask_for_one()
+    {
+        await using var services = new TestServices(database);
+        using (var scope = services.Scope())
+        {
+            await services.Get<PromptLibrary>(scope).SeedAsync();
+            var store = services.Get<BookStudio.Infrastructure.Settings.BookDefaultsStore>(scope);
+            var defaults = await store.GetAsync();
+            Assert.False(defaults.SampleAtGate1);
+            Assert.Null(await store.SaveAsync(defaults with { SampleAtGate1 = true }));
+        }
+
+        Guid bookId;
+        using (var scope = services.Scope())
+        {
+            bookId = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+                new NewIdea(BookType.Colouring, "Kites for children", "", "kites", "4-8", 10, "Sky Fun", null), "owner")).Id;
+            await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(bookId, null);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            Assert.NotNull(book.CurrentVersion!.Pages.Single(p => p.Number == 1).ImageAssetId);
+            Assert.Null(book.CurrentVersion.Pages.Single(p => p.Number == 2).ImageAssetId);
         }
     }
 

@@ -44,6 +44,10 @@
             <span><strong>"@form.Texts.FactHeading" box under each drawing</strong><br /><span class="muted small">One simple fact per page, written by the AI. Check them at Gate 2.</span></span>
         </label>
         <label class="checkbox">
+            <input type="checkbox" @bind="form.SampleAtGate1" />
+            <span><strong>Draw a sample page at Gate 1</strong><br /><span class="muted small">One paid picture per idea, and one more for every Redo. Off: Gate 1 shows the plan, names, facts and cost, and nothing is drawn until you approve.</span></span>
+        </label>
+        <label class="checkbox">
             <input type="checkbox" @bind="form.ColourCover" />
             <span><strong>Colour picture on the front cover</strong><br /><span class="muted small">One extra AI picture per book, made after Gate 1 and checked like the pages. Off puts a page drawing on the cover.</span></span>
         </label>
