@@ -40,6 +40,7 @@ Ai__OpenAi__ApiKey=sk-...
 # Ai__OpenAi__TextInputUsdPerMillion=1.00
 # Ai__OpenAi__TextOutputUsdPerMillion=5.00
 # Ai__OpenAi__ImageMediumUsd=0.05
+# Ai__OpenAi__ImageReferenceUsd=0.009   # each character reference picture sent with a drawing
 # Ai__UsdToInr=90
 ```
 
@@ -93,6 +94,20 @@ Gate 1 shows it under "Look of the book". **Edit** saves a new version and recor
 the AI again with your note (one call). After Gate 1 the look can't change. Every page drawing gets the look without
 the colours (pages are black and white); the cover gets the colours and light too. Books made before the look
 existed are drawn exactly as before.
+
+## Characters and their reference pictures
+
+Settings → Characters lists the brand's and each series' characters. A draft can be changed; **Make reference
+pictures** draws 4 views (front, side, full body, expressions; about ₹18 in all), each checked, and each can be redrawn
+with a note up to the redo limit. **Approve and lock** works once all 4 passed. A locked version never changes: **New
+version** starts a draft copy. Dishu and Ruva are added once as drafts.
+
+Every page and the cover of a book that uses locked characters is drawn with their pictures (the drawing goes to the
+image service's edit endpoint, `images/edits`). A brand book (Settings has brand heroes) uses the locked brand
+characters; a series book also uses its series' characters. The versions are fixed on the book's first drawing.
+Settings → Books → "Character pictures sent with each page drawing" sets how many per character: 0 (cover only),
+1 (full body, the default) or 2 (full body and face), at most 4 in all. Each picture adds about ₹0.8 to a drawing.
+Books without locked characters, and books drawn before any were locked, are drawn exactly as before.
 
 ## Etsy (draft listings)
 

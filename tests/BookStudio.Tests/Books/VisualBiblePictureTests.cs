@@ -110,7 +110,7 @@ public sealed class VisualBiblePictureTests : IAsyncLifetime
     {
         var (requests, version) = await MakeBookAsync(withoutBible: true);
         var lineArt = PromptLibrary.LoadDefaults().Single(d => d.Key == "colouring.line-art");
-        var oldWording = new PromptTemplate { Key = lineArt.Key, Text = lineArt.Replaces![0] };
+        var oldWording = new PromptTemplate { Key = lineArt.Key, Text = lineArt.Replaces![1] }; // before Phases 3 and 4
 
         Assert.Null(version.VisualBible);
         var page = requests.First(r => r.PromptKey == "colouring.line-art");
@@ -126,12 +126,13 @@ public sealed class VisualBiblePictureTests : IAsyncLifetime
     }
 
     [Fact]
-    public void The_picture_prompts_differ_from_their_old_wording_only_by_the_bible()
+    public void The_picture_prompts_differ_from_their_old_wording_only_by_the_bible_and_the_references()
     {
         foreach (var key in new[] { "colouring.line-art", "colouring.cover-art" })
         {
             var seed = PromptLibrary.LoadDefaults().Single(d => d.Key == key);
-            Assert.Equal(seed.Replaces![0] + " {{VisualBible}}", seed.Text);
+            Assert.Equal(seed.Replaces![0] + " {{References}}", seed.Text);
+            Assert.Equal(seed.Replaces![1] + " {{VisualBible}}", seed.Replaces[0]);
         }
     }
 }

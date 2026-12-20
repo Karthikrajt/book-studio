@@ -41,7 +41,7 @@ must still run against the migrated database
 | Reference input | `Core/Ai/ImageRequest` | optional `IReadOnlyList<byte[]>? References` (default null) |
 | Provider | `OpenAiClient.GenerateAsync` | with references, POST `images/edits` (JSON, `images: [{image_url: data URL}]`); otherwise unchanged |
 | Estimates | `OpenAiClient.EstimateCostUsd`, `AiOptions` | `ImageReferenceUsd` per input picture (config) |
-| Using them | `ColouringGenerator.DrawPageAsync`, `PaintCoverAsync` | add the locked characters' front and full-body views (at most 4), a "who is who" line, and record their ids |
+| Using them | `ColouringGenerator.DrawPageAsync`, `PaintCoverAsync` | add the locked characters' full-body view (the owner's choice; front too when Settings asks for 2; at most 4), a "who is who" line, and record their ids |
 | Book's characters | `BookDefaults.Heroes` (brand books), `Book.SeriesId` | brand books use locked brand characters; a series book also uses its series' locked characters; the versions are fixed on the book's first drawing |
 | Owner screen | `Settings.razor` | new `CharactersPanel.razor` section (list, edit draft, make pictures, redraw a view, approve and lock, new version, archive) |
 | Service | none new | `Infrastructure/Characters/CharacterStudio.cs`: one class like `DraftEditor`, holding the character actions |

@@ -92,6 +92,7 @@ public static class DependencyInjection
         services.AddScoped<PromptLibrary>();
         services.AddScoped<PromptTrial>();
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterStudio>();
+        services.AddScoped<BookStudio.Infrastructure.Characters.CharacterReferences>();
         services.AddScoped<ColouringGenerator>();
         services.AddScoped<ListingBuilder>();
         services.AddScoped<Publisher>();

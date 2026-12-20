@@ -25,7 +25,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
 | 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | **Done** (PRs #21, #22 and #23) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
-| 4 | Character references | **Approved** 2026-12-20 (with the recommended answers); building next | [`specs/004-character-references`](../specs/004-character-references/spec.md) | L |
+| 4 | Character references | **Built** (PR #25 and the two after it); the owner locks Dishu and Ruva | [`specs/004-character-references`](../specs/004-character-references/spec.md) | L |
 | 5 | Page illustration engine | Not started | – | M |
 | 6 | Front and back cover generation | Not started | – | L |
 | 7 | Book composition and PDF engine | Not started | – | L |
@@ -143,6 +143,34 @@ Settings. Adds a `{{Language}}` variable, the first step to Tamil. Existing book
 - **Known issues:** the Gate 1 card was checked by build and tests, not in a browser. A page redrawn at Gate 2 uses
   the bible of the book's current version, which is the approved one, because the bible can't change after Gate 1.
 - **Next recommended phase:** Phase 4, character references. It needs the owner's approval before it starts.
+
+### Phase 4 – Character references (record)
+
+- **Status:** built in three parts. Approved 2026-12-20 with both recommended answers (4 views per character;
+  pictures with every page and the cover). On 2026-12-20 the owner chose **1 picture per character** with each page
+  drawing (full body), after the real price was checked. Spec: [`specs/004-character-references`](../specs/004-character-references/spec.md).
+- **Part 1:** `Character` gains versions (`LineageId`, `Version`), `State` (Draft, Locked, Archived), `IsBrand`,
+  approval fields; `Asset` gains `CharacterId`, `View`, `RedoCount`, `ReferenceCharacterIds`. `CharacterStudio` and
+  Settings → Characters. Dishu and Ruva seeded as drafts once. Tests: `CharacterStudioTests`.
+- **Part 2:** prompts `character.sheet` and `character.sheet-check`; 4 views (front, side, full body, expressions),
+  each checked, redrawn up to the redo limit, cost rows with no book; **Approve and lock** only when all 4 passed.
+  Tests: `CharacterPictureTests`.
+- **Part 3:** `ImageRequest.References`; `OpenAiClient` sends a request with references to `images/edits` (pictures
+  as data URLs) and one without to `images/generations` exactly as before; `Ai__OpenAi__ImageReferenceUsd` (default
+  $0.009, about 1,024 input tokens at $8 per million). `CharacterReferences` picks the book's characters (locked brand
+  characters when Settings has brand heroes, plus the series' locked characters), fixes their versions on the book's
+  first drawing, and adds their pictures and a "who is who" line (`{{References}}` at the end of `colouring.line-art`
+  and `colouring.cover-art`). Settings → Books → "Character pictures sent with each page drawing": 0, 1 (default) or
+  2; the cover always gets at least one. The Gate 1 estimate counts them. A book drawn before any character was
+  locked keeps its look. Tests: `CharacterReferenceDrawingTests`, `OpenAiClientTests`.
+- **Database changes:** one additive migration, `AddCharacterReferences`.
+- **Tests:** 227 → 247, all passing locally.
+- **Cost:** about ₹18 per character, once (4 pictures and checks). Each reference picture adds about ₹0.8 to a
+  drawing, so a brand book with Dishu and Ruva pays about ₹1.6 more per page and cover: about ₹50–65 more for a
+  30-page book with redraws. The plan's first guess (₹0.5–1.5 per page) was low.
+- **Known issues:** checked by build and tests, not in a browser or against the real image service. The owner still
+  has to make and lock Dishu's and Ruva's pictures on the phone; until then books are drawn as before.
+- **Next recommended phase:** Phase 5, the page illustration engine. It needs the owner's approval before it starts.
 
 A versioned, approvable visual bible per book (style, palette, lighting, backgrounds, characters, rules, things to
 avoid), generated as validated JSON from the book's details. Likely stored on `BookVersion` (JSON column) or a small

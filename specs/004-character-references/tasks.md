@@ -23,11 +23,11 @@ Format: `[ID] [P?] [Story] Description` – `[P]` can run in parallel (different
 
 ## Part 3 – Drawing with references (US3) – PR 3
 
-- [ ] T009 [US3] Tests first: `OpenAiClient` sends references to `images/edits` and requests without them unchanged
+- [x] T009 [US3] Tests first: `OpenAiClient` sends references to `images/edits` and requests without them unchanged
   to `images/generations`; the fakes record references
-- [ ] T010 [US3] `ImageRequest.References`, `AiOptions.ImageReferenceUsd`, `OpenAiClient` and estimate
-- [ ] T011 [US3] Tests first: a brand book's pages and cover carry the locked references and record them; a book with
+- [x] T010 [US3] `ImageRequest.References`, `AiOptions.ImageReferenceUsd`, `OpenAiClient` and estimate
+- [x] T011 [US3] Tests first: a brand book's pages and cover carry the locked references and record them; a book with
   none is unchanged; a book keeps its character versions
-- [ ] T012 [US3] `ColouringGenerator`: add references to `DrawPageAsync` and `PaintCoverAsync`; `CostEstimator`
+- [x] T012 [US3] `ColouringGenerator`: add references to `DrawPageAsync` and `PaintCoverAsync`; `CostEstimator`
 - [ ] T013 Record: `docs/IMPLEMENTATION-ROADMAP.md`, `docs/AI-AND-STORES.md`; `dotnet build` and `dotnet test` pass for
   each PR; the owner locks Dishu and Ruva on the phone

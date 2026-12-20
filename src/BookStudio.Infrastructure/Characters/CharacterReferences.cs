@@ -1,0 +1,138 @@
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Settings;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookStudio.Infrastructure.Characters;
+
+/// <summary>The reference pictures sent with one drawing, the character versions they belong to (comma-separated
+/// ids, recorded on the drawing) and the "who is who" line added to the prompt.</summary>
+public sealed record BookReferences(string? CharacterIds, IReadOnlyList<byte[]> Pictures, string WhoIsWho)
+{
+    public static readonly BookReferences None = new(null, [], "");
+
+    /// <summary>For <see cref="Core.Ai.ImageRequest.References"/>: null when there are none, so the request is as before.</summary>
+    public IReadOnlyList<byte[]>? ForRequest => Pictures.Count == 0 ? null : Pictures;
+}
+
+/// <summary>
+/// Picks the locked characters a book is drawn with and loads their reference pictures.
+/// A brand book (Settings → Books has brand heroes) uses the locked brand characters; a series book also uses its
+/// series' locked characters. The newest locked version of each is chosen on the book's first drawing and then kept,
+/// so a new character version never changes a book that is already being drawn. A book drawn before any character
+/// was locked keeps its look and gets no references.
+/// </summary>
+public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files, BookDefaultsStore defaults)
+{
+    /// <summary>At most this many pictures go with one drawing, whatever the count per character.</summary>
+    public const int MaxPictures = 4;
+
+    /// <summary>The references for one page drawing (<paramref name="forCover"/> false) or one cover picture.
+    /// Pages get the Settings count per character (0, 1 or 2); the cover always gets at least one.</summary>
+    public async Task<BookReferences> ForBookAsync(Book book, bool forCover, CancellationToken cancellationToken = default)
+    {
+        var settings = await defaults.GetAsync(cancellationToken);
+        var characters = await CharactersForAsync(book, settings, cancellationToken);
+        if (characters.Count == 0)
+        {
+            return BookReferences.None;
+        }
+
+        var ids = string.Join(",", characters.Select(c => c.Id));
+        var perCharacter = Math.Clamp(settings.CharacterPicturesPerPage, 0, BookDefaults.MaxCharacterPicturesPerPage);
+        if (forCover)
+        {
+            perCharacter = Math.Max(1, perCharacter);
+        }
+
+        var views = ViewsFor(perCharacter);
+        if (views.Count == 0)
+        {
+            return new BookReferences(ids, [], "");
+        }
+
+        var characterIds = characters.Select(c => c.Id).ToList();
+        var assets = await db.Assets.AsNoTracking()
+            .Where(a => a.CharacterId != null && characterIds.Contains(a.CharacterId.Value) && a.Kind == AssetKind.CharacterReference && a.View != null)
+            .ToListAsync(cancellationToken);
+
+        var pictures = new List<byte[]>();
+        var names = new List<string>();
+        foreach (var character in characters)
+        {
+            foreach (var view in views)
+            {
+                var asset = assets.Where(a => a.CharacterId == character.Id && a.View == view)
+                    .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).FirstOrDefault();
+                if (asset is null || pictures.Count >= MaxPictures)
+                {
+                    continue;
+                }
+
+                pictures.Add(await files.ReadAsync(asset.FilePath, cancellationToken));
+                var label = CharacterStudio.Views.Single(v => v.Key == view).Label.ToLowerInvariant();
+                names.Add($"picture {pictures.Count} is {character.Name} ({label})");
+            }
+        }
+
+        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, forCover));
+    }
+
+    /// <summary>How many reference pictures a drawing of this book would carry, for the Gate 1 cost estimate.
+    /// Counts the characters that would be chosen now; a little high when a picture is missing.</summary>
+    public async Task<(int PerPage, int Cover)> CountAsync(Book book, CancellationToken cancellationToken = default)
+    {
+        var settings = await defaults.GetAsync(cancellationToken);
+        var characters = (await CharactersForAsync(book, settings, cancellationToken)).Count;
+        var perCharacter = Math.Clamp(settings.CharacterPicturesPerPage, 0, BookDefaults.MaxCharacterPicturesPerPage);
+        return (Math.Min(MaxPictures, characters * perCharacter), Math.Min(MaxPictures, characters * Math.Max(1, perCharacter)));
+    }
+
+    /// <summary>The characters this book is drawn with: the ones recorded on its first drawing that had any, otherwise
+    /// the newest locked versions now (none if the book already has drawings made without them).</summary>
+    internal async Task<List<Character>> CharactersForAsync(Book book, BookDefaults settings, CancellationToken cancellationToken)
+    {
+        var recorded = await db.Assets.AsNoTracking()
+            .Where(a => a.BookId == book.Id && a.ReferenceCharacterIds != null)
+            .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
+            .Select(a => a.ReferenceCharacterIds)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (recorded is not null)
+        {
+            var ids = recorded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => Guid.TryParse(s, out var id) ? id : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToList();
+            var kept = await db.Characters.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);
+            return Ordered(kept);
+        }
+
+        // A book that already has drawings made without references (before any character was locked) keeps its look.
+        if (book.CurrentVersion?.Pages.Any(p => p.Image is { PromptKey: not null }) == true)
+        {
+            return [];
+        }
+
+        var brand = settings.Heroes.Trim().Length > 0;
+        var seriesId = book.SeriesId;
+        var locked = await db.Characters.AsNoTracking()
+            .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)))
+            .ToListAsync(cancellationToken);
+        return Ordered(locked.GroupBy(c => c.LineageId).Select(g => g.OrderByDescending(c => c.Version).First()));
+    }
+
+    private static List<Character> Ordered(IEnumerable<Character> characters) =>
+        characters.OrderByDescending(c => c.IsBrand).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Id).ToList();
+
+    private static List<string> ViewsFor(int perCharacter) => perCharacter switch
+    {
+        <= 0 => [],
+        1 => ["full-body"],
+        _ => ["full-body", "front"],
+    };
+
+    private static string WhoIsWho(List<string> names, bool forCover) => forCover
+        ? $"The reference pictures show the book's characters: {string.Join("; ", names)}. When a character is in the picture, paint them exactly as they look there (face, hair, clothes and colours), in full colour."
+        : $"The reference pictures show the book's characters: {string.Join("; ", names)}. When a character is in the scene, draw them exactly as they look there (face, hair and clothes), but as black and white line art like the rest of the page: ignore the colours in the reference pictures and copy nothing else from them.";
+}

@@ -73,6 +73,15 @@
             <input type="checkbox" @bind="form.ColourCover" />
             <span><strong>Colour picture on the front cover</strong><br /><span class="muted small">One extra AI picture per book, made after Gate 1 and checked like the pages. Off puts a page drawing on the cover.</span></span>
         </label>
+        <label class="field">
+            <span>Character pictures sent with each page drawing</span>
+            <select @bind="form.CharacterPicturesPerPage">
+                <option value="0">None (cover only)</option>
+                <option value="1">1 per character: full body</option>
+                <option value="2">2 per character: full body and face</option>
+            </select>
+            <span class="field-hint">For characters you have locked in <a href="settings#characters">Characters</a>. Each picture keeps them looking the same and adds about ₹0.75 to every drawing. The cover always gets at least one.</span>
+        </label>
         <label class="checkbox">
             <input type="checkbox" @bind="form.FullPictureCover" />
             <span><strong>Cover picture fills the whole front</strong><br /><span class="muted small">As in your sample covers: the picture runs edge to edge, with the brand, title, ages and author on cards on top, and a washed-out copy behind the back. No extra AI cost. Off puts it in a white frame, which prints sharper.</span></span>
