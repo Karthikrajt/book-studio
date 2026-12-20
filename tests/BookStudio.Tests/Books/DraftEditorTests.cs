@@ -318,11 +318,13 @@ public sealed class DraftEditorTests : IAsyncLifetime
 
         var logo = new BookStudio.Infrastructure.Imaging.GreyBitmap(600, 300, 0).ToPng();
         Assert.Null(await branding.SaveLogoAsync(logo));
-        Assert.Equal(logo, await branding.GetLogoAsync());
+        // A dark logo with no white edge keeps its size; it is stored as a PNG.
+        Assert.Equal((600, 300), BookStudio.Infrastructure.Imaging.ColourPicture.Size((await branding.GetLogoAsync())!));
 
         var drawing = new BookStudio.Infrastructure.Imaging.GreyBitmap(400, 600).ToPng();
         var book = new LayoutBook("Cows", null, "Pen", "3-6", 2026, new BookStudio.Core.Publishing.AiDisclosure(), [drawing, drawing], "Back", "#1F5FA8", await branding.GetLogoAsync());
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(ColouringBookLayout.Cover(book), 0, 4));
+        Assert.False(book.LogoCutOut);
 
         await branding.RemoveLogoAsync();
         Assert.Null(await branding.GetLogoAsync());

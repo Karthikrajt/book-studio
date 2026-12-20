@@ -9,7 +9,7 @@ namespace BookStudio.Infrastructure.Settings;
 /// prices, the AI-disclosure answers, and the fixed wording printed in every book.</summary>
 public sealed record BookDefaults
 {
-    public string PenName { get; set; } = "Little Lotus Books";
+    public string PenName { get; set; } = "Dhi-Ruv’s Adventure";
     public string AgeRange { get; set; } = "3-6";
     public int PageCount { get; set; } = 30;
 
@@ -178,7 +178,9 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
             {
                 if (JsonSerializer.Deserialize<BookDefaults>(saved, Json) is { } value)
                 {
-                    return value with { Texts = value.Texts ?? new BookTexts(), Disclosure = value.Disclosure ?? FromConfig().Disclosure };
+                    // "Little Lotus Books" was only a stand-in until the owner's brand was known.
+                    var penName = value.PenName == BookStudioOptions.OldPlaceholderPenName ? options.Value.DefaultPenName : value.PenName;
+                    return value with { PenName = penName, Texts = value.Texts ?? new BookTexts(), Disclosure = value.Disclosure ?? FromConfig().Disclosure };
                 }
             }
             catch (JsonException)

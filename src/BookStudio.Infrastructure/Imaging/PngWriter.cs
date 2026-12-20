@@ -15,6 +15,9 @@ public static class PngWriter
     /// <summary>Writes an RGB picture: three bytes (red, green, blue) per pixel, row by row.</summary>
     public static byte[] WriteRgb(int width, int height, byte[] rgb, int dpi) => Write(width, height, rgb, 3, dpi);
 
+    /// <summary>Writes an RGBA picture: four bytes (red, green, blue, alpha) per pixel, row by row.</summary>
+    public static byte[] WriteRgba(int width, int height, byte[] rgba, int dpi) => Write(width, height, rgba, 4, dpi);
+
     private static byte[] Write(int width, int height, byte[] pixels, int channels, int dpi)
     {
         using var output = new MemoryStream();
@@ -24,7 +27,7 @@ public static class PngWriter
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
         header[8] = 8; // bit depth
-        header[9] = (byte)(channels == 3 ? 2 : 0); // RGB or greyscale
+        header[9] = (byte)(channels switch { 4 => 6, 3 => 2, _ => 0 }); // RGBA, RGB or greyscale
         WriteChunk(output, "IHDR", header);
 
         var pixelsPerMetre = (int)Math.Round(dpi / 0.0254);

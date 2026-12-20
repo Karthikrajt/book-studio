@@ -1,4 +1,5 @@
 using BookStudio.Core.Common;
+using BookStudio.Infrastructure.Imaging;
 using StbImageSharp;
 
 namespace BookStudio.Infrastructure.Settings;
@@ -29,8 +30,9 @@ public sealed class Branding(AppSettings settings, IFileStore files)
             return problem;
         }
 
-        var extension = IsPng(bytes) ? "png" : "jpg";
-        var path = $"branding/logo-{Guid.CreateVersion7():N}.{extension}";
+        // A logo on plain white (a round badge, say) gets a see-through background so it sits on any cover colour.
+        bytes = LogoImage.Prepare(bytes);
+        var path = $"branding/logo-{Guid.CreateVersion7():N}.png";
         await files.SaveAsync(path, bytes, cancellationToken);
         var old = await GetLogoPathAsync(cancellationToken);
         await settings.SetAsync(LogoPathKey, path, cancellationToken);
@@ -71,7 +73,7 @@ public sealed class Branding(AppSettings settings, IFileStore files)
 
         if (!IsPng(bytes) && !IsJpeg(bytes))
         {
-            return (0, 0, "Use a PNG or JPEG file. A PNG with a see-through background looks best.");
+            return (0, 0, "Use a PNG or JPEG file.");
         }
 
         try

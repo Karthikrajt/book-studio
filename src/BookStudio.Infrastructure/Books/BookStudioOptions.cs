@@ -5,7 +5,11 @@ namespace BookStudio.Infrastructure.Books;
 /// <summary>Book and store defaults ("Books" section). Store rules come from the "Stores" section.</summary>
 public sealed class BookStudioOptions
 {
-    public string DefaultPenName { get; set; } = "Little Lotus Books";
+    /// <summary>The owner's brand, printed on every book.</summary>
+    public string DefaultPenName { get; set; } = "Dhi-Ruv’s Adventure";
+
+    /// <summary>The stand-in pen name used before the brand was known; saved settings and unpublished books with it are moved to the brand.</summary>
+    public const string OldPlaceholderPenName = "Little Lotus Books";
 
     /// <summary>Starting prices per store and format, in the store's currency.</summary>
     public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
