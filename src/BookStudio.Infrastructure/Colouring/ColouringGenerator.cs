@@ -421,6 +421,8 @@ public sealed class ColouringGenerator(
             ["subject"] = page.Subject,
             ["character"] = string.IsNullOrWhiteSpace(Hero(book)) ? "" : $"If the scene has the book's main character, draw them exactly like this: {Hero(book)}.",
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
+            // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
+            ["VisualBible"] = book.CurrentVersion?.VisualBible?.PromptText(forCover: false) ?? "",
         };
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}", request, cancellationToken);
@@ -514,6 +516,7 @@ public sealed class ColouringGenerator(
             ["hero"] = string.IsNullOrWhiteSpace(version.Hero) ? "a happy scene" : version.Hero,
             ["subjects"] = string.Join(", ", subjects),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
+            ["VisualBible"] = version.VisualBible?.PromptText(forCover: true) ?? "",
         };
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
