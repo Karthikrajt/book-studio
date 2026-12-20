@@ -24,6 +24,10 @@ public abstract class StudioPage : ComponentBase, IDisposable
 
     protected bool Busy { get; set; }
 
+    /// <summary>The signed-in account's id, for checks such as "only the admin may change this".</summary>
+    protected async Task<string?> UserIdAsync() =>
+        (await AuthenticationState).User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
     protected async Task<string> UserNameAsync() =>
         (await AuthenticationState).User.Identity?.Name ?? "owner";
 

@@ -10,6 +10,15 @@ public sealed class Page
     /// <summary>What the drawing shows, such as "a cow in a meadow".</summary>
     public string Subject { get; set; } = "";
 
+    /// <summary>A short friendly name for the picture, such as "Happy Elephant", printed as the page heading.</summary>
+    public string? Name { get; set; }
+
+    /// <summary>One simple, true fact for children about the picture, printed in a "Did you know?" box.</summary>
+    public string? Fact { get; set; }
+
+    public const int MaxNameLength = 80;
+    public const int MaxFactLength = 300;
+
     /// <summary>The page's words (story books). Empty for colouring pages.</summary>
     public string Text { get; set; } = "";
 
@@ -46,6 +55,8 @@ public sealed class Page
     {
         Number = Number,
         Subject = Subject,
+        Name = Name,
+        Fact = Fact,
         Text = Text,
         ImageAssetId = ImageAssetId,
         Locked = Locked,

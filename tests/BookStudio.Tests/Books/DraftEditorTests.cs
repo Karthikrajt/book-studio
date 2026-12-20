@@ -150,6 +150,77 @@ public sealed class DraftEditorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Draft_has_a_hero_page_names_facts_and_a_colour_cover()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using var scope = services.Scope();
+        var version = (await Load(services, scope, bookId)).CurrentVersion!;
+
+        Assert.False(string.IsNullOrWhiteSpace(version.Hero));
+        Assert.All(version.Pages, p => Assert.False(string.IsNullOrWhiteSpace(p.Name)));
+        Assert.All(version.Pages, p => Assert.False(string.IsNullOrWhiteSpace(p.Fact)));
+        Assert.True(version.UsesCoverArt);
+
+        var db = services.Db(scope);
+        var art = await db.Assets.SingleAsync(a => a.Id == version.CoverArtAssetId);
+        Assert.Equal(AssetKind.Cover, art.Kind);
+        Assert.Equal("colouring.cover-art", art.PromptKey);
+        Assert.Contains(version.Hero!, art.Prompt);
+
+        // Every line-art prompt carries the hero, so the pages draw the same character.
+        var pageAsset = await db.Assets.FirstAsync(a => a.BookId == bookId && a.Kind == AssetKind.LineArt);
+        Assert.Contains(version.Hero!, pageAsset.Prompt);
+
+        // The cover picture and its check were paid calls with cost rows.
+        var purposes = await db.Costs.Where(c => c.BookId == bookId).Select(c => c.Purpose).ToListAsync();
+        Assert.Contains("colour cover picture", purposes);
+        Assert.Contains("cover picture check", purposes);
+    }
+
+    [Fact]
+    public async Task Owner_can_change_page_words_and_switch_the_cover_back_to_a_page()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using (var scope = services.Scope())
+        {
+            var editor = services.Get<DraftEditor>(scope);
+            await editor.SavePageWordsAsync(bookId, 3, "Sleepy Cow", "Cows can sleep standing up.", "owner", 20);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => editor.SavePageWordsAsync(bookId, 3, "Scary monster", null, "owner", 5));
+        }
+
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            var versions = book.Versions.OrderBy(v => v.Number).ToList();
+            var page = versions[^1].Pages.Single(p => p.Number == 3);
+            Assert.Equal("Sleepy Cow", page.Name);
+            Assert.Equal("Cows can sleep standing up.", page.Fact);
+            Assert.NotEqual("Sleepy Cow", versions[^2].Pages.Single(p => p.Number == 3).Name);
+            var fields = await services.Db(scope).HumanEdits.Where(e => e.BookId == bookId).Select(e => e.Field).ToListAsync();
+            Assert.Contains("Page 3 name", fields);
+            Assert.Contains("Page 3 fact", fields);
+
+            await services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, new CoverEdit(book.Title, book.Subtitle, null, 2, "#2F6B3A"), "owner", 10);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var version = (await Load(services, scope, bookId)).CurrentVersion!;
+            Assert.False(version.UsesCoverArt);
+            Assert.Equal(2, DraftEditor.CoverNumber(version));
+            var book = await Load(services, scope, bookId);
+            await services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, new CoverEdit(book.Title, book.Subtitle, null, BookVersion.CoverArtPage, "#2F6B3A"), "owner", 10);
+        }
+
+        using (var scope = services.Scope())
+        {
+            Assert.True((await Load(services, scope, bookId)).CurrentVersion!.UsesCoverArt);
+        }
+    }
+
+    [Fact]
     public async Task Pages_can_only_be_changed_at_gate_2()
     {
         await using var services = new TestServices(database);
@@ -164,6 +235,7 @@ public sealed class DraftEditorTests : IAsyncLifetime
             var editor = services.Get<DraftEditor>(scope);
             await Assert.ThrowsAsync<InvalidOperationException>(() => editor.RedrawPageAsync(bookId, 1, null, "smaller", now: true, "owner", 5));
             await Assert.ThrowsAsync<InvalidOperationException>(() => editor.SaveCoverAsync(bookId, new CoverEdit("X", null, null, 1, "#2F6B3A"), "owner", 5));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => editor.SavePageWordsAsync(bookId, 1, "Cow", null, "owner", 5));
         }
     }
 

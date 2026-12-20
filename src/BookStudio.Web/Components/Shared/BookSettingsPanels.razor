@@ -32,6 +32,40 @@
         </label>
     </section>
 
+    <section class="card" id="page-style" aria-labelledby="style-heading">
+        <h2 id="style-heading">Page style</h2>
+        <p>How each drawing page is printed. Used the next time a book's files are laid out.</p>
+        <label class="checkbox">
+            <input type="checkbox" @bind="form.ShowPageNames" />
+            <span><strong>Heading above each drawing</strong><br /><span class="muted small">Such as "@form.Texts.HeadingFor("Busy Bee")". The AI names each page; you can change it in the page editor.</span></span>
+        </label>
+        <label class="checkbox">
+            <input type="checkbox" @bind="form.ShowFacts" />
+            <span><strong>"@form.Texts.FactHeading" box under each drawing</strong><br /><span class="muted small">One simple fact per page, written by the AI. Check them at Gate 2.</span></span>
+        </label>
+        <label class="checkbox">
+            <input type="checkbox" @bind="form.ColourCover" />
+            <span><strong>Colour picture on the front cover</strong><br /><span class="muted small">One extra AI picture per book, made after Gate 1 and checked like the pages. Off puts a page drawing on the cover.</span></span>
+        </label>
+        <label class="checkbox">
+            <input type="checkbox" @bind="form.BlankBacks" />
+            <span><strong>Blank back behind every drawing</strong><br /><span class="muted small">Stops markers spoiling the next picture. Off gives a thinner book with a drawing on every page; then change the back cover text above too.</span></span>
+        </label>
+        <div class="grid">
+            <label class="field">
+                <span>Page heading</span>
+                <input @bind="form.Texts.PageHeading" maxlength="400" />
+                <span class="field-hint">{name} is the page's name.</span>
+            </label>
+            <label class="field"><span>Fact box label</span><input @bind="form.Texts.FactHeading" maxlength="400" /></label>
+            <label class="field">
+                <span>Company tagline</span>
+                <input @bind="form.Texts.BrandTagline" maxlength="80" placeholder="optional" />
+                <span class="field-hint">Printed next to the logo on the cover and on the last page.</span>
+            </label>
+        </div>
+    </section>
+
     <section class="card" id="disclosure" aria-labelledby="disclosure-heading">
         <h2 id="disclosure-heading">AI disclosure</h2>
         <p>Every new listing and KDP pack starts with these answers. You check them again for each book at Gate 3.</p>

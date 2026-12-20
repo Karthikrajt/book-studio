@@ -128,6 +128,48 @@ public sealed class DraftEditor(
         await generator.LayoutAsync(book, version, cancellationToken);
     }
 
+    /// <summary>Changes the words printed with one drawing: its name (the page heading) and its "Did you know?"
+    /// fact. Empty leaves it out. Saved in a new version, and the files are laid out again.</summary>
+    public async Task SavePageWordsAsync(Guid bookId, int pageNumber, string? name, string? fact, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        fact = string.IsNullOrWhiteSpace(fact) ? null : fact.Trim();
+        if (name?.Length > Page.MaxNameLength || fact?.Length > Page.MaxFactLength)
+        {
+            throw new InvalidOperationException($"The page name can be up to {Page.MaxNameLength} characters and the fact up to {Page.MaxFactLength}.");
+        }
+
+        if (safety.Check($"{name} {fact}") is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That text can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        var old = PageOf(current, pageNumber);
+        if (old.Name == name && old.Fact == fact)
+        {
+            return;
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: words changed by the owner");
+        var page = PageOf(version, pageNumber);
+        if (page.Name != name)
+        {
+            Edit(book, version, page, $"Page {page.Number} name", page.Name ?? "", name ?? "", by, seconds);
+            page.Name = name;
+        }
+
+        if (page.Fact != fact)
+        {
+            Edit(book, version, page, $"Page {page.Number} fact", page.Fact ?? "", fact ?? "", by, seconds);
+            page.Fact = fact;
+        }
+
+        page.Checks = [PageChecker.CheckSubject(safety, ColouringGenerator.PageWords(page)), .. page.Checks.Where(c => c.Name != "Safe subject")];
+        await db.SaveChangesAsync(cancellationToken);
+        await generator.LayoutAsync(book, version, cancellationToken);
+    }
+
     /// <summary>Saves the owner's cover changes and lays the files out again. Title and subtitle belong to
     /// the book; the colour, cover picture and back text belong to a new version.</summary>
     public async Task SaveCoverAsync(Guid bookId, CoverEdit edit, string by, int seconds, CancellationToken cancellationToken = default)
@@ -146,14 +188,15 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("That text can't be used in a children's book: " + string.Join("; ", problems));
         }
 
-        if (current.Pages.All(p => p.Number != edit.CoverPageNumber))
+        var coverArtPicked = edit.CoverPageNumber == BookVersion.CoverArtPage && current.CoverArtAssetId is not null;
+        if (!coverArtPicked && current.Pages.All(p => p.Number != edit.CoverPageNumber))
         {
             throw new InvalidOperationException("Pick one of the book's pages for the cover.");
         }
 
         var colour = CoverColours.All.Any(c => c.Hex == edit.CoverColour) ? edit.CoverColour : null;
         var currentBack = current.BackCoverText ?? (await defaults.GetAsync(cancellationToken)).BackCoverText(current.Pages.Count, book.Theme, book.AgeRange);
-        var versionChanged = edit.CoverPageNumber != (current.CoverPageNumber ?? 1)
+        var versionChanged = edit.CoverPageNumber != (CoverNumber(current))
             || colour != CoverColours.For(current.CoverColour, book.Title)
             || (back is not null && back != currentBack);
 
@@ -172,9 +215,9 @@ public sealed class DraftEditor(
 
         if (versionChanged)
         {
-            if (edit.CoverPageNumber != (current.CoverPageNumber ?? 1))
+            if (edit.CoverPageNumber != (CoverNumber(current)))
             {
-                Edit(book, version, null, "Cover picture", $"page {current.CoverPageNumber ?? 1}", $"page {edit.CoverPageNumber}", by, seconds);
+                Edit(book, version, null, "Cover picture", $"page {CoverNumber(current)}", $"page {edit.CoverPageNumber}", by, seconds);
             }
 
             if (colour != CoverColours.For(current.CoverColour, book.Title))
@@ -230,6 +273,9 @@ public sealed class DraftEditor(
             By = by,
             At = clock.GetUtcNow(),
         });
+
+    /// <summary>What the cover shows now: a page number, or <see cref="BookVersion.CoverArtPage"/> for the colour picture.</summary>
+    public static int CoverNumber(BookVersion version) => version.UsesCoverArt ? BookVersion.CoverArtPage : version.CoverPageNumber ?? 1;
 
     private static Page PageOf(BookVersion version, int number) =>
         version.Pages.FirstOrDefault(p => p.Number == number) ?? throw new InvalidOperationException($"The book has no page {number}.");

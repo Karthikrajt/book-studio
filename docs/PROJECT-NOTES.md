@@ -89,3 +89,22 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - They are saved as one JSON value (`Books:Defaults`) in the Settings table. Before the first save they come from `bookstudio.json` ("Books" section) and the built-in wording; "Reset to starting values" goes back to that.
 - The note added when a page fails the automatic checks is now a versioned prompt (`colouring.auto-redraw`), so it is edited with the other prompts. It is added to existing databases when the app starts.
 - Still in configuration, not Settings: store caps (hard rule 3), the content-safety word lists, AI model names and prices, and secrets.
+
+## Notes from the sample-book style and AI settings (December 2026)
+
+- The owner shared a sample colouring book for layout only. It uses a franchise's characters, so nothing
+  from it is copied: only the structure (page headings, a fact box, a cover banner, a round age badge).
+- Each page has a `Name` (printed as "Colour the {name}!") and a `Fact` ("Did you know?" box), both written
+  with the page list and editable at Gate 2. The safety check covers subject, name and fact together.
+- The page list now invents one original main character (`BookVersion.Hero`); the line-art prompt gets it
+  as `{character}` so pages match. A full-colour cover picture (`colouring.cover-art`, checked by
+  `colouring.cover-check`) is made once after Gate 1; page 0 on the cover picker means that picture.
+- Settings → Page style switches headings, facts, the colour cover and blank backs. Without blank backs a
+  book has 3 + n + 1 pages (rounded up to even, at least 24).
+- Built-in prompts list older wordings under `replaces`: an install whose active prompt is still an old
+  built-in wording gets the new one as its next version at start-up. Prompts the owner edited are kept.
+- Settings → AI service: provider, models, prices and the key, admin (first account) only. Saved as JSON
+  under `Ai:Service`, the key encrypted with data protection (purpose `BookStudio.AiApiKey.v1`). Web and
+  worker share the key ring in `/var/bookstudio/keys`; `AiServiceRefresher` reloads it every 30 seconds.
+- Not done yet: a coloured "reference" page before each drawing, as in the sample. It needs an image-edit
+  call (colour this exact drawing), which depends on the provider; it would also double the drawing cost.

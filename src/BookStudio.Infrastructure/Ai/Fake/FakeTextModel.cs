@@ -60,11 +60,20 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             .DefaultIfEmpty("animal")
             .ToArray();
         var pages = Enumerable.Range(0, Math.Clamp(count, 1, 80))
-            .Select(i => new { subject = $"a {Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]} {Places[(i / Adjectives.Length + i) % Places.Length]}" })
+            .Select(i => new
+            {
+                subject = $"a {Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]} {Places[(i / Adjectives.Length + i) % Places.Length]}",
+                name = Capitalise($"{Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]}"),
+                fact = $"Stand-in fact: the real AI writes one true, simple fact about the {nouns[i % nouns.Length]} here.",
+            })
             .ToArray();
         var title = $"{char.ToUpperInvariant(theme[0])}{theme[1..]} Colouring Book";
-        return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", pages };
+        var hero = $"Stand-in hero: a cheerful little {nouns[0]} with round eyes and a big smile";
+        return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", hero, pages };
     }
+
+    private static string Capitalise(string text) =>
+        string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
 
     private static object Listing(string title, string theme, string ageRange, string pageCount) => new
     {

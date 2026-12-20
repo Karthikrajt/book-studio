@@ -30,6 +30,20 @@ public sealed record BookDefaults
     /// <summary>Quick additions offered under the prompt box in the page editor, one per line.</summary>
     public List<string> QuickPrompts { get; set; } = ["make it simpler", "thicker lines", "bigger", "fewer small details", "add a happy face", "more space to colour"];
 
+    /// <summary>Print the page name as a heading above each drawing, as in "Colour the Busy Bee!".</summary>
+    public bool ShowPageNames { get; set; } = true;
+
+    /// <summary>Print the page's fact in a "Did you know?" box under each drawing.</summary>
+    public bool ShowFacts { get; set; } = true;
+
+    /// <summary>Make a full-colour picture for the front cover after Gate 1 (one extra paid AI picture per
+    /// book). Off puts one of the page drawings on the cover instead.</summary>
+    public bool ColourCover { get; set; } = true;
+
+    /// <summary>Leave the back of every drawing blank so markers don't spoil the next picture. Off makes a
+    /// thinner, cheaper book with a drawing on every page.</summary>
+    public bool BlankBacks { get; set; } = true;
+
     public BookTexts Texts { get; set; } = new();
 
     public string BackCoverText(int count, string theme, string ageRange) =>
@@ -95,10 +109,34 @@ public sealed record BookTexts
     public string AwardedTo { get; set; } = "Awarded to";
     public string PrintableLicence { get; set; } = "For personal use only: print as many copies as you like for your family or classroom; please don't resell or share the file.";
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence];
+    /// <summary>The heading above each drawing. {name} is the page's name.</summary>
+    public string PageHeading { get; set; } = "Colour the {name}!";
 
-    public string? Problem() =>
-        All.Any(t => t.Length > 400) ? "Each piece of book wording can be up to 400 characters." : null;
+    public string FactHeading { get; set; } = "Did you know?";
+
+    /// <summary>A short line about the company, printed next to the logo on the cover and at the end. Empty
+    /// prints nothing.</summary>
+    public string BrandTagline { get; set; } = "";
+
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline];
+
+    /// <summary>The page heading with the page's name filled in.</summary>
+    public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
+
+    public string? Problem()
+    {
+        if (All.Any(t => t is null || t.Length > 400))
+        {
+            return "Each piece of book wording can be up to 400 characters.";
+        }
+
+        if (BrandTagline.Length > 80)
+        {
+            return "The company tagline can be up to 80 characters, so it fits on the cover.";
+        }
+
+        return PageHeading.Contains("{name}", StringComparison.Ordinal) ? null : "The page heading needs {name} where the page's name goes.";
+    }
 }
 
 /// <summary>Reads and saves <see cref="BookDefaults"/>. A saved copy in the database wins; before the first save,

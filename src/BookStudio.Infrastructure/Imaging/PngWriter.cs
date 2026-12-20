@@ -4,13 +4,18 @@ using System.Text;
 
 namespace BookStudio.Infrastructure.Imaging;
 
-/// <summary>Writes 8-bit greyscale PNG files (the format of every cleaned colouring page), including the
-/// pHYs chunk so PDF tools and KDP see the 300 DPI resolution.</summary>
+/// <summary>Writes 8-bit greyscale PNG files (the format of every cleaned colouring page) and RGB ones,
+/// including the pHYs chunk so PDF tools and KDP see the 300 DPI resolution.</summary>
 public static class PngWriter
 {
     private static readonly uint[] CrcTable = BuildCrcTable();
 
-    public static byte[] WriteGrey(int width, int height, byte[] pixels, int dpi)
+    public static byte[] WriteGrey(int width, int height, byte[] pixels, int dpi) => Write(width, height, pixels, 1, dpi);
+
+    /// <summary>Writes an RGB picture: three bytes (red, green, blue) per pixel, row by row.</summary>
+    public static byte[] WriteRgb(int width, int height, byte[] rgb, int dpi) => Write(width, height, rgb, 3, dpi);
+
+    private static byte[] Write(int width, int height, byte[] pixels, int channels, int dpi)
     {
         using var output = new MemoryStream();
         output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
@@ -19,7 +24,7 @@ public static class PngWriter
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
         header[8] = 8; // bit depth
-        header[9] = 0; // greyscale
+        header[9] = (byte)(channels == 3 ? 2 : 0); // RGB or greyscale
         WriteChunk(output, "IHDR", header);
 
         var pixelsPerMetre = (int)Math.Round(dpi / 0.0254);
@@ -34,14 +39,15 @@ public static class PngWriter
             using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
             {
                 // Each row starts with filter type 1 (Sub), which compresses line art well.
-                var row = new byte[width + 1];
+                var stride = width * channels;
+                var row = new byte[stride + 1];
                 for (var y = 0; y < height; y++)
                 {
                     row[0] = 1;
-                    var start = y * width;
-                    for (var x = 0; x < width; x++)
+                    var start = y * stride;
+                    for (var x = 0; x < stride; x++)
                     {
-                        var left = x == 0 ? 0 : pixels[start + x - 1];
+                        var left = x < channels ? 0 : pixels[start + x - channels];
                         row[x + 1] = (byte)(pixels[start + x] - left);
                     }
 

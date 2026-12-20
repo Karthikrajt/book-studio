@@ -84,9 +84,24 @@ public sealed class LineArtTests
     [Fact]
     public void Page_list_is_cut_to_the_page_count()
     {
-        var (title, _, subjects) = ColouringGenerator.ParsePageList("""{"title":"T","pages":[{"subject":"a"},{"subject":"b"},{"subject":" "},{"subject":"c"}]}""", 2);
+        var (title, _, hero, pages) = ColouringGenerator.ParsePageList("""{"title":"T","pages":[{"subject":"a"},{"subject":"b"},{"subject":" "},{"subject":"c"}]}""", 2);
         Assert.Equal("T", title);
-        Assert.Equal(["a", "b"], subjects);
+        Assert.Equal(["a", "b"], pages.Select(p => p.Subject));
+        Assert.All(pages, p => Assert.Null(p.Name));
+        Assert.Null(hero);
+    }
+
+    [Fact]
+    public void Page_list_reads_each_page_name_and_fact()
+    {
+        var (_, _, hero, pages) = ColouringGenerator.ParsePageList(
+            """{"hero":"a girl named Meena in a yellow dress","pages":[{"subject":"a bee on a flower","name":" Busy Bee ","fact":"Bees make honey."},{"subject":"a kite","name":"","fact":3}]}""", 5);
+        Assert.Equal("a girl named Meena in a yellow dress", hero);
+        Assert.Equal(2, pages.Count);
+        Assert.Equal("Busy Bee", pages[0].Name);
+        Assert.Equal("Bees make honey.", pages[0].Fact);
+        Assert.Null(pages[1].Name);
+        Assert.Null(pages[1].Fact);
     }
 }
 
@@ -105,6 +120,27 @@ public sealed class LayoutTests
 
         Assert.Equal(1, CountPages(cover));
         Assert.Equal(PrintSpec.InteriorPages(10), CountPages(interior));
+    }
+
+    [Fact]
+    public async Task Interior_without_blank_backs_has_headings_and_facts_and_one_page_per_drawing()
+    {
+        var drawing = (await new FakeImageModel().GenerateAsync(new ImageRequest("k", "a bee", 512, 768))).Png;
+        var page = LineArtProcessor.Clean(drawing).ToPng();
+        var words = Enumerable.Range(1, 30).Select(i => new BookStudio.Infrastructure.Layout.LayoutPage($"Colour the Busy Bee {i}!", "Bees visit flowers to collect sweet nectar.")).ToList();
+        var book = new BookStudio.Infrastructure.Layout.LayoutBook("Bees", "Busy bees", "Pen", "3-6", 2026,
+            new BookStudio.Core.Publishing.AiDisclosure { Statement = "Made with AI." }, Enumerable.Repeat(page, 30).ToList(), "Back text")
+        {
+            Pages = words,
+            BlankBacks = false,
+        };
+
+        var interior = BookStudio.Infrastructure.Layout.ColouringBookLayout.Interior(book);
+        var printable = BookStudio.Infrastructure.Layout.ColouringBookLayout.Printable(book, BookStudio.Infrastructure.Layout.ColouringBookLayout.FrontCoverImage(book, 30));
+
+        Assert.Equal(PrintSpec.InteriorPages(30, blankBacks: false), CountPages(interior));
+        Assert.Equal(34, PrintSpec.InteriorPages(30, blankBacks: false));
+        Assert.Equal(32, CountPages(printable));
     }
 
     private static int CountPages(byte[] pdf) =>

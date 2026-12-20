@@ -26,7 +26,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "colouring.page-list", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "check.text-safety", "listing.write"];
+        ["ideas.suggest", "colouring.page-list", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "check.text-safety", "listing.write"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -42,6 +42,8 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "colouring.line-art" => "Colouring page drawing",
             "colouring.auto-redraw" => "Automatic redraw note",
             "colouring.vision-check" => "Picture check",
+            "colouring.cover-art" => "Colour cover picture",
+            "colouring.cover-check" => "Cover picture check",
             "check.text-safety" => "Text safety check",
             "listing.write" => "Store listing",
             _ => key,
@@ -71,13 +73,34 @@ public sealed class PromptLibrary(BookStudioDbContext db)
         return next;
     }
 
-    /// <summary>Adds any starting prompt whose key isn't in the database yet. Existing prompts are never changed.</summary>
+    /// <summary>Adds any starting prompt whose key isn't in the database yet. A prompt the owner never edited
+    /// (its active wording is an older built-in one, listed under "replaces") gets the new built-in wording as
+    /// its next version. Prompts the owner edited are never changed.</summary>
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        var existing = await db.PromptTemplates.Select(p => p.Key).Distinct().ToListAsync(cancellationToken);
-        foreach (var seed in LoadDefaults().Where(s => !existing.Contains(s.Key)))
+        var all = await db.PromptTemplates.ToListAsync(cancellationToken);
+        foreach (var seed in LoadDefaults())
         {
-            db.PromptTemplates.Add(new PromptTemplate { Key = seed.Key, Version = 1, Text = seed.Text, Notes = seed.Notes, Active = true });
+            var versions = all.Where(p => p.Key == seed.Key).ToList();
+            if (versions.Count == 0)
+            {
+                db.PromptTemplates.Add(new PromptTemplate { Key = seed.Key, Version = 1, Text = seed.Text, Notes = seed.Notes, Active = true });
+                continue;
+            }
+
+            var active = versions.Where(v => v.Active).OrderByDescending(v => v.Version).FirstOrDefault();
+            if (active is not null && seed.Replaces?.Contains(active.Text.Trim()) == true)
+            {
+                active.Active = false;
+                db.PromptTemplates.Add(new PromptTemplate
+                {
+                    Key = seed.Key,
+                    Version = versions.Max(v => v.Version) + 1,
+                    Text = seed.Text,
+                    Notes = seed.Notes,
+                    Active = true,
+                });
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -90,5 +113,6 @@ public sealed class PromptLibrary(BookStudioDbContext db)
         return JsonSerializer.Deserialize<List<SeedPrompt>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
     }
 
-    public sealed record SeedPrompt(string Key, string Text, string? Notes);
+    /// <param name="Replaces">Older built-in wordings this one updates, when the owner never changed them.</param>
+    public sealed record SeedPrompt(string Key, string Text, string? Notes, IReadOnlyList<string>? Replaces = null);
 }
