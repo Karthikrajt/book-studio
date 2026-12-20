@@ -264,6 +264,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("PrintablePdfPath")
                         .HasColumnType("text");
 
+                    b.Property<string>("VisualBibleJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BookId", "Number")

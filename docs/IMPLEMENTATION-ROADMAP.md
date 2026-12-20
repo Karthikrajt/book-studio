@@ -24,7 +24,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 0 | Project understanding | **Done** (approved 2026-12-20) | [report](architecture/PHASE-0-REPORT.md) | – |
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
 | 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
-| 3 | Visual bible | **Approved** 2026-12-20 (with the recommended answers); building next | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
+| 3 | Visual bible | **In progress** (approved 2026-12-20; Part 1 of 3 built) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
 | 4 | Character references | Not started | – | L |
 | 5 | Page illustration engine | Not started | – | M |
 | 6 | Front and back cover generation | Not started | – | L |
@@ -120,6 +120,15 @@ a JSON schema, `{{Variable}}` fill-ins alongside today's `{name}` ones, an answe
 Settings. Adds a `{{Language}}` variable, the first step to Tamil. Existing books keep their recorded prompt versions.
 
 ### Phase 3 – Visual bible
+
+- **Status:** in progress. Approved 2026-12-20 with both recommended answers (its own prompt; a series book reuses
+  the series' approved bible). Spec: [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md).
+- **Part 1 (built):** `Core/Books/VisualBible.cs`; `BookVersion.VisualBibleJson` (migration `AddVisualBible`, one
+  nullable column), copied to each new version; built-in prompt `book.visual-bible` (Planning, JSON schema) made
+  through `AiGateway.PromptJsonAsync` in `PrepareIdeaAsync`, before anything is saved; brand heroes replace its
+  characters; a series book copies the latest Gate-1-approved bible of its series (no call); the Gate 1 estimate
+  counts the call. Tests: `VisualBibleTests`; 211 → 219.
+- **Next:** Part 2 (use the bible in page and cover prompts), Part 3 (Gate 1 card: view, edit, redo).
 
 A versioned, approvable visual bible per book (style, palette, lighting, backgrounds, characters, rules, things to
 avoid), generated as validated JSON from the book's details. Likely stored on `BookVersion` (JSON column) or a small

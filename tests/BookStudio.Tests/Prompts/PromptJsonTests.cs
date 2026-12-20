@@ -71,8 +71,9 @@ public sealed class PromptJsonTests : IAsyncLifetime
     {
         var (book, purposes, model) = await PrepareAsync();
         Assert.Equal(10, book.CurrentVersion!.Pages.Count);
-        Assert.Equal(["page list"], purposes);
-        Assert.Single(model.Requests);
+        // The page list is one call, as before; the visual bible (Phase 3) is its own call.
+        Assert.Equal(["page list", "visual bible"], purposes);
+        Assert.Single(model.Requests, r => r.PromptKey == "colouring.page-list");
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class PromptJsonTests : IAsyncLifetime
         var (book, purposes, _) = await PrepareAsync("""{"title":"Kites","pages":"oops"}""");
         Assert.Equal(BookStatus.Idea, book.Status);
         Assert.Equal(10, book.CurrentVersion!.Pages.Count);
-        Assert.Equal(["page list", "page list (retry)"], purposes);
+        Assert.Equal(["page list", "page list (retry)", "visual bible"], purposes);
     }
 
     [Fact]
@@ -112,7 +113,7 @@ public sealed class PromptJsonTests : IAsyncLifetime
             await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(bookId, null);
         }
 
-        var request = Assert.Single(model.Requests);
+        var request = Assert.Single(model.Requests, r => r.PromptKey == "colouring.page-list");
         Assert.Equal("You plan books for ages 4-8.", request.System);
         Assert.Equal(0.3m, request.Temperature);
         Assert.Equal(3000, request.MaxOutputTokens);

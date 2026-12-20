@@ -71,10 +71,14 @@ public sealed class ColouringGenerator(
                 book.Subtitle = Truncate(plan.Subtitle, 200);
             }
 
+            // The look of the book, made before anything is saved, so a bad answer leaves nothing half-made.
+            var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken);
+
             var version = new BookVersion
             {
                 BookId = book.Id,
                 Number = (book.Versions.Count == 0 ? 0 : book.Versions.Max(v => v.Number)) + 1,
+                VisualBibleJson = bible.ToJson(),
                 Notes = string.IsNullOrWhiteSpace(note) ? "Page list for Gate 1" : $"New page list: {note}",
                 ManuscriptJson = result.Text,
                 // The brand's own heroes, word for word, so every picture is drawn from the same description.
@@ -113,6 +117,65 @@ public sealed class ColouringGenerator(
         {
             await StopAsync(book, ex, cancellationToken);
         }
+    }
+
+    /// <summary>The book's visual bible: a series book starts from the bible of the series' latest book approved at
+    /// Gate 1 (no AI call); any other book gets one from <c>book.visual-bible</c>. The brand's heroes always replace
+    /// the characters, word for word.</summary>
+    private async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
+        {
+            return copied.WithBrandHeroes(brandHeroes);
+        }
+
+        var template = await prompts.GetAsync("book.visual-bible", cancellationToken);
+        var values = new Dictionary<string, string>
+        {
+            ["type"] = book.TypeLabel.ToLowerInvariant(),
+            ["ageRange"] = book.AgeRange,
+            ["theme"] = book.Theme,
+            ["idea"] = book.Idea,
+            ["title"] = string.IsNullOrWhiteSpace(book.Title) ? plan.Title ?? "" : book.Title,
+            ["heroes"] = brandHeroes.Length > 0 ? brandHeroes : string.IsNullOrWhiteSpace(plan.Hero) ? "none" : plan.Hero,
+            ["subjects"] = string.Join("; ", plan.Pages.Take(12).Select(p => p.Subject)),
+            ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Owner's note for this try: {note}",
+        };
+        var result = await ai.PromptJsonAsync(book.Id, "visual bible", template, values, cancellationToken: cancellationToken);
+        var bible = VisualBible.Parse(result.Text)
+            ?? throw new AiServiceException("The AI's look of the book couldn't be read.", badAnswer: true);
+        return bible.WithBrandHeroes(brandHeroes);
+    }
+
+    /// <summary>The bible of the latest other book in the same series that the owner approved at Gate 1, as
+    /// approved. Null when the book is in no series or no such book has a bible.</summary>
+    private async Task<VisualBible?> SeriesBibleAsync(Book book, CancellationToken cancellationToken)
+    {
+        if (book.SeriesId is not { } seriesId)
+        {
+            return null;
+        }
+
+        var approved = await db.Approvals.AsNoTracking()
+            .Where(a => a.Gate == 1 && a.Decision == ApprovalDecision.Approved && a.BookId != book.Id)
+            .Join(db.Books.Where(b => b.SeriesId == seriesId), a => a.BookId, b => b.Id, (a, b) => a)
+            .OrderByDescending(a => a.At)
+            .Select(a => new { a.BookId, a.VersionNumber })
+            .Take(10)
+            .ToListAsync(cancellationToken);
+        foreach (var a in approved)
+        {
+            var json = await db.BookVersions.AsNoTracking()
+                .Where(v => v.BookId == a.BookId && v.Number == a.VersionNumber)
+                .Select(v => v.VisualBibleJson)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (VisualBible.Parse(json) is { } bible)
+            {
+                return bible;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>After Gate 1: draws every page, checks them, redraws failures once, lays out the files,
