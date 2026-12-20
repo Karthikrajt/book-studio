@@ -111,7 +111,6 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
                     v => JsonSerializer.Serialize(v, Json).GetHashCode(),
                     v => JsonSerializer.Deserialize<List<PageCheck>>(JsonSerializer.Serialize(v, Json), Json)!));
             b.Ignore(x => x.Flagged);
-            b.Ignore(x => x.CanRedo);
         });
 
         builder.Entity<Asset>(b =>

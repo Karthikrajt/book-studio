@@ -34,11 +34,12 @@
 
 <section class="card" id="limits" aria-labelledby="limits-heading">
     <h2 id="limits-heading">Spending limits</h2>
-    <p>Checked before every paid AI call. At the monthly limit, paid generation stops. A book that reaches its own limit waits for your OK. Each page can be redrawn at most 3 times.</p>
+    <p>Checked before every paid AI call. At the monthly limit, paid generation stops. A book that reaches its own limit waits for your OK. Redraws per page can be set from 0 to 3; 3 is the most allowed.</p>
     <div class="grid">
         <label class="field"><span>Monthly AI limit (₹)</span><input type="number" min="0" step="100" @bind="monthly" /></label>
         <label class="field"><span>Per colouring book (₹)</span><input type="number" min="0" step="10" @bind="colouring" /></label>
         <label class="field"><span>Per story book (₹)</span><input type="number" min="0" step="10" @bind="story" /></label>
+        <label class="field"><span>Redraws per page</span><input type="number" min="0" max="@Page.MaxRedos" step="1" @bind="redos" /></label>
     </div>
     <button type="button" class="button" @onclick="SaveLimitsAsync" disabled="@Busy">Save limits</button>
 </section>
@@ -196,6 +197,12 @@
         if (monthly < 0 || colouring < 0 || story < 0 || redos < 0)
         {
             Error = "Limits can't be negative.";
+            return;
+        }
+
+        if (redos > Page.MaxRedos)
+        {
+            Error = $"A page can be redrawn at most {Page.MaxRedos} times.";
             return;
         }
 

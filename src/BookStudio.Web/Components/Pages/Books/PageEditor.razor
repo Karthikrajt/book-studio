@@ -73,12 +73,12 @@ else
                         <h2 id="change-heading">Change this page</h2>
                         <span class="muted small" title="Redraws used">
                             <span class="redo-dots" aria-hidden="true">
-                                @for (var i = 0; i < Page.MaxRedos; i++)
+                                @for (var i = 0; i < maxRedos; i++)
                                 {
                                     <i class="@(i < current.RedoCount ? "used" : "")"></i>
                                 }
                             </span>
-                            @current.RedoCount of @Page.MaxRedos redraws
+                            @current.RedoCount of @maxRedos redraws
                         </span>
                     </div>
 
@@ -101,9 +101,9 @@ else
                         {
                             <p>This page is locked, so it stays as it is. Unlock it below to redraw it.</p>
                         }
-                        else if (!current.CanRedo)
+                        else if (!current.CanRedo(maxRedos))
                         {
-                            <p>This page was redrawn @Page.MaxRedos times, the most allowed. Upload your own drawing, keep it, or reject the book.</p>
+                            <p>This page was redrawn @current.RedoCount times, the most allowed. Upload your own drawing, keep it, or reject the book.</p>
                         }
                         else
                         {
@@ -126,7 +126,7 @@ else
                                 <button type="button" class="button" @onclick="() => RedrawAsync(true)" disabled="@(Busy || !canEdit)">Redraw this page now</button>
                                 <button type="button" class="button button-secondary" @onclick="() => RedrawAsync(false)" disabled="@(Busy || !canEdit)">Add to the redraw list</button>
                             </div>
-                            <p class="small">"Now" redraws this page straight away (plus any others on the list). Each redraw is a paid AI call and counts towards the page's @Page.MaxRedos.</p>
+                            <p class="small">"Now" redraws this page straight away (plus any others on the list). Each redraw is a paid AI call and counts towards the page's @maxRedos.</p>
                         }
                     }
                     else
@@ -187,6 +187,7 @@ else
     private string subject = "";
     private string prompt = "";
     private int loadedNumber;
+    private int maxRedos = Page.MaxRedos;
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
 
     private List<string> PromptIdeas = [];
@@ -212,6 +213,7 @@ else
             var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
             PromptIdeas = defaults.QuickPrompts;
             Words = defaults.Texts;
+            maxRedos = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).RedosPerPage;
         }
     }
 

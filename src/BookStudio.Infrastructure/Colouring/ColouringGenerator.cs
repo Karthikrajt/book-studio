@@ -28,6 +28,7 @@ public sealed class ColouringGenerator(
     ContentSafety safety,
     Branding branding,
     BookDefaultsStore defaults,
+    AppSettings settings,
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
 {
@@ -162,7 +163,8 @@ public sealed class ColouringGenerator(
             await CheckAllAsync(book, version, cancellationToken);
 
             // Automatic checks failed on some pages: redraw them once without bothering the owner.
-            var failed = version.Pages.Where(p => p.Flagged && p.CanRedo && ImageCheckFailed(p)).ToList();
+            var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+            var failed = version.Pages.Where(p => p.Flagged && p.CanRedo(maxRedos) && ImageCheckFailed(p)).ToList();
             if (failed.Count > 0)
             {
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
@@ -218,9 +220,10 @@ public sealed class ColouringGenerator(
 
         try
         {
+            var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
             foreach (var page in version.Pages.Where(p => p.RedoRequested).ToList())
             {
-                if (page.CanRedo)
+                if (page.CanRedo(maxRedos))
                 {
                     if (!string.IsNullOrWhiteSpace(page.RedoSubject))
                     {

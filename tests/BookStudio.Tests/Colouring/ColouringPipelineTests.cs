@@ -208,6 +208,55 @@ public sealed class ColouringPipelineTests : IAsyncLifetime
         Assert.Equal(2, quota.Used);
     }
 
+    [Fact]
+    public async Task A_failed_upload_frees_its_place_in_the_weekly_cap()
+    {
+        await using var services = new TestServices(database);
+        using var scope = services.Scope();
+        var db = services.Db(scope);
+        var ids = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            var book = QueuedKdpBook($"Book {i}");
+            db.Books.Add(book);
+            ids.Add(book.Id);
+        }
+
+        await db.SaveChangesAsync();
+        await services.Get<Publisher>(scope).ScheduleAsync(ids[0]);
+        await services.Get<Publisher>(scope).ScheduleAsync(ids[1]);
+
+        // One of this week's two uploads failed, so nothing reached KDP for it.
+        var failed = await db.PublishJobs.OrderBy(j => j.CreatedAt).FirstAsync();
+        failed.Status = PublishJobStatus.Failed;
+        await db.SaveChangesAsync();
+
+        await services.Get<Publisher>(scope).ScheduleAsync(ids[2]);
+
+        var third = await db.PublishJobs.Include(j => j.Listing).SingleAsync(j => j.Listing!.BookId == ids[2]);
+        Assert.Equal(services.Clock.GetUtcNow(), third.ScheduledFor);
+        var quota = await db.PlatformQuotas.SingleAsync(q => q.WeekStart == new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero));
+        Assert.Equal(2, quota.Used);
+    }
+
+    private static Book QueuedKdpBook(string title)
+    {
+        var book = new Book { Title = title, Type = BookType.Colouring };
+        foreach (var status in new[] { BookStatus.IdeaApproved, BookStatus.Generating, BookStatus.DraftReady, BookStatus.DraftApproved, BookStatus.ListingReady, BookStatus.ListingApproved })
+        {
+            book.MoveTo(status);
+        }
+
+        for (var gate = 1; gate <= 3; gate++)
+        {
+            book.Approvals.Add(new Approval { Gate = gate, Decision = ApprovalDecision.Approved, By = "owner" });
+        }
+
+        book.MoveTo(BookStatus.Queued);
+        book.Listings.Add(new Listing { Store = Store.Kdp, Format = BookFormat.Paperback, Title = book.Title });
+        return book;
+    }
+
     private static async Task<Book> Load(TestServices services, IServiceScope scope, Guid id)
     {
         var db = services.Db(scope);

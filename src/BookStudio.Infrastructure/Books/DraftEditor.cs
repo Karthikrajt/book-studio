@@ -18,6 +18,7 @@ public sealed class DraftEditor(
     IFileStore files,
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     Hangfire.IBackgroundJobClient jobs,
+    BookStudio.Infrastructure.Settings.AppSettings settings,
     TimeProvider clock)
 {
     public const int MaxUploadBytes = 15 * 1024 * 1024;
@@ -40,11 +41,12 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("Write what should change on this page, so the redraw can follow it.");
         }
 
-        if (!page.CanRedo)
+        var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+        if (!page.CanRedo(maxRedos))
         {
             throw new InvalidOperationException(page.Locked
                 ? "This page is locked. Unlock it to redraw it."
-                : $"Page {page.Number} was already redrawn {Page.MaxRedos} times. Upload your own drawing, keep it, or reject the book.");
+                : $"Page {page.Number} was already redrawn {maxRedos} times. Upload your own drawing, keep it, or reject the book.");
         }
 
         if (subject is not null && safety.Check(subject) is { Count: > 0 } problems)
