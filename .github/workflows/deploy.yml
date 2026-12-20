@@ -18,14 +18,13 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://studio.zouba.in
+    environment: production
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-      SITE_URL: https://studio.zouba.in
+      # The site's address. Leave the SITE_URL variable unset to use https://<VPS_HOST>, the server's IP.
+      SITE_URL: ${{ vars.SITE_URL }}
     steps:
       - uses: actions/checkout@v5
 
@@ -85,6 +84,7 @@ jobs:
       - name: Check the live site
         if: steps.secrets.outputs.ready == 'true'
         run: |
+          SITE_URL=${SITE_URL:-https://$VPS_HOST}
           for i in $(seq 1 10); do
             if [ "$(curl -fsS --max-time 5 "$SITE_URL/health" || true)" = "ok" ]; then
               echo "Live: $SITE_URL is running $(curl -fsS --max-time 5 "$SITE_URL/version")"
