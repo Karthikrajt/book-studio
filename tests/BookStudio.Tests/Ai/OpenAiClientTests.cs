@@ -75,6 +75,23 @@ public sealed class OpenAiClientTests
     }
 
     [Fact]
+    public async Task Model_list_is_read_and_split_into_text_and_drawing_models()
+    {
+        var handler = new Handler("""{"data":[{"id":"gpt-image-2.6-flare"},{"id":"gpt-6.1-terra"},{"id":"text-embedding-3-small"},{"id":"dall-e-3"},{"id":"gpt-image-2.6-sunburst"},{"id":"whisper-1"}]}""");
+        var ids = await Client(handler).ListModelsAsync();
+
+        Assert.Equal(HttpMethod.Get, handler.Last!.Method);
+        Assert.EndsWith("/v1/models", handler.Last.RequestUri!.AbsolutePath);
+        var (text, image) = OpenAiClient.SplitModels(ids);
+        Assert.Equal(["gpt-6.1-terra"], text);
+        Assert.Equal(["dall-e-3", "gpt-image-2.6-flare", "gpt-image-2.6-sunburst"], image);
+    }
+
+    [Fact]
+    public void The_default_drawing_model_is_a_current_one() =>
+        Assert.Equal("gpt-image-2.6-flare", new OpenAiOptions().ImageModel);
+
+    [Fact]
     public void An_error_body_that_is_not_json_is_shown_as_text() =>
         Assert.Equal("Bad gateway", OpenAiClient.ErrorMessage("Bad gateway"));
 

@@ -31,8 +31,9 @@ public sealed class ColouringGenerator(
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
 {
-    private const int ImageWidth = 1024;
-    private const int ImageHeight = 1536;
+    /// <summary>The portrait size every drawing is asked for (the Settings test uses it too).</summary>
+    public const int ImageWidth = 1024;
+    public const int ImageHeight = 1536;
 
     /// <summary>Gate 1 preparation: the page list and one sample drawing. The book stays an idea.</summary>
     public async Task PrepareIdeaAsync(Guid bookId, string? note, CancellationToken cancellationToken = default)

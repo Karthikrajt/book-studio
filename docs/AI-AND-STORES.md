@@ -35,11 +35,11 @@ Ai__OpenAi__ApiKey=sk-...
 # Ai__OpenAi__BaseUrl=https://api.openai.com/v1/
 # Ai__OpenAi__TextModel=gpt-6.1-terra
 # Ai__OpenAi__VisionModel=gpt-6.1-terra
-# Ai__OpenAi__ImageModel=gpt-image-1-mini
+# Ai__OpenAi__ImageModel=gpt-image-2.6-flare
 # Prices used for the spending guards (US dollars), check the provider's price page:
 # Ai__OpenAi__TextInputUsdPerMillion=1.00
 # Ai__OpenAi__TextOutputUsdPerMillion=5.00
-# Ai__OpenAi__ImageMediumUsd=0.0165
+# Ai__OpenAi__ImageMediumUsd=0.05
 # Ai__UsdToInr=90
 ```
 
