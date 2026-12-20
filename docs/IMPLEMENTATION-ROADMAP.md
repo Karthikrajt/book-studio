@@ -25,7 +25,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 1 | Architecture and technical foundation | **Done** (merged in PR #14) | [`specs/001-architecture-foundation`](../specs/001-architecture-foundation/spec.md) | M |
 | 2 | Centralised prompt management | **Done** (PRs #17, #18 and #19) | [`specs/002-prompt-management`](../specs/002-prompt-management/spec.md) | M |
 | 3 | Visual bible | **Done** (PRs #21, #22 and #23) | [`specs/003-visual-bible`](../specs/003-visual-bible/spec.md) | M |
-| 4 | Character references | Not started | – | L |
+| 4 | Character references | **Approved** 2026-12-20 (with the recommended answers); building next | [`specs/004-character-references`](../specs/004-character-references/spec.md) | L |
 | 5 | Page illustration engine | Not started | – | M |
 | 6 | Front and back cover generation | Not started | – | L |
 | 7 | Book composition and PDF engine | Not started | – | L |
