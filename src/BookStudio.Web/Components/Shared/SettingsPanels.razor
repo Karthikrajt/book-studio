@@ -1,6 +1,8 @@
 @using BookStudio.Core.Money
 @using BookStudio.Core.Prompts
 @using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Core.Books
 @using BookStudio.Infrastructure.Prompts
 @using BookStudio.Infrastructure.Publishing
 @using BookStudio.Infrastructure.Settings
@@ -10,6 +12,24 @@
 @inject IOptions<EtsyOptions> EtsySettings
 
 <Notice Error="@Error" Message="@Message" />
+
+<section class="card" id="logo" aria-labelledby="logo-heading">
+    <h2 id="logo-heading">Company logo</h2>
+    <p>Goes on every book: the front and back cover, the title page and the last page. A PNG with a see-through background, at least 1000 px wide, looks best.</p>
+    @if (logoPath is not null)
+    {
+        <div class="logo-preview"><img src="@Ui.FileUrl(logoPath)" alt="Your company logo" /></div>
+    }
+    <label class="upload">
+        <InputFile OnChange="UploadLogoAsync" accept="image/png,image/jpeg" disabled="@Busy" aria-describedby="logo-hint" />
+        <span>@(Busy ? "Saving…" : logoPath is null ? "Choose your logo" : "Choose a new logo")</span>
+        <small id="logo-hint">PNG or JPEG, up to 5 MB</small>
+    </label>
+    @if (logoPath is not null)
+    {
+        <button type="button" class="button button-danger" @onclick="RemoveLogoAsync" disabled="@Busy">Remove logo</button>
+    }
+</section>
 
 <section class="card" aria-labelledby="limits-heading">
     <h2 id="limits-heading">Spending limits</h2>
@@ -70,6 +90,7 @@
     private List<PromptTemplate> prompts = [];
     private string? editing;
     private string editText = "";
+    private string? logoPath;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -79,6 +100,69 @@
         var limits = await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync();
         (monthly, colouring, story, redos) = (limits.MonthlyInr, limits.ColouringBookInr, limits.StoryBookInr, limits.MaxRedosPerPage);
         prompts = await scope.ServiceProvider.GetRequiredService<PromptLibrary>().ListActiveAsync();
+        logoPath = await scope.ServiceProvider.GetRequiredService<Branding>().GetLogoPathAsync();
+    }
+
+    private async Task UploadLogoAsync(InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > Branding.MaxLogoBytes)
+        {
+            Error = "The logo must be 5 MB or smaller.";
+            Message = null;
+            return;
+        }
+
+        byte[] bytes;
+        using (var memory = new MemoryStream())
+        {
+            await e.File.OpenReadStream(Branding.MaxLogoBytes).CopyToAsync(memory);
+            bytes = memory.ToArray();
+        }
+
+        string? problem = null;
+        var updated = 0;
+        await ActAsync(async sp =>
+        {
+            problem = await sp.GetRequiredService<Branding>().SaveLogoAsync(bytes);
+            if (problem is null)
+            {
+                updated = await RebuildDraftsAsync(sp);
+            }
+        });
+        if (problem is not null)
+        {
+            (Error, Message) = (problem, null);
+        }
+        else
+        {
+            Message = updated == 0 ? "Logo saved. New books will use it." : $"Logo saved and added to {updated} book(s) waiting at Gate 2.";
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task RemoveLogoAsync()
+    {
+        await ActAsync(async sp =>
+        {
+            await sp.GetRequiredService<Branding>().RemoveLogoAsync();
+            await RebuildDraftsAsync(sp);
+        }, "Logo removed. Books show the pen name instead.");
+        await LoadAsync();
+    }
+
+    /// <summary>Books waiting at Gate 2 get the new logo straight away; books past Gate 2 keep the files that were approved.</summary>
+    private static async Task<int> RebuildDraftsAsync(IServiceProvider sp)
+    {
+        var db = sp.GetRequiredService<BookStudio.Infrastructure.Data.BookStudioDbContext>();
+        var drafts = await db.Books.Where(b => b.Status == BookStatus.DraftReady).Select(b => b.Id).ToListAsync();
+        foreach (var id in drafts)
+        {
+            await using var scope = sp.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<DraftEditor>().RebuildFilesAsync(id);
+        }
+
+        return drafts.Count;
     }
 
     private async Task SaveLimitsAsync()

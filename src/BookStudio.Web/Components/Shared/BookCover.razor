@@ -1,0 +1,24 @@
+@using BookStudio.Core.Books
+@{
+    var path = Ui.CoverPath(Book);
+}
+<div class="cover">
+    @if (path is not null)
+    {
+        <img src="@Ui.FileUrl(path)" alt="" loading="lazy" />
+    }
+    else
+    {
+        <div class="cover-placeholder">@Ui.BookName(Book)</div>
+    }
+    @if (ShowStatus)
+    {
+        <StatusChip Status="Book.Status" />
+    }
+</div>
+
+@code {
+    /// <summary>The book, loaded with its versions, pages and page images.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+    [Parameter] public bool ShowStatus { get; set; }
+}

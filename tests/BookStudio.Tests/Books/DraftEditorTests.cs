@@ -1,0 +1,220 @@
+using BookStudio.Core.Ai;
+using BookStudio.Core.Books;
+using BookStudio.Infrastructure.Ai.Fake;
+using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Colouring;
+using BookStudio.Infrastructure.Layout;
+using BookStudio.Infrastructure.Prompts;
+using BookStudio.Infrastructure.Settings;
+using BookStudio.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace BookStudio.Tests.Books;
+
+/// <summary>The owner's edits at Gate 2: one page with a new prompt, their own drawing, the cover, and the logo.</summary>
+public sealed class DraftEditorTests : IAsyncLifetime
+{
+    private readonly TestDatabase database = new();
+
+    public Task InitializeAsync() => database.InitializeAsync();
+
+    public Task DisposeAsync() => database.DisposeAsync();
+
+    [Fact]
+    public async Task A_page_prompt_redraws_only_that_page_in_a_new_version()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+
+        Guid oldImage, otherImage;
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            oldImage = book.CurrentVersion!.Pages.Single(p => p.Number == 2).ImageAssetId!.Value;
+            otherImage = book.CurrentVersion.Pages.Single(p => p.Number == 3).ImageAssetId!.Value;
+            await services.Get<DraftEditor>(scope).RedrawPageAsync(bookId, 2, "a duck on a pond", "make the duck bigger", now: true, "owner", 40);
+        }
+
+        using (var scope = services.Scope())
+        {
+            Assert.Equal(BookStatus.Generating, (await Load(services, scope, bookId)).Status);
+            await services.Get<ColouringGenerator>(scope).RedoPagesAsync(bookId);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            Assert.Equal(BookStatus.DraftReady, book.Status);
+            var versions = book.Versions.OrderBy(v => v.Number).ToList();
+            var (before, after) = (versions[^2], versions[^1]);
+            Assert.Equal("a duck on a pond", after.Pages.Single(p => p.Number == 2).Subject);
+            Assert.NotEqual(oldImage, after.Pages.Single(p => p.Number == 2).ImageAssetId);
+            Assert.Equal(otherImage, after.Pages.Single(p => p.Number == 3).ImageAssetId);
+
+            // The old version still matches its drawing.
+            Assert.NotEqual("a duck on a pond", before.Pages.Single(p => p.Number == 2).Subject);
+            Assert.Equal(oldImage, before.Pages.Single(p => p.Number == 2).ImageAssetId);
+
+            var newImage = after.Pages.Single(p => p.Number == 2).ImageAssetId;
+            var asset = await services.Db(scope).Assets.SingleAsync(a => a.Id == newImage);
+            Assert.Contains("a duck on a pond", asset.Prompt);
+            Assert.Contains("make the duck bigger", asset.Prompt);
+
+            var edits = await services.Db(scope).HumanEdits.Where(e => e.BookId == bookId).Select(e => e.Field).ToListAsync();
+            Assert.Contains("Page 2 subject", edits);
+            Assert.Contains("Page 2 prompt", edits);
+        }
+    }
+
+    [Fact]
+    public async Task A_page_prompt_is_refused_after_three_redos_and_for_unsafe_words()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using var scope = services.Scope();
+        var db = services.Db(scope);
+        var page = (await Load(services, scope, bookId)).CurrentVersion!.Pages.Single(p => p.Number == 4);
+        page.RedoCount = Page.MaxRedos;
+        await db.SaveChangesAsync();
+
+        var editor = services.Get<DraftEditor>(scope);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => editor.RedrawPageAsync(bookId, 4, null, "make it nicer", now: false, "owner", 5));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => editor.RedrawPageAsync(bookId, 5, "a scary zombie with a gun", "", now: false, "owner", 5));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => editor.RedrawPageAsync(bookId, 5, null, "  ", now: false, "owner", 5));
+    }
+
+    [Fact]
+    public async Task Own_drawing_replaces_one_page_in_a_new_version_and_relays_the_files()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        var upload = (await new FakeImageModel().GenerateAsync(new ImageRequest("k", "a hen", 800, 1000))).Png;
+
+        int oldNumber;
+        using (var scope = services.Scope())
+        {
+            oldNumber = (await Load(services, scope, bookId)).CurrentVersion!.Number;
+            await services.Get<DraftEditor>(scope).ReplaceDrawingAsync(bookId, 5, upload, "owner", 90);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            var version = book.CurrentVersion!;
+            Assert.Equal(oldNumber + 1, version.Number);
+            Assert.Equal(BookStatus.DraftReady, book.Status);
+            var page = version.Pages.Single(p => p.Number == 5);
+            var asset = await services.Db(scope).Assets.SingleAsync(a => a.Id == page.ImageAssetId);
+            Assert.Equal("owner upload", asset.Model);
+            Assert.NotEmpty(page.Checks);
+            Assert.NotNull(version.InteriorPdfPath);
+            Assert.True(File.Exists(Path.Combine(services.FilesRoot, version.InteriorPdfPath!)));
+            Assert.Contains(await services.Db(scope).HumanEdits.Where(e => e.BookId == bookId).Select(e => e.Field).ToListAsync(), f => f == "Page 5 drawing");
+        }
+
+        using (var scope = services.Scope())
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                services.Get<DraftEditor>(scope).ReplaceDrawingAsync(bookId, 5, "not a picture"u8.ToArray(), "owner", 5));
+        }
+    }
+
+    [Fact]
+    public async Task Cover_changes_make_a_new_version_and_title_changes_are_logged()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using (var scope = services.Scope())
+        {
+            var editor = services.Get<DraftEditor>(scope);
+            await editor.SaveCoverAsync(bookId, new CoverEdit("Happy Farm", "Big easy pictures", "Twelve friendly farm animals to colour.", 3, "#2F6B3A"), "owner", 60);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var book = await Load(services, scope, bookId);
+            Assert.Equal("Happy Farm", book.Title);
+            var version = book.CurrentVersion!;
+            Assert.Equal(3, version.CoverPageNumber);
+            Assert.Equal("#2F6B3A", version.CoverColour);
+            Assert.Equal("Twelve friendly farm animals to colour.", version.BackCoverText);
+            Assert.Null(book.Versions.OrderBy(v => v.Number).First().CoverPageNumber);
+            var fields = await services.Db(scope).HumanEdits.Where(e => e.BookId == bookId).Select(e => e.Field).ToListAsync();
+            Assert.Contains("Title", fields);
+            Assert.Contains("Cover colour", fields);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, new CoverEdit("Happy Farm", null, null, 99, "#2F6B3A"), "owner", 5));
+        }
+    }
+
+    [Fact]
+    public async Task Pages_can_only_be_changed_at_gate_2()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using (var scope = services.Scope())
+        {
+            await services.Get<BookWorkflow>(scope).ApproveDraftAsync(bookId, "owner", null);
+        }
+
+        using (var scope = services.Scope())
+        {
+            var editor = services.Get<DraftEditor>(scope);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => editor.RedrawPageAsync(bookId, 1, null, "smaller", now: true, "owner", 5));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => editor.SaveCoverAsync(bookId, new CoverEdit("X", null, null, 1, "#2F6B3A"), "owner", 5));
+        }
+    }
+
+    [Fact]
+    public async Task Logo_is_checked_saved_and_put_on_the_cover()
+    {
+        await using var services = new TestServices(database);
+        using var scope = services.Scope();
+        var branding = services.Get<Branding>(scope);
+
+        Assert.NotNull(await branding.SaveLogoAsync("hello"u8.ToArray()));
+        var tiny = new BookStudio.Infrastructure.Imaging.GreyBitmap(50, 50, 0).ToPng();
+        Assert.Contains("too small", await branding.SaveLogoAsync(tiny));
+
+        var logo = new BookStudio.Infrastructure.Imaging.GreyBitmap(600, 300, 0).ToPng();
+        Assert.Null(await branding.SaveLogoAsync(logo));
+        Assert.Equal(logo, await branding.GetLogoAsync());
+
+        var drawing = new BookStudio.Infrastructure.Imaging.GreyBitmap(400, 600).ToPng();
+        var book = new LayoutBook("Cows", null, "Pen", "3-6", 2026, new BookStudio.Core.Publishing.AiDisclosure(), [drawing, drawing], "Back", "#1F5FA8", await branding.GetLogoAsync());
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(ColouringBookLayout.Cover(book), 0, 4));
+
+        await branding.RemoveLogoAsync();
+        Assert.Null(await branding.GetLogoAsync());
+    }
+
+    private static async Task<Guid> DraftAsync(TestServices services)
+    {
+        using (var scope = services.Scope())
+        {
+            await services.Get<PromptLibrary>(scope).SeedAsync();
+        }
+
+        Guid bookId;
+        using (var scope = services.Scope())
+        {
+            bookId = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+                new NewIdea(BookType.Colouring, "Farm animals for toddlers", "", "farm animals", "3-6", 10, "Farm Friends", null), "owner")).Id;
+            await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(bookId, null);
+        }
+
+        using (var scope = services.Scope())
+        {
+            await services.Get<BookWorkflow>(scope).ApproveIdeaAsync(bookId, "owner", null);
+            await services.Get<ColouringGenerator>(scope).GenerateAsync(bookId);
+        }
+
+        services.Clock.Advance(TimeSpan.FromMinutes(1));
+        return bookId;
+    }
+
+    private static Task<Book> Load(TestServices services, IServiceScope scope, Guid id) =>
+        services.Db(scope).Books.Include(b => b.Versions).ThenInclude(v => v.Pages).AsSplitQuery().SingleAsync(b => b.Id == id);
+}

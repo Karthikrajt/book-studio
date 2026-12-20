@@ -3,10 +3,12 @@
 <div class="shell">
     <aside class="sidebar">
         <a class="brand" href="">
-            <span class="brand-mark" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z" /><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z" /></svg>
-            </span>
+            <BrandMark />
             <span class="brand-name">Book Studio</span>
+        </a>
+        <a class="new-idea" href="ideas/new">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            New idea
         </a>
         <nav aria-label="Main" class="side-nav">
             @foreach (var item in MainMenu.Items)
@@ -27,8 +29,18 @@
     </main>
 
     <nav aria-label="Main" class="bottom-nav">
-        @foreach (var item in MainMenu.Items.Where(i => i.ShowOnPhone))
+        @{
+            var phone = MainMenu.Items.Where(i => i.ShowOnPhone).ToList();
+        }
+        @for (var i = 0; i < phone.Count; i++)
         {
+            var item = phone[i];
+            if (i == phone.Count / 2)
+            {
+                <a class="bottom-add" href="ideas/new" aria-label="New idea">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </a>
+            }
             <NavLink class="bottom-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.IconPath" /></svg>
                 <span>@item.Label</span>

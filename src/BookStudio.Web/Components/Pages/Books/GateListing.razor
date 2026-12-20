@@ -21,6 +21,7 @@ else
             <p class="eyebrow"><a href="books/@book.Id">@book.Title</a> · Gate 3 of 3</p>
             <h1>Listing</h1>
             <div class="row"><StatusChip Status="book.Status" /><span class="muted">@book.StatusNote</span></div>
+            <GateSteps Status="book.Status" />
         </header>
 
         <Notice Error="@Error" Message="@Message" />

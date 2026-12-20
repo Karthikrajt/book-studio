@@ -73,18 +73,20 @@ deploy/                        VPS setup script, systemd units, nginx config
 
 The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 px and wider).
 
-- **Colours**: background `#F6F4EF`, surface `#FFFFFF`, border `#E3DFD6`, text `#1B1A17`, muted text `#5E5A52`, primary `#0E6B66` (hover `#0A4F4B`, tint `#E3F0EE`), dark panel `#10312F`.
-- **Status colours** (background / text): In review `#FCEFD9 / #8A4B00`, Listing `#E3F0EE / #0A4F4B`, Live `#E5F2E8 / #1F6B3A`, Making `#E6EEF8 / #1D4E89`, Rejected `#F8E3E0 / #A32A1E`.
-- **Fonts**: Space Grotesk for headings and numbers, Inter for everything else.
-- **Shape**: cards with a 16 px radius and a 1 px border; buttons at least 44 px high with a 12 px radius; primary actions sit at the bottom of the phone screen.
-- **Mobile navigation**: a bottom bar with Today, Ideas, Books and Money.
-- **Desktop navigation**: a left sidebar with Today, Ideas, Books, Calendar, Money and Settings, plus the AI-spend meter.
+- **Colours** (December 2026 "storybook" redesign): background `#FBF8F3`, surface `#FFFFFF`, soft surface `#F5F1EA`, border `#ECE6DC`, text `#1E1B2E`, muted text `#625D73`, primary `#4F3BD1` (hover `#3E2DB0`, tint `#EEEBFD`), sunshine accent `#FFC845` (with dark text only), dark panel `#1E1B2E`.
+- **Status colours** (background / text): In review `#FFF1D6 / #8A4B00`, Listing `#EEEBFD / #3E2DB0`, Live `#E3F4E8 / #1F6B3A`, Making `#E4EEFB / #1D4E89`, Rejected `#FBE4E0 / #A32A1E`.
+- **Fonts**: Fredoka for headings and numbers, Inter for everything else. Printed books use Fredoka for titles and Nunito for text (both embedded, SIL OFL).
+- **Shape**: cards with a 20 px radius, a 1 px border and a soft shadow; buttons at least 48 px high with a 14 px radius; primary actions sit at the bottom of the phone screen. Books are shown by their covers wherever possible.
+- **Mobile navigation**: a floating bottom bar with Today, Ideas, a round "New idea" button, Books and Money.
+- **Desktop navigation**: a dark left sidebar with a "New idea" button, Today, Ideas, Books, Calendar, Money and Settings, plus the AI-spend meter.
 - **Screens**:
   - Sign in (with TOTP)
   - Today
   - New idea
   - Gate 1 idea
-  - Gate 2 draft review (colouring)
+  - Gate 2 draft review (colouring): a grid of the cover and every page
+  - Gate 2 page editor: redraw one page with the owner's prompt, upload their own drawing, lock it
+  - Gate 2 cover editor: title, subtitle, back text, colour, cover picture
   - Gate 2 story page
   - Gate 3 listing
   - KDP upload pack
@@ -92,7 +94,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - Book detail
   - Publishing calendar
   - Money
-  - Settings
+  - Settings (including the company logo that goes on every cover)
 - **Accessibility**: real `<button>`, `<a>`, `<label>` and `<input>` elements; text contrast at least 4.5:1; `aria-label` on every icon-only button.
 
 ## How to work in this repo

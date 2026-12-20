@@ -19,6 +19,7 @@ else
             <p class="eyebrow"><a href="ideas">Ideas</a> · Gate 1 of 3</p>
             <h1>@(string.IsNullOrWhiteSpace(book.Title) ? "New idea" : book.Title)</h1>
             <div class="row"><StatusChip Status="book.Status" /><span class="muted">@book.TypeLabel · ages @book.AgeRange</span></div>
+            <GateSteps Status="book.Status" />
         </header>
 
         <Notice Error="@Error" Message="@Message" />

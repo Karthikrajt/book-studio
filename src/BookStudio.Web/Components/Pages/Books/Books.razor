@@ -5,49 +5,50 @@
 <PageTitle>Books · Book Studio</PageTitle>
 
 <div class="page">
-    <header class="page-header">
-        <p class="eyebrow">Book Studio</p>
-        <h1>Books</h1>
+    <header class="header-row">
+        <div class="page-header">
+            <p class="eyebrow">Your shelf</p>
+            <h1>Books</h1>
+        </div>
+        <a class="button button-sun" href="ideas/new">New idea</a>
     </header>
 
     <div class="tabs" role="group" aria-label="Filter books">
         @foreach (var (key, label) in Filters)
         {
-            <button type="button" class="tab @(filter == key ? "active" : "")" @onclick="() => filter = key">@label (@books.Count(b => Matches(b, key)))</button>
+            <button type="button" class="tab @(Show == key ? "active" : "")" aria-pressed="@(Show == key)" @onclick="() => Show = key">@label · @books.Count(b => Matches(b, key))</button>
         }
     </div>
 
-    <section class="card">
-        @{
-            var shown = books.Where(b => Matches(b, filter)).ToList();
-        }
-        @if (shown.Count == 0)
-        {
-            <p>No books here yet.</p>
-        }
-        else
-        {
-            <ul class="list">
-                @foreach (var book in shown)
-                {
-                    <li>
-                        <a class="list-link" href="books/@book.Id">
-                            <span>
-                                <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong><br />
-                                <span class="muted">@book.TypeLabel · ages @book.AgeRange · @Ui.Day(book.CreatedAt)@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
-                            </span>
-                            <StatusChip Status="book.Status" />
-                        </a>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
+    @{
+        var shown = books.Where(b => Matches(b, Show)).ToList();
+    }
+    @if (shown.Count == 0)
+    {
+        <section class="card empty-state">
+            <p class="muted">No books here yet.</p>
+            <a class="button button-sun" href="ideas/new">Start a book</a>
+        </section>
+    }
+    else
+    {
+        <div class="cover-grid">
+            @foreach (var book in shown)
+            {
+                <a class="book-card" href="@Ui.NextLink(book)">
+                    <BookCover Book="book" ShowStatus="true" />
+                    <strong>@Ui.BookName(book)</strong>
+                    <span class="muted">@book.TypeLabel · ages @book.AgeRange@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
+                </a>
+            }
+        </div>
+    }
 </div>
 
 @code {
+    [SupplyParameterFromQuery] public string? Show { get; set; }
+
     private List<Book> books = [];
-    private string filter = "all";
 
     private static readonly (string, string)[] Filters =
     [
@@ -59,12 +60,16 @@
         ("rejected", "Rejected"),
     ];
 
-    protected override async Task OnInitializedAsync() =>
-        books = await QueryAsync(db => db.Books.Include(b => b.Series).OrderByDescending(b => b.CreatedAt).ToListAsync());
-
-    private static bool Matches(Book book, string key) => key switch
+    protected override async Task OnInitializedAsync()
     {
-        "all" => true,
+        Show = Filters.Any(f => f.Item1 == Show) ? Show : "all";
+        books = await QueryAsync(db => db.Books.Include(b => b.Series)
+            .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .AsSplitQuery().OrderByDescending(b => b.CreatedAt).ToListAsync());
+    }
+
+    private static bool Matches(Book book, string? key) => key switch
+    {
         "review" => Ui.Status(book.Status).Css == "chip-review",
         "making" => Ui.Status(book.Status).Css == "chip-making",
         "listing" => Ui.Status(book.Status).Css == "chip-listing",

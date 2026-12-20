@@ -6,8 +6,8 @@ public sealed class PrintSpecTests
 {
     [Theory]
     [InlineData(5, 24)]   // at least KDP's minimum
-    [InlineData(30, 64)]  // 2 + 60 + 1 = 63, rounded up to even
-    [InlineData(50, 104)]
+    [InlineData(30, 66)]  // 4 + 60 + 1 = 65, rounded up to even
+    [InlineData(50, 106)]
     public void Interior_page_count_is_even_and_at_least_24(int drawings, int expected) =>
         Assert.Equal(expected, PrintSpec.InteriorPages(drawings));
 
