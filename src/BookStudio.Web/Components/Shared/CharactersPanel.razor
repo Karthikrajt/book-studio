@@ -1,0 +1,152 @@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Characters
+@inherits StudioPage
+
+@* Settings → Characters: the brand's and each series' characters, their versions and their state. *@
+<section class="card" id="characters" aria-labelledby="characters-heading">
+    <h2 id="characters-heading">Characters</h2>
+    <p>Characters you reuse across books. Brand characters are in every book; others belong to one series. Each gets reference pictures that you approve and lock, so they look the same in every drawing.</p>
+
+    <ul class="list">
+        @foreach (var c in characters)
+        {
+            <li>
+                <div class="spread">
+                    <span>
+                        <strong>@c.Name</strong>
+                        <span class="chip @(c.State == CharacterState.Locked ? "chip-live" : "chip-idle")">@(c.State == CharacterState.Locked ? "Locked" : "Draft") · v@(c.Version)</span><br />
+                        <span class="muted small">@(c.IsBrand ? "Brand character" : "Series: " + SeriesName(c.SeriesId))</span>
+                    </span>
+                    <button type="button" class="button button-secondary button-small" @onclick="() => Open(c)" aria-expanded="@(open == c.Id)">@(open == c.Id ? "Close" : "Open")</button>
+                </div>
+                @if (open == c.Id)
+                {
+                    <div class="form" style="margin-top:12px">
+                        @if (c.CanChange)
+                        {
+                            <label class="field"><span>Name</span><input @bind="editName" maxlength="@Character.MaxNameLength" /></label>
+                            <label class="field">
+                                <span>How they look</span>
+                                <textarea rows="4" @bind="editDescription" maxlength="@Character.MaxDescriptionLength"></textarea>
+                                <span class="field-hint">Kind, age, hair or fur, face, clothes and colours. These words go with every drawing.</span>
+                            </label>
+                            <div class="row">
+                                <button type="button" class="button" @onclick="() => SaveAsync(c)" disabled="@Busy">Save</button>
+                                <button type="button" class="button button-danger" @onclick="() => ArchiveAsync(c)" disabled="@Busy">Archive</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <p>@c.Description</p>
+                            <p class="small muted">Locked @(c.ApprovedAt?.ToString("d MMM yyyy")) by @c.ApprovedBy. Books drawn with this version keep it.</p>
+                            <div class="row">
+                                <button type="button" class="button button-secondary" @onclick="() => NewVersionAsync(c)" disabled="@Busy">New version</button>
+                                <button type="button" class="button button-danger" @onclick="() => ArchiveAsync(c)" disabled="@Busy">Archive</button>
+                            </div>
+                        }
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+
+    <details>
+        <summary>Add a character</summary>
+        <div class="form">
+            <label class="field"><span>Name</span><input @bind="newName" maxlength="@Character.MaxNameLength" /></label>
+            <label class="field">
+                <span>How they look</span>
+                <textarea rows="4" @bind="newDescription" maxlength="@Character.MaxDescriptionLength"></textarea>
+            </label>
+            <label class="field">
+                <span>Where they appear</span>
+                <select @bind="newIsBrand">
+                    <option value="true">In every book (brand character)</option>
+                    <option value="false">In one series</option>
+                </select>
+            </label>
+            @if (!newIsBrand)
+            {
+                <label class="field">
+                    <span>Series</span>
+                    <input @bind="newSeries" list="series-names" />
+                    <datalist id="series-names">
+                        @foreach (var s in series)
+                        {
+                            <option value="@s.Name"></option>
+                        }
+                    </datalist>
+                </label>
+            }
+            <button type="button" class="button" @onclick="AddAsync" disabled="@Busy">Add character</button>
+        </div>
+    </details>
+    <Notice Error="@Error" Message="@Message" />
+</section>
+
+@code {
+    private List<Character> characters = [];
+    private List<Series> series = [];
+    private Guid? open;
+    private string editName = "";
+    private string editDescription = "";
+    private string newName = "";
+    private string newDescription = "";
+    private bool newIsBrand = true;
+    private string? newSeries;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        characters = await scope.ServiceProvider.GetRequiredService<CharacterStudio>().ListAsync();
+        series = await QueryAsync(db => db.Series.AsNoTracking().OrderBy(s => s.Name).ToListAsync());
+    }
+
+    private string SeriesName(Guid? id) => series.FirstOrDefault(s => s.Id == id)?.Name ?? "–";
+
+    private void Open(Character c)
+    {
+        open = open == c.Id ? null : c.Id;
+        editName = c.Name;
+        editDescription = c.Description;
+    }
+
+    private async Task SaveAsync(Character c)
+    {
+        var (name, description) = (editName, editDescription);
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().UpdateDraftAsync(c.Id, name, description), $"{name} saved.");
+        await LoadAsync();
+    }
+
+    private async Task NewVersionAsync(Character c)
+    {
+        Character? next = null;
+        await ActAsync(async sp => next = await sp.GetRequiredService<CharacterStudio>().NewVersionAsync(c.Id), $"{c.Name} v{c.Version + 1} started as a draft.");
+        await LoadAsync();
+        if (next is not null)
+        {
+            open = null;
+            Open(next);
+        }
+    }
+
+    private async Task ArchiveAsync(Character c)
+    {
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().ArchiveAsync(c.Id), $"{c.Name} archived. Books that use it keep its pictures.");
+        open = null;
+        await LoadAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var (name, description, isBrand, seriesName) = (newName, newDescription, newIsBrand, newSeries);
+        if (await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddAsync(name, description, isBrand, seriesName), $"{name} added as a draft."))
+        {
+            (newName, newDescription, newSeries) = ("", "", null);
+        }
+
+        await LoadAsync();
+    }
+}

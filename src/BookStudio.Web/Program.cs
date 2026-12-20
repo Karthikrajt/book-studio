@@ -103,6 +103,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<BookStudioDbContext>();
     await db.Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<PromptLibrary>().SeedAsync();
+    await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedAsync();
     if (!await db.Users.AnyAsync())
     {
         scope.ServiceProvider.GetRequiredService<SetupCode>().EnsureExists();

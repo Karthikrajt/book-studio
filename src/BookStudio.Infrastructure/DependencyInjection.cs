@@ -91,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<CostEstimator>();
         services.AddScoped<PromptLibrary>();
         services.AddScoped<PromptTrial>();
+        services.AddScoped<BookStudio.Infrastructure.Characters.CharacterStudio>();
         services.AddScoped<ColouringGenerator>();
         services.AddScoped<ListingBuilder>();
         services.AddScoped<Publisher>();
