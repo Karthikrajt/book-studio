@@ -13,6 +13,7 @@ public abstract class StudioPage : ComponentBase, IDisposable
 
     [Inject] protected IServiceScopeFactory ScopeFactory { get; set; } = default!;
     [Inject] protected NavigationManager Navigation { get; set; } = default!;
+    [Inject] private ILoggerFactory LoggerFactory { get; set; } = default!;
 
     [CascadingParameter] protected Task<AuthenticationState> AuthenticationState { get; set; } = default!;
 
@@ -61,6 +62,13 @@ public abstract class StudioPage : ComponentBase, IDisposable
         catch (InvalidOperationException ex)
         {
             Error = ex.Message;
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Anything unexpected: keep the page (and what the owner typed) and say it plainly; details go to the log.
+            LoggerFactory.CreateLogger(GetType()).LogError(ex, "Action failed on {Page}", GetType().Name);
+            Error = "Something went wrong and nothing was changed. What you typed is still here, so you can try again. If it keeps happening, the server log has the details.";
             return false;
         }
         finally

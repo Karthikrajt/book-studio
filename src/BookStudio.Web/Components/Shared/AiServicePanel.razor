@@ -7,7 +7,7 @@
     <h2 id="ai-heading">AI service</h2>
     @if (view is null || form is null)
     {
-        <p class="muted">Loading…</p>
+        <Skeleton Kind="lines" Count="4" Label="Loading the AI service settings" />
     }
     else
     {
@@ -69,7 +69,7 @@
                     @if (view.HasKey || view.ServerFileHasKey)
                     {
                         <div class="stack">
-                            <button type="button" class="button button-secondary" disabled="@(Busy || loadingModels)" @onclick="LoadModelsAsync">@(loadingModels ? "Loading…" : "Load the models my key can use")</button>
+                            <button type="button" class="button button-secondary" disabled="@(Busy || loadingModels)" aria-busy="@(loadingModels ? "true" : null)" @onclick="LoadModelsAsync">@(loadingModels ? "Loading the models…" : "Load the models my key can use")</button>
                             @if (modelsLoaded)
                             {
                                 <p class="small">
@@ -109,7 +109,7 @@
             {
                 <div class="stack" aria-live="polite">
                     <p class="small muted">Test the saved settings with one tiny text call and one low-quality picture at the book's size (about ₹3 in all, counted in Money).</p>
-                    <button type="button" class="button button-secondary" disabled="@(Busy || testing)" @onclick="TestAsync">@(testing ? "Testing…" : "Test the AI service")</button>
+                    <button type="button" class="button button-secondary" disabled="@(Busy || testing)" aria-busy="@(testing ? "true" : null)" @onclick="TestAsync">@(testing ? "Testing…" : "Test the AI service")</button>
                     @if (testLines is not null)
                     {
                         <ul class="check-list">

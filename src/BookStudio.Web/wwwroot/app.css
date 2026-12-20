@@ -2686,6 +2686,7 @@ button.wizard-step:hover {
    25. Generation workflow (Phase 5): journey stepper, stage tracker, activity card, gallery, preview
    ========================================================================================================= */
 .journey {
+    position: relative;
     overflow-x: auto;
     scrollbar-width: none;
     margin: 0 -2px;
@@ -2707,6 +2708,7 @@ button.wizard-step:hover {
 }
 
 .journey-step {
+    position: relative;
     min-width: 0;
 }
 
@@ -3259,3 +3261,7 @@ a.journey-link:hover {
 .pick-pending .sheet {
     border-radius: var(--radius-sm);
 }
+
+/* 27. Error screens (Phase 7) ------------------------------------------------ */
+.error-card { margin-block: var(--space-6); }
+.error-card .row { justify-content: center; flex-wrap: wrap; }
