@@ -74,8 +74,10 @@ fi
 
 step "Installing packages"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
-apt-get install -y -q aspnetcore-runtime-10.0 postgresql nginx ufw unattended-upgrades curl openssl python3-venv
+# A fresh server often runs unattended-upgrades first; wait up to 10 minutes for it instead of failing.
+apt_wait=(-o DPkg::Lock::Timeout=600)
+apt-get "${apt_wait[@]}" update -q
+apt-get "${apt_wait[@]}" install -y -q aspnetcore-runtime-10.0 postgresql nginx ufw unattended-upgrades curl openssl python3-venv
 
 # Ubuntu's own certbot is too old for IP-address certificates (they need 5.4 or newer), so certbot is
 # installed from PyPI into its own folder, as certbot's documentation describes for pip installs.
@@ -231,11 +233,11 @@ CONF
     fi
 fi
 if [[ -n $DOMAIN ]]; then
-    sed "s/studio\.zouba\.in/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
+    sed "s/SITE_NAME/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
 else
     # Browsers send no server name (SNI) for an IP address, so the IP site itself must be the
     # default server: drop the block that refuses requests for other names.
-    sed -e '/# BEGIN other-names/,/# END other-names/d' -e "s/studio\.zouba\.in/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
+    sed -e '/# BEGIN other-names/,/# END other-names/d' -e "s/SITE_NAME/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
 fi > /etc/nginx/sites-available/bookstudio
 ln -sfn /etc/nginx/sites-available/bookstudio /etc/nginx/sites-enabled/bookstudio
 # Reload Nginx whenever certbot renews the certificate (the cron job above runs the renewal).
@@ -272,6 +274,16 @@ if $new_key; then
     echo "Copy the whole key above, including the BEGIN and END lines."
 else
     echo "(unchanged; to see it again: sudo cat $DEPLOY_KEY)"
+fi
+if [[ ${ssh_ports[0]} != 22 ]]; then
+    cat <<DONE
+
+SSH listens on port ${ssh_ports[0]}, so also add a repository VARIABLE
+(Settings > Secrets and variables > Actions > Variables tab > New repository variable):
+
+VPS_PORT
+${ssh_ports[0]}
+DONE
 fi
 cat <<DONE
 

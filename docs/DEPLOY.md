@@ -21,7 +21,7 @@ sudo bash book-studio/deploy/setup-vps.sh
 
 The script finds the server's public IP address itself. If it says the address is private, run it again with `--ip YOUR-PUBLIC-IP` (shown in the provider's panel). It takes a few minutes and is safe to run again.
 
-At the end it prints three values: **VPS_HOST**, **VPS_HOST_KEY** and **VPS_SSH_KEY**.
+At the end it prints three values: **VPS_HOST**, **VPS_HOST_KEY** and **VPS_SSH_KEY**. If SSH listens on a port other than 22, it also prints **VPS_PORT**, which goes in as a repository *variable* (the Variables tab), not a secret.
 
 ### 3. Save the GitHub secrets
 
