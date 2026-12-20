@@ -16,7 +16,7 @@ public static class CoverLayoutPrompt
         var header = new List<string>();
         if (!string.IsNullOrWhiteSpace(brand))
         {
-            header.Add($"the brand logo and name \"{brand.Trim()}\" at the very top");
+            header.Add($"the brand name \"{brand.Trim()}\" at the very top");
         }
 
         if (!string.IsNullOrWhiteSpace(series))
@@ -29,7 +29,8 @@ public static class CoverLayoutPrompt
             $"Cover layout: the top {HeaderShare}% of the picture will be covered by the printed header: {string.Join(", ", header)}. " +
             $"Paint only open background in that top {HeaderShare}% (sky, clouds, treetops or soft scenery that suits the theme): no heads, faces, characters or animals there. " +
             $"Put every character and animal completely in the lower part of the picture, with their heads below the {HeadsBelowShare}% line from the top, " +
-            $"and keep the right edge around the middle clear for a round \"Ages {ageRange}\" badge. Keep the bottom 6% simple ground.";
+            $"Keep the bottom-left corner clear for the round brand logo and the bottom-right corner clear for a round \"Ages {ageRange}\" badge " +
+            "(each about a sixth of the width): only grass, water or plain ground there, no characters or animals. Keep the bottom 6% simple ground.";
         if (withLogo)
         {
             text += " The last reference picture is the brand logo: match the cover's colours and mood to it and to the theme, but do not draw the logo, its badge or any words; the app prints the real logo and all the words on top.";

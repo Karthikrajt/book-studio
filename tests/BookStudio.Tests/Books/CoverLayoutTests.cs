@@ -64,4 +64,67 @@ public sealed class CoverLayoutTests
         Assert.Contains("do not draw the logo", text);
         Assert.DoesNotContain("reference picture", CoverLayoutPrompt.For("B", null, "T", null, "3-6", withLogo: false));
     }
+
+    private static LayoutBook FullBook(byte[]? logo) =>
+        new("Monsoon Puddle Friends", "A Rainy Garden Colouring Adventure", "Dhi-Ruv’s Adventure", "4-8", 2026, new BookStudio.Core.Publishing.AiDisclosure(),
+            [new GreyBitmap(400, 600).ToPng()], "Back", "#1F5FA8", logo, 0, new BookTexts())
+        {
+            CoverArt = Solid(86, 112, 255, 0, 255),
+            FullPicture = true,
+            Series = "Everyday India in Colour",
+        };
+
+    /// <summary>Share of pixels in a box (fractions of the page) that are not the magenta picture.</summary>
+    private static double Printed(ImageResult png, double x0, double y0, double x1, double y1)
+    {
+        int printed = 0, all = 0;
+        for (var y = (int)(png.Height * y0); y < png.Height * y1; y++)
+        {
+            for (var x = (int)(png.Width * x0); x < png.Width * x1; x++)
+            {
+                var i = (y * png.Width + x) * 3;
+                all++;
+                if (!(png.Data[i] > 230 && png.Data[i + 1] < 30 && png.Data[i + 2] > 230))
+                {
+                    printed++;
+                }
+            }
+        }
+
+        return (double)printed / all;
+    }
+
+    [Fact]
+    public void The_logo_sits_bottom_left_and_the_ages_badge_bottom_right()
+    {
+        var logo = Solid(200, 200, 20, 160, 40);
+        var png = ImageResult.FromMemory(ColouringBookLayout.FrontCoverImage(FullBook(logo), 40), ColorComponents.RedGreenBlue);
+
+        Assert.True(Printed(png, 0.03, 0.82, 0.22, 0.97) > 0.5, "No logo in the bottom-left corner.");
+        Assert.True(Printed(png, 0.80, 0.84, 0.95, 0.96) > 0.5, "No ages badge in the bottom-right corner.");
+        Assert.True(Printed(png, 0.80, 0.42, 0.97, 0.62) < 0.02, "Something is still printed on the right edge around the middle.");
+    }
+
+    [Fact]
+    public void Without_a_logo_the_bottom_left_corner_stays_picture()
+    {
+        var png = ImageResult.FromMemory(ColouringBookLayout.FrontCoverImage(FullBook(null), 40), ColorComponents.RedGreenBlue);
+        Assert.True(Printed(png, 0.03, 0.82, 0.22, 0.97) < 0.02);
+    }
+
+    [Theory]
+    [InlineData("Monsoon Puddle Friends", "Monsoon", "Puddle Friends")]
+    [InlineData("Onam", "Onam", "")]
+    [InlineData("  Happy  Farm ", "Happy", "Farm")]
+    public void The_title_splits_into_two_colours_at_the_first_word(string title, string first, string rest) =>
+        Assert.Equal((first, rest), ColouringBookLayout.SplitFirstWord(title));
+
+    [Fact]
+    public void The_prompt_keeps_both_bottom_corners_clear()
+    {
+        var text = CoverLayoutPrompt.For("Dhi-Ruv’s Adventure", null, "T", null, "4-8", withLogo: true);
+        Assert.Contains("bottom-left corner clear", text);
+        Assert.Contains("bottom-right corner clear for a round \"Ages 4-8\" badge", text);
+        Assert.DoesNotContain("right edge around the middle", text);
+    }
 }
