@@ -1,0 +1,50 @@
+@using BookStudio.Core.Books
+@* A list of background stages with ✓ done, a spinner on the running one, ○ waiting and ✕ stopped. Counts are real
+   (from the stored pages); stages without a count say what they do instead of showing a made-up percentage. *@
+<ol class="stages" aria-label="@AriaLabel">
+    @foreach (var stage in Stages)
+    {
+        var css = stage.State.ToString().ToLowerInvariant();
+        <li class="stage @css">
+            <span class="stage-icon" aria-hidden="true">
+                @switch (stage.State)
+                {
+                    case StepState.Done:
+                        <Icon Name="check" Class="icon-sm" StrokeWidth="2.6" />
+                        break;
+                    case StepState.Working:
+                        <span class="spinner"></span>
+                        break;
+                    case StepState.Failed:
+                        <Icon Name="x" Class="icon-sm" StrokeWidth="2.6" />
+                        break;
+                }
+            </span>
+            <span class="stage-body">
+                <span class="stage-name">@stage.Name<span class="sr-only"> (@Words(stage.State))</span></span>
+                @if (!string.IsNullOrWhiteSpace(stage.Detail))
+                {
+                    <span class="stage-detail">@stage.Detail</span>
+                }
+                @if (stage.State == StepState.Working && stage.Percent is { } percent && stage.Total > 1)
+                {
+                    <span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@stage.Total" aria-valuenow="@stage.Done" aria-label="@stage.Name"><span style="width:@(percent)%"></span></span>
+                    <span class="stage-count">@stage.Done of @stage.Total</span>
+                }
+            </span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ActivityStage> Stages { get; set; } = [];
+    [Parameter] public string AriaLabel { get; set; } = "Progress";
+
+    private static string Words(StepState state) => state switch
+    {
+        StepState.Done => "done",
+        StepState.Working => "in progress",
+        StepState.Failed => "stopped",
+        _ => "waiting",
+    };
+}

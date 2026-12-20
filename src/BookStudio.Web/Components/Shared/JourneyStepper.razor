@@ -1,0 +1,66 @@
+@using BookStudio.Core.Books
+@* The whole journey of a book (Idea → Plan → Drawings → Pages → Cover → Listing → Publish): done, working, your
+   turn, failed or not yet. Finished and open steps are links. Scrolls sideways on a phone. *@
+<nav class="journey" aria-label="Book progress">
+    <ol>
+        @foreach (var (step, i) in BookJourney.For(Book).Select((s, i) => (s, i)))
+        {
+            var css = step.State.ToString().ToLowerInvariant();
+            var here = step.Key == Current;
+            <li class="journey-step @css @(here ? "here" : "")" aria-current="@(here ? "step" : null)">
+                @if (step.Href is not null && !here)
+                {
+                    <a href="@step.Href" class="journey-link">@Body(step, i)</a>
+                }
+                else
+                {
+                    <span class="journey-link">@Body(step, i)</span>
+                }
+            </li>
+        }
+    </ol>
+</nav>
+
+@code {
+    /// <summary>The book, loaded with its versions and pages (approvals too, for rejected books).</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>The step this screen shows ("plan", "pages", "cover", "listing", "publish"); it isn't a link.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    private static RenderFragment Body(JourneyStep step, int index) => __builder =>
+    {
+        <span class="journey-dot" aria-hidden="true">
+            @switch (step.State)
+            {
+                case StepState.Done:
+                    <Icon Name="check" Class="icon-sm" StrokeWidth="2.6" />
+                    break;
+                case StepState.Working:
+                    <span class="spinner"></span>
+                    break;
+                case StepState.Failed:
+                    <Icon Name="x" Class="icon-sm" StrokeWidth="2.6" />
+                    break;
+                default:
+                    @(index + 1)
+                    break;
+            }
+        </span>
+        <span class="journey-text">
+            <span class="journey-label">@step.Label</span>
+            <span class="journey-note">@(string.IsNullOrEmpty(step.Note) ? StateWords(step.State) : step.Note)</span>
+        </span>
+        <span class="sr-only">, @StateWords(step.State)</span>
+    };
+
+    private static string StateWords(StepState state) => state switch
+    {
+        StepState.Done => "done",
+        StepState.Working => "working",
+        StepState.YourTurn => "your turn",
+        StepState.Failed => "stopped",
+        StepState.Skipped => "skipped",
+        _ => "not yet",
+    };
+}

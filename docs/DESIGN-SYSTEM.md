@@ -46,4 +46,14 @@ Inter everywhere (400, 500, 600, 700). Page title 24 px (28 px on desktop), card
 | `Icon` | The icon set in `Icons.cs`. Icon-only buttons need an `aria-label`. |
 | `PageHeader` | Back link, eyebrow, title, description, meta and actions for every screen. |
 
-Later phases add the journey stepper, stage tracker, image tiles and preview; see the sections below as they land.
+### Generation workflow (Phase 5)
+
+| Component | Use |
+| --- | --- |
+| `JourneyStepper` | The book's seven steps (Idea, Plan, Drawings, Pages, Cover, Listing, Publish) from `Core/Books/BookJourney`: done ✓, working (spinner), your turn, stopped ✕, not yet. Finished and open steps are links. On every book screen. |
+| `BookActivityCard` + `StageTracker` | What runs in the background, stage by stage, from `Core/Books/BookActivity`. Real counts only (pages drawn, pages redrawn); a stop shows the reason and "Try again" (the same resume action as the book page). |
+| `PageSheet` + `PictureStates` | One page picture at the 8.5 × 11 shape: ready, drawing (skeleton, only the page being drawn now), waiting to draw, redrawing (old picture dimmed), waiting to redraw. |
+| `ImagePreview` | Full-size picture over the page with Download; closes with ✕, the backdrop or Escape. |
+
+The page editor stays on the page after "Redraw this page now", shows "Generating your illustration…" with the
+current stage, and swaps in the new drawing (green outline, "Your new drawing is ready") as soon as it is saved.

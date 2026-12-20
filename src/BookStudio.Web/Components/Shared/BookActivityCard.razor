@@ -1,0 +1,81 @@
+@using BookStudio.Core.Books
+@inherits StudioPage
+@* "What the app is doing for this book": the stage list, a stop reason with "Try again", and a note that the page
+   updates by itself. Shows nothing when no background work runs. The page that holds it does the polling. *@
+@if (activity is not null)
+{
+    <section class="card activity-card @(activity.Stopped ? "stopped" : "")" role="status" aria-live="polite" aria-labelledby="activity-@Book.Id">
+        <div class="card-head">
+            <div class="row">
+                @if (activity.Stopped)
+                {
+                    <span class="activity-badge bad" aria-hidden="true"><Icon Name="alert" Class="icon-sm" /></span>
+                }
+                else
+                {
+                    <span class="spinner spinner-lg" aria-hidden="true"></span>
+                }
+                <div>
+                    <h2 id="activity-@Book.Id">@activity.Title</h2>
+                    <p class="small">@(activity.Stopped ? "Nothing more is spent until you fix the reason and try again." : activity.Current?.Detail ?? "This page updates by itself.")</p>
+                </div>
+            </div>
+        </div>
+        <StageTracker Stages="activity.Stages" AriaLabel="@activity.Title" />
+        <Notice Error="@Error" Message="@Message" />
+        @if (activity.Stopped)
+        {
+            <div class="row">
+                <button type="button" class="button" @onclick="RetryAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Try again</button>
+                @if (activity.Problem!.StartsWith("Stopped:"))
+                {
+                    <a class="button button-secondary" href="settings#ai">Check the AI service</a>
+                }
+                else
+                {
+                    <a class="button button-secondary" href="books/@Book.Id">See spending options</a>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="small muted">You can leave this page: the work carries on and Today shows when it's ready.</p>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The book, loaded with its versions and pages.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>Called after "Try again", so the page can reload and poll.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private bool expectSample;
+    private bool expectCoverArt;
+    private bool loaded;
+    private BookActivity? activity;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!loaded)
+        {
+            loaded = true;
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
+            expectSample = defaults.SampleAtGate1;
+            expectCoverArt = defaults.ColourCover;
+        }
+
+        activity = BookActivity.For(Book, expectSample, expectCoverArt);
+    }
+
+    private async Task RetryAsync()
+    {
+        var id = Book.Id;
+        if (await ActAsync(sp => BookActions.ResumeAsync(sp, id), "Started again."))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+}

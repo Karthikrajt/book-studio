@@ -83,18 +83,6 @@ public static class Ui
         return book.CurrentVersion?.Pages.OrderBy(p => p.Number).FirstOrDefault(p => p.Image != null)?.Image?.FilePath;
     }
 
-    /// <summary>Which of the three gates a status is at or past: (gate the book is at, gates passed).</summary>
-    public static (int Now, int Passed) GateProgress(BookStatus status) => status switch
-    {
-        BookStatus.Idea => (1, 0),
-        BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed => (0, 1),
-        BookStatus.DraftReady => (2, 1),
-        BookStatus.DraftApproved => (0, 2),
-        BookStatus.ListingReady => (3, 2),
-        BookStatus.Rejected or BookStatus.Retired => (0, 0),
-        _ => (0, 3),
-    };
-
     public static string BookName(Book book) => string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title;
 
     public static string FileUrl(string? path, bool download = false) =>

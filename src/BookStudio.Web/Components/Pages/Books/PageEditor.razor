@@ -8,7 +8,7 @@
 
 @if (book is null || version is null || current is null)
 {
-    <p class="empty">Loading…</p>
+    <Skeleton Label="Loading the page" />
 }
 else
 {
@@ -16,29 +16,68 @@ else
     var canEdit = book.Status == BookStatus.DraftReady;
     var previous = pages.LastOrDefault(p => p.Number < current.Number);
     var next = pages.FirstOrDefault(p => p.Number > current.Number);
+    var picture = PictureStates.Of(book, current);
+    var making = picture is PictureState.Drawing or PictureState.Redrawing or PictureState.RedrawQueued || (picture == PictureState.Queued && Working(book) && !BookJourney.IsStopped(book.StatusNote));
 
     <div class="page">
-        <a class="back-link" href="books/@book.Id/review">‹ All pages</a>
-        <header class="page-header">
-            <p class="eyebrow">@Ui.BookName(book) · page @current.Number of @pages.Count</p>
-            <h1>Page @current.Number</h1>
-            <p class="muted">@current.Subject</p>
-        </header>
+        <PageHeader BackHref="@ReviewHref" BackLabel="All pages" Eyebrow="@($"{Ui.BookName(book)} · page {current.Number} of {pages.Count}")" Title="@($"Page {current.Number}")" Description="@current.Subject">
+            <JourneyStepper Book="book" Current="pages" />
+        </PageHeader>
 
         <Notice Error="@Error" Message="@Message" />
 
+        @if (BookJourney.IsStopped(book.StatusNote))
+        {
+            <BookActivityCard Book="book" Changed="ReloadAndWatchAsync" />
+        }
+
         <div class="editor">
             <div class="editor-sticky">
-                <div class="sheet-view @(current.Flagged ? "flagged" : "")">
+                @if (making)
+                {
+                    <div class="sheet-view generating-view" role="status" aria-live="polite">
+                        <div class="skeleton skeleton-page" aria-hidden="true"></div>
+                        <div class="generating-caption">
+                            <span class="spinner spinner-lg" aria-hidden="true"></span>
+                            <span>
+                                <strong>@(picture switch { PictureState.Redrawing => "Generating your new illustration…", PictureState.Drawing => "Generating your illustration…", _ => "Waiting for its turn…" })</strong>
+                                <span class="small muted">@StageText(book) · about a minute for each page. It appears here as soon as it is ready.</span>
+                            </span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="sheet-view @(current.Flagged ? "flagged" : "") @(justDrawn ? "fresh" : "")">
+                        @if (current.Image is not null)
+                        {
+                            <button type="button" class="sheet-zoom" aria-label="View page @current.Number full size" @onclick="() => previewOpen = true">
+                                <img src="@Ui.FileUrl(current.Image.FilePath)" alt="Drawing for page @current.Number: @current.Subject" />
+                            </button>
+                        }
+                        else
+                        {
+                            <EmptyState IconName="image" Title="No drawing yet" Text="This page hasn't been drawn. Redraw it with a prompt, or upload your own drawing." />
+                        }
+                    </div>
                     @if (current.Image is not null)
                     {
-                        <img src="@Ui.FileUrl(current.Image.FilePath)" alt="Drawing for page @current.Number: @current.Subject" />
+                        <div class="row image-actions">
+                            <button type="button" class="button button-secondary button-small" @onclick="() => previewOpen = true"><Icon Name="expand" Class="icon-sm" />Full size</button>
+                            <a class="button button-secondary button-small" href="@Ui.FileUrl(current.Image.FilePath, download: true)"><Icon Name="download" Class="icon-sm" />Download</a>
+                            @if (current.Locked)
+                            {
+                                <span class="chip chip-idle">Locked</span>
+                            }
+                            @if (current.Flagged)
+                            {
+                                <span class="chip chip-review">Flagged by the checks</span>
+                            }
+                        </div>
                     }
-                    else
-                    {
-                        <p class="empty">No drawing yet.</p>
-                    }
-                </div>
+                }
+                <ImagePreview Src="@(previewOpen && current.Image is not null ? Ui.FileUrl(current.Image.FilePath) : null)" Title="@($"Page {current.Number}")" Alt="@($"Drawing for page {current.Number}: {current.Subject}")"
+                              Caption="@current.Subject" DownloadHref="@(current.Image is null ? null : Ui.FileUrl(current.Image.FilePath, download: true))" OnClose="() => previewOpen = false" />
                 <nav class="pager" aria-label="Pages">
                     @if (previous is not null)
                     {
@@ -93,7 +132,7 @@ else
                 @if (!canEdit)
                 {
                     <section class="card card-soft">
-                        <p>@(book.Status == BookStatus.Generating ? "Pages are being redrawn. You can change pages again when the draft is back for review." : "Pages can be changed while the draft is waiting for your review at Gate 2.")</p>
+                        <p>@(making ? "This page is being drawn. You can change it again as soon as the new drawing is here." : Working(book) ? $"The book is busy: {StageText(book).ToLowerInvariant()}. You can change pages again when the draft is back for review." : "Pages can be changed while the draft is waiting for your review at Gate 2.")</p>
                     </section>
                 }
 
@@ -152,10 +191,10 @@ else
                                 }
                             </div>
                             <div class="row">
-                                <button type="button" class="button" @onclick="() => RedrawAsync(true)" disabled="@(Busy || !canEdit)">Redraw this page now</button>
+                                <button type="button" class="button" @onclick="() => RedrawAsync(true)" disabled="@(Busy || !canEdit)" aria-busy="@(Busy && redrawNow ? "true" : null)"><Icon Name="wand" Class="icon-sm" />@(Busy && redrawNow ? "Starting the redraw…" : "Redraw this page now")</button>
                                 <button type="button" class="button button-secondary" @onclick="() => RedrawAsync(false)" disabled="@(Busy || !canEdit)">Add to the redraw list</button>
                             </div>
-                            <p class="small">"Now" redraws this page straight away (plus any others on the list). Each redraw is a paid AI call and counts towards the page's @maxRedos.</p>
+                            <p class="small">"Now" redraws this page straight away (plus any others on the list) and you can watch it here. Each redraw is a paid AI call and counts towards the page's @maxRedos.</p>
                         }
                     }
                     else
@@ -238,6 +277,23 @@ else
     private string pageFact = "";
     private List<PageDrawing> history = [];
     private PageDrawing? compareWith;
+    private bool previewOpen;
+    private bool redrawNow;
+    private bool wasMaking;
+    private bool justDrawn;
+    private string ReviewHref => $"books/{Id}/review";
+
+    private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed;
+
+    private static string StageText(Book b) => BookActivity.For(b)?.Current is { } stage
+        ? stage.Name + (stage.Total > 1 ? $" ({stage.Done} of {stage.Total})" : "")
+        : "Starting";
+
+    private async Task ReloadAndWatchAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => Working(book), LoadAsync, 4);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -258,6 +314,7 @@ else
             PromptIdeas = defaults.QuickPrompts;
             Words = defaults.Texts;
             maxRedos = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).RedosPerPage;
+            PollWhile(() => Working(book), LoadAsync, 4);
         }
     }
 
@@ -267,6 +324,17 @@ else
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
         version = book?.CurrentVersion;
         current = version?.Pages.FirstOrDefault(p => p.Number == Number);
+
+        // Say so when the drawing this page was waiting for has arrived.
+        var makingNow = book is not null && current is not null && PictureStates.Of(book, current) is PictureState.Drawing or PictureState.Redrawing or PictureState.RedrawQueued;
+        justDrawn = wasMaking && !makingNow && current?.Image is not null;
+        if (justDrawn)
+        {
+            Message = "Your new drawing is ready.";
+            Error = null;
+        }
+
+        wasMaking = makingNow;
         if (book is null || (version is not null && current is null))
         {
             Navigation.NavigateTo(book is null ? "books" : $"books/{Id}/review");
@@ -303,15 +371,20 @@ else
     {
         var by = await UserNameAsync();
         var (s, p, seconds) = (subject, prompt, Seconds);
+        redrawNow = now;
         var ok = await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RedrawPageAsync(Id, Number, s, p, now, by, seconds),
-            now ? null : "Added to the redraw list. Press \"Redraw\" on the pages screen when you're done.");
+            now ? "Redrawing this page. Stay here to see the new drawing, or carry on with other pages." : "Added to the redraw list. Press \"Redraw\" on the pages screen when you're done.");
+        redrawNow = false;
         if (ok && now)
         {
-            Navigation.NavigateTo($"books/{Id}/review");
-            return;
+            prompt = "";
         }
 
         await LoadAsync();
+        if (ok && now)
+        {
+            PollWhile(() => Working(book), LoadAsync, 4);
+        }
     }
 
     private async Task SaveWordsAsync()

@@ -27,11 +27,32 @@ else
                 <p class="muted">@book.TypeLabel · ages @book.AgeRange · @book.PenName@(version is null ? "" : $" · {version.Pages.Count} pages")</p>
             </header>
         </div>
-        <GateSteps Status="book.Status" />
+        <JourneyStepper Book="book" />
 
         <Notice Error="@Error" Message="@Message" />
 
-        <ProgressBar Book="book" />
+        <BookActivityCard Book="book" Changed="LoadAsync" />
+
+        @if (version is not null && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed)
+        {
+            var pages = version.Pages.OrderBy(p => p.Number).ToList();
+            <section class="card" aria-labelledby="live-heading">
+                <div class="card-head">
+                    <h2 id="live-heading">Pictures so far</h2>
+                    <a class="button button-ghost button-small" href="books/@book.Id/review">Open the gallery<Icon Name="chevron-right" Class="icon-sm" /></a>
+                </div>
+                <p class="small">Each drawing appears here as soon as it is saved.</p>
+                <div class="page-grid page-grid-small">
+                    @foreach (var p in pages)
+                    {
+                        <div class="page-tile">
+                            <PageSheet Src="@(p.Image is null ? null : Ui.FileUrl(p.Image.FilePath))" Alt="@($"Page {p.Number}: {p.Subject}")" State="@PictureStates.Of(book, p)" />
+                            <span>Page @p.Number</span>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
 
         <section class="card next-card @(stopped ? "next-card-stop" : "")" aria-labelledby="now-heading">
             <div class="card-head">
@@ -78,7 +99,7 @@ else
                 {
                     <button type="button" class="button" @onclick="OverBudgetAsync" disabled="@Busy">OK more spending on this book</button>
                 }
-                @if (book.Status is BookStatus.Idea or BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved)
+                @if (BookActions.CanResume(book.Status))
                 {
                     <button type="button" class="button button-secondary" @onclick="ResumeAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Try the current step again</button>
                 }
@@ -269,12 +290,5 @@ else
         await Do(sp => sp.GetRequiredService<BookWorkflow>().ApproveOverBudgetAsync(Id, by), "OK'd. The book carries on.");
     }
 
-    private Task ResumeAsync() => Do(async sp =>
-    {
-        var db = sp.GetRequiredService<BookStudioDbContext>();
-        var b = await db.Books.Include(x => x.Versions).ThenInclude(v => v.Pages).FirstAsync(x => x.Id == Id);
-        b.StatusNote = "Trying again";
-        await db.SaveChangesAsync();
-        sp.GetRequiredService<BookWorkflow>().Resume(b);
-    }, "Started the step again.");
+    private Task ResumeAsync() => Do(sp => BookActions.ResumeAsync(sp, Id), "Started the step again.");
 }
