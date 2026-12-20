@@ -420,7 +420,7 @@ public static class ColouringBookLayout
                 {
                     col.Spacing(14);
                     col.Item().Text(book.Title).FontFamily(TitleFont).Bold().FontSize(24).LineHeight(1.1f).FontColor(Colors.White);
-                    col.Item().Text(book.BackCoverText).FontSize(14).LineHeight(1.45f).FontColor(Colors.White);
+                    col.Item().Text(book.BackCoverText).FontSize(15).LineHeight(1.45f).FontColor(Colors.White);
                     if (book.BackBullets.Count > 0)
                     {
                         col.Item().PaddingTop(4).Background(Colors.White).CornerRadius(18).Padding(16).Column(list =>
@@ -446,7 +446,7 @@ public static class ColouringBookLayout
                             row.Spacing(10);
                             foreach (var sample in samples)
                             {
-                                row.RelativeItem().Height(1.85f, Unit.Inch).Background(Colors.White).CornerRadius(12).Padding(6).AlignCenter().AlignMiddle().Image(sample).FitArea();
+                                row.RelativeItem().Height(2.3f, Unit.Inch).Background(Colors.White).CornerRadius(12).Padding(6).AlignCenter().AlignMiddle().Image(sample).FitArea();
                             }
                         });
                     }

@@ -73,6 +73,31 @@ else
                     </label>
                 </section>
 
+                <section class="card" aria-labelledby="more-heading">
+                    <h2 id="more-heading">Make another cover picture</h2>
+                    @if (painting)
+                    {
+                        <p class="form-ok">@DraftEditor.PaintingNote This page updates by itself.</p>
+                    }
+                    else if (extraLeft <= 0)
+                    {
+                        <p>This book has @coverOptions.Count cover pictures, the most allowed. Pick one above, or a page drawing.</p>
+                    }
+                    else
+                    {
+                        <label class="field">
+                            <span>What should it show? (optional)</span>
+                            <textarea rows="2" @bind="wish" maxlength="500" placeholder="for example: the girl flying a red kite on a hill, bright morning sky" disabled="@(!canEdit)"></textarea>
+                        </label>
+                        <button type="button" class="button button-secondary" @onclick="MakeAnotherAsync" disabled="@(Busy || !canEdit)">Make another cover picture</button>
+                        <p class="small">One paid AI picture (about ₹1.5) and a safety check. @extraLeft more allowed for this book. Your current cover stays until you pick the new one.</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(book.StatusNote) && !painting && (book.StatusNote.Contains("cover", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <p class="muted small">@book.StatusNote</p>
+                    }
+                </section>
+
                 <section class="card">
                     <h2>Look</h2>
                     <fieldset class="swatches" disabled="@(!canEdit)">
@@ -111,31 +136,6 @@ else
                             </label>
                         }
                     </fieldset>
-                </section>
-
-                <section class="card" aria-labelledby="more-heading">
-                    <h2 id="more-heading">Make another cover picture</h2>
-                    @if (painting)
-                    {
-                        <p class="form-ok">@DraftEditor.PaintingNote This page updates by itself.</p>
-                    }
-                    else if (extraLeft <= 0)
-                    {
-                        <p>This book has @coverOptions.Count cover pictures, the most allowed. Pick one above, or a page drawing.</p>
-                    }
-                    else
-                    {
-                        <label class="field">
-                            <span>What should it show? (optional)</span>
-                            <textarea rows="2" @bind="wish" maxlength="500" placeholder="for example: the girl flying a red kite on a hill, bright morning sky" disabled="@(!canEdit)"></textarea>
-                        </label>
-                        <button type="button" class="button button-secondary" @onclick="MakeAnotherAsync" disabled="@(Busy || !canEdit)">Make another cover picture</button>
-                        <p class="small">One paid AI picture (about ₹1.5) and a safety check. @extraLeft more allowed for this book. Your current cover stays until you pick the new one.</p>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(book.StatusNote) && !painting && (book.StatusNote.Contains("cover", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        <p class="muted small">@book.StatusNote</p>
-                    }
                 </section>
 
                 <details class="card" open="@(checks.Any(c => !c.Passed))">

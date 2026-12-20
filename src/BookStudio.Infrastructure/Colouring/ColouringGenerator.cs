@@ -374,7 +374,7 @@ public sealed class ColouringGenerator(
             var art = await PaintCoverAsync(book, version, note, cancellationToken);
             book.StatusNote = art.CheckPassed == false
                 ? $"The new cover picture failed its check ({art.CheckNotes}), so it can't be used."
-                : "A new cover option is ready. Pick it in the cover editor.";
+                : "A new cover option is ready. Pick it under \"Picture on the front\" in the cover editor.";
             db.Alerts.Add(new Alert
             {
                 Level = art.CheckPassed == false ? AlertLevel.Warning : AlertLevel.Info,
