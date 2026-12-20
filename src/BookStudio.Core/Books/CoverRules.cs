@@ -50,10 +50,10 @@ public static class CoverRules
     /// <summary>Checks the full paperback cover against KDP's rules. <paramref name="pictureWidthPx"/> and
     /// <paramref name="pictureHeightPx"/> describe the colour cover picture, or are null when a page drawing
     /// (already 300 DPI) is on the front.</summary>
-    public static List<PageCheck> Check(int interiorPages, int? pictureWidthPx, int? pictureHeightPx, bool fullPicture = false)
+    public static List<PageCheck> Check(int interiorPages, int? pictureWidthPx, int? pictureHeightPx, bool fullPicture = false, string? paper = null)
     {
-        var (width, height) = PrintSpec.CoverSize(interiorPages);
-        var spine = PrintSpec.SpineWidth(interiorPages);
+        var (width, height) = PrintSpec.CoverSize(interiorPages, paper);
+        var spine = PrintSpec.SpineWidth(interiorPages, paper);
         var checks = new List<PageCheck>
         {
             new() { Name = "Cover size", Passed = true, Detail = $"{width:0.###} × {height:0.###} in, with {PrintSpec.Bleed} in bleed on every side" },

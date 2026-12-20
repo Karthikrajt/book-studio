@@ -426,6 +426,7 @@ public sealed class ColouringGenerator(
             FullPicture = settings.FullPictureCover,
             Series = book.Series?.Name is { Length: > 0 } series ? series : null,
             Author = settings.AuthorName.Length > 0 ? settings.AuthorName : null,
+            Paper = settings.Paper,
             FollowHandle = settings.FollowHandle.Length > 0 ? settings.FollowHandle : null,
             FollowQr = settings.FollowLink.Length > 0 ? QrCode.Png(settings.FollowLink) : null,
         };

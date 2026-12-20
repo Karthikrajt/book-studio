@@ -56,6 +56,9 @@ public sealed record LayoutBook(
     /// <summary>The series name, printed on a ribbon on the front. Null prints none.</summary>
     public string? Series { get; init; }
 
+    /// <summary>The paper type (see <see cref="PrintSpec.Papers"/>), which sets the spine width.</summary>
+    public string Paper { get; init; } = PrintSpec.WhitePaper;
+
     /// <summary>"Author: …" on the front. Null prints none.</summary>
     public string? Author { get; init; }
 
@@ -248,8 +251,8 @@ public static class ColouringBookLayout
     private static void CoverPage(IDocumentContainer doc, LayoutBook book)
     {
         var interiorPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks);
-        var (width, height) = PrintSpec.CoverSize(interiorPages);
-        var spine = (float)PrintSpec.SpineWidth(interiorPages);
+        var (width, height) = PrintSpec.CoverSize(interiorPages, book.Paper);
+        var spine = (float)PrintSpec.SpineWidth(interiorPages, book.Paper);
         var panel = (float)(PrintSpec.TrimWidth + PrintSpec.Bleed);
         var bleed = (float)PrintSpec.Bleed;
 

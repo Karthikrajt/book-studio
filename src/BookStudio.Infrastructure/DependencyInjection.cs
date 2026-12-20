@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<Branding>();
         services.AddScoped<BookDefaultsStore>();
         services.AddScoped<DraftEditor>();
+        services.AddScoped<BookStudio.Infrastructure.Layout.PrintChecker>();
         services.AddScoped<AiGateway>();
         services.AddScoped<AiServiceTester>();
         services.AddScoped<CostEstimator>();

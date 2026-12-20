@@ -38,9 +38,24 @@ public static class PrintSpec
         return pages % 2 == 0 ? pages : pages + 1;
     }
 
-    public static double SpineWidth(int interiorPages) => interiorPages * SpinePerPageWhite;
+    public static double SpineWidth(int interiorPages, string? paper = null) => interiorPages * SpinePerPage(paper);
 
     /// <summary>Full cover size with bleed: back + spine + front.</summary>
-    public static (double Width, double Height) CoverSize(int interiorPages) =>
-        (Bleed + TrimWidth + SpineWidth(interiorPages) + TrimWidth + Bleed, Bleed + TrimHeight + Bleed);
+    public static (double Width, double Height) CoverSize(int interiorPages, string? paper = null) =>
+        (Bleed + TrimWidth + SpineWidth(interiorPages, paper) + TrimWidth + Bleed, Bleed + TrimHeight + Bleed);
+
+    public const string WhitePaper = "White";
+    public const string CreamPaper = "Cream";
+
+    /// <summary>The paper types the owner can choose in Settings, with KDP's spine width per page (inches) for each.
+    /// Colouring books print best on white paper.</summary>
+    public static readonly IReadOnlyDictionary<string, double> Papers = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+    {
+        [WhitePaper] = SpinePerPageWhite,
+        [CreamPaper] = 0.0025,
+    };
+
+    /// <summary>Spine width per page for the paper; white when the paper is unknown or not set.</summary>
+    public static double SpinePerPage(string? paper) =>
+        paper is not null && Papers.TryGetValue(paper, out var perPage) ? perPage : SpinePerPageWhite;
 }
