@@ -39,10 +39,12 @@ public sealed class BookWorkflow(
             HeroPresence = idea.Type switch
             {
                 BookType.PictureStory or BookType.StoryCollection => HeroPresence.EveryPage,
+                // A comic stars Dishu and Ruva, or has its own characters and no Dishu and Ruva at all (Phase 22).
+                BookType.Comic => idea.HeroPresence == HeroPresence.None ? HeroPresence.None : HeroPresence.EveryPage,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
-            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw),
+            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
             {
@@ -55,7 +57,7 @@ public sealed class BookWorkflow(
             CreatedAt = clock.GetUtcNow(),
         };
         // Superhero books join their own series, so they share a look and the outfit reference pictures.
-        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? Superheroes.SeriesName : idea.SeriesName;
+        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic) ? Superheroes.SeriesName : idea.SeriesName;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
             var name = seriesName.Trim();
@@ -69,6 +71,7 @@ public sealed class BookWorkflow(
         {
             BookType.PictureStory => "Writing the story",
             BookType.StoryCollection => "Planning the stories",
+            BookType.Comic => "Writing the comic script",
             _ => "Preparing the page list and a sample page",
         };
         db.Books.Add(book);
@@ -89,7 +92,7 @@ public sealed class BookWorkflow(
     public async Task<IReadOnlyList<string>> EditionLanguagesAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await db.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
-        if (book is null || book.EditionOfId is not null || book.Type is not (BookType.PictureStory or BookType.StoryCollection) || !EditionStatuses.Contains(book.Status))
+        if (book is null || book.EditionOfId is not null || !BookTypes.IsStory(book.Type) || !EditionStatuses.Contains(book.Status))
         {
             return [];
         }
@@ -302,7 +305,7 @@ public sealed class BookWorkflow(
     }
 
     private static BookVersion ChartWaiting(Book book) =>
-        book.Type is BookType.PictureStory or BookType.StoryCollection && book.Status == BookStatus.Generating && book.CurrentVersion is { StoryChartAssetId: not null, StoryChartApprovedAt: null } current
+        BookTypes.IsStory(book.Type) && book.Status == BookStatus.Generating && book.CurrentVersion is { StoryChartAssetId: not null, StoryChartApprovedAt: null } current
             ? current
             : throw new InvalidOperationException("There is no story picture chart waiting for you.");
 

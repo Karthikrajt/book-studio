@@ -27,7 +27,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "story.write", "story.chart", "story.picture", "story.auto-redraw", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "story.translate", "character.sheet", "character.sheet-check", "check.text-safety", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "story.write", "story.chart", "story.picture", "story.auto-redraw", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -71,6 +71,12 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "collection.write-story" => "Story collection: one story",
             "collection.story-check" => "Story collection: kind check",
             "story.translate" => "Story books: edition in another language",
+            "comic.script" => "Comic story: the script",
+            "comic.page-picture" => "Comic story: page picture",
+            "comic.panel-picture" => "Comic story: one panel redrawn",
+            "comic.auto-redraw" => "Comic story: automatic redraw note",
+            "comic.vision-check" => "Comic story: page check",
+            "comic.cover-art" => "Comic story: cover picture",
             "character.sheet" => "Character reference picture",
             "character.sheet-check" => "Character picture check",
             "check.text-safety" => "Text safety check",

@@ -3306,3 +3306,44 @@ a.journey-link:hover {
 }
 
 .check-reason p { flex-basis: 100%; margin: 0; color: inherit; }
+
+/* Comic story books (Phase 22): the script at Gate 1, and the lettered page and its bubbles at Gate 2. */
+.comic-script {
+    margin: 6px 0 4px;
+    padding-left: 20px;
+    display: grid;
+    gap: 6px;
+}
+
+.comic-narration {
+    display: inline-block;
+    background: #FFF3C4;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.9em;
+}
+
+.comic-panel {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+}
+
+.comic-bubble {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 8px;
+    background: var(--surface-soft);
+    border-radius: 10px;
+}
+
+@media (min-width: 768px) {
+    .comic-bubble {
+        grid-template-columns: 2fr 1fr 1fr 1fr;
+        align-items: end;
+    }
+}

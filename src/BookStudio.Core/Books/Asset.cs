@@ -13,6 +13,9 @@ public enum AssetKind
 
     /// <summary>An activity book's sticker sheet: 12 small pictures the app cuts up for its puzzles (Phase 21).</summary>
     StickerSheet,
+
+    /// <summary>One comic panel drawn on its own at Gate 2, in place of the panel cut from the page picture (Phase 22).</summary>
+    ComicPanel,
 }
 
 /// <summary>A generated or processed image, with everything needed to make it again.</summary>

@@ -1,5 +1,6 @@
 using BookStudio.Core.Activities;
 using BookStudio.Core.Books;
+using BookStudio.Core.Comics;
 using BookStudio.Core.Common;
 using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Data;
@@ -90,7 +91,7 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("Use a PNG or JPEG of up to 15 MB.");
         }
 
-        if (await db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection), cancellationToken))
+        if (await db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection || b.Type == BookType.Comic), cancellationToken))
         {
             await ReplaceStoryPictureAsync(bookId, pageNumber, image, by, seconds, cancellationToken);
             return;
@@ -568,6 +569,90 @@ public sealed class DraftEditor(
         await LayoutAsync(book, version, cancellationToken);
     }
 
+    /// <summary>Comics (Phase 22): saves the owner's changes to one page's lettering: the narration, each bubble's
+    /// words, kind, speaker side and place, and the sound word. The scenes and pictures stay as they are. A new
+    /// version holds the change, it counts as a human edit, the words are checked again and the page is lettered
+    /// again. No AI call.</summary>
+    public async Task EditComicAsync(Guid bookId, int pageNumber, ComicPageSpec edited, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        if (book.Type != BookType.Comic || ComicPageSpec.Parse(PageOf(current, pageNumber).Text) is not { } before)
+        {
+            throw new InvalidOperationException("Only comic pages have bubbles to edit.");
+        }
+
+        if (edited.Panels.Count != before.Panels.Count)
+        {
+            throw new InvalidOperationException("The page's panels changed while you were editing. Open it again.");
+        }
+
+        var panels = before.Panels.Select((old, i) =>
+        {
+            var mine = edited.Panels[i];
+            return old with
+            {
+                Narration = Clean(mine.Narration),
+                Sound = Clean(mine.Sound),
+                Bubbles = mine.Bubbles
+                    .Where(b => !string.IsNullOrWhiteSpace(b.Words))
+                    .Take(3)
+                    .Select(b => b with
+                    {
+                        Speaker = Truncate((b.Speaker ?? "").Trim(), 60),
+                        Words = Truncate(b.Words.Trim(), 200),
+                        Side = ComicRules.Side(b.Side),
+                        Place = ComicRules.Place(b.Place),
+                    })
+                    .ToList(),
+            };
+        }).ToList();
+        var after = before with { Panels = panels, RedoPanel = null };
+        if (safety.Check(string.Join(" ", after.AllWords())) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("Those words can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        if (after.ToJson() == before.ToJson())
+        {
+            return;
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: bubbles changed by the owner");
+        var page = PageOf(version, pageNumber);
+        Edit(book, version, page, $"Page {page.Number} bubbles", before.PlainText(), after.PlainText(), by, seconds);
+        page.Text = after.ToJson();
+        await stories.ApplyWordChecksAsync(book, version, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+
+        static string? Clean(string? words) => string.IsNullOrWhiteSpace(words) ? null : Truncate(words.Trim(), 200);
+    }
+
+    /// <summary>Comics: asks for one panel (or, with no panel, the whole page) to be redrawn with the owner's note.
+    /// A panel is drawn alone in its frame's shape; the rest of the page stays. Counts towards the page's redraws.</summary>
+    public async Task RedrawComicAsync(Guid bookId, int pageNumber, int? panel, string note, bool now, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var page = PageOf(version, pageNumber);
+        if (book.Type != BookType.Comic || ComicPageSpec.Parse(page.Text) is not { } spec)
+        {
+            throw new InvalidOperationException("Only comic pages have panels.");
+        }
+
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            throw new InvalidOperationException("Write what should change, so the redraw can follow it.");
+        }
+
+        if (panel is { } n && (n < 1 || n > spec.Panels.Count))
+        {
+            throw new InvalidOperationException($"Page {pageNumber} has {spec.Panels.Count} panels.");
+        }
+
+        page.Text = (spec with { RedoPanel = panel }).ToJson();
+        await RedrawPageAsync(bookId, pageNumber, null, panel is null ? note : $"Panel {panel}: {note}", now, by, seconds, cancellationToken);
+    }
+
     /// <summary>Picture stories: moves a page's words to the top or the bottom of its picture. Free.</summary>
     public async Task MoveStoryTextAsync(Guid bookId, int pageNumber, string placement, string by, CancellationToken cancellationToken = default)
     {
@@ -637,7 +722,7 @@ public sealed class DraftEditor(
 
     /// <summary>Lays out the files the book type needs.</summary>
     private Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken) =>
-        book.Type is BookType.PictureStory or BookType.StoryCollection ? stories.LayoutAsync(book, version, cancellationToken) : generator.LayoutAsync(book, version, cancellationToken);
+        BookTypes.IsStory(book.Type) ? stories.LayoutAsync(book, version, cancellationToken) : generator.LayoutAsync(book, version, cancellationToken);
 
     private BookVersion NextVersion(Book book, BookVersion current, string notes)
     {

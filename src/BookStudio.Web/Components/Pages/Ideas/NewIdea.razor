@@ -4,6 +4,7 @@
 @using System.Text.Json.Nodes
 @using BookStudio.Core.Ai
 @using BookStudio.Core.Books
+@using BookStudio.Core.Comics
 @using BookStudio.Core.Money
 @using BookStudio.Infrastructure.Ai
 @using BookStudio.Infrastructure.Books
@@ -53,11 +54,13 @@
                         <option value="@BookType.Activity">Activity book (mazes, dot-to-dot, puzzles)</option>
                         <option value="@BookType.PictureStory">Picture story (full colour)</option>
                         <option value="@BookType.StoryCollection">Story collection (several short stories)</option>
+                        <option value="@BookType.Comic">Comic story (panels and speech bubbles)</option>
                     </InputSelect>
                     <span class="field-hint">@(form.Type switch
                     {
                         BookType.PictureStory => "A full-colour story with Dishu and Ruva. You read and approve the whole story before any picture is drawn.",
                         BookType.HowToDraw => $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover.",
+                        BookType.Comic => "A full-colour comic: 3 or 4 panels a page with speech bubbles. You read the whole script before any picture is drawn; the app writes every word in the bubbles, so they are always spelled right.",
                         BookType.StoryCollection => "Several short stories in one book. You give the idea for each story; each one is written, then drawn, and waits for your OK before the next.",
                         BookType.Activity => "Puzzles on one theme: mazes, dot-to-dot, spot the difference, matching and more, with the answers at the back. Most puzzles are made by the app for free; only a few pages need an AI picture.",
                         _ => "Black-and-white pictures for children to colour.",
@@ -164,11 +167,12 @@
                         </InputSelect>
                     </label>
                     <label class="field">
-                        <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.StoryCollection => "Stories", BookType.Activity => "Activity pages", _ => "Drawings" })</span>
+                        <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.Comic => "Comic pages", BookType.StoryCollection => "Stories", BookType.Activity => "Activity pages", _ => "Drawings" })</span>
                         <InputNumber @bind-Value="form.PageCount" min="@MinCount" max="@MaxCount" />
                         <span class="field-hint">@(form.Type switch
                         {
                             BookType.PictureStory => $"Between {StoryRules.MinStoryPages} and {StoryRules.MaxStoryPages}; {StoryRules.DefaultStoryPages} is usual. Each page is one colour picture.",
+                            BookType.Comic => $"Between {ComicRules.MinPages} and {ComicRules.MaxPages}; {ComicRules.DefaultPages} is usual. Each page is one colour picture (about ₹7) that the app cuts into panels.",
                             BookType.StoryCollection => $"Between {StoryPartRules.MinStories} and {StoryPartRules.MaxStories}; {StoryPartRules.DefaultStories} is usual. Each story has {picturesPerStory} colour picture(s).",
                             _ => "Between 10 and 80.",
                         })</span>
@@ -184,7 +188,21 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
-                @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw))
+                @if (form.Type == BookType.Comic && hasHeroes)
+                {
+                    <fieldset class="field">
+                        <legend>Who is in the comic</legend>
+                        <label class="checkbox">
+                            <input type="radio" name="cast" checked="@(!form.OwnCast)" @onchange="() => form.OwnCast = false" />
+                            <span><strong>Dishu and Ruva</strong><br /><span class="muted small">The brothers star, with their locked pictures; other characters can join them.</span></span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="radio" name="cast" checked="@form.OwnCast" @onchange="() => form.OwnCast = true" />
+                            <span><strong>Its own characters</strong><br /><span class="muted small">For a folk tale or fable: the story makes up its own original characters, and Dishu and Ruva are not in the book. Characters someone owns are never used. A little cheaper (about ₹5.6 a page).</span></span>
+                        </label>
+                    </fieldset>
+                }
+                @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.Superheroes" @bind:after="SuperheroesChanged" />
@@ -193,7 +211,7 @@
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
                         <InputSelect @bind-Value="form.HeroPresence" @bind-Value:after="() => heroesChosen = true" aria-describedby="heroes-hint">
-                            @foreach (var presence in Enum.GetValues<HeroPresence>())
+                            @foreach (var presence in Enum.GetValues<HeroPresence>().Where(p => p != HeroPresence.None))
                             {
                                 <option value="@presence">@HeroPresenceRules.Label(presence)</option>
                             }
@@ -226,8 +244,8 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", _ => "drawings" }) · @form.Language</dd>
-                    @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw))
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", _ => "drawings" }) · @form.Language</dd>
+                    @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
@@ -239,6 +257,7 @@
                 <p class="small">@(form.Type switch
                 {
                     BookType.PictureStory => "Next: the AI writes the whole story and the look of the book (a small text cost). You read both at Gate 1 before any picture is drawn.",
+                    BookType.Comic => "Next: the AI writes the whole comic script, panel by panel, and the look of the book (a small text cost). You read both at Gate 1 before any picture is drawn.",
                     BookType.StoryCollection => "Next: the AI fills in any missing story ideas and writes the look of the book (a small text cost). You check the list at Gate 1; no story is written before that.",
                     _ => "Next: the AI writes the page list and the look of the book (a small text cost). You check both at Gate 1 before any picture is drawn.",
                 })</p>
@@ -257,7 +276,7 @@
             }
             else
             {
-                <button type="submit" class="button" disabled="@Busy" aria-busy="@(Busy && !suggesting ? "true" : null)">@(Busy && !suggesting ? "Starting…" : form.Type switch { BookType.PictureStory => "Write the story", BookType.StoryCollection => "Plan the stories", _ => "Make the page list" })</button>
+                <button type="submit" class="button" disabled="@Busy" aria-busy="@(Busy && !suggesting ? "true" : null)">@(Busy && !suggesting ? "Starting…" : form.Type switch { BookType.PictureStory => "Write the story", BookType.Comic => "Write the comic script", BookType.StoryCollection => "Plan the stories", _ => "Make the page list" })</button>
             }
         </div>
     </EditForm>
@@ -369,7 +388,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw), form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic), form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
             id = book.Id;
         });
         if (ok)
@@ -386,6 +405,7 @@
             form.PageCount = form.Type switch
             {
                 BookType.PictureStory => StoryRules.DefaultStoryPages,
+                BookType.Comic => ComicRules.DefaultPages,
                 BookType.StoryCollection => StoryPartRules.DefaultStories,
                 _ => defaultPageCount,
             };
@@ -406,9 +426,9 @@
         return $"About {(int)(BookStudio.Core.Activities.ActivityRules.MaxPaidShare * 100)}% of pages need an AI picture; the rest are made by the app for free. You see each page's activity and the cost at Gate 1.";
     }
 
-    private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => 10 };
+    private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.Comic => ComicRules.MinPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => 10 };
 
-    private int MaxCount => form.Type switch { BookType.PictureStory => StoryRules.MaxStoryPages, BookType.StoryCollection => StoryPartRules.MaxStories, _ => 80 };
+    private int MaxCount => form.Type switch { BookType.PictureStory => StoryRules.MaxStoryPages, BookType.Comic => ComicRules.MaxPages, BookType.StoryCollection => StoryPartRules.MaxStories, _ => 80 };
 
     private string KindHint()
     {
@@ -458,6 +478,9 @@
         public string Language { get; set; } = BookLanguages.English;
 
         public HeroPresence HeroPresence { get; set; } = HeroPresence.SomePages;
+
+        /// <summary>A comic with its own characters instead of Dishu and Ruva.</summary>
+        public bool OwnCast { get; set; }
 
         public bool Superheroes { get; set; }
     }

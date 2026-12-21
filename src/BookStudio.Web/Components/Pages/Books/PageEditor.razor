@@ -1,5 +1,6 @@
 @page "/books/{Id:guid}/pages/{Number:int}"
 @using BookStudio.Core.Books
+@using BookStudio.Core.Comics
 @using BookStudio.Infrastructure.Books
 @using BookStudio.Infrastructure.Data
 @inherits StudioPage
@@ -52,7 +53,7 @@ else
                         @if (current.Image is not null)
                         {
                             <button type="button" class="sheet-zoom" aria-label="View page @current.Number full size" @onclick="() => previewOpen = true">
-                                <img src="@Ui.FileUrl(current.Image.FilePath)" alt="Drawing for page @current.Number: @current.Subject" />
+                                <img src="@PageSrc" alt="Drawing for page @current.Number: @current.Subject" />
                             </button>
                         }
                         else
@@ -76,7 +77,7 @@ else
                         </div>
                     }
                 }
-                <ImagePreview Src="@(previewOpen && current.Image is not null ? Ui.FileUrl(current.Image.FilePath) : null)" Title="@($"Page {current.Number}")" Alt="@($"Drawing for page {current.Number}: {current.Subject}")"
+                <ImagePreview Src="@(previewOpen && current.Image is not null ? PageSrc : null)" Title="@($"Page {current.Number}")" Alt="@($"Drawing for page {current.Number}: {current.Subject}")"
                               Caption="@current.Subject" DownloadHref="@(current.Image is null ? null : Ui.FileUrl(current.Image.FilePath, download: true))" OnClose="() => previewOpen = false" />
                 <nav class="pager" aria-label="Pages">
                     @if (previous is not null)
@@ -209,11 +210,28 @@ else
                         }
                         else
                         {
+                            @if (comic is not null)
+                            {
+                                <label class="field">
+                                    <span>What to redraw</span>
+                                    <select @bind="redrawPanel" disabled="@(!canEdit)">
+                                        <option value="0">The whole page (every panel)</option>
+                                        @for (var i = 1; i <= comic.Panels.Count; i++)
+                                        {
+                                            <option value="@i">Panel @i only: @Short(comic.Panels[i - 1].Scene)</option>
+                                        }
+                                    </select>
+                                    <span class="field-hint">One panel is drawn on its own in its frame; the other panels stay as they are. Either way it is one AI picture.</span>
+                                </label>
+                            }
+                            else
+                            {
                             <label class="field">
                                 <span>What this page shows</span>
                                 <textarea rows="2" @bind="subject" disabled="@(!canEdit)"></textarea>
                                 <span class="field-hint">Change it to draw something else on this page.</span>
                             </label>
+                            }
                             <label class="field">
                                 <span>Your prompt</span>
                                 <textarea rows="3" @bind="prompt" @bind:event="oninput" placeholder="for example: make the cow bigger, add a barn behind it, fewer flowers" disabled="@(!canEdit)"></textarea>
@@ -242,7 +260,76 @@ else
                     }
                 </section>
 
-                @if (book.Type is BookType.PictureStory or BookType.StoryCollection)
+                @if (comic is not null)
+                {
+                    <section class="card form" aria-labelledby="comic-words-heading">
+                        <h2 id="comic-words-heading">Words in the bubbles</h2>
+                        <p class="small muted">The app letters every word, so changing them costs nothing and they are always spelled as you type them. Leave "Place" on "By itself" to let the app put a bubble above its speaker.</p>
+                        @for (var i = 0; i < panels.Count; i++)
+                        {
+                            var panel = panels[i];
+                            var number = i + 1;
+                            <fieldset class="comic-panel">
+                                <legend><strong>Panel @number</strong> <span class="muted small">@Short(panel.Scene)</span></legend>
+                                <label class="field">
+                                    <span>Narration box</span>
+                                    <input @bind="panel.Narration" maxlength="200" placeholder="Optional, for example: Next morning…" disabled="@(!canEdit)" />
+                                </label>
+                                @foreach (var bubble in panel.Bubbles)
+                                {
+                                    var b = bubble;
+                                    <div class="comic-bubble">
+                                        <label class="field">
+                                            <span>@(string.IsNullOrWhiteSpace(b.Speaker) ? "Bubble" : b.Speaker) says</span>
+                                            <input @bind="b.Words" maxlength="200" disabled="@(!canEdit)" />
+                                        </label>
+                                        <label class="field">
+                                            <span>Who</span>
+                                            <input @bind="b.Speaker" maxlength="60" disabled="@(!canEdit)" />
+                                        </label>
+                                        <label class="field">
+                                            <span>Bubble</span>
+                                            <select @bind="b.Kind" disabled="@(!canEdit)">
+                                                <option value="@BubbleKind.Talk">Talk</option>
+                                                <option value="@BubbleKind.Think">Think</option>
+                                                <option value="@BubbleKind.Shout">Shout</option>
+                                            </select>
+                                        </label>
+                                        <label class="field">
+                                            <span>Speaker stands</span>
+                                            <select @bind="b.Side" disabled="@(!canEdit)">
+                                                <option value="@ComicRules.Left">Left</option>
+                                                <option value="@ComicRules.Centre">Middle</option>
+                                                <option value="@ComicRules.Right">Right</option>
+                                            </select>
+                                        </label>
+                                        <label class="field">
+                                            <span>Place</span>
+                                            <select @bind="b.Place" disabled="@(!canEdit)">
+                                                <option value="">By itself</option>
+                                                @foreach (var place in ComicRules.Places)
+                                                {
+                                                    <option value="@place">@place.Replace("-", " ")</option>
+                                                }
+                                            </select>
+                                        </label>
+                                        <button type="button" class="button button-secondary button-small" aria-label="Remove this bubble from panel @number" @onclick="() => panel.Bubbles.Remove(b)" disabled="@(!canEdit)">Remove</button>
+                                    </div>
+                                }
+                                @if (panel.Bubbles.Count < 3)
+                                {
+                                    <button type="button" class="button button-secondary button-small" @onclick="() => panel.Bubbles.Add(new BubbleEdit())" disabled="@(!canEdit)">+ Add a bubble</button>
+                                }
+                                <label class="field">
+                                    <span>Sound word</span>
+                                    <input @bind="panel.Sound" maxlength="30" placeholder="Optional, for example: SPLASH!" disabled="@(!canEdit)" />
+                                </label>
+                            </fieldset>
+                        }
+                        <button type="button" class="button" @onclick="SaveComicAsync" disabled="@(Busy || !canEdit)" aria-busy="@(Busy ? "true" : null)">Save the words</button>
+                    </section>
+                }
+                else if (book.Type is BookType.PictureStory or BookType.StoryCollection)
                 {
                     var collection = book.Type == BookType.StoryCollection;
                     <section class="card" aria-labelledby="story-words-heading">
@@ -406,6 +493,14 @@ else
         }
 
         activity = book?.Type == BookType.Activity ? BookStudio.Core.Activities.ActivitySpec.Parse(current?.Text) : null;
+        comic = book?.Type == BookType.Comic ? ComicPageSpec.Parse(current?.Text) : null;
+        panels = comic?.Panels.Select(p => new PanelEdit
+        {
+            Scene = p.Scene,
+            Narration = p.Narration ?? "",
+            Sound = p.Sound ?? "",
+            Bubbles = p.Bubbles.Select(b => new BubbleEdit { Speaker = b.Speaker, Words = b.Words, Kind = b.Kind, Side = ComicRules.Side(b.Side), Place = b.Place ?? "" }).ToList(),
+        }).ToList() ?? [];
         var answerId = activity?.AnswerAssetId;
         answerPath = answerId is null ? null : await QueryAsync(db => db.Assets.Where(a => a.Id == answerId).Select(a => a.FilePath).FirstOrDefaultAsync());
         await using var scope = ScopeFactory.CreateAsyncScope();
@@ -414,6 +509,58 @@ else
     }
 
     private BookStudio.Core.Activities.ActivitySpec? activity;
+
+    // Comic pages (Phase 22): the page as lettered by the app, and the owner's edits to its words.
+    private ComicPageSpec? comic;
+    private List<PanelEdit> panels = [];
+    private int redrawPanel;
+
+    private sealed class PanelEdit
+    {
+        public string Scene { get; set; } = "";
+        public string Narration { get; set; } = "";
+        public string Sound { get; set; } = "";
+        public List<BubbleEdit> Bubbles { get; set; } = [];
+    }
+
+    private sealed class BubbleEdit
+    {
+        public string Speaker { get; set; } = "";
+        public string Words { get; set; } = "";
+        public BubbleKind Kind { get; set; } = BubbleKind.Talk;
+        public string Side { get; set; } = ComicRules.Left;
+        public string Place { get; set; } = "";
+    }
+
+    /// <summary>The page's picture: a comic page as the app lettered it, once laid out.</summary>
+    private string PageSrc =>
+        comic is not null && book is not null && version?.InteriorPdfPath is not null
+            ? Ui.FileUrl(BookFiles.ComicPage(book.Id, version.Number, Number))
+            : current?.Image is { } image ? Ui.FileUrl(image.FilePath) : "";
+
+    private static string Short(string text) => text.Length > 70 ? text[..70] + "…" : text;
+
+    private async Task SaveComicAsync()
+    {
+        if (comic is null)
+        {
+            return;
+        }
+
+        var edited = comic with
+        {
+            Panels = comic.Panels.Select((p, i) => p with
+            {
+                Narration = panels[i].Narration,
+                Sound = panels[i].Sound,
+                Bubbles = panels[i].Bubbles.Select(b => new ComicBubble { Speaker = b.Speaker, Words = b.Words, Kind = b.Kind, Side = b.Side, Place = b.Place.Length == 0 ? null : b.Place }).ToList(),
+            }).ToList(),
+        };
+        var by = await UserNameAsync();
+        var seconds = Seconds;
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().EditComicAsync(Id, Number, edited, by, seconds), "Saved. The page was lettered again; nothing was charged.");
+        await LoadAsync();
+    }
     private string? answerPath;
     private bool showAnswer;
     private bool newPuzzle;
@@ -461,7 +608,10 @@ else
         var by = await UserNameAsync();
         var (s, p, seconds) = (subject, prompt, Seconds);
         redrawNow = now;
-        var ok = await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RedrawPageAsync(Id, Number, s, p, now, by, seconds),
+        var part = redrawPanel;
+        var ok = await ActAsync(sp => comic is not null
+                ? sp.GetRequiredService<DraftEditor>().RedrawComicAsync(Id, Number, part == 0 ? null : part, p, now, by, seconds)
+                : sp.GetRequiredService<DraftEditor>().RedrawPageAsync(Id, Number, s, p, now, by, seconds),
             now ? "Redrawing this page. Stay here to see the new drawing, or carry on with other pages." : "Added to the redraw list. Press \"Redraw\" on the pages screen when you're done.");
         redrawNow = false;
         if (ok && now)

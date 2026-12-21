@@ -59,6 +59,33 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
+    /// <summary>A comic story (Phase 22), shown at Gate 1 before any picture is paid for: the chart and its check, one
+    /// tall colour picture and check per comic page (all its panels in one picture) with the chart and, with Dishu and
+    /// Ruva, their pictures; a 30% redraw allowance, the cover, the listing, the script and the visual bible.</summary>
+    public decimal EstimateComicInr(Book book, int referencesPerPage = 0, int referencesOnCover = 0)
+    {
+        var pages = BookStudio.Core.Comics.ComicRules.ClampPages(book.PageCount);
+        var none = new Dictionary<string, string>();
+        var picture = image.EstimateCostUsd(new ImageRequest("comic.page-picture", new string('x', 900), 1024, 1536, References: Pictures(referencesPerPage + 1)));
+        var check = vision.EstimateCostUsd(new VisionRequest("comic.vision-check", new string('x', 800), []));
+        var chart = image.EstimateCostUsd(new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + check;
+        var cover = image.EstimateCostUsd(new ImageRequest("comic.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + check;
+        var script = text.EstimateCostUsd(new TextRequest("comic.script", new string('x', 6000), none));
+        var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
+        var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
+        var usd = pages * (picture + check) * 1.3m + chart + cover + script + listing + bible;
+        return gateway.ToInr(usd);
+    }
+
+    /// <summary>What redrawing one comic page or one panel costs: a picture with the chart (and the heroes'
+    /// pictures) and the page check.</summary>
+    public decimal EstimateComicRedrawInr(int pages, int referencesPerPage = 0)
+    {
+        var picture = image.EstimateCostUsd(new ImageRequest("comic.page-picture", new string('x', 900), 1024, 1536, References: Pictures(referencesPerPage + 1)));
+        var check = vision.EstimateCostUsd(new VisionRequest("comic.vision-check", new string('x', 800), []));
+        return gateway.ToInr(Math.Max(0, pages) * (picture + check));
+    }
+
     /// <summary>A story collection's estimate (Phase 15): the plan, the chart, each story's words and kind check, its
     /// pictures with the heroes' pictures and the chart, a 30% redraw allowance on the pictures, the cover and the
     /// listing. <paramref name="picturesPerStory"/> comes from Settings.</summary>

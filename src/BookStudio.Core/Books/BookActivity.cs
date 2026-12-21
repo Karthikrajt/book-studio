@@ -109,7 +109,7 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         var stages = new List<ActivityStage> { new("Plan approved at Gate 1", StepState.Done) };
 
         // Picture stories: the story picture chart comes first and waits for the owner's OK.
-        if (book.Type is BookType.PictureStory or BookType.StoryCollection)
+        if (BookTypes.IsStory(book.Type))
         {
             var chartDrawn = version?.StoryChartAssetId is not null;
             var chartApproved = version?.StoryChartApprovedAt is not null;

@@ -1,0 +1,144 @@
+using BookStudio.Core.Books;
+
+namespace BookStudio.Core.Comics;
+
+/// <summary>The rules of comic story books (Phase 22): page counts, word limits by age, the cast, the print size
+/// and where bubbles may go.</summary>
+public static class ComicRules
+{
+    public const int MinPages = 12;
+    public const int MaxPages = 24;
+    public const int DefaultPages = 16;
+
+    public const string Left = "left";
+    public const string Centre = "centre";
+    public const string Right = "right";
+
+    /// <summary>The nine places a bubble can be moved to.</summary>
+    public static readonly IReadOnlyList<string> Places =
+        ["top-left", "top", "top-right", "middle-left", "middle", "middle-right", "bottom-left", "bottom", "bottom-right"];
+
+    /// <summary>Title page, copyright, "Meet the characters".</summary>
+    public const int FrontMatterPages = 3;
+
+    /// <summary>"The End", "Make your own comic", talk questions, "This book helps kids".</summary>
+    public const int BackMatterPages = 4;
+
+    /// <summary>KDP 8.5 × 11 in, premium colour, with bleed.</summary>
+    public const double TrimWidth = 8.5;
+    public const double TrimHeight = 11;
+    public const double Bleed = 0.125;
+    public const double PageWidthWithBleed = TrimWidth + Bleed;
+    public const double PageHeightWithBleed = TrimHeight + 2 * Bleed;
+
+    /// <summary>The panels stay inside KDP's safe area: this far from the page's edge (bleed included).</summary>
+    public const double Margin = 0.6;
+
+    /// <summary>The drawing area's width over its height, where the panels sit.</summary>
+    public static double AreaAspect => (PageWidthWithBleed - 2 * Margin) / (PageHeightWithBleed - 2 * Margin);
+
+    /// <summary>The full cover: back, premium-colour spine and front, with bleed all round.</summary>
+    public static (double Width, double Height) CoverSize(int interiorPages) =>
+        (2 * TrimWidth + StoryRules.SpineWidth(interiorPages) + 2 * Bleed, TrimHeight + 2 * Bleed);
+
+    public static int ClampPages(int pages) => Math.Clamp(pages, MinPages, MaxPages);
+
+    /// <summary>All interior pages: front and back matter, an even count, at least KDP's 24.</summary>
+    public static int InteriorPages(int comicPages)
+    {
+        var used = FrontMatterPages + comicPages + BackMatterPages;
+        var total = Math.Max(used, PrintSpec.MinPages);
+        return total + total % 2;
+    }
+
+    /// <summary>The word limits for an age range.</summary>
+    public sealed record Limits(int Panels, int BubblesPerPanel, int WordsPerBubble, int WordsPerNarration);
+
+    public static Limits LimitsFor(string? ageRange) => StoryRules.AgeTop(ageRange) switch
+    {
+        <= 6 => new Limits(3, 1, 10, 12),
+        <= 8 => new Limits(4, 2, 15, 20),
+        _ => new Limits(4, 3, 20, 25),
+    };
+
+    /// <summary>Every bubble and narration box is short enough for the age range, and the page has words.</summary>
+    public static PageCheck CheckWords(ComicPageSpec spec, string? ageRange)
+    {
+        var limits = LimitsFor(ageRange);
+        var problems = new List<string>();
+        if (!spec.AllWords().Any())
+        {
+            problems.Add("The page has no words");
+        }
+
+        if (spec.Panels.Count > limits.Panels)
+        {
+            problems.Add($"{spec.Panels.Count} panels (up to {limits.Panels})");
+        }
+
+        for (var i = 0; i < spec.Panels.Count; i++)
+        {
+            var panel = spec.Panels[i];
+            if (panel.Bubbles.Count > limits.BubblesPerPanel)
+            {
+                problems.Add($"panel {i + 1} has {panel.Bubbles.Count} bubbles (up to {limits.BubblesPerPanel})");
+            }
+
+            foreach (var bubble in panel.Bubbles.Where(b => StoryRules.WordCount(b.Words) > limits.WordsPerBubble))
+            {
+                problems.Add($"panel {i + 1}: {bubble.Speaker}'s bubble has {StoryRules.WordCount(bubble.Words)} words (up to {limits.WordsPerBubble})");
+            }
+
+            if (StoryRules.WordCount(panel.Narration) > limits.WordsPerNarration)
+            {
+                problems.Add($"panel {i + 1}: the narration has {StoryRules.WordCount(panel.Narration)} words (up to {limits.WordsPerNarration})");
+            }
+        }
+
+        return new PageCheck
+        {
+            Name = "Words fit the age",
+            Passed = problems.Count == 0,
+            Detail = problems.Count == 0 ? $"{spec.AllWords().Sum(StoryRules.WordCount)} words in {spec.Panels.Count} panels, right for ages {ageRange}" : string.Join("; ", problems),
+        };
+    }
+
+    /// <summary>The cast check over the whole comic. With Dishu and Ruva each must speak at least once; with the
+    /// story's own characters neither may appear anywhere.</summary>
+    public static PageCheck CheckCast(IEnumerable<ComicPageSpec> pages, IReadOnlyList<string> heroNames, bool ownCast)
+    {
+        var all = pages.ToList();
+        if (ownCast)
+        {
+            var text = string.Join(" ", all.Select(p => p.Scenes() + " " + p.PlainText()));
+            var found = heroNames.Where(n => System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(n)}\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+            return new PageCheck
+            {
+                Name = "Heroes in the story",
+                Passed = found.Count == 0,
+                Detail = found.Count == 0 ? "The comic has its own characters" : $"This comic has its own characters, but the story uses {string.Join(" and ", found)}",
+            };
+        }
+
+        var speakers = all.SelectMany(p => p.Panels).SelectMany(p => p.Bubbles).Select(b => b.Speaker).ToList();
+        var silent = heroNames.Where(n => !speakers.Any(s => s.Contains(n, StringComparison.OrdinalIgnoreCase))).ToList();
+        return new PageCheck
+        {
+            Name = "Heroes in the story",
+            Passed = silent.Count == 0,
+            Detail = silent.Count == 0 ? $"{string.Join(" and ", heroNames)} both speak" : $"Never speaks: {string.Join(", ", silent)}",
+        };
+    }
+
+    /// <summary>"left", "centre" or "right"; anything else is "centre".</summary>
+    public static string Side(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "left" => Left,
+        "right" => Right,
+        _ => Centre,
+    };
+
+    /// <summary>A known place, or null.</summary>
+    public static string? Place(string? value) =>
+        Places.FirstOrDefault(p => string.Equals(p, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+}
