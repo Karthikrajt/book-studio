@@ -187,7 +187,7 @@ else
             }
             @if (canDecide)
             {
-                <p class="small">Changed the logo in Settings? <button type="button" class="link-button" @onclick="RebuildAsync" disabled="@Busy">Lay out the files again</button> to use it.</p>
+                <p class="small">Missing a paper size (A4), or changed the logo or wording in Settings? <button type="button" class="link-button" @onclick="RebuildAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Lay out the files again</button>. It takes a few seconds and costs nothing.</p>
             }
         </section>
 
@@ -322,7 +322,7 @@ else
 
     private async Task RebuildAsync()
     {
-        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RebuildFilesAsync(Id), "The files were laid out again.");
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().RebuildFilesAsync(Id), "The files were laid out again, in every paper size.");
         await LoadAsync();
     }
 
