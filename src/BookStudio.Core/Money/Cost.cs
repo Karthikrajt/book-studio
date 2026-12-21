@@ -40,4 +40,8 @@ public sealed class Sale
 
     /// <summary>The same revenue in rupees, using the rate on the day it was imported.</summary>
     public decimal RevenueInr { get; set; }
+
+    /// <summary>The store's id for this order line (Etsy transaction id) when the sale was imported, so an
+    /// import run twice never counts it twice. Null for sales typed in by hand.</summary>
+    public string? StoreLineId { get; set; }
 }

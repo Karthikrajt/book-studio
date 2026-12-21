@@ -57,7 +57,7 @@
 
     <section class="card">
         <h2>Record a sale</h2>
-        <p>Until store reports are imported automatically, add sales from the store's report here.</p>
+        <p>Etsy sales are imported every morning once the shop is connected in Settings. Add KDP and other sales from the store's report here.</p>
         <EditForm Model="sale" OnValidSubmit="AddSaleAsync" class="form" FormName="sale">
             <DataAnnotationsValidator />
             <label class="field">
@@ -191,14 +191,7 @@
             }
 
             var db = sp.GetRequiredService<BookStudioDbContext>();
-            var inr = sale.Currency switch
-            {
-                "INR" => sale.Revenue,
-                "USD" => sale.Revenue * rate,
-                "GBP" => sale.Revenue * rate * 1.27m,
-                "EUR" => sale.Revenue * rate * 1.08m,
-                _ => sale.Revenue,
-            };
+            var inr = SaleMoney.ToInr(sale.Revenue, sale.Currency, rate);
             db.Sales.Add(new Sale
             {
                 BookId = sale.BookId,
@@ -207,7 +200,7 @@
                 Units = sale.Units,
                 Revenue = sale.Revenue,
                 Currency = sale.Currency,
-                RevenueInr = Math.Round(inr, 2),
+                RevenueInr = inr,
             });
             await db.SaveChangesAsync();
         }, "Sale added.");
