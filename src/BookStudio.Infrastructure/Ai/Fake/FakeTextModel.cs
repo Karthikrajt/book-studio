@@ -22,6 +22,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
             "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
+            "comic.script" => Comic(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var comicPages) ? comicPages : 16, Get(v, "speakers", "")),
             "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
             "collection.write-story" => CollectionStory(Get(v, "concept", "a happy day"), Get(v, "heroes", "none"), int.TryParse(Get(v, "pictures", "2"), out var parts) ? parts : 2, int.TryParse(Get(v, "minWords", "200"), out var min) ? min : 200),
             "collection.story-check" => new { passed = true, notes = "Fits the kind" },
@@ -34,6 +35,44 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         var json = JsonSerializer.Serialize(answer, JsonOptions);
         var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
         return Task.FromResult(new TextResult(json, Model, usage));
+    }
+
+    /// <summary>A stand-in comic script: pages of three or four panels, each with a scene, bubbles for the two
+    /// speakers (the heroes' names, or the comic's own characters) and now and then a narration box or sound word.</summary>
+    private static object Comic(string theme, int count, string speakers)
+    {
+        var names = speakers.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var (a, b) = names.Length >= 2 ? (names[0], names[1]) : ("Mira", "Goldie");
+        string[] layouts = ["three-rows", "big-top", "four", "big-bottom"];
+        return new
+        {
+            title = $"The {theme} Adventure",
+            subtitle = "A Comic Story",
+            blurb = $"{a} and {b} have a big day full of {theme.ToLowerInvariant()} fun. A warm, funny comic about kindness and teamwork, made for children who love to read on their own.",
+            helps = new[] { "Read short sentences alone", "Follow a story in pictures", "Talk about kindness", "Enjoy reading together" },
+            talk = new[] { "What was the funniest part?", $"How did {a} help?", "What would you do next?" },
+            cast = names.Length >= 2 ? "" : "Mira, a girl of seven with two black plaits, a green kurta and red sandals. Goldie, a plump white goose with an orange beak and a blue ribbon.",
+            pages = Enumerable.Range(1, count).Select(i =>
+            {
+                var layout = layouts[(i - 1) % layouts.Length];
+                var panels = layout == "four" ? 4 : 3;
+                return new
+                {
+                    layout,
+                    panels = Enumerable.Range(1, panels).Select(k => new
+                    {
+                        scene = $"{a} and {b} share a happy {theme.ToLowerInvariant()} moment, part {i}.{k}, smiling in a bright place.",
+                        narration = k == 1 ? $"Page {i} of our {theme.ToLowerInvariant()} day." : null,
+                        bubbles = new object[]
+                        {
+                            new { speaker = a, words = k % 2 == 0 ? "Look what I found!" : $"Come on, {b}, let's go!", kind = "Talk", side = "left" },
+                            new { speaker = b, words = k == 3 ? "Hooray!" : "Wait for me!", kind = k == 3 ? "Shout" : "Talk", side = "right" },
+                        },
+                        sound = k == 2 && i % 2 == 0 ? "WHOOSH!" : null,
+                    }).ToList(),
+                };
+            }).ToList(),
+        };
     }
 
     /// <summary>A stand-in translation: every text marked with the language, so the edition's pages are easy to tell

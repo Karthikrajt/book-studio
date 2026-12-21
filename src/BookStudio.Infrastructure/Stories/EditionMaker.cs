@@ -89,7 +89,7 @@ public sealed class EditionMaker(
                 book.StatusNote = "Painting the cover picture with the new words";
                 await db.SaveChangesAsync(cancellationToken);
                 var chart = await stories.ChartAsync(version, cancellationToken);
-                var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, "story.cover-art", chart is null ? null : [chart]);
+                var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", chart is null ? null : [chart]);
                 version.CoverArtAssetId = art.Id;
                 if (art.CheckPassed == false)
                 {
@@ -128,16 +128,24 @@ public sealed class EditionMaker(
     private async Task TranslateStoryAsync(Book book, Book source, BookVersion version, CancellationToken cancellationToken)
     {
         var pages = version.Pages.OrderBy(p => p.Number).ToList();
+
+        // A comic's words are inside each page's panels: every narration, bubble and sound word is one text, and the
+        // app letters the translations on the same panels.
+        var comics = pages.Select(p => book.Type == BookType.Comic ? BookStudio.Core.Comics.ComicPageSpec.Parse(p.Text) : null).ToList();
+        var texts = pages.Select((p, i) => comics[i] is { } c ? c.Texts() : [p.Text]).ToList();
         var translated = await TranslateAsync(book, new Words(
             source.Title,
             source.Subtitle,
             version.BackCoverText,
             Lines(version.HelpsKids),
             [.. StoryGenerator.TalkQuestions(version.ManuscriptJson)],
-            [.. pages.Select(p => p.Text)]), cancellationToken);
+            [.. texts.SelectMany(t => t)]), cancellationToken);
+        var at = 0;
         for (var i = 0; i < pages.Count; i++)
         {
-            pages[i].Text = translated.Texts[i];
+            var mine = translated.Texts.Skip(at).Take(texts[i].Count).ToList();
+            at += texts[i].Count;
+            pages[i].Text = comics[i] is { } comic ? comic.WithTexts(mine).ToJson() : mine[0];
         }
 
         ApplyBookWords(book, version, translated);

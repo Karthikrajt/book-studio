@@ -100,7 +100,8 @@ public static class StoryRules
     public static string Placement(string? value) =>
         string.Equals(value?.Trim(), Top, StringComparison.OrdinalIgnoreCase) ? Top : Bottom;
 
-    private static int AgeTop(string? ageRange)
+    /// <summary>The top of an age range such as "5-8" (8 when none is given).</summary>
+    public static int AgeTop(string? ageRange)
     {
         if (string.IsNullOrWhiteSpace(ageRange))
         {

@@ -114,7 +114,7 @@ public sealed class BookJobs(
 
     /// <summary>Picture stories and story collections: both use the story pictures, checks and layout.</summary>
     private Task<bool> IsStoryAsync(Guid bookId) =>
-        db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection));
+        db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection || b.Type == BookType.Comic));
 
     /// <summary>An edition in another language whose words are not translated yet: its Generating step is the
     /// translation, not drawing.</summary>

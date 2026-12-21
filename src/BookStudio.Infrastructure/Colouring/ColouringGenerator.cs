@@ -614,8 +614,8 @@ public sealed partial class ColouringGenerator(
         try
         {
             // A picture story's cover is painted from its own prompt, with the story chart so it matches the pages.
-            var art = book.Type is BookType.PictureStory or BookType.StoryCollection
-                ? await PaintCoverAsync(book, version, note, cancellationToken, "story.cover-art", await StoryChartAsync(version, cancellationToken))
+            var art = BookTypes.IsStory(book.Type)
+                ? await PaintCoverAsync(book, version, note, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", await StoryChartAsync(version, cancellationToken))
                 : await PaintCoverAsync(book, version, note, cancellationToken);
             book.StatusNote = art.CheckPassed == false
                 ? $"The new cover picture failed its check ({art.CheckNotes}), so it can't be used."

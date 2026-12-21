@@ -25,7 +25,7 @@ namespace BookStudio.Infrastructure.Stories;
 /// It reuses the colouring generator's visual bible, cover painting and stop handling, and the same gateway, prompts,
 /// character references and status rules.
 /// </summary>
-public sealed class StoryGenerator(
+public sealed partial class StoryGenerator(
     BookStudioDbContext db,
     AiGateway ai,
     PromptLibrary prompts,
@@ -47,7 +47,7 @@ public sealed class StoryGenerator(
     public const int ChartHeight = 1024;
 
     /// <summary>The checks made on the words, kept when the picture checks run again.</summary>
-    internal static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story", "Story length", KindCheck];
+    internal static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story", "Story length", KindCheck, BubblesCheck];
 
     /// <summary>A story collection's check that a story fits its kind (from <c>collection.story-check</c>).</summary>
     internal const string KindCheck = "Fits the kind";
@@ -64,6 +64,12 @@ public sealed class StoryGenerator(
 
         try
         {
+            if (book.Type == BookType.Comic)
+            {
+                await PrepareComicAsync(book, note, cancellationToken);
+                return;
+            }
+
             var count = StoryRules.ClampStoryPages(book.PageCount);
             var heroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
             var template = await prompts.GetAsync("story.write", cancellationToken);
@@ -172,7 +178,7 @@ public sealed class StoryGenerator(
             if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
             {
                 book.StatusNote = "Painting the cover picture";
-                var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, "story.cover-art", chart is null ? null : [chart]);
+                var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", chart is null ? null : [chart]);
                 version.CoverArtAssetId = art.Id;
                 if (art.CheckPassed == false)
                 {
@@ -198,7 +204,7 @@ public sealed class StoryGenerator(
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
                 await db.SaveChangesAsync(cancellationToken);
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
-                var autoNote = (await prompts.GetAsync("story.auto-redraw", cancellationToken)).Text.Trim();
+                var autoNote = (await prompts.GetAsync(book.Type == BookType.Comic ? "comic.auto-redraw" : "story.auto-redraw", cancellationToken)).Text.Trim();
                 foreach (var page in failed)
                 {
                     page.RedoCount++;
@@ -327,6 +333,12 @@ public sealed class StoryGenerator(
     /// cover picture and its preview. The Etsy file is the interior itself.</summary>
     public async Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken = default)
     {
+        if (book.Type == BookType.Comic)
+        {
+            await LayoutComicAsync(book, version, cancellationToken);
+            return;
+        }
+
         var options = await defaults.GetAsync(cancellationToken);
         var collection = book.Type == BookType.StoryCollection;
         var pageAspect = StoryRules.PageWidthWithBleed / StoryRules.PageHeightWithBleed;
@@ -480,6 +492,12 @@ public sealed class StoryGenerator(
     /// <summary>The story's words and pictures are checked again after the owner edits a page's words.</summary>
     internal void ApplyWordChecks(Book book, BookVersion version)
     {
+        if (book.Type == BookType.Comic)
+        {
+            ApplyComicWordChecks(book, version, brandHeroNames);
+            return;
+        }
+
         if (book.Type == BookType.StoryCollection)
         {
             ApplyCollectionWordChecks(book, version);
@@ -615,6 +633,12 @@ public sealed class StoryGenerator(
 
     internal async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
     {
+        if (book.Type == BookType.Comic)
+        {
+            await DrawComicPageAsync(book, version, page, chart, note, origin, cancellationToken);
+            return;
+        }
+
         var template = await prompts.GetAsync("story.picture", cancellationToken);
         var placement = StoryRules.Placement(page.TextPlacement);
         var values = new Dictionary<string, string>
@@ -667,7 +691,7 @@ public sealed class StoryGenerator(
 
     internal async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken, int? storyNumber = null)
     {
-        ApplyWordChecks(book, version);
+        await ApplyWordChecksAsync(book, version, cancellationToken);
         var template = await prompts.GetAsync("story.vision-check", cancellationToken);
         foreach (var page in version.Pages.Where(p => p.ImageAssetId is not null && (storyNumber is null || p.StoryNumber == storyNumber)))
         {
@@ -676,6 +700,12 @@ public sealed class StoryGenerator(
             if (asset is null || !files.Exists(asset.FilePath))
             {
                 page.Checks = [.. words, new PageCheck { Name = "Picture", Passed = false, Detail = "The picture file is missing" }];
+                continue;
+            }
+
+            if (book.Type == BookType.Comic)
+            {
+                await CheckComicPageAsync(book, version, page, await files.ReadAsync(asset.FilePath, cancellationToken), cancellationToken);
                 continue;
             }
 

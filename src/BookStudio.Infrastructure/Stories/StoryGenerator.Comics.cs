@@ -1,0 +1,459 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using BookStudio.Core.Ai;
+using BookStudio.Core.Books;
+using BookStudio.Core.Comics;
+using BookStudio.Core.Money;
+using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Colouring;
+using BookStudio.Infrastructure.Imaging;
+using BookStudio.Infrastructure.Layout;
+using Microsoft.Extensions.Logging;
+
+namespace BookStudio.Infrastructure.Stories;
+
+/// <summary>Comic story books (Phase 22). They run through the picture-story pipeline (script at Gate 1, story
+/// picture chart, one picture per page, checks, cover, layout), with these differences: the script splits every page
+/// into panels with bubbles; one picture per page holds all its scenes with white gutters and the app cuts it into
+/// panels; every word is lettered by the app; the book is 8.5 × 11 in.</summary>
+public sealed partial class StoryGenerator
+{
+    /// <summary>The comic page picture: portrait, like the printed page.</summary>
+    public const int ComicWidth = 1024;
+    public const int ComicHeight = 1536;
+
+    /// <summary>The check that the app could cut the page picture into its panels.</summary>
+    internal const string PanelsCheck = "Panels found";
+
+    /// <summary>The check that every bubble and box fitted when the app lettered the page.</summary>
+    internal const string BubblesCheck = "Bubbles fit";
+
+    /// <summary>The brand heroes' names (Settings), for a comic's cast check; null until read.</summary>
+    private IReadOnlyList<string>? brandHeroNames;
+
+    /// <summary>The word checks, after reading the brand heroes' names from Settings (comics need them).</summary>
+    internal async Task ApplyWordChecksAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    {
+        if (book.Type == BookType.Comic)
+        {
+            brandHeroNames = StoryRules.HeroNames((await defaults.GetAsync(cancellationToken)).Heroes);
+        }
+
+        ApplyWordChecks(book, version);
+    }
+
+    private async Task PrepareComicAsync(Book book, string? note, CancellationToken cancellationToken)
+    {
+        var count = ComicRules.ClampPages(book.PageCount);
+        var settings = await defaults.GetAsync(cancellationToken);
+        var heroes = settings.HeroesFor(book).Trim();
+        var ownCast = book.HeroPresence == HeroPresence.None || heroes.Length == 0;
+        var limits = ComicRules.LimitsFor(book.AgeRange);
+        var template = await prompts.GetAsync("comic.script", cancellationToken);
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
+            ["theme"] = book.Theme,
+            ["castRule"] = ownCast
+                ? "The comic has its own original characters (for example a child, a grandparent and an animal friend, or the animals of a fable); old folk tales and fables that are free to retell are welcome, but never characters someone owns. Dishu and Ruva are not in this comic."
+                : $"The comic stars the brand's own heroes: {heroes} Both speak in the story and appear in most panels, called by their names, and they stay kind, curious and brave; other characters may join them.",
+            ["count"] = count.ToString(CultureInfo.InvariantCulture),
+            ["maxPanels"] = limits.Panels.ToString(CultureInfo.InvariantCulture),
+            ["maxBubbles"] = limits.BubblesPerPanel.ToString(CultureInfo.InvariantCulture),
+            ["maxWords"] = limits.WordsPerBubble.ToString(CultureInfo.InvariantCulture),
+            ["maxNarration"] = limits.WordsPerNarration.ToString(CultureInfo.InvariantCulture),
+            ["speakers"] = ownCast ? "" : string.Join(", ", StoryRules.HeroNames(heroes)),
+            ["Language"] = book.Language,
+        };
+        var result = await ai.PromptJsonAsync(book.Id, "comic script", template, values, cancellationToken: cancellationToken);
+        var comic = ParseComic(result.Text, count, limits.Panels);
+
+        if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(comic.Title))
+        {
+            book.Title = ColouringGenerator.Truncate(comic.Title, 200);
+        }
+
+        if (string.IsNullOrWhiteSpace(book.Subtitle) && !string.IsNullOrWhiteSpace(comic.Subtitle))
+        {
+            book.Subtitle = ColouringGenerator.Truncate(comic.Subtitle, 200);
+        }
+
+        // The cast line goes into every picture prompt: the brand heroes, or the comic's own characters.
+        var cast = ownCast ? comic.Cast ?? "" : heroes + (string.IsNullOrWhiteSpace(comic.Cast) ? "" : $" Also: {comic.Cast}");
+        var plan = new ColouringGenerator.PlannedBook(book.Title, book.Subtitle, cast, comic.Blurb,
+            comic.Pages.Select(p => new ColouringGenerator.PlannedPage(p.Scenes(), null, null)).ToList());
+        var bible = await colouring.VisualBibleForAsync(book, plan, cast, note, cancellationToken);
+
+        var version = new BookVersion
+        {
+            BookId = book.Id,
+            Number = (book.Versions.Count == 0 ? 0 : book.Versions.Max(v => v.Number)) + 1,
+            VisualBibleJson = bible.ToJson(),
+            Notes = string.IsNullOrWhiteSpace(note) ? "Comic script for Gate 1" : $"New comic script: {note}",
+            ManuscriptJson = result.Text,
+            Hero = cast.Length > 0 ? ColouringGenerator.Truncate(cast, BookVersion.MaxHeroLength) : null,
+            HelpsKids = comic.Helps.Count == 0 ? null : ColouringGenerator.Truncate(string.Join('\n', comic.Helps), BookVersion.MaxHelpsKidsLength),
+            BackCoverText = comic.Blurb is null ? null : ColouringGenerator.Truncate(comic.Blurb, 1000),
+            Pages = comic.Pages.Select((p, i) => new Page
+            {
+                Number = i + 1,
+                Text = p.ToJson(),
+                Subject = ColouringGenerator.Truncate(p.Scenes(), 500),
+                TextPlacement = StoryRules.Top,
+                WithHeroes = !ownCast,
+            }).ToList(),
+        };
+        db.BookVersions.Add(version);
+        book.Versions.Add(version);
+        await ApplyWordChecksAsync(book, version, cancellationToken);
+        book.StatusNote = null;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The comic's word checks: every page's words for safety and the age, and on page 1 the cast check.</summary>
+    private void ApplyComicWordChecks(Book book, BookVersion version, IReadOnlyList<string>? brandNames)
+    {
+        var specs = version.Pages.OrderBy(p => p.Number).Select(p => (Page: p, Spec: ComicPageSpec.Parse(p.Text))).ToList();
+        var ownCast = book.HeroPresence == HeroPresence.None;
+        var names = brandNames;
+        PageCheck? cast = names is { Count: > 0 } ? ComicRules.CheckCast(specs.Where(s => s.Spec is not null).Select(s => s.Spec!), names, ownCast) : null;
+        foreach (var (page, spec) in specs)
+        {
+            var others = page.Checks.Where(c => !WordChecks.Contains(c.Name));
+            var bubbles = page.Checks.Where(c => c.Name == BubblesCheck);
+            var checks = new List<PageCheck>
+            {
+                PageChecker.CheckSubject(safety, spec is null ? page.Text : $"{spec.PlainText()} {spec.Scenes()}"),
+                spec is null
+                    ? new PageCheck { Name = "Words fit the age", Passed = false, Detail = "The page has no comic panels" }
+                    // An edition keeps the original's word counts: they differ between languages.
+                    : book.EditionOfId is null ? ComicRules.CheckWords(spec, book.AgeRange) : new PageCheck { Name = "Words fit the age", Passed = true, Detail = "Translated from the approved comic" },
+            };
+            if (page.Number == 1)
+            {
+                // Without the names (an edit made before Settings were read) the last cast check stands.
+                checks.AddRange(cast is not null ? [cast] : page.Checks.Where(c => c.Name == "Heroes in the story"));
+            }
+
+            page.Checks = [.. checks, .. bubbles, .. others.Where(c => c.Name != BubblesCheck)];
+        }
+    }
+
+    /// <summary>Draws one comic page: the whole page in its layout, or (after a Gate 2 panel redraw) one panel alone.</summary>
+    private async Task DrawComicPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
+    {
+        var spec = ComicPageSpec.Parse(page.Text) ?? throw new InvalidOperationException($"Page {page.Number} has no comic panels.");
+        var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
+        var onePanel = spec.RedoPanel is { } n && n >= 1 && n <= spec.Panels.Count && page.ImageAssetId is not null ? n : (int?)null;
+        var template = await prompts.GetAsync(onePanel is null ? "comic.page-picture" : "comic.panel-picture", cancellationToken);
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["layoutText"] = layout.Describe(),
+            ["layout"] = layout.Name,
+            ["scenes"] = onePanel is { } single ? PanelScene(spec.Panels[single - 1], null) : string.Join(" ", spec.Panels.Select((p, i) => PanelScene(p, i + 1))),
+            ["scene"] = onePanel is { } one ? PanelScene(spec.Panels[one - 1], null) : "",
+            ["character"] = string.IsNullOrWhiteSpace(version.Hero) ? "" : version.Hero.Trim(),
+            ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
+            ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
+        };
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        var pictures = references.Pictures.ToList();
+        var whoIsWho = references.WhoIsWho;
+        if (chart is not null)
+        {
+            pictures.Add(chart);
+            whoIsWho = (whoIsWho + $" Picture {pictures.Count} is the story chart: draw every character, place and thing exactly as it shows them.").Trim();
+        }
+
+        values["References"] = whoIsWho;
+        var (width, height) = (ComicWidth, ComicHeight);
+        if (onePanel is { } index)
+        {
+            // A panel alone is drawn in its frame's shape: wide panels wide, the others square.
+            var frame = ComicSvg.Frames(layout)[index - 1];
+            (width, height) = frame.Width / frame.Height > 1.3 ? (1536, 1024) : (1024, 1024);
+        }
+
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var purpose = onePanel is null ? $"comic page {page.Number}" : $"comic page {page.Number} panel {onePanel}";
+        var result = await ai.ImageAsync(book.Id, purpose + CostReport.RedrawMark(origin), request, cancellationToken);
+
+        var size = ColourPicture.Size(result.Png);
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = onePanel is null ? AssetKind.Illustration : AssetKind.ComicPanel,
+            Prompt = request.Prompt,
+            PromptKey = template.Key,
+            PromptVersion = template.Version,
+            Model = result.Model,
+            Seed = result.Seed,
+            Width = size.Width,
+            Height = size.Height,
+            Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / ComicRules.PageWidthWithBleed),
+            ReferenceCharacterIds = references.CharacterIds,
+            Origin = origin,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        asset.FilePath = BookFiles.Page(book.Id, asset.Id);
+        await files.SaveAsync(asset.FilePath, result.Png, cancellationToken);
+        db.Assets.Add(asset);
+
+        if (onePanel is { } redrawn)
+        {
+            var panels = spec.Panels.Select((p, i) => i == redrawn - 1 ? p with { PictureAssetId = asset.Id } : p).ToList();
+            page.Text = (spec with { Panels = panels, RedoPanel = null }).ToJson();
+        }
+        else
+        {
+            // A new page picture replaces any panel drawn alone before.
+            page.Image = asset;
+            page.ImageAssetId = asset.Id;
+            page.Text = (spec with { Panels = spec.Panels.Select(p => p with { PictureAssetId = null }).ToList(), RedoPanel = null }).ToJson();
+        }
+
+        page.Checks = [.. page.Checks.Where(c => WordChecks.Contains(c.Name))];
+        logger.LogInformation("Drew comic page {Page} of book {BookId}", page.Number, book.Id);
+    }
+
+    /// <summary>A panel's scene for the picture prompt, with where each speaker stands.</summary>
+    internal static string PanelScene(ComicPanel panel, int? number)
+    {
+        var sides = panel.Bubbles
+            .GroupBy(b => b.Speaker.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Key.Length > 0)
+            .Select(g => $"{g.Key} on the {ComicRules.Side(g.First().Side)}")
+            .ToList();
+        var scene = panel.Scene.Trim().TrimEnd('.');
+        var where = sides.Count == 0 ? "" : $" ({string.Join(", ", sides)})";
+        return (number is null ? "" : $"Panel {number}: ") + scene + where + ".";
+    }
+
+    /// <summary>The page picture check, plus the app's own check that the panels can be cut.</summary>
+    private async Task CheckComicPageAsync(Book book, BookVersion version, Page page, byte[] picture, CancellationToken cancellationToken)
+    {
+        var spec = ComicPageSpec.Parse(page.Text);
+        var words = page.Checks.Where(c => WordChecks.Contains(c.Name)).ToList();
+        if (spec is null)
+        {
+            page.Checks = [.. words, new PageCheck { Name = PanelsCheck, Passed = false, Detail = "The page has no comic panels" }];
+            return;
+        }
+
+        var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
+        var cut = PanelCutter.Panels(picture, layout);
+        var template = await prompts.GetAsync("comic.vision-check", cancellationToken);
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["layoutText"] = layout.Describe(),
+            ["scenes"] = string.Join(" ", spec.Panels.Select((p, i) => PanelScene(p, i + 1))),
+            ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "no fixed description" : version.Hero,
+            ["panels"] = layout.PanelCount.ToString(CultureInfo.InvariantCulture),
+        };
+        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.Render(values), picture), cancellationToken);
+        page.Checks =
+        [
+            .. words,
+            new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) },
+            new PageCheck
+            {
+                Name = PanelsCheck,
+                Passed = cut.Found,
+                Detail = cut.Found ? $"Cut into {cut.Panels.Count} panels" : $"The white gutters between the {layout.PanelCount} scenes could not be found; the page is cut where the layout puts them",
+            },
+        ];
+    }
+
+    /// <summary>The panel pictures of a comic page, each cut to its frame: from the page picture, or a panel drawn
+    /// alone.</summary>
+    internal async Task<IReadOnlyList<byte[]>> ComicPanelsAsync(Page page, ComicPageSpec spec, CancellationToken cancellationToken)
+    {
+        var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
+        var frames = ComicSvg.Frames(layout);
+        var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
+        IReadOnlyList<PanelCutter.Panel> cut = asset is not null && files.Exists(asset.FilePath)
+            ? PanelCutter.Panels(await files.ReadAsync(asset.FilePath, cancellationToken), layout).Panels
+            : [];
+        var panels = new List<byte[]>();
+        for (var i = 0; i < frames.Count; i++)
+        {
+            byte[]? picture = null;
+            if (i < spec.Panels.Count && spec.Panels[i].PictureAssetId is { } own && await db.Assets.FindAsync([own], cancellationToken) is { } alone && files.Exists(alone.FilePath))
+            {
+                picture = await files.ReadAsync(alone.FilePath, cancellationToken);
+            }
+            else if (i < cut.Count)
+            {
+                picture = cut[i].Png;
+            }
+
+            panels.Add(picture is null ? PngWriter.WriteRgb(1, 1, [255, 255, 255], 72) : ComicSvg.FitPanel(picture, frames[i].Width, frames[i].Height));
+        }
+
+        return panels;
+    }
+
+    /// <summary>Lays out a comic: every page lettered by the app (and a small preview for Gate 2), the 8.5 × 11 in
+    /// interior, the full cover, the front cover picture and the Letter and A4 printables.</summary>
+    private async Task LayoutComicAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    {
+        var options = await defaults.GetAsync(cancellationToken);
+        var pages = new List<string>();
+        var pictures = new List<byte[]>();
+        var coverIndex = 0;
+        foreach (var page in version.Pages.OrderBy(p => p.Number))
+        {
+            var spec = ComicPageSpec.Parse(page.Text);
+            if (spec is null || page.ImageAssetId is null)
+            {
+                continue;
+            }
+
+            var panels = await ComicPanelsAsync(page, spec, cancellationToken);
+            var (svg, problems) = ComicSvg.Page(new ComicLayoutPage(spec, panels));
+            pages.Add(svg);
+            await files.SaveAsync(BookFiles.ComicPage(book.Id, version.Number, page.Number), ComicSvg.Preview(svg), cancellationToken);
+            page.Checks =
+            [
+                .. page.Checks.Where(c => c.Name != BubblesCheck),
+                new PageCheck
+                {
+                    Name = BubblesCheck,
+                    Passed = problems.Count == 0,
+                    Detail = problems.Count == 0 ? "Every bubble and box fits" : ColouringGenerator.Truncate(string.Join("; ", problems), 300),
+                },
+            ];
+            if (page.Number == (version.CoverPageNumber ?? 1))
+            {
+                coverIndex = pictures.Count;
+            }
+
+            pictures.Add(panels.OrderByDescending(p => p.Length).First());
+        }
+
+        if (pages.Count == 0)
+        {
+            return;
+        }
+
+        byte[]? coverArt = null;
+        var wordsInPicture = false;
+        if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
+        {
+            wordsInPicture = options.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art.Prompt);
+            coverArt = await files.ReadAsync(art.FilePath, cancellationToken);
+        }
+
+        var listing = book.Listings.FirstOrDefault();
+        var logo = await branding.GetLogoAsync(cancellationToken);
+        var penName = string.IsNullOrWhiteSpace(book.PenName) ? options.PenName : book.PenName;
+        var disclosure = listing?.AiDisclosure ?? options.Disclosure;
+        var helps = string.IsNullOrWhiteSpace(version.HelpsKids)
+            ? options.BackBulletsFor(pages.Count, book.Theme, book.AgeRange)
+            : [.. version.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+        var texts = options.Story ?? new();
+        var comic = new StoryLayoutBook(book.Title, book.Subtitle, penName, book.AgeRange, clock.GetUtcNow().Year, disclosure, [])
+        {
+            Author = options.AuthorName.Length > 0 ? options.AuthorName : null,
+            Logo = logo,
+            Chart = await ChartAsync(version, cancellationToken),
+            Talk = TalkQuestions(version.ManuscriptJson),
+            Helps = helps.ToList(),
+            Texts = texts,
+            CopyrightNote = "No part of this book may be copied or sold without permission.",
+            ComicPages = pages,
+        };
+        var interior = StoryBookLayout.Interior(comic);
+        var interiorPages = ComicRules.InteriorPages(pages.Count);
+
+        var cover = new LayoutBook(
+            book.Title,
+            book.Subtitle,
+            penName,
+            book.AgeRange,
+            clock.GetUtcNow().Year,
+            disclosure,
+            pictures,
+            string.IsNullOrWhiteSpace(version.BackCoverText) ? options.BackCoverText(pages.Count, book.Theme, book.AgeRange) : version.BackCoverText,
+            CoverColours.For(version.CoverColour, book.Title),
+            logo,
+            coverIndex,
+            options.Texts with { CoverLabel = texts.ComicLabel, BackBadge = texts.BackBadge })
+        {
+            CoverArt = coverArt,
+            BackBullets = helps.ToList(),
+            FullPicture = options.FullPictureCover,
+            WordsInPicture = wordsInPicture,
+            Series = book.Series?.Name is { Length: > 0 } series ? series : null,
+            Author = options.AuthorName.Length > 0 ? options.AuthorName : null,
+            FollowHandle = options.FollowHandle.Length > 0 ? options.FollowHandle : null,
+            FollowQr = options.FollowLink.Length > 0 ? QrCode.Png(options.FollowLink) : null,
+            TrimWidth = ComicRules.TrimWidth,
+            TrimHeight = ComicRules.TrimHeight,
+            InteriorPageCount = interiorPages,
+            SpinePerPage = StoryRules.SpinePerPagePremiumColour,
+        };
+
+        version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
+        version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
+        version.PrintablePdfPath = BookFiles.Printable(book.Id, version.Number);
+        var front = ColouringBookLayout.FrontCoverImage(cover);
+        await files.SaveAsync(version.InteriorPdfPath, interior, cancellationToken);
+        await files.SaveAsync(version.CoverPdfPath, ColouringBookLayout.Cover(cover), cancellationToken);
+        await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), front, cancellationToken);
+        foreach (var size in PrintableSize.All)
+        {
+            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), StoryBookLayout.Interior(comic with { Paper = size, FrontCover = front }), cancellationToken);
+        }
+
+        await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), ColouringBookLayout.FullCoverImage(cover), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static WrittenComic ParseComic(string json, int count, int maxPanels)
+    {
+        var node = JsonNode.Parse(json) ?? throw new AiServiceException("The comic script came back empty.", badAnswer: true);
+        var pages = new List<ComicPageSpec>();
+        foreach (var o in (node["pages"] as JsonArray ?? []).OfType<JsonObject>().Take(count))
+        {
+            var panels = (o["panels"] as JsonArray ?? []).OfType<JsonObject>()
+                .Select(p => new ComicPanel
+                {
+                    Scene = Text(p["scene"]) ?? "",
+                    Narration = Text(p["narration"]),
+                    Sound = Text(p["sound"]),
+                    Bubbles = (p["bubbles"] as JsonArray ?? []).OfType<JsonObject>()
+                        .Select(b => new ComicBubble
+                        {
+                            Speaker = Text(b["speaker"]) ?? "",
+                            Words = Text(b["words"]) ?? "",
+                            Kind = Enum.TryParse<BubbleKind>(Text(b["kind"]), ignoreCase: true, out var kind) ? kind : BubbleKind.Talk,
+                            Side = ComicRules.Side(Text(b["side"])),
+                        })
+                        .Where(b => b.Words.Length > 0)
+                        .Take(3)
+                        .ToList(),
+                })
+                .Where(p => p.Scene.Length > 0)
+                .Take(Math.Max(1, maxPanels))
+                .ToList();
+            if (panels.Count > 0)
+            {
+                pages.Add(new ComicPageSpec { Layout = ComicLayouts.For(Text(o["layout"]), panels.Count).Name, Panels = panels });
+            }
+        }
+
+        if (pages.Count == 0)
+        {
+            throw new AiServiceException("The comic script has no pages.", badAnswer: true);
+        }
+
+        var helps = (node["helps"] as JsonArray ?? []).Select(Text).OfType<string>().Where(h => h.Length <= 80).Take(6).ToList();
+        return new WrittenComic(Text(node["title"]), Text(node["subtitle"]), Text(node["blurb"]), Text(node["cast"]), helps, pages);
+    }
+
+    internal sealed record WrittenComic(string? Title, string? Subtitle, string? Blurb, string? Cast, List<string> Helps, List<ComicPageSpec> Pages);
+}

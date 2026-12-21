@@ -50,7 +50,7 @@ public sealed record BookDefaults
     /// <summary>The heroes' looks for one book: with their superhero outfits in a superhero book.</summary>
     public string HeroesFor(Book book)
     {
-        var heroes = Heroes.Trim();
+        var heroes = book.HeroPresence == HeroPresence.None ? "" : Heroes.Trim();
         return heroes.Length > 0 && book.Superheroes && SuperheroLook.Trim().Length > 0 ? $"{heroes} {SuperheroLook.Trim()}" : heroes;
     }
 
@@ -117,7 +117,7 @@ public sealed record BookDefaults
 
     /// <summary>The quick prompts for a book of this type.</summary>
     public List<string> QuickPromptsFor(BookStudio.Core.Books.BookType type) =>
-        type is BookStudio.Core.Books.BookType.PictureStory or BookStudio.Core.Books.BookType.StoryCollection ? StoryQuickPrompts : QuickPrompts;
+        BookStudio.Core.Books.BookTypes.IsStory(type) ? StoryQuickPrompts : QuickPrompts;
 
     /// <summary>Print the page name as a heading above each drawing, as in "Colour the Busy Bee!".</summary>
     public bool ShowPageNames { get; set; } = true;
@@ -280,7 +280,13 @@ public sealed record StoryTexts
     /// <summary>The heading of a story collection's contents page.</summary>
     public string ContentsHeading { get; set; } = "Contents";
 
-    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading];
+    /// <summary>The cover label of a comic story (Phase 22).</summary>
+    public string ComicLabel { get; set; } = "COMIC STORY";
+
+    /// <summary>The heading of a comic's free "make your own comic" page.</summary>
+    public string MakeYourOwnHeading { get; set; } = "Make your own comic!";
+
+    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading];
 
     public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;
 }

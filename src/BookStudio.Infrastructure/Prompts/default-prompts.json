@@ -1088,6 +1088,232 @@
     }
   },
   {
+    "key": "comic.script",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Writes a comic story book after the owner's idea: the title, blurb, what it helps children with, 3 talk questions, the cast with their looks, and every page split into panels with a scene (English, for the picture model), a narration box, speech bubbles (who says what, where they stand) and an optional sound word. All words are lettered by the app, never drawn.",
+    "text": "Write a comic story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. {castRule} The comic has exactly {count} pages. Each page has a layout and its panels in reading order: \"three-rows\" (3 wide panels), \"big-top\" (1 big panel then 2 small), \"big-bottom\" (2 small then 1 big), \"four\" (4 panels, 2 by 2), \"two-rows\" (2 wide panels) or \"splash\" (1 big panel for the biggest moment, at most twice in the book); use at most {maxPanels} panels a page and mostly three-rows and big-top. The story has a clear beginning, a small problem the reader can follow, the characters solving it together with kindness and cleverness, and a warm, happy ending. Each panel has scene: one English sentence for the illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; narration: an optional short caption (at most {maxNarration} words) or null; bubbles: at most {maxBubbles} speech bubbles in reading order, each with speaker (the character's name), words (at most {maxWords} simple words a child of that age knows), kind (\"Talk\", \"Think\" or \"Shout\") and side (\"left\", \"centre\" or \"right\": where that speaker stands in the scene; two speakers in one panel stand on different sides, the first speaker on the left); and sound: an optional short sound word such as \"SPLASH!\" or null, used only now and then. Also write cast: one short line per character naming them and their fixed look (age, hair, clothes and colours), the title (2 to 6 words), subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title, subtitle, blurb, helps, talk, narration, bubble words and sound words in {{Language}}; write cast, scenes and speaker names in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"cast\": string, \"pages\": [{\"layout\": string, \"panels\": [{\"scene\": string, \"narration\": string or null, \"bubbles\": [{\"speaker\": string, \"words\": string, \"kind\": string, \"side\": string}], \"sound\": string or null}]}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "pages"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cast": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "talk": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "panels"
+            ],
+            "properties": {
+              "layout": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "panels": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "scene"
+                  ],
+                  "properties": {
+                    "scene": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "narration": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sound": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "bubbles": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "speaker",
+                          "words"
+                        ],
+                        "properties": {
+                          "speaker": {
+                            "type": "string"
+                          },
+                          "words": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "side": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "5-8",
+      "idea": "Dishu and Ruva find a lost puppy at the temple festival",
+      "theme": "Festival",
+      "castRule": "The comic stars the brand's own heroes, Dishu and Ruva: both speak in the story and appear in most panels.",
+      "count": "2",
+      "maxPanels": "4",
+      "maxBubbles": "2",
+      "maxWords": "15",
+      "maxNarration": "20"
+    }
+  },
+  {
+    "key": "comic.page-picture",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "One full-colour picture per comic page, with every panel's scene painted in the page's layout and white gutters between them; the app cuts the panels and letters the bubbles. {{References}} names the locked characters and the story chart.",
+    "text": "One full-colour comic book page for children aged {ageRange}, painted as a single portrait picture with {layoutText}. Layout: {layout}. Separate the scenes with straight, plain pure-white gutters about 3% of the page wide, and leave a thin plain white margin around the outside; draw no panel borders or frames. The scenes in reading order (left to right, top to bottom): {scenes} Characters: {character} Draw every character exactly as the story chart shows them in every scene: the same faces, hair, clothes and colours. Keep the top quarter of every scene simple and open (sky, wall, ceiling or trees) with no faces there, because speech bubbles will be added on top later. Bright, friendly children's comic style: bold clean outlines, flat cheerful colours, expressive faces with big eyes, clear action. Absolutely no text, letters, numbers, speech bubbles, captions, sound words, signs with writing or logos anywhere. Original design only: no known characters, brands or real people. Nothing scary. {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "5-8",
+      "layoutText": "3 separate scenes in 3 rows",
+      "layout": "three-rows",
+      "scenes": "Panel 1: Dishu and Ruva walk into the festival (Dishu on the left, Ruva on the right).",
+      "character": "",
+      "note": "",
+      "VisualBible": "",
+      "References": ""
+    }
+  },
+  {
+    "key": "comic.panel-picture",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "Redraws one comic panel on its own (Gate 2), in the shape of its frame, with the story chart so it matches the rest of the page.",
+    "text": "One full-colour comic panel for a children's comic for ages {ageRange}: {scene} Characters: {character} Draw every character exactly as the story chart shows them. The picture fills the whole frame edge to edge; keep the top quarter simple and open (sky, wall or ceiling) because speech bubbles will be added on top. Bright, friendly children's comic style: bold clean outlines, flat cheerful colours, expressive faces with big eyes. No text, letters, numbers, speech bubbles, captions, borders or logos. Original design only: no known characters, brands or real people. Nothing scary. {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "5-8",
+      "scene": "Ruva peeks under a cart; a small brown puppy looks back (Ruva on the left).",
+      "character": "",
+      "note": "",
+      "VisualBible": "",
+      "References": ""
+    }
+  },
+  {
+    "key": "comic.auto-redraw",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the comic page prompt when a page fails its check (or its panels can't be found) and is redrawn once without asking.",
+    "text": "Paint exactly the scenes listed, in exactly that layout, with wide plain pure-white gutters between them; keep every character exactly as in the story chart; no letters, words or speech bubbles anywhere; keep the top of each scene open.",
+    "samples": {}
+  },
+  {
+    "key": "comic.vision-check",
+    "category": "Checks",
+    "outputFormat": "vision",
+    "notes": "Asks a vision model whether a comic page picture is usable: the right number of scenes with white gutters, the characters look right and stand where asked, no words drawn in, the bubble area is open, and it is safe.",
+    "text": "This should be a full-colour children's comic page for ages {ageRange}, painted with {layoutText}, separated by plain white gutters. The scenes: {scenes} The characters must look like this: {heroes}. Does it pass ALL of these: it has exactly {panels} separate scenes in that arrangement with clear white gutters between them; each scene shows what is listed, with the speakers on the sides given; every character matches the description (hair, clothes and colours); there is no text, letters, numbers, speech bubbles or captions; the top quarter of each scene is open enough to place speech bubbles; cheerful and safe for children, nothing scary, violent or romantic; no known characters, brands, logos or real people?",
+    "samples": {
+      "ageRange": "5-8",
+      "layoutText": "3 separate scenes in 3 rows",
+      "scenes": "Panel 1: Dishu and Ruva walk into the festival (Dishu on the left, Ruva on the right).",
+      "heroes": "none",
+      "panels": "3"
+    }
+  },
+  {
+    "key": "comic.cover-art",
+    "category": "Covers",
+    "outputFormat": "image",
+    "notes": "The full-colour front cover of a comic story book, in the same comic style as the pages. Same layout rules as the other covers ({{CoverLayout}} and {{CoverText}}); the story chart goes with it.",
+    "text": "Bright full-colour front cover for a children's comic book for ages {ageRange}. Theme: {theme}. Show {hero} in the most exciting, happy moment of the story, with a few of these things: {subjects}. Bright, friendly children's comic style matching the inside pages: bold clean outlines, flat cheerful colours, dynamic poses, expressive faces with big eyes. The picture fills the whole tall frame edge to edge with a colourful setting. Show the characters large and happy, away from the left and right edges. {{CoverText}} Original design only: no known characters, brands or real people. Nothing scary. {{CoverLayout}} {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "5-8",
+      "theme": "Festival",
+      "hero": "two brothers",
+      "subjects": "puppy, lanterns",
+      "note": "",
+      "title": "The Festival Puppy",
+      "VisualBible": "",
+      "References": "",
+      "CoverLayout": "",
+      "CoverText": "No text, letters, numbers, logos, signatures or frames."
+    }
+  },
+  {
     "key": "ai.test-text",
     "category": "Service tests",
     "outputFormat": "text",

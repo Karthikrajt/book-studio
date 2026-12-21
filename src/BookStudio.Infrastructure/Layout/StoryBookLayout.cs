@@ -1,4 +1,5 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Comics;
 using BookStudio.Core.Publishing;
 using BookStudio.Infrastructure.Settings;
 using QuestPDF.Fluent;
@@ -47,6 +48,10 @@ public sealed record StoryLayoutBook(
 
     /// <summary>The front cover picture, printed as the first page of a printable. Ignored for the KDP interior.</summary>
     public byte[]? FrontCover { get; init; }
+
+    /// <summary>A comic's pages, lettered by the app as SVG (Phase 22): the book is then 8.5 × 11 in, with a
+    /// "Make your own comic" page after "The End". Null for picture stories.</summary>
+    public IReadOnlyList<string>? ComicPages { get; init; }
 }
 
 /// <summary>The KDP interior of a picture story book: square 8.5 in pages with bleed, in full colour. Front matter
@@ -70,6 +75,8 @@ public static class StoryBookLayout
 
     private static PageSize SizeFor(StoryLayoutBook book) => book.Paper is { } paper
         ? new((float)paper.WidthInches, (float)paper.HeightInches, Unit.Inch)
+        : book.ComicPages is not null
+        ? new((float)ComicRules.PageWidthWithBleed, (float)ComicRules.PageHeightWithBleed, Unit.Inch)
         : new((float)StoryRules.PageWidthWithBleed, (float)StoryRules.PageHeightWithBleed, Unit.Inch);
 
     private static float SafeFor(StoryLayoutBook book) => book.Paper is null ? Safe : PrinterMargin;
@@ -77,13 +84,28 @@ public static class StoryBookLayout
     public static byte[] Interior(StoryLayoutBook book)
     {
         ColouringBookLayout.EnsureFonts();
-        var total = book.Paper is null ? StoryRules.InteriorPages(book.Pages.Count) : 0;
-        var used = StoryRules.FrontMatterPages + book.Pages.Count + StoryRules.BackMatterPages;
+        var comic = book.ComicPages;
+        var total = book.Paper is not null ? 0 : comic is not null ? ComicRules.InteriorPages(comic.Count) : StoryRules.InteriorPages(book.Pages.Count);
+        var used = comic is not null
+            ? ComicRules.FrontMatterPages + comic.Count + ComicRules.BackMatterPages
+            : StoryRules.FrontMatterPages + book.Pages.Count + StoryRules.BackMatterPages;
         var safe = SafeFor(book);
 
         return Document.Create(doc =>
         {
             FrontMatter(doc, book);
+
+            foreach (var svg in comic ?? [])
+            {
+                // A comic page is drawn whole by the app; on home paper it is scaled to fit inside the margin.
+                doc.Page(p =>
+                {
+                    p.Size(SizeFor(book));
+                    p.Margin(book.Paper is null ? 0 : PrinterMargin, Unit.Inch);
+                    p.PageColor(Colors.White);
+                    p.Content().AlignCenter().AlignMiddle().Svg(svg).FitArea();
+                });
+            }
 
             foreach (var page in book.Pages)
             {
@@ -129,6 +151,17 @@ public static class StoryBookLayout
             }
 
             Page(doc, book, Soft, c => c.AlignMiddle().AlignCenter().Text(book.Texts.TheEnd).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(48).FontColor(Primary));
+
+            if (comic is not null)
+            {
+                // Free: empty frames and bubbles for the child's own comic.
+                Page(doc, book, Colors.White, c => c.Padding(SafeFor(book) * 0.6f, Unit.Inch).Column(col =>
+                {
+                    col.Spacing(6);
+                    col.Item().AlignCenter().Text(book.Texts.MakeYourOwnHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(26).FontColor(Primary);
+                    col.Item().ExtendVertical().AlignCenter().Svg(ComicSvg.MakeYourOwn()).FitArea();
+                }));
+            }
 
             Page(doc, book, Colors.White, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
             {

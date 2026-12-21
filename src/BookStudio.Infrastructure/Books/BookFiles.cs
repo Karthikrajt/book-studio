@@ -7,6 +7,9 @@ public static class BookFiles
     public static string Page(Guid bookId, Guid assetId) => $"books/{bookId:N}/pages/{assetId:N}.png";
     public static string StoryChart(Guid bookId, Guid assetId) => $"books/{bookId:N}/story-chart/{assetId:N}.png";
     public static string CoverArt(Guid bookId, Guid assetId) => $"books/{bookId:N}/cover-art/{assetId:N}.png";
+    /// <summary>A comic page as lettered by the app, small, for the Gate 2 screens.</summary>
+    public static string ComicPage(Guid bookId, int version, int page) => $"books/{bookId:N}/v{version}/comic/page-{page}.png";
+
     public static string Interior(Guid bookId, int version) => $"books/{bookId:N}/v{version}/interior.pdf";
     public static string Cover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover.pdf";
     public static string CoverPreview(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-full.png";

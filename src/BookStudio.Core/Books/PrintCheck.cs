@@ -85,6 +85,35 @@ public static class PrintCheck
         ];
     }
 
+    /// <summary>A comic's interior (Phase 22): 8.5 × 11 in pages with bleed, the page count from
+    /// <see cref="Comics.ComicRules"/>, and the panels' pictures.</summary>
+    public static List<PageCheck> ComicInterior(PdfFacts pdf, int comicPages)
+    {
+        var expectedPages = Comics.ComicRules.InteriorPages(comicPages);
+        var size = (Comics.ComicRules.PageWidthWithBleed, Comics.ComicRules.PageHeightWithBleed);
+        var wrongSize = pdf.PageSizes.Select((s, i) => (s, i)).Where(x => !Near(x.s, size)).Select(x => x.i + 1).ToList();
+        return
+        [
+            new() { Name = "Interior page count", Passed = pdf.PageCount == expectedPages, Detail = $"{pdf.PageCount} pages (expected {expectedPages}; KDP needs at least {PrintSpec.MinPages} and an even number)" },
+            new() { Name = "Interior page size", Passed = pdf.PageCount > 0 && wrongSize.Count == 0, Detail = wrongSize.Count == 0 ? $"Every page is {Comics.ComicRules.PageWidthWithBleed} × {Comics.ComicRules.PageHeightWithBleed} in ({Comics.ComicRules.TrimWidth} × {Comics.ComicRules.TrimHeight} in with bleed)" : $"Wrong size on page(s) {string.Join(", ", wrongSize.Take(10))}" },
+            Fonts(pdf),
+            new() { Name = "Pictures in the file", Passed = pdf.Images >= comicPages, Detail = $"{pdf.Images} picture(s) for {comicPages} comic page(s)" },
+        ];
+    }
+
+    /// <summary>A comic's full cover: 8.5 × 11 in front and back, premium-colour spine.</summary>
+    public static List<PageCheck> ComicCover(PdfFacts pdf, int interiorPages)
+    {
+        var (width, height) = Comics.ComicRules.CoverSize(interiorPages);
+        var size = pdf.PageSizes.FirstOrDefault();
+        return
+        [
+            new() { Name = "Cover is one page", Passed = pdf.PageCount == 1, Detail = $"{pdf.PageCount} page(s)" },
+            new() { Name = "Cover size", Passed = pdf.PageCount > 0 && Near(size, (width, height)), Detail = $"{size.Width:0.###} × {size.Height:0.###} in (expected {width:0.###} × {height:0.###} in for {interiorPages} premium colour pages)" },
+            Fonts(pdf),
+        ];
+    }
+
     private static PageCheck Fonts(PdfFacts pdf) => new()
     {
         Name = "Fonts embedded",

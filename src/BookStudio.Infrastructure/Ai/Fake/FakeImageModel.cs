@@ -26,6 +26,12 @@ public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
             return Task.FromResult(new ImageResult(Butterfly(request.Width, request.Height).ToPng(72), Model, seed, new AiUsage(0, 0, 1, costUsd)));
         }
 
+        if (request.PromptKey is "comic.page-picture" or "comic.panel-picture")
+        {
+            var layout = request.PromptKey == "comic.page-picture" ? BookStudio.Core.Comics.ComicLayouts.Named(request.Prompt) : null;
+            return Task.FromResult(new ImageResult(ComicPage(request.Width, request.Height, layout, random), "fake-colour", seed, new AiUsage(0, 0, 1, costUsd)));
+        }
+
         // Draw small and scale up, which keeps the fake fast.
         var w = request.Width / 2;
         var h = request.Height / 2;
@@ -110,6 +116,43 @@ public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
 
         return bmp;
     }
+
+    /// <summary>A stand-in comic page: coloured scenes (sky, grass, a sun and two round figures) in the layout's
+    /// panels, with white gutters between them, as the real prompt asks. Without a layout, one scene.</summary>
+    internal static byte[] ComicPage(int width, int height, BookStudio.Core.Comics.ComicLayout? layout, Random random)
+    {
+        var rgb = new byte[width * height * 3];
+        Array.Fill(rgb, (byte)255);
+        var frames = layout?.Frames() ?? [new BookStudio.Core.Comics.ComicFrame(0, 0, 1, 1)];
+        var gutter = layout is null ? 0 : Math.Max(12, width / 40);
+        foreach (var f in frames)
+        {
+            var x0 = (int)(f.X * width) + gutter / 2;
+            var y0 = (int)(f.Y * height) + gutter / 2;
+            var x1 = (int)((f.X + f.Width) * width) - gutter / 2;
+            var y1 = (int)((f.Y + f.Height) * height) - gutter / 2;
+            var (pw, ph) = (x1 - x0, y1 - y0);
+            var hue = random.Next(40);
+            for (var y = y0; y < y1; y++)
+            {
+                for (var x = x0; x < x1; x++)
+                {
+                    var (u, v) = ((x - x0) / (float)pw, (y - y0) / (float)ph);
+                    (byte R, byte G, byte B) c = v > 0.72f ? ((byte)(120 + hue), (byte)190, (byte)110)
+                        : InsideF(u, v, 0.82f, 0.16f, 0.07f) ? ((byte)255, (byte)200, (byte)69)
+                        : InsideF(u, v, 0.3f, 0.6f, 0.11f) ? ((byte)214, (byte)69, (byte)65)
+                        : InsideF(u, v, 0.68f, 0.62f, 0.09f) ? ((byte)250, (byte)205, (byte)60)
+                        : ((byte)(150 + hue), (byte)205, (byte)240);
+                    var i = (y * width + x) * 3;
+                    (rgb[i], rgb[i + 1], rgb[i + 2]) = (c.R, c.G, c.B);
+                }
+            }
+        }
+
+        return PngWriter.WriteRgb(width, height, rgb, 72);
+    }
+
+    private static bool InsideF(float u, float v, float cx, float cy, float r) => (u - cx) * (u - cx) + (v - cy) * (v - cy) <= r * r;
 
     /// <summary>A stand-in mirror-symmetric drawing for "draw the other half".</summary>
     private static GreyBitmap Butterfly(int width, int height)

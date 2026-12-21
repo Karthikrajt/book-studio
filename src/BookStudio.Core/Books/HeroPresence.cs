@@ -11,6 +11,9 @@ public enum HeroPresence
 
     /// <summary>Only on the cover; every inside page shows only the theme.</summary>
     CoverOnly = 2,
+
+    /// <summary>Not in the book at all, not even on the cover: a comic with its own characters (Phase 22).</summary>
+    None = 3,
 }
 
 /// <summary>The rules for <see cref="HeroPresence"/>: the suggestion for a theme, which pages get the heroes, and
@@ -49,6 +52,7 @@ public static class HeroPresenceRules
         HeroPresence.EveryPage => "Every page",
         HeroPresence.SomePages => "Cover and a few pages",
         HeroPresence.CoverOnly => "Cover only",
+        HeroPresence.None => "Own characters (no Dishu and Ruva)",
         _ => presence.ToString(),
     };
 
@@ -57,6 +61,7 @@ public static class HeroPresenceRules
         HeroPresence.EveryPage => "For books about the boys' own day: a trip, a festival, home or school.",
         HeroPresence.SomePages => "For theme books (nature, animals, vehicles): the boys open and close the book and visit about one page in five; the rest is the theme itself.",
         HeroPresence.CoverOnly => "The boys welcome the reader on the cover; every inside page is the theme.",
+        HeroPresence.None => "The story has its own original characters; Dishu and Ruva are not in the book.",
         _ => "",
     };
 
@@ -79,6 +84,7 @@ public static class HeroPresenceRules
             case HeroPresence.EveryPage:
                 return Enumerable.Repeat(true, pages).ToList();
             case HeroPresence.CoverOnly:
+            case HeroPresence.None:
                 return Enumerable.Repeat(false, pages).ToList();
         }
 

@@ -114,7 +114,8 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             return [];
         }
 
-        var brand = settings.Heroes.Trim().Length > 0;
+        // A comic with its own characters has no Dishu and Ruva at all, not even on the cover.
+        var brand = settings.Heroes.Trim().Length > 0 && book.HeroPresence != HeroPresence.None;
         var seriesId = book.SeriesId;
         var locked = await db.Characters.AsNoTracking()
             .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)))

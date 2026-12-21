@@ -151,6 +151,12 @@ public sealed class ListingBuilder(
             yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
             yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
+        else if (type == BookType.Comic)
+        {
+            // A comic: the colour paperback and the Etsy printable (Letter and A4); no Kindle edition yet.
+            yield return (Store.Kdp, BookFormat.Paperback, settings.StoryPaperbackPriceUsd, "USD", keywords);
+            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
+        }
         else
         {
             yield return (Store.Kdp, BookFormat.Ebook, settings.StoryEbookPriceUsd, "USD", keywords);
