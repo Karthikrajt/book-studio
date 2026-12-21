@@ -166,6 +166,41 @@ else
             }
         </section>
 
+        @if (source is not null || editions.Count > 0 || editionLanguages.Count > 0)
+        {
+            <section class="card" aria-labelledby="editions-heading">
+                <h2 id="editions-heading">Other languages</h2>
+                @if (source is not null)
+                {
+                    <p class="muted">This is the @book.Language edition of <a href="books/@source.Id">@source.Title</a>. It uses the same pictures; only the words were translated.</p>
+                }
+
+                @if (editions.Count > 0)
+                {
+                    <ul class="list">
+                        @foreach (var edition in editions)
+                        {
+                            <li class="spread">
+                                <a href="books/@edition.Id">@edition.Language edition · @edition.Title</a>
+                                <StatusChip Status="edition.Status" />
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (editionLanguages.Count > 0)
+                {
+                    <p class="muted small">Make a new book with the same pictures and the words translated. It goes to Gate 2 for you to read every page, then Gate 3, like any book.@(editionNewCover ? " The cover picture is painted again with the translated title." : "")</p>
+                    <div class="files-row">
+                        @foreach (var language in editionLanguages)
+                        {
+                            <button type="button" class="button button-secondary" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="() => MakeEditionAsync(language)">Make a @language edition · about @Ui.Rupees(editionPrice)</button>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
         @if (jobs.Count > 0)
         {
             <section class="card" aria-labelledby="publishing-heading">
@@ -252,6 +287,11 @@ else
     private Asset? chart;
     private string chartNote = "";
     private decimal chartPrice;
+    private Book? source;
+    private List<Book> editions = [];
+    private IReadOnlyList<string> editionLanguages = [];
+    private bool editionNewCover;
+    private decimal editionPrice;
 
     protected override async Task OnInitializedAsync()
     {
@@ -275,6 +315,20 @@ else
         jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing).Where(j => listingIds.Contains(j.ListingId)).OrderBy(j => j.ScheduledFor).ToListAsync());
         await using var scope = ScopeFactory.CreateAsyncScope();
         limit = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
+        var sourceId = book.EditionOfId;
+        source = sourceId is null ? null : await QueryAsync(db => db.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == sourceId));
+        editions = await QueryAsync(db => db.Books.AsNoTracking().Where(b => b.EditionOfId == Id).OrderBy(b => b.CreatedAt).ToListAsync());
+        editionLanguages = await scope.ServiceProvider.GetRequiredService<BookWorkflow>().EditionLanguagesAsync(Id);
+        if (editionLanguages.Count > 0 && book.CurrentVersion is { } current)
+        {
+            var coverId = current.UsesCoverArt ? current.CoverArtAssetId : null;
+            var coverPrompt = coverId is null ? null : await QueryAsync(db => db.Assets.Where(a => a.Id == coverId).Select(a => a.Prompt).FirstOrDefaultAsync());
+            editionNewCover = coverPrompt is not null && CoverLayoutPrompt.HasPaintedWords(coverPrompt);
+            var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
+            editionPrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>()
+                .EstimateEditionInr(book, current.StoryParts.Count, editionNewCover, references.Cover);
+        }
+
         var chartId = book.CurrentVersion?.StoryChartAssetId;
         chart = chartId is null ? null : await QueryAsync(db => db.Assets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == chartId));
         if (chart is not null)
@@ -322,6 +376,21 @@ else
     {
         await ActAsync(action, message);
         await LoadAsync();
+    }
+
+    private async Task MakeEditionAsync(string language)
+    {
+        var by = await UserNameAsync();
+        Book? made = null;
+        await ActAsync(async sp => made = await sp.GetRequiredService<BookWorkflow>().MakeEditionAsync(Id, language, by), $"The {language} edition is being made.");
+        if (made is not null)
+        {
+            Navigation.NavigateTo($"books/{made.Id}");
+        }
+        else
+        {
+            await LoadAsync();
+        }
     }
 
     private Task MarkLiveAsync() => Do(sp => sp.GetRequiredService<Publisher>().MarkLiveAsync(Id), "Marked live.");

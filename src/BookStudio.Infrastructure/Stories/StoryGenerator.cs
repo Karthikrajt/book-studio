@@ -436,10 +436,22 @@ public sealed class StoryGenerator(
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
         version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
         version.PrintablePdfPath = BookFiles.Printable(book.Id, version.Number);
+        var front = ColouringBookLayout.FrontCoverImage(cover);
         await files.SaveAsync(version.InteriorPdfPath, interior, cancellationToken);
         await files.SaveAsync(version.CoverPdfPath, ColouringBookLayout.Cover(cover), cancellationToken);
-        await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), ColouringBookLayout.FrontCoverImage(cover), cancellationToken);
-        await files.SaveAsync(version.PrintablePdfPath, interior, cancellationToken);
+        await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), front, cancellationToken);
+
+        // The Etsy printable, once per home-printer paper size (US Letter, A4): the front cover, then the same pages
+        // laid out on that paper.
+        foreach (var size in PrintableSize.All)
+        {
+            var paper = story with { Paper = size, FrontCover = front };
+            var printable = collection
+                ? StoryBookLayout.CollectionInterior(paper, CollectionStories(version, pages, options.KindFor(book.StoryKind).Closing))
+                : StoryBookLayout.Interior(paper);
+            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), printable, cancellationToken);
+        }
+
         await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), ColouringBookLayout.FullCoverImage(cover), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -515,7 +527,10 @@ public sealed class StoryGenerator(
                 var checks = new List<PageCheck> { PageChecker.CheckSubject(safety, $"{page.Text} {page.Subject}") };
                 if (page == pages[0])
                 {
-                    checks.Add(StoryPartRules.CheckLength(text, book.AgeRange));
+                    // An edition keeps the original's length check: word counts differ between languages.
+                    checks.AddRange(book.EditionOfId is null
+                        ? [StoryPartRules.CheckLength(text, book.AgeRange)]
+                        : page.Checks.Where(c => c.Name == StoryPartRules.LengthCheck));
                     if (heroNames.Count > 0)
                     {
                         checks.Add(new PageCheck

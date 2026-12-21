@@ -39,6 +39,14 @@ public sealed record StoryLayoutBook(
     public IReadOnlyList<string> Helps { get; init; } = [];
     public StoryTexts Texts { get; init; } = new();
     public string CopyrightNote { get; init; } = "";
+
+    /// <summary>Null for the KDP interior (square pages with bleed). A home-printer paper size (US Letter, A4) for the
+    /// Etsy printable: the same pages laid out on that paper with a printer's margin, the front cover first, and no
+    /// blank pages.</summary>
+    public PrintableSize? Paper { get; init; }
+
+    /// <summary>The front cover picture, printed as the first page of a printable. Ignored for the KDP interior.</summary>
+    public byte[]? FrontCover { get; init; }
 }
 
 /// <summary>The KDP interior of a picture story book: square 8.5 in pages with bleed, in full colour. Front matter
@@ -57,13 +65,21 @@ public static class StoryBookLayout
     /// <summary>Inside KDP's safe area: 0.375 in from the trim, plus the bleed on the outer edges.</summary>
     private const float Safe = 0.6f;
 
-    private static PageSize Size => new((float)StoryRules.PageWidthWithBleed, (float)StoryRules.PageHeightWithBleed, Unit.Inch);
+    /// <summary>A home printer's margin, inside which a printable's pages are laid out.</summary>
+    private const float PrinterMargin = 0.5f;
+
+    private static PageSize SizeFor(StoryLayoutBook book) => book.Paper is { } paper
+        ? new((float)paper.WidthInches, (float)paper.HeightInches, Unit.Inch)
+        : new((float)StoryRules.PageWidthWithBleed, (float)StoryRules.PageHeightWithBleed, Unit.Inch);
+
+    private static float SafeFor(StoryLayoutBook book) => book.Paper is null ? Safe : PrinterMargin;
 
     public static byte[] Interior(StoryLayoutBook book)
     {
         ColouringBookLayout.EnsureFonts();
-        var total = StoryRules.InteriorPages(book.Pages.Count);
+        var total = book.Paper is null ? StoryRules.InteriorPages(book.Pages.Count) : 0;
         var used = StoryRules.FrontMatterPages + book.Pages.Count + StoryRules.BackMatterPages;
+        var safe = SafeFor(book);
 
         return Document.Create(doc =>
         {
@@ -73,13 +89,36 @@ public static class StoryBookLayout
             {
                 doc.Page(p =>
                 {
-                    p.Size(Size);
-                    p.Margin(0);
+                    p.Size(SizeFor(book));
                     p.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
+                    if (book.Paper is not null)
+                    {
+                        // Home paper isn't square: the picture fills the width and the words sit above or below it.
+                        p.Margin(PrinterMargin, Unit.Inch);
+                        p.Content().AlignMiddle().Column(col =>
+                        {
+                            col.Spacing(14);
+                            void Words(IContainer c) => c.Background(Soft).CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
+                                .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
+                            if (page.Placement == StoryRules.Top)
+                            {
+                                col.Item().Element(Words);
+                            }
+
+                            col.Item().AlignCenter().MaxHeight((float)book.Paper.WidthInches - 2 * PrinterMargin + 0.2f, Unit.Inch).Image(page.Picture).FitArea();
+                            if (page.Placement != StoryRules.Top)
+                            {
+                                col.Item().Element(Words);
+                            }
+                        });
+                        return;
+                    }
+
+                    p.Margin(0);
                     p.Content().Layers(layers =>
                     {
                         layers.Layer().Image(page.Picture).FitUnproportionally();
-                        layers.PrimaryLayer().Padding(Safe, Unit.Inch).Element(e =>
+                        layers.PrimaryLayer().Padding(safe, Unit.Inch).Element(e =>
                         {
                             var box = page.Placement == StoryRules.Top ? e.AlignTop() : e.AlignBottom();
                             box.Background("#E6FFFFFF").CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
@@ -89,9 +128,9 @@ public static class StoryBookLayout
                 });
             }
 
-            Page(doc, Soft, c => c.AlignMiddle().AlignCenter().Text(book.Texts.TheEnd).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(48).FontColor(Primary));
+            Page(doc, book, Soft, c => c.AlignMiddle().AlignCenter().Text(book.Texts.TheEnd).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(48).FontColor(Primary));
 
-            Page(doc, Colors.White, c => c.Padding(Safe, Unit.Inch).Column(col =>
+            Page(doc, book, Colors.White, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
             {
                 col.Spacing(14);
                 col.Item().PaddingTop(0.4f, Unit.Inch).Text(book.Texts.TalkHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(26).FontColor(Primary);
@@ -101,7 +140,7 @@ public static class StoryBookLayout
                 }
             }));
 
-            Page(doc, Soft, c => c.Padding(Safe, Unit.Inch).Column(col =>
+            Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
             {
                 col.Spacing(12);
                 col.Item().PaddingTop(0.4f, Unit.Inch).Text(book.Texts.HelpsHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(26).FontColor(Primary);
@@ -113,15 +152,21 @@ public static class StoryBookLayout
 
             for (var i = used; i < total; i++)
             {
-                Page(doc, Colors.White, _ => { });
+                Page(doc, book, Colors.White, _ => { });
             }
         }).GeneratePdf();
     }
 
-    /// <summary>Title page, copyright and dedication, and "Meet the characters" with the chart.</summary>
+    /// <summary>Title page, copyright and dedication, and "Meet the characters" with the chart. A printable starts
+    /// with its front cover.</summary>
     private static void FrontMatter(IDocumentContainer doc, StoryLayoutBook book)
     {
-            Page(doc, Soft, c => c.Padding(Safe, Unit.Inch).AlignMiddle().Column(col =>
+        if (book.Paper is not null && book.FrontCover is not null)
+        {
+            Page(doc, book, Colors.White, c => c.Padding(PrinterMargin, Unit.Inch).AlignMiddle().AlignCenter().Image(book.FrontCover!).FitArea());
+        }
+
+            Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).AlignMiddle().Column(col =>
         {
             col.Spacing(16);
             if (book.Logo is not null)
@@ -138,7 +183,7 @@ public static class StoryBookLayout
             col.Item().PaddingTop(20).AlignCenter().Text(book.Author ?? book.PenName).FontSize(16).FontColor(Ink);
         }));
 
-        Page(doc, Colors.White, c => c.Padding(Safe, Unit.Inch).Column(col =>
+        Page(doc, book, Colors.White, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
         {
             col.Item().PaddingTop(1.2f, Unit.Inch).AlignCenter().Text(book.Texts.Dedication).Italic().FontSize(16).FontColor(Ink).AlignCenter();
             col.Item().ExtendVertical().AlignBottom().Column(small =>
@@ -154,7 +199,7 @@ public static class StoryBookLayout
             });
         }));
 
-        Page(doc, Soft, c => c.Padding(Safe, Unit.Inch).Column(col =>
+        Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
         {
             col.Spacing(14);
             col.Item().AlignCenter().Text(book.Texts.MeetHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(28).FontColor(Primary);
@@ -172,11 +217,16 @@ public static class StoryBookLayout
     public static byte[] CollectionInterior(StoryLayoutBook book, IReadOnlyList<CollectionLayoutStory> stories, int blankPages = 0)
     {
         ColouringBookLayout.EnsureFonts();
+
+        // In the printed book every story starts on a right-hand (odd) page, as in a bought story book: a blank page
+        // goes before a story that would start on the left. Each story is laid out on its own first to count its
+        // pages. A home printable has no left and right, so it needs no blanks.
+        var blankBefore = StoryStarts(book, stories).Select(s => s.BlankBefore).ToArray();
         return Document.Create(doc =>
         {
             FrontMatter(doc, book);
 
-            Page(doc, Colors.White, c => c.Padding(Safe, Unit.Inch).Column(col =>
+            Page(doc, book, Colors.White, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
             {
                 col.Spacing(10);
                 col.Item().PaddingBottom(10).Text(book.Texts.ContentsHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(28).FontColor(Primary);
@@ -195,34 +245,15 @@ public static class StoryBookLayout
 
             for (var i = 0; i < stories.Count; i++)
             {
-                var story = stories[i];
-                var section = $"story-{i + 1}";
-                doc.Page(p =>
+                if (blankBefore[i])
                 {
-                    p.Size(Size);
-                    p.Margin(Safe, Unit.Inch);
-                    p.PageColor(Colors.White);
-                    p.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
-                    p.Content().Column(col =>
-                    {
-                        col.Spacing(10);
-                        col.Item().Section(section).Text(story.Title).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(ColouringBookLayout.TitleSize(story.Title) * 0.75f).FontColor(Primary);
-                        foreach (var part in story.Parts)
-                        {
-                            col.Item().PaddingVertical(4).Height(3.8f, Unit.Inch).AlignCenter().Image(part.Picture).FitArea();
-                            foreach (var paragraph in part.Paragraphs)
-                            {
-                                col.Item().Text(paragraph).FontSize(15).LineHeight(1.45f);
-                            }
-                        }
+                    Page(doc, book, Colors.White, _ => { });
+                }
 
-                        col.Item().PaddingTop(12).AlignCenter().Text(story.Closing).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(20).FontColor(Primary);
-                    });
-                    p.Footer().AlignCenter().Text(t => t.CurrentPageNumber().FontSize(10).FontColor(Ink));
-                });
+                StoryPages(doc, book, stories[i], $"story-{i + 1}");
             }
 
-            Page(doc, Soft, c => c.Padding(Safe, Unit.Inch).Column(col =>
+            Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
             {
                 col.Spacing(12);
                 col.Item().PaddingTop(0.4f, Unit.Inch).Text(book.Texts.HelpsHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(26).FontColor(Primary);
@@ -234,10 +265,65 @@ public static class StoryBookLayout
 
             for (var i = 0; i < blankPages; i++)
             {
-                Page(doc, Colors.White, _ => { });
+                Page(doc, book, Colors.White, _ => { });
             }
         }).GeneratePdf();
     }
+
+    /// <summary>Where each story of a collection starts, and whether a blank page goes before it so that it starts on
+    /// a right-hand (odd) page. The front matter and contents take <see cref="StoryPartRules.FrontMatterPages"/> pages.
+    /// A printable (<see cref="StoryLayoutBook.Paper"/>) has no blanks.</summary>
+    internal static List<(int Start, bool BlankBefore)> StoryStarts(StoryLayoutBook book, IReadOnlyList<CollectionLayoutStory> stories)
+    {
+        var starts = new List<(int, bool)>();
+        var next = StoryPartRules.FrontMatterPages + 1;
+        foreach (var story in stories)
+        {
+            var blank = book.Paper is null && next % 2 == 0;
+            if (blank)
+            {
+                next++;
+            }
+
+            starts.Add((next, blank));
+            next += PdfInspector.Read(Document.Create(d => StoryPages(d, book, story, section: null)).GeneratePdf()).PageCount;
+        }
+
+        return starts;
+    }
+
+    /// <summary>One story of a collection: its title (marked as a section for the contents page, when given), its
+    /// pictures and paragraphs, and the closing line, with page numbers.</summary>
+    private static void StoryPages(IDocumentContainer doc, StoryLayoutBook book, CollectionLayoutStory story, string? section) =>
+        doc.Page(p =>
+        {
+            p.Size(SizeFor(book));
+            p.Margin(SafeFor(book), Unit.Inch);
+            p.PageColor(Colors.White);
+            p.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
+            p.Content().Column(col =>
+            {
+                col.Spacing(10);
+                var title = col.Item();
+                if (section is not null)
+                {
+                    title = title.Section(section);
+                }
+
+                title.Text(story.Title).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(ColouringBookLayout.TitleSize(story.Title) * 0.75f).FontColor(Primary);
+                foreach (var part in story.Parts)
+                {
+                    col.Item().PaddingVertical(4).Height(3.8f, Unit.Inch).AlignCenter().Image(part.Picture).FitArea();
+                    foreach (var paragraph in part.Paragraphs)
+                    {
+                        col.Item().Text(paragraph).FontSize(15).LineHeight(1.45f);
+                    }
+                }
+
+                col.Item().PaddingTop(12).AlignCenter().Text(story.Closing).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(20).FontColor(Primary);
+            });
+            p.Footer().AlignCenter().Text(t => t.CurrentPageNumber().FontSize(10).FontColor(Ink));
+        });
 
     /// <summary>Longer pages get slightly smaller words so they fit the panel.</summary>
     internal static float TextSize(string text) => StoryRules.WordCount(text) switch
@@ -247,10 +333,10 @@ public static class StoryBookLayout
         _ => 16,
     };
 
-    private static void Page(IDocumentContainer doc, string background, Action<IContainer> content) =>
+    private static void Page(IDocumentContainer doc, StoryLayoutBook book, string background, Action<IContainer> content) =>
         doc.Page(p =>
         {
-            p.Size(Size);
+            p.Size(SizeFor(book));
             p.Margin(0);
             p.PageColor(background);
             p.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));

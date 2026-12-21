@@ -41,6 +41,10 @@ public sealed class Book
 
     public const int MaxStoryConceptsLength = 5000;
 
+    /// <summary>For an edition in another language: the book it was made from. Its pictures are reused and only the
+    /// words are translated. Null for other books.</summary>
+    public Guid? EditionOfId { get; set; }
+
     /// <summary>A superhero book: the heroes wear their own superhero outfits (see <see cref="Books.Superheroes"/>).</summary>
     public bool Superheroes { get; set; }
 

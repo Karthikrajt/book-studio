@@ -62,6 +62,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.PenName).HasMaxLength(100);
             b.Property(x => x.StoryKind).HasMaxLength(40);
             b.Property(x => x.StoryConcepts).HasMaxLength(Book.MaxStoryConceptsLength);
+            b.HasIndex(x => x.EditionOfId);
             b.Property(x => x.CreatedBy).HasMaxLength(256);
             b.Property(x => x.Status);
             b.Property(x => x.StatusChangedAt);

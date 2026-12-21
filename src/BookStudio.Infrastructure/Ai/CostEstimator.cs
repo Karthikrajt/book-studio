@@ -62,6 +62,21 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
+    /// <summary>An edition of a story book in another language (Phase 14 US5): the translation (one call for a
+    /// picture story; one for the titles plus one per story for a collection) and, when the cover picture has its
+    /// words painted in, a new cover picture and its check. No page is drawn again.</summary>
+    public decimal EstimateEditionInr(Book book, int stories, bool newCover, int referencesOnCover = 0)
+    {
+        var none = new Dictionary<string, string>();
+        var calls = book.Type == BookType.StoryCollection ? 1 + Math.Max(0, stories) : 1;
+        var translate = text.EstimateCostUsd(new TextRequest("story.translate", new string('x', book.Type == BookType.StoryCollection ? 5000 : 3000), none));
+        var cover = newCover
+            ? image.EstimateCostUsd(new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1)))
+              + vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), []))
+            : 0m;
+        return gateway.ToInr(calls * translate + cover);
+    }
+
     /// <summary>What redrawing one story page costs: a picture with the heroes' pictures and the chart, and its check.</summary>
     public decimal EstimateStoryRedrawInr(int pages, int referencesPerPage = 0)
     {

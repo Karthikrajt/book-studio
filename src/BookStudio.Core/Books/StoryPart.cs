@@ -132,6 +132,9 @@ public static class StoryPartRules
         };
     }
 
+    /// <summary>The name of a story's length check.</summary>
+    public const string LengthCheck = "Story length";
+
     /// <summary>A whole story's length check, shown on its first page.</summary>
     public static PageCheck CheckLength(string storyText, string? ageRange)
     {
@@ -139,7 +142,7 @@ public static class StoryPartRules
         var (min, max) = WordRange(ageRange);
         return new PageCheck
         {
-            Name = "Story length",
+            Name = LengthCheck,
             Passed = words >= min && words <= max,
             Detail = words < min ? $"{words} words: short for ages {ageRange} ({min} to {max})"
                 : words > max ? $"{words} words: long for ages {ageRange} ({min} to {max})"

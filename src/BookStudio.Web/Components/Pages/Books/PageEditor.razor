@@ -341,7 +341,7 @@ else
             storyText = current?.Text ?? "";
             await using var scope = ScopeFactory.CreateAsyncScope();
             var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
-            PromptIdeas = defaults.QuickPrompts;
+            PromptIdeas = defaults.QuickPromptsFor(book?.Type ?? BookType.Colouring);
             Words = defaults.Texts;
             maxRedos = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).RedosPerPage;
             PollWhile(() => Working(book), LoadAsync, 4);

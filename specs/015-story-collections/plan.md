@@ -106,8 +106,12 @@ concepts and empty lines are suggested; each story's words and then its pictures
 - The story-by-story loop lives in `CollectionGenerator` (jobs) and `StoryCollectionWorkflow` (the owner's actions);
   the review is a card on the book page, not a separate screen.
 - `StoryParts` always load with their version (EF auto-include), so every version copy keeps them.
+- Built later (2026-12-21): opening one story again from Gate 2 (`StoryCollectionWorkflow.ReopenStoryAsync`, recorded
+  as a Gate 2 redo; the story's words wait again with its pictures kept), each story starting on a right-hand page
+  (a blank page before it when needed; not in the home printables), and the edition in another language
+  (one translation call for the titles, then one per story).
 - Not built yet: adding characters to the chart before a later story (the chart is drawn from every concept at the
-  start), reopening one story from Gate 2, starting each story on a right-hand page, and the Tamil edition.
+  start).
 
 ## Complexity Tracking
 

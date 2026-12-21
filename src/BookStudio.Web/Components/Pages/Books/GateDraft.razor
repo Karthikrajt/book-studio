@@ -191,6 +191,25 @@ else
             }
         </section>
 
+        @if (canDecide && book.Type == BookType.StoryCollection && version.StoryParts.Count > 0)
+        {
+            <details class="card">
+                <summary>Open one story again</summary>
+                <p class="small muted">The story's words wait for you again, with its pictures kept. Edit, rewrite or approve the words, then redraw or approve the pictures, and the book comes back here. The other stories stay as they are.</p>
+                <label class="field">
+                    <span>Story</span>
+                    <select @bind="reopenNumber">
+                        @foreach (var part in version.StoryParts.OrderBy(s => s.Number))
+                        {
+                            <option value="@part.Number">@part.Number. @(part.Title.Length > 0 ? part.Title : part.Concept)</option>
+                        }
+                    </select>
+                </label>
+                <label class="field"><span>What to change (optional, for your own record)</span><input @bind="reopenNote" maxlength="300" /></label>
+                <button type="button" class="button button-secondary" @onclick="ReopenAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Open story @reopenNumber again</button>
+            </details>
+        }
+
         @if (canDecide)
         {
             <details class="card">
@@ -227,6 +246,19 @@ else
     private QualityReport? quality;
     private Page? preview;
     private string BookHref => $"books/{Id}";
+    private int reopenNumber = 1;
+    private string? reopenNote;
+
+    private async Task ReopenAsync()
+    {
+        var by = await UserNameAsync();
+        var number = reopenNumber;
+        var note = reopenNote;
+        if (await ActAsync(sp => sp.GetRequiredService<StoryCollectionWorkflow>().ReopenStoryAsync(Id, number, note, by), $"Story {number} is open again."))
+        {
+            Navigation.NavigateTo(BookHref);
+        }
+    }
 
     private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed;
 

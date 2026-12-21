@@ -144,8 +144,12 @@ folded into one). Changes from the plan:
 - No `BookPictures` extraction: `StoryGenerator` calls `ColouringGenerator`'s drawing helpers, which became
   `internal`. This keeps the shared file's changes small while another thread edits it.
 - Chart approval is stored as `BookVersion.StoryChartApprovedAt` and recorded as a `HumanEdit`.
-- Not built yet: the Tamil edition (US5), story-specific quick prompts in the page editor, and Letter/A4 printables
-  for stories (the Etsy printable is the interior PDF).
+- Built later (2026-12-21, after Phase 15): the edition in another language (US5) as `EditionMaker` (not inside
+  `StoryGenerator`, which is already long), with `Books.EditionOfId`; story quick prompts in Settings
+  (`BookDefaults.StoryQuickPrompts`); Letter and A4 printables for stories (front cover first, the same pages on home
+  paper, no blank pages).
+- The edition reuses the source's approved chart and pictures. Its cover picture is painted again only when the
+  source's cover has its words painted in (about ₹6); otherwise the cover is reused too.
 
 ## Complexity Tracking
 
