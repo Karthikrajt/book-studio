@@ -1,0 +1,103 @@
+name: Uptime check
+
+# Every 15 minutes, check that the site answers over HTTPS, that the database and the night worker are up, and that
+# the HTTPS certificate isn't about to run out (the IP-address certificate lasts only 6 days and renews itself).
+# When something is wrong, an issue "Book Studio is down" is opened and assigned to the owner, so GitHub sends a
+# notification (email and the GitHub phone app). When the site is back, the issue is closed with a comment.
+# The server's address is the VPS_HOST secret and is never written to the log or the issue (this repository is public).
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      OWNER: ${{ github.repository_owner }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the site
+        id: check
+        run: |
+          if [ -z "$VPS_HOST" ] && [ -z "$SITE_URL" ]; then
+            echo "::warning::VPS_HOST is not set, so there is nothing to check."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          url="${SITE_URL:-https://$VPS_HOST}"
+          url="${url%/}"
+          host="${url#https://}"; host="${host%%/*}"
+
+          problem=""
+          # Three tries, a minute apart, so a deploy or a short blip doesn't raise an alarm.
+          for attempt in 1 2 3; do
+            problem=""
+            # Certificate checked as a browser would (no --insecure).
+            if ! body=$(curl --silent --show-error --fail --max-time 20 "$url/health" 2>&1); then
+              problem="The site didn't answer over HTTPS (or its certificate isn't valid)."
+            elif [ "$body" != "ok" ]; then
+              problem="The site answered something unexpected."
+            elif ! ready=$(curl --silent --max-time 20 "$url/health/ready" 2>/dev/null); then
+              problem="The readiness check didn't answer."
+            elif [ "$ready" != "ok" ]; then
+              problem="The site is up but reports: $ready."
+            fi
+            [ -z "$problem" ] && break
+            [ "$attempt" -lt 3 ] && sleep 60
+          done
+
+          if [ -z "$problem" ]; then
+            # Days left on the HTTPS certificate. Renewal runs twice a day, so under 2 days means renewal is failing.
+            end=$(echo | timeout 20 openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+            if [ -n "$end" ]; then
+              left=$(( ($(date -d "$end" +%s) - $(date +%s)) / 3600 ))
+              echo "Certificate: $left hours left."
+              if [ "$left" -lt 48 ]; then
+                problem="The HTTPS certificate runs out in $left hours: its automatic renewal isn't working (see docs/DEPLOY.md)."
+              fi
+            fi
+          fi
+
+          if [ -n "$problem" ]; then
+            echo "::error::$problem"
+          else
+            echo "Site is up."
+          fi
+          {
+            echo "problem<<EOF"
+            echo "$problem"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the alert issue
+        if: steps.check.outputs.skip != 'true'
+        env:
+          PROBLEM: ${{ steps.check.outputs.problem }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Book Studio is down"
+          open=$(gh issue list --repo "$REPO" --state open --label uptime --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          when=$(TZ=Asia/Kolkata date '+%d %b %Y, %I:%M %p IST')
+          if [ -n "$PROBLEM" ]; then
+            if [ -z "$open" ]; then
+              gh label create uptime --repo "$REPO" --color B60205 --description "Opened and closed by the uptime check" 2>/dev/null || true
+              gh issue create --repo "$REPO" --title "$title" --label uptime --assignee "$OWNER" \
+                --body "$(printf '%s\n\nFirst seen: %s\n\nWhat to try: open the site on your phone; if it does not load, run `sudo systemctl status bookstudio-web bookstudio-worker` on the server, or re-run the last Deploy. This issue closes itself when the site is back.\n\n[Check run](%s)' "$PROBLEM" "$when" "$RUN_URL")"
+            fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --repo "$REPO" --comment "Back up at $when. [Check run]($RUN_URL)"
+          fi

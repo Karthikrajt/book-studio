@@ -40,7 +40,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Done** (2026-12-21, PR #43) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
 | 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Done** (2026-12-21, PR #44) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
 | 18 | "How to draw" books (numbered steps, "Now you try!" box, dotted trace for young children) | **Built** (2026-12-21) | [`specs/018-how-to-draw`](../specs/018-how-to-draw/spec.md) | M |
-| 19 | Etsy shop connection from Settings, real drafts, daily sales import | **Built** (2026-12-21) | [`specs/019-etsy-connection`](../specs/019-etsy-connection/spec.md) | S |
+| 19 | Etsy shop connection from Settings, real drafts, daily sales import | **Built** (2026-12-21, PR #50) | [`specs/019-etsy-connection`](../specs/019-etsy-connection/spec.md) | S |
+| 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -310,6 +311,17 @@ production-readiness report.
   real Etsy drafts; paid orders are imported to Money every morning and on demand, each order line once.
 - **Database changes:** `Sales.StoreLineId` with a unique index. **AI cost:** none.
 - **Open:** whether Etsy accepts a callback on the server's IP address (no domain); tried when the owner connects.
+
+### Phase 20 – Uptime check and browser walk-through
+
+- **Status:** built 2026-12-21 ("other tech things"). `.github/workflows/uptime.yml` checks `/health`,
+  `/health/ready` (database and worker heartbeat) and the HTTPS certificate every 15 minutes, three tries a minute
+  apart; a problem opens an issue "Book Studio is down" assigned to the owner (GitHub email and phone app), closed
+  automatically when the site is back. The server address stays in the `VPS_HOST` secret, never in logs or issues.
+- **Browser walk-through:** every screen and all four book types (colouring, how to draw, picture story, story
+  collection) were taken through all three gates in headless Chromium with the stand-in AI, at 390, 820 and 1280 px:
+  no console errors, no server errors, no sideways scroll ([report](architecture/BROWSER-WALKTHROUGH.md)).
+- **Database changes:** none. **AI cost:** none.
 
 ## Dependencies
 
