@@ -33,7 +33,7 @@ public sealed class BookVersion
     /// way. Invented by the AI with the page list; empty when the theme has no main character.</summary>
     public string? Hero { get; set; }
 
-    public const int MaxHeroLength = 500;
+    public const int MaxHeroLength = 1200;
 
     /// <summary>The book's written look (<see cref="VisualBible"/>) as JSON, agreed at Gate 1. Null for books made
     /// before the visual bible, which are drawn exactly as before.</summary>

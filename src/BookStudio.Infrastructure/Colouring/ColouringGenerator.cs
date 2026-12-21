@@ -50,7 +50,9 @@ public sealed class ColouringGenerator(
         try
         {
             var template = await prompts.GetAsync("colouring.page-list", cancellationToken);
-            var brandHeroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
+            var settings = await defaults.GetAsync(cancellationToken);
+            // The brand's heroes, with their superhero outfits in a superhero book.
+            var brandHeroes = settings.HeroesFor(book);
             var values = new Dictionary<string, string>
             {
                 ["heroes"] = brandHeroes.Length > 0 ? brandHeroes : "none",
@@ -60,6 +62,7 @@ public sealed class ColouringGenerator(
                 ["count"] = book.PageCount.ToString(),
                 ["Language"] = book.Language,
                 ["HeroPlan"] = HeroPresenceRules.PlanText(book.HeroPresence, book.PageCount),
+                ["Superheroes"] = book.Superheroes && brandHeroes.Length > 0 ? settings.SuperheroRules : "",
             };
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = ParsePageList(result.Text, book.PageCount);
@@ -167,7 +170,7 @@ public sealed class ColouringGenerator(
 
         try
         {
-            var brandHeroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
+            var brandHeroes = (await defaults.GetAsync(cancellationToken)).HeroesFor(book);
             var plan = new PlannedBook(book.Title, book.Subtitle, current.Hero, null,
                 current.Pages.OrderBy(p => p.Number).Select(p => new PlannedPage(p.Subject, p.Name, p.Fact, p.WithHeroes)).ToList());
             var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, alwaysNew: true);
@@ -647,7 +650,13 @@ public sealed class ColouringGenerator(
         db.Assets.Add(asset);
 
         var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
-        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme, ["TextRule"] = CoverLayoutPrompt.TextRule(paintedWords) };
+        var checkValues = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["theme"] = book.Theme,
+            ["TextRule"] = CoverLayoutPrompt.TextRule(paintedWords),
+            ["CostumeRule"] = CostumeRule(book),
+        };
         var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
         var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
         asset.CheckPassed = vision.Passed && sharpEnough;
@@ -657,6 +666,9 @@ public sealed class ColouringGenerator(
     }
 
     private string? Hero(Book book) => book.CurrentVersion?.Hero;
+
+    /// <summary>For the picture checks: a superhero book must not look like a known superhero.</summary>
+    internal static string CostumeRule(Book book) => book.Superheroes ? ", " + Superheroes.CheckRule : "";
 
     /// <summary>The line-art prompt's character line: the same look on every page, so the children recognise
     /// the heroes from page to page (the owner saw one boy's hair change between pages).</summary>
@@ -700,6 +712,7 @@ public sealed class ColouringGenerator(
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
             ["PeopleRule"] = page.WithHeroes ? "" : ", " + HeroPresenceRules.NoPeopleRule,
+            ["CostumeRule"] = CostumeRule(book),
         };
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
         var preview = GreyBitmap.FromImageBytes(bytes);
