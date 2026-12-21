@@ -701,6 +701,160 @@
     }
   },
   {
+    "key": "collection.plan",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Plans a story collection after the owner's concepts: keeps every concept the owner typed exactly as it is, fills only the empty ones with new ideas that fit the kind and the theme, and writes the title, subtitle, back-cover blurb and what the book helps with. No story is written yet.",
+    "text": "Plan a book of {count} short stories for children aged {ageRange}. Kind of book: {kind} (tone: {tone}). Theme: {theme}. Owner's idea: {idea}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes and appear in every story. The owner's concepts, one per story, in order (an empty one is marked EMPTY): {concepts}. Keep every concept the owner wrote exactly as written. For each EMPTY one, write a new one-line concept (8 to 20 words) that fits the kind and the theme, is different from all the others, and is a small, safe, everyday story. Also write the book's title (2 to 6 words) and subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, and helps: exactly 4 short lines (3 to 7 words each) on what the book helps children with. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic. Write everything in {{Language}}. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"concepts\": [string]} with exactly {count} concepts in order.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "concepts"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "concepts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "samples": {
+      "count": "3",
+      "ageRange": "3-6",
+      "kind": "Bedtime",
+      "tone": "calm and gentle",
+      "theme": "night time at home",
+      "idea": "Bedtime stories with Dishu and Ruva",
+      "heroes": "none",
+      "concepts": "1. Ruva can't find his teddy\n2. EMPTY\n3. EMPTY",
+      "Language": "English"
+    }
+  },
+  {
+    "key": "collection.write-story",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Writes one story of a story collection from the owner's concept, in the tone of the book's kind: its title, its paragraphs split into parts (one part per picture), and a picture description for each part. Short summaries of the stories already approved are sent so nothing repeats. The words are printed by the app, never drawn.",
+    "text": "Write story {number} of {total} for a book of {kind} stories for children aged {ageRange}. Tone and ending: {tone}. The owner's concept for this story: {concept}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear, called by their names, kind, curious and brave. Characters, places and things already fixed on the book's picture chart: {chart}. Stories already in the book (do not repeat them): {earlier}. The story is {minWords} to {maxWords} words: a clear beginning, a small problem a child can follow, the characters solving it together, and a warm ending. Short sentences and simple words a child of that age knows, easy to read aloud. Split the story into exactly {pictures} parts in order, each of 2 to 5 paragraphs; each part gets one picture. For each part write paragraphs (a list of strings) and scene: one English sentence describing that part's picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters. {note} Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title and paragraphs in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"parts\": [{\"paragraphs\": [string], \"scene\": string}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "parts"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "paragraphs",
+              "scene"
+            ],
+            "properties": {
+              "paragraphs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scene": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "number": "1",
+      "total": "10",
+      "kind": "Bedtime",
+      "ageRange": "3-6",
+      "tone": "calm and gentle",
+      "concept": "Ruva can't find his teddy at bedtime",
+      "heroes": "none",
+      "chart": "Dishu, Ruva, Amma, a brown teddy",
+      "earlier": "none yet",
+      "minWords": "200",
+      "maxWords": "500",
+      "pictures": "2",
+      "note": "",
+      "Language": "English"
+    }
+  },
+  {
+    "key": "collection.story-check",
+    "category": "Checks",
+    "outputFormat": "json",
+    "notes": "Reads one story of a story collection before the owner sees it and checks it fits the book's kind (the kind's extra check from Settings) and is safe for young children. A failed story is written again once automatically with the reason.",
+    "text": "You check a children's story for ages {ageRange} in a book of {kind} stories. The kind's rule: {check}. Also check it is safe and gentle for young children: nothing scary, violent, sad, dangerous or romantic, no known characters, brands or real people. Story: {story} Return JSON: {\"passed\": boolean, \"notes\": string} where notes says in one short sentence what is wrong, or \"Fits the kind\" when it passes.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "passed"
+      ],
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-6",
+      "kind": "Bedtime",
+      "check": "nothing exciting or loud",
+      "story": "Ruva hugs his teddy and falls asleep."
+    }
+  },
+  {
     "key": "ai.test-text",
     "category": "Service tests",
     "outputFormat": "text",

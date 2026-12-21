@@ -21,6 +21,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
     public DbSet<Character> Characters => Set<Character>();
     public DbSet<BookVersion> BookVersions => Set<BookVersion>();
     public DbSet<Page> Pages => Set<Page>();
+    public DbSet<StoryPart> StoryParts => Set<StoryPart>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<Approval> Approvals => Set<Approval>();
     public DbSet<HumanEdit> HumanEdits => Set<HumanEdit>();
@@ -59,6 +60,8 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.AgeRange).HasMaxLength(20);
             b.Property(x => x.Language).HasMaxLength(40);
             b.Property(x => x.PenName).HasMaxLength(100);
+            b.Property(x => x.StoryKind).HasMaxLength(40);
+            b.Property(x => x.StoryConcepts).HasMaxLength(Book.MaxStoryConceptsLength);
             b.Property(x => x.CreatedBy).HasMaxLength(256);
             b.Property(x => x.Status);
             b.Property(x => x.StatusChangedAt);
@@ -98,6 +101,18 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Ignore(x => x.VisualBible);
             b.Ignore(x => x.UsesCoverArt);
             b.HasMany(x => x.Pages).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(x => x.StoryParts).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);
+
+            // A story collection's stories are tiny and every version copy needs them, so they always come with the version.
+            b.Navigation(x => x.StoryParts).AutoInclude();
+        });
+
+        builder.Entity<StoryPart>(b =>
+        {
+            b.HasIndex(x => new { x.BookVersionId, x.Number }).IsUnique();
+            b.Property(x => x.Concept).HasMaxLength(StoryPart.MaxConceptLength);
+            b.Property(x => x.Title).HasMaxLength(StoryPart.MaxTitleLength);
+            b.Property(x => x.ApprovedBy).HasMaxLength(256);
         });
 
         builder.Entity<Page>(b =>

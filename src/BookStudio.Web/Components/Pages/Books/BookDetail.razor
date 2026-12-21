@@ -38,7 +38,7 @@ else
                     <h2 id="chart-heading">Story picture chart</h2>
                     <span class="muted small">Waiting for you</span>
                 </div>
-                <p class="small">Every page will be drawn with this chart, from the first page to the last, so the characters, places and things stay the same. No page is drawn until you approve it.</p>
+                <p class="small">Every @(book.Type == BookType.StoryCollection ? "picture in every story" : "page") will be drawn with this chart, from the first @(book.Type == BookType.StoryCollection ? "story" : "page") to the last, so the characters, places and things stay the same. @(book.Type == BookType.StoryCollection ? "No story is written" : "No page is drawn") until you approve it.</p>
                 <a href="@Ui.FileUrl(chart.FilePath)" target="_blank" rel="noopener"><img class="chart-picture" src="@Ui.FileUrl(chart.FilePath)" alt="The story picture chart: the characters, places and things of the story" style="width:100%;height:auto;border-radius:14px;border:1px solid var(--border, #E4E4EC)" /></a>
                 @if (chart.CheckPassed == false)
                 {
@@ -56,9 +56,14 @@ else
             </section>
         }
 
+        @if (book.Type == BookType.StoryCollection && book.Status == BookStatus.Generating && version is { StoryChartApprovedAt: not null })
+        {
+            <StoryCollectionCard Book="book" Changed="LoadAsync" PicturePrice="chartPrice" />
+        }
+
         <BookActivityCard Book="book" Changed="LoadAsync" />
 
-        @if (version is not null && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed && !(book.Type == BookType.PictureStory && version.StoryChartApprovedAt is null))
+        @if (version is not null && book.Type != BookType.StoryCollection && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed && !(book.Type == BookType.PictureStory && version.StoryChartApprovedAt is null))
         {
             var pages = version.Pages.OrderBy(p => p.Number).ToList();
             <section class="card" aria-labelledby="live-heading">
@@ -124,7 +129,7 @@ else
                 {
                     <button type="button" class="button" @onclick="OverBudgetAsync" disabled="@Busy">OK more spending on this book</button>
                 }
-                @if (BookActions.CanResume(book.Status))
+                @if (BookActions.CanResume(book.Status) && book.StatusNote?.StartsWith("Waiting for you", StringComparison.Ordinal) != true)
                 {
                     <button type="button" class="button button-secondary" @onclick="ResumeAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Try the current step again</button>
                 }
@@ -282,7 +287,7 @@ else
     private async Task ApproveChartAsync()
     {
         var by = await UserNameAsync();
-        await Do(sp => sp.GetRequiredService<BookWorkflow>().ApproveStoryChartAsync(Id, by), "Chart approved. The pages are being drawn with it.");
+        await Do(sp => sp.GetRequiredService<BookWorkflow>().ApproveStoryChartAsync(Id, by), book?.Type == BookType.StoryCollection ? "Chart approved. Story 1 is being written." : "Chart approved. The pages are being drawn with it.");
     }
 
     private async Task RedrawChartAsync()
@@ -297,7 +302,9 @@ else
     {
         BookStatus.Idea => "Waiting for your decision at Gate 1.",
         BookStatus.IdeaApproved => "Approved. The drawings will start shortly.",
-        BookStatus.Generating => book.StatusNote == BookStudio.Infrastructure.Stories.StoryGenerator.ChartWaitingNote ? "Waiting for you: approve the story picture chart." : "Drawings are being made and checked.",
+        BookStatus.Generating => book.StatusNote == BookStudio.Infrastructure.Stories.StoryGenerator.ChartWaitingNote ? "Waiting for you: approve the story picture chart."
+            : book.StatusNote?.StartsWith("Waiting for you: story", StringComparison.Ordinal) == true ? book.StatusNote + "."
+            : "Drawings are being made and checked.",
         BookStatus.ChecksFailed => "Some pages failed the automatic checks and are being redrawn.",
         BookStatus.DraftReady => "The draft is ready for your review at Gate 2.",
         BookStatus.DraftApproved => "The listing text is being written.",

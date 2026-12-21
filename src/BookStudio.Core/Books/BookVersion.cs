@@ -65,6 +65,9 @@ public sealed class BookVersion
 
     public List<Page> Pages { get; set; } = [];
 
+    /// <summary>A story collection's stories, in order. Empty for other books.</summary>
+    public List<StoryPart> StoryParts { get; set; } = [];
+
     /// <summary>Makes the next version: a copy of every page that later steps may change.
     /// The pages keep pointing at the same images until a page is redrawn.</summary>
     public BookVersion CopyAsNext(string notes) => new()
@@ -83,5 +86,6 @@ public sealed class BookVersion
         StoryChartAssetId = StoryChartAssetId,
         StoryChartApprovedAt = StoryChartApprovedAt,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
+        StoryParts = StoryParts.OrderBy(s => s.Number).Select(s => s.Copy()).ToList(),
     };
 }

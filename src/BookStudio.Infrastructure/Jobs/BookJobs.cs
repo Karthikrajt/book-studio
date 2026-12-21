@@ -16,6 +16,7 @@ namespace BookStudio.Infrastructure.Jobs;
 public sealed class BookJobs(
     ColouringGenerator colouring,
     BookStudio.Infrastructure.Stories.StoryGenerator stories,
+    BookStudio.Infrastructure.Stories.CollectionGenerator collections,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -41,7 +42,11 @@ public sealed class BookJobs(
     public Task PrepareIdea(Guid bookId, string? note) =>
         ForBookAsync(bookId, nameof(PrepareIdea), ShortJob, async () =>
         {
-            if (await IsStoryAsync(bookId))
+            if (await IsCollectionAsync(bookId))
+            {
+                await collections.PrepareIdeaAsync(bookId, note);
+            }
+            else if (await IsStoryAsync(bookId))
             {
                 await stories.PrepareIdeaAsync(bookId, note);
             }
@@ -59,7 +64,11 @@ public sealed class BookJobs(
     public Task Generate(Guid bookId) =>
         ForBookAsync(bookId, nameof(Generate), LongJob, async () =>
         {
-            if (await IsStoryAsync(bookId))
+            if (await IsCollectionAsync(bookId))
+            {
+                await collections.GenerateAsync(bookId);
+            }
+            else if (await IsStoryAsync(bookId))
             {
                 await stories.GenerateAsync(bookId);
             }
@@ -88,8 +97,22 @@ public sealed class BookJobs(
     public Task RedrawStoryChart(Guid bookId, string? note) =>
         ForBookAsync(bookId, nameof(RedrawStoryChart), ShortJob, () => stories.RedrawChartAsync(bookId, note));
 
+    /// <summary>A story collection's current story, written again with the owner's note.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task RewriteCollectionStory(Guid bookId, int number, string? note) =>
+        ForBookAsync(bookId, nameof(RewriteCollectionStory), ShortJob, () => collections.RewriteStoryAsync(bookId, number, note));
+
+    /// <summary>One picture of a story collection's current story, redrawn with the owner's note.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task RedrawCollectionPicture(Guid bookId, int pageNumber, string? note) =>
+        ForBookAsync(bookId, nameof(RedrawCollectionPicture), ShortJob, () => collections.RedrawPictureAsync(bookId, pageNumber, note));
+
+    /// <summary>Picture stories and story collections: both use the story pictures, checks and layout.</summary>
     private Task<bool> IsStoryAsync(Guid bookId) =>
-        db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.PictureStory);
+        db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection));
+
+    private Task<bool> IsCollectionAsync(Guid bookId) =>
+        db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.StoryCollection);
 
     [AutomaticRetry(Attempts = 1)]
     public Task DrawCoverOption(Guid bookId, string? note) =>

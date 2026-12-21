@@ -30,7 +30,7 @@ public sealed class BookWorkflow(
             Idea = idea.Idea.Trim(),
             Theme = string.IsNullOrWhiteSpace(idea.Theme) ? idea.Idea.Trim() : idea.Theme.Trim(),
             AgeRange = idea.AgeRange.Trim(),
-            PageCount = Math.Clamp(idea.PageCount, 10, 80),
+            PageCount = idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, 10, 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
             // A picture story follows Dishu and Ruva, so they are in every scene. A superhero book is about the boys
@@ -38,16 +38,18 @@ public sealed class BookWorkflow(
             // so the boys are on its cover only.
             HeroPresence = idea.Type switch
             {
-                BookType.PictureStory => HeroPresence.EveryPage,
+                BookType.PictureStory or BookType.StoryCollection => HeroPresence.EveryPage,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
-            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.HowToDraw),
+            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw),
+            StoryKind = idea.Type == BookType.StoryCollection ? settings.KindFor(idea.StoryKind).Name : null,
+            StoryConcepts = idea.Type == BookType.StoryCollection ? (idea.StoryConcepts ?? "").Length > Book.MaxStoryConceptsLength ? idea.StoryConcepts![..Book.MaxStoryConceptsLength] : idea.StoryConcepts ?? "" : null,
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
         // Superhero books join their own series, so they share a look and the outfit reference pictures.
-        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.HowToDraw) ? Superheroes.SeriesName : idea.SeriesName;
+        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? Superheroes.SeriesName : idea.SeriesName;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
             var name = seriesName.Trim();
@@ -57,7 +59,12 @@ public sealed class BookWorkflow(
             book.SeriesNumber = series.NextNumber++;
         }
 
-        book.StatusNote = book.Type == BookType.PictureStory ? "Writing the story" : "Preparing the page list and a sample page";
+        book.StatusNote = book.Type switch
+        {
+            BookType.PictureStory => "Writing the story",
+            BookType.StoryCollection => "Planning the stories",
+            _ => "Preparing the page list and a sample page",
+        };
         db.Books.Add(book);
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null));
@@ -201,7 +208,7 @@ public sealed class BookWorkflow(
         var book = await LoadAsync(bookId, cancellationToken);
         var current = ChartWaiting(book);
         current.StoryChartApprovedAt = clock.GetUtcNow();
-        book.StatusNote = "Drawing the pages with the story picture chart";
+        book.StatusNote = book.Type == BookType.StoryCollection ? "Writing story 1 with the story picture chart" : "Drawing the pages with the story picture chart";
         db.HumanEdits.Add(new HumanEdit
         {
             BookId = book.Id,
@@ -227,7 +234,7 @@ public sealed class BookWorkflow(
     }
 
     private static BookVersion ChartWaiting(Book book) =>
-        book.Type == BookType.PictureStory && book.Status == BookStatus.Generating && book.CurrentVersion is { StoryChartAssetId: not null, StoryChartApprovedAt: null } current
+        book.Type is BookType.PictureStory or BookType.StoryCollection && book.Status == BookStatus.Generating && book.CurrentVersion is { StoryChartAssetId: not null, StoryChartApprovedAt: null } current
             ? current
             : throw new InvalidOperationException("There is no story picture chart waiting for you.");
 
@@ -396,4 +403,6 @@ public sealed record NewIdea(
     string? PenName,
     string? Language = null,
     HeroPresence? HeroPresence = null,
-    bool Superheroes = false);
+    bool Superheroes = false,
+    string? StoryKind = null,
+    string? StoryConcepts = null);

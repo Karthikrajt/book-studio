@@ -137,6 +137,19 @@ public sealed record BookDefaults
     /// <summary>The fixed wording printed in picture story books.</summary>
     public StoryTexts Story { get; set; } = new();
 
+    /// <summary>The kinds of story collection the owner can pick on New book (Phase 15). A kind only sets the tone,
+    /// the closing line and an extra check; the flow is the same for every kind. Editable in Settings.</summary>
+    public List<StoryKind> StoryKinds { get; set; } = StoryKind.Defaults();
+
+    /// <summary>Pictures in each story of a story collection: the opening picture and inside pictures (1 to 3).</summary>
+    public int CollectionPicturesPerStory { get; set; } = StoryPartRules.DefaultPicturesPerStory;
+
+    /// <summary>The kind named <paramref name="name"/>, or the first kind (or a plain one) when it is gone.</summary>
+    public StoryKind KindFor(string? name) =>
+        (StoryKinds ?? []).FirstOrDefault(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase))
+        ?? (StoryKinds ?? []).FirstOrDefault()
+        ?? new StoryKind { Name = name ?? "Custom", Tone = "warm and gentle", Closing = "The End" };
+
     /// <summary>The back-cover text for books without their own blurb.</summary>
     public string BackCoverText(int count, string theme, string ageRange) => Fill(BackCoverTemplate, count, theme, ageRange);
 
@@ -181,6 +194,16 @@ public sealed record BookDefaults
         if ((Story ?? new()).Problem() is { } storyProblem)
         {
             return storyProblem;
+        }
+
+        if (StoryKind.ListProblem(StoryKinds) is { } kindProblem)
+        {
+            return kindProblem;
+        }
+
+        if (CollectionPicturesPerStory is < StoryPartRules.MinPicturesPerStory or > StoryPartRules.MaxPicturesPerStory)
+        {
+            return $"Pictures per story must be {StoryPartRules.MinPicturesPerStory} to {StoryPartRules.MaxPicturesPerStory}.";
         }
 
         if (BackCoverTemplate.Length is 0 or > 1000)
@@ -236,9 +259,74 @@ public sealed record StoryTexts
     /// <summary>The small box on the back cover, in place of the colouring book's.</summary>
     public string BackBadge { get; set; } = "Read · Learn · Smile!";
 
-    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge];
+    /// <summary>The cover label of a story collection.</summary>
+    public string CollectionLabel { get; set; } = "STORY COLLECTION";
+
+    /// <summary>The heading of a story collection's contents page.</summary>
+    public string ContentsHeading { get; set; } = "Contents";
+
+    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading];
 
     public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;
+}
+
+/// <summary>A kind of story collection (Bedtime, Festivals…): the tone the writer follows, the extra check every
+/// story must pass, and the short line printed after each story. Settings data, so a new kind needs no code.</summary>
+public sealed record StoryKind
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>The tone and the kind of ending, such as "calm and gentle; ends with everyone falling asleep".</summary>
+    public string Tone { get; set; } = "";
+
+    /// <summary>What the extra check looks for, such as "nothing exciting or loud". Empty: only the safety check.</summary>
+    public string Check { get; set; } = "";
+
+    /// <summary>The line printed after each story, such as "Goodnight".</summary>
+    public string Closing { get; set; } = "The End";
+
+    public static List<StoryKind> Defaults() =>
+    [
+        new() { Name = "Bedtime", Tone = "calm, slow and gentle; ends with the characters falling asleep safe and happy", Check = "nothing exciting, loud or surprising at all", Closing = "Goodnight" },
+        new() { Name = "Good habits and values", Tone = "warm; a small everyday problem that kindness, sharing or honesty solves", Check = "the lesson is shown through what the characters do, not preached", Closing = "The End" },
+        new() { Name = "Festivals", Tone = "joyful; an Indian festival seen through the brothers' day with family", Check = "customs are described respectfully and correctly", Closing = "The End" },
+        new() { Name = "Everyday adventures", Tone = "fun, curious and a little surprising, always safe and close to home", Check = "no danger and no child alone or lost", Closing = "The End" },
+        new() { Name = "First learning", Tone = "playful; numbers, colours, shapes or animals woven into the story", Check = "every fact is correct and right for the age range", Closing = "The End" },
+        new() { Name = "Custom", Tone = "warm and gentle, following the owner's idea", Check = "", Closing = "The End" },
+    ];
+
+    /// <summary>Reads the Settings box: one kind per line, "Name | Tone | Extra check | Closing line".</summary>
+    public static List<StoryKind> Parse(string? text) =>
+        (text ?? "").Replace("\r", "", StringComparison.Ordinal).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split('|', StringSplitOptions.TrimEntries))
+            .Where(parts => parts[0].Length > 0)
+            .Select(parts => new StoryKind
+            {
+                Name = parts[0],
+                Tone = parts.Length > 1 ? parts[1] : "",
+                Check = parts.Length > 2 ? parts[2] : "",
+                Closing = parts.Length > 3 && parts[3].Length > 0 ? parts[3] : "The End",
+            })
+            .ToList();
+
+    /// <summary>The Settings box text for <paramref name="kinds"/>.</summary>
+    public static string Format(IEnumerable<StoryKind> kinds) =>
+        string.Join("\n", kinds.Select(k => $"{k.Name} | {k.Tone} | {k.Check} | {k.Closing}"));
+
+    public static string? ListProblem(IReadOnlyList<StoryKind>? kinds)
+    {
+        if (kinds is null || kinds.Count == 0 || kinds.Count > 20)
+        {
+            return "Add 1 to 20 kinds of story collection.";
+        }
+
+        if (kinds.Any(k => string.IsNullOrWhiteSpace(k.Name) || k.Name.Length > 40 || k.Tone.Length > 300 || k.Check.Length > 300 || k.Closing.Length > 60))
+        {
+            return "Each story kind needs a name of up to 40 characters, a tone and a check of up to 300, and a closing line of up to 60.";
+        }
+
+        return kinds.Select(k => k.Name.Trim().ToLowerInvariant()).Distinct().Count() == kinds.Count ? null : "Two story kinds have the same name.";
+    }
 }
 
 /// <summary>The fixed wording printed in every colouring book.</summary>

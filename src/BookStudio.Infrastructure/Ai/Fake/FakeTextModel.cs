@@ -21,6 +21,9 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
             "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
+            "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
+            "collection.write-story" => CollectionStory(Get(v, "concept", "a happy day"), Get(v, "heroes", "none"), int.TryParse(Get(v, "pictures", "2"), out var parts) ? parts : 2, int.TryParse(Get(v, "minWords", "200"), out var min) ? min : 200),
+            "collection.story-check" => new { passed = true, notes = "Fits the kind" },
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>() },
             _ => new { text = "This is placeholder text from the fake AI model." },
@@ -98,6 +101,41 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             helps = new[] { $"Explore {theme}", "Learn new words", "Share and be kind", "Love reading together" },
             talk = new[] { "What was your favourite part?", "How did the friends help each other?", "What would you do next?" },
             pages,
+        };
+    }
+
+    /// <summary>A stand-in collection plan: the owner's concepts as typed, stand-in ones for the empty lines.</summary>
+    private static object CollectionPlan(string theme, string concepts)
+    {
+        var lines = concepts.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => System.Text.RegularExpressions.Regex.Replace(l, @"^\d+\.\s*", ""))
+            .Select((l, i) => l == "EMPTY" ? $"Stand-in concept {i + 1}: a small happy moment about {theme}" : l)
+            .ToArray();
+        return new
+        {
+            title = $"{Capitalise(theme)} Stories",
+            subtitle = "A story collection",
+            blurb = $"Stand-in blurb: warm short stories about {theme}. The real AI writes two or three sentences here.",
+            helps = new[] { $"Explore {theme}", "Learn new words", "Share and be kind", "Love reading together" },
+            concepts = lines,
+        };
+    }
+
+    /// <summary>A stand-in story: long enough for the length check, naming the brand heroes when they are set.</summary>
+    private static object CollectionStory(string concept, string heroes, int parts, int minWords)
+    {
+        var names = BookStudio.Core.Books.StoryRules.HeroNames(heroes);
+        var who = names.Count == 0 ? "The two friends" : string.Join(" and ", names);
+        var sentence = $"{who} smile and help each other on a calm and happy day.";
+        var perPart = Math.Max(1, minWords / Math.Max(1, parts) / 11 + 2);
+        return new
+        {
+            title = Capitalise(concept.Length > 40 ? concept[..40].Trim() : concept),
+            parts = Enumerable.Range(1, Math.Clamp(parts, 1, 3)).Select(i => new
+            {
+                paragraphs = Enumerable.Range(0, perPart).Select(_ => sentence).Prepend($"Part {i}: {concept}.").ToArray(),
+                scene = $"{who} smiling {Places[i % Places.Length]}, a stand-in scene about {concept}.",
+            }).ToArray(),
         };
     }
 
