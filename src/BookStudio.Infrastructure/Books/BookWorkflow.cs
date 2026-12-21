@@ -33,9 +33,12 @@ public sealed class BookWorkflow(
             PageCount = Math.Clamp(idea.PageCount, 10, 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
-            // A superhero book is about the boys themselves: on every page unless the owner chose otherwise.
-            HeroPresence = idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
-            Superheroes = idea.Superheroes,
+            // A superhero book is about the boys themselves: on every page unless the owner chose otherwise. A "how
+            // to draw" page teaches one simple thing, so the boys are on its cover only.
+            HeroPresence = idea.Type == BookType.HowToDraw
+                ? HeroPresence.CoverOnly
+                : idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
+            Superheroes = idea.Superheroes && idea.Type != BookType.HowToDraw,
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };

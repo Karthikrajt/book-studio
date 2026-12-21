@@ -7,4 +7,7 @@ public enum BookType
     PictureStory,
     StoryCollection,
     Activity,
+
+    /// <summary>A "how to draw" book: each page teaches one drawing in numbered steps (see <see cref="HowToDraw"/>).</summary>
+    HowToDraw,
 }

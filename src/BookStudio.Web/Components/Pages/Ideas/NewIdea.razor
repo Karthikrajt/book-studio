@@ -107,11 +107,14 @@
                     <span>Type</span>
                     <InputSelect @bind-Value="form.Type">
                         <option value="@BookType.Colouring">Colouring book</option>
+                        <option value="@BookType.HowToDraw">How to draw book</option>
                         <option value="@BookType.Activity" disabled>Activity book (later)</option>
                         <option value="@BookType.PictureStory" disabled>Picture story (later)</option>
                         <option value="@BookType.StoryCollection" disabled>Story collection (later)</option>
                     </InputSelect>
-                    <span class="field-hint">Colouring books first; story books come in a later phase.</span>
+                    <span class="field-hint">@(form.Type == BookType.HowToDraw
+                        ? $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover."
+                        : "Colouring books first; story books come in a later phase.")</span>
                 </label>
                 <div class="grid">
                     <label class="field">
@@ -139,7 +142,7 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
-                @if (hasHeroes)
+                @if (hasHeroes && form.Type != BookType.HowToDraw)
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.Superheroes" @bind:after="SuperheroesChanged" />
@@ -181,8 +184,8 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>Colouring book · ages @form.AgeRange · @form.PageCount drawings · @form.Language</dd>
-                    @if (hasHeroes)
+                    <dt>Book</dt><dd>@(form.Type == BookType.HowToDraw ? "How to draw book" : "Colouring book") · ages @form.AgeRange · @form.PageCount drawings · @form.Language</dd>
+                    @if (hasHeroes && form.Type != BookType.HowToDraw)
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
@@ -315,7 +318,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName, form.Language, hasHeroes ? form.HeroPresence : null, hasHeroes && form.Superheroes), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName, form.Language, hasHeroes && form.Type != BookType.HowToDraw ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type != BookType.HowToDraw), by);
             id = book.Id;
         });
         if (ok)

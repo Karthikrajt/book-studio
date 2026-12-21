@@ -9,7 +9,7 @@ public sealed record SpendLimits(
     decimal StoryBookInr = 300m,
     int MaxRedosPerPage = 3)
 {
-    public decimal BookLimitInr(BookType type) => type == BookType.Colouring || type == BookType.Activity
+    public decimal BookLimitInr(BookType type) => type is BookType.Colouring or BookType.Activity or BookType.HowToDraw
         ? ColouringBookInr
         : StoryBookInr;
 

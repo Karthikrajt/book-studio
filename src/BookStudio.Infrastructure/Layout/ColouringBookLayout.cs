@@ -72,6 +72,10 @@ public sealed record LayoutBook(
     /// <summary>A QR code (PNG) for the follow box, or null.</summary>
     public byte[]? FollowQr { get; init; }
 
+    /// <summary>For a "how to draw" book: each drawing is a step sheet, printed as numbered steps with a "Now you
+    /// try!" box. Null for a colouring book.</summary>
+    public StepLayout? Steps { get; init; }
+
     /// <summary>True when the front shows the full-picture design.</summary>
     public bool FullPictureFront => FullPicture && CoverArt is not null;
 
@@ -80,6 +84,10 @@ public sealed record LayoutBook(
 
 /// <summary>The words printed with one drawing. Null leaves them out.</summary>
 public sealed record LayoutPage(string? Heading, string? Fact);
+
+/// <summary>How a "how to draw" page is printed: <paramref name="Count"/> steps cut from the step sheet, and a
+/// dotted copy of the finished drawing to trace when <paramref name="Trace"/> is set.</summary>
+public sealed record StepLayout(int Count, bool Trace);
 
 /// <summary>Builds the files for a colouring book: the KDP print interior (8.5 × 11 in, each drawing on
 /// its own page, with a heading, a "Did you know?" fact and usually a blank back), the full paperback cover
@@ -393,6 +401,12 @@ public static class ColouringBookLayout
     /// with a tab label underneath. Pages without a heading or fact give the drawing all the room.</summary>
     private static void DrawingPage(IContainer container, LayoutBook book, byte[] drawing, LayoutPage words, float framePadding)
     {
+        if (book.Steps is { } steps)
+        {
+            StepsPage(container, book, drawing, words, steps);
+            return;
+        }
+
         container.Decoration(d =>
         {
             if (words.Heading is { } heading)
@@ -414,6 +428,86 @@ public static class ColouringBookLayout
                         .Text(fact).FontSize(13).LineHeight(1.3f).FontColor(Ink);
                 });
             }
+        });
+    }
+
+    /// <summary>A "how to draw" page: the heading, the numbered steps cut from the step sheet (the numbers are printed
+    /// here, never drawn by the AI), and a "Now you try!" box filling the rest of the page, with a dotted copy of the
+    /// finished drawing to trace for young children.</summary>
+    private static void StepsPage(IContainer container, LayoutBook book, byte[] sheet, LayoutPage words, StepLayout layout)
+    {
+        var cells = BookStudio.Infrastructure.Imaging.StepSheet.Cut(BookStudio.Infrastructure.Imaging.GreyBitmap.FromImageBytes(sheet), layout.Count)
+            .Select(c => c.ToPng(PrintSpec.Dpi)).ToList();
+        var perRow = layout.Count <= 4 ? 2 : 3;
+        var rows = (cells.Count + perRow - 1) / perRow;
+        var cellHeight = (rows <= 1 ? 3.4f : 2.5f) * (perRow == 2 ? 1.05f : 1f);
+
+        container.Decoration(d =>
+        {
+            if (words.Heading is { } heading)
+            {
+                d.Before().PaddingBottom(8).AlignCenter().Text(heading).FontFamily(TitleFont, TamilFont).Bold().FontSize(HeadingSize(heading)).FontColor(book.CoverColour);
+            }
+
+            d.Content().Decoration(page =>
+            {
+                page.Before().Column(grid =>
+                {
+                    grid.Spacing(8);
+                    for (var r = 0; r < rows; r++)
+                    {
+                        var first = r * perRow;
+                        grid.Item().Height(cellHeight, Unit.Inch).Row(row =>
+                        {
+                            row.Spacing(8);
+                            for (var c = 0; c < perRow; c++)
+                            {
+                                var index = first + c;
+                                if (index >= cells.Count)
+                                {
+                                    row.RelativeItem();
+                                    continue;
+                                }
+
+                                var picture = cells[index];
+                                row.RelativeItem().Border(1.5f).BorderColor(SoftLine).CornerRadius(14).Layers(cell =>
+                                {
+                                    cell.PrimaryLayer().Padding(0.14f, Unit.Inch).PaddingTop(0.22f, Unit.Inch).AlignCenter().AlignMiddle().Image(picture).FitArea();
+                                    cell.Layer().AlignLeft().AlignTop().Padding(6).Width(24).Height(24).Background(book.CoverColour).CornerRadius(12)
+                                        .AlignCenter().AlignMiddle().Text((index + 1).ToString(CultureInfo.InvariantCulture)).FontFamily(TitleFont, TamilFont).Bold().FontSize(13).FontColor(Colors.White);
+                                });
+                            }
+                        });
+                    }
+                });
+
+                page.Content().PaddingTop(14).Border(2).BorderColor(Sun).CornerRadius(22).Padding(12).Decoration(box =>
+                {
+                    box.Before().Row(title =>
+                    {
+                        title.AutoItem().Background(Sun).CornerRadius(999).PaddingVertical(3).PaddingHorizontal(14)
+                            .Text(book.Words.TryHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(14).FontColor(Ink);
+                        if (layout.Trace)
+                        {
+                            title.RelativeItem().PaddingLeft(10).AlignMiddle().Text(book.Words.TraceLine).FontSize(11).FontColor("#5C5870");
+                        }
+                    });
+                    if (layout.Trace && cells.Count > 0)
+                    {
+                        var trace = BookStudio.Infrastructure.Imaging.StepSheet.Trace(
+                            BookStudio.Infrastructure.Imaging.GreyBitmap.FromImageBytes(cells[^1])).ToPng(PrintSpec.Dpi);
+                        box.Content().PaddingTop(8).Row(row =>
+                        {
+                            row.RelativeItem().AlignCenter().AlignMiddle().Image(trace).FitArea();
+                            row.RelativeItem();
+                        });
+                    }
+                    else
+                    {
+                        box.Content().MinHeight(1, Unit.Inch);
+                    }
+                });
+            });
         });
     }
 
