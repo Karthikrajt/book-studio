@@ -231,13 +231,13 @@ shows KDP's price calculator link and the suggested ₹/$ prices from Settings (
 
 ## Out of scope
 
-- Story collections (several short stories in one book) and activity books.
+- Activity books. Story collections are Phase 15.
 - Kindle fixed-layout eBooks (KDP Kids' Book Creator is a desktop tool). Paperback PDF and Etsy printable first.
 - Audio, read-along and animation.
 - Sending the previous page's picture as an extra reference (about ₹0.8 more per page): the story picture chart
   covers this need; a Settings switch can come later if the checks show it is still needed.
-- Bedtime story books (several stories, each approved before the next): planned on their own in Phase 15
-  ([`specs/015-bedtime-story-books`](../015-bedtime-story-books/spec.md)).
+- Story collections (several stories of any kind, such as bedtime or festival stories, each approved before the
+  next): planned on their own in Phase 15 ([`specs/015-story-collections`](../015-story-collections/spec.md)).
 
 ## Honest risk: picture sharpness
 

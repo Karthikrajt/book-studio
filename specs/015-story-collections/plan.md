@@ -1,12 +1,12 @@
-# Implementation Plan: Bedtime story books (Phase 15)
+# Implementation Plan: Story collection books, made story by story (Phase 15)
 
-**Feature folder**: `specs/015-bedtime-story-books` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
+**Feature folder**: `specs/015-story-collections` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
 
 **Status**: Draft, waiting for the owner's approval. Starts only after Phase 14 is built.
 
 ## Summary
 
-Switch on `BookType.StoryCollection` as "Bedtime stories". Reuse everything Phase 14 adds (story writer, story
+Switch on `BookType.StoryCollection` as "Story collection", with a kind (Bedtime, Good habits and values, Festivals, Everyday adventures, First learning, Custom) that only sets tone and checks. Reuse everything Phase 14 adds (story writer, story
 picture chart, colour pictures and checks, `StoryBookLayout`, square colour format, story page editor, Tamil) and add
 one thing: a story-by-story loop inside `Generating`, where each story's words and then its pictures wait for the
 owner's approval before the next story starts.
@@ -27,16 +27,18 @@ One new table (`StoryParts`) in one additive migration. No new package, interfac
 | --- | --- | --- |
 | Status moves and gates | `BookStatusRules`, `BookWorkflow`, `Approval` | none; the loop runs inside `Generating` |
 | Paid calls and limits | `AiGateway` | none |
-| Look of the book | `book.visual-bible` with `{{BookType}}` | bedtime palette words in the prompt's book-type section |
+| Look of the book | `book.visual-bible` with `{{BookType}}` | gets `{{StoryKind}}` so the colours suit the kind |
+| Kinds | `BookDefaults` (settings JSON, no migration) | `StoryKinds`: name, tone, closing line, extra check text; editable in Settings |
 | Chart | `story.chart`, `BookVersion.StoryChartAssetId`, `StoryGenerator.DrawChartAsync` / `ApproveChartAsync` | "add characters to the chart" before a later story |
 | Words and pictures | `StoryGenerator`, `BookPictures`, `story.picture`, `story.vision-check` | per-story entry points |
 | Editing | `DraftEditor` (`EditStoryTextAsync`, redraw, upload, earlier pictures, lock) | used while a story waits |
 | Layout | `StoryBookLayout`, `PrintFormat.PictureStory` | collection mode: contents page, story openers, inside picture between paragraphs |
 | Waiting signals | `BookJourney`, `BookActivity`, alerts (Phase 13) | "Waiting for you: story N words / pictures" |
-| Cost estimate | `CostEstimator.EstimateStoryBookInr` | `EstimateBedtimeBookInr` (stories × pictures) |
+| Cost estimate | `CostEstimator.EstimateStoryBookInr` | `EstimateCollectionInr` (stories × pictures) |
 
 ## New pieces
 
+- **`Book.StoryKind`** nullable `varchar(40)`: the kind's name, copied from Settings when the book is made.
 - **Entity `StoryPart`** (Core): `Id`, `BookVersionId`, `Number`, `Concept`, `Title`, `State` (`Waiting`,
   `WritingWords`, `WordsReady`, `DrawingPictures`, `PicturesReady`, `Approved`), `WordsRedoCount`,
   `ApprovedBy`, `ApprovedAt`. Pages of a story carry its number in a nullable `Pages.StoryNumber`.
@@ -45,24 +47,24 @@ One new table (`StoryParts`) in one additive migration. No new package, interfac
 - **`StoryGenerator`** methods: `WriteStoryAsync(bookId, number)`, `ApproveWordsAsync`, `DrawStoryPicturesAsync`,
   `ApprovePicturesAsync` (locks the story, queues the next one or the cover and layout), `ReopenStoryAsync`
   (from Gate 2: `DraftReady → Generating` is an existing move).
-- **Screens**: New book "Bedtime stories" with the concept list (add, reorder, delete, Suggest the rest); a
+- **Screens**: New book "Story collection" with the kind picker and the concept list (add, reorder, delete, Suggest the rest); a
   **Story review** screen (words, then pictures) reached from Today and the book page; Gate 2 contents view.
 
 ## Prompts (new rows, versioned, editable in Settings)
 
 | Key | What it does |
 | --- | --- |
-| `bedtime.suggest-concepts` | Fills empty concept lines from the theme, avoiding the filled ones |
-| `bedtime.write-story` | One story as JSON (title, paragraphs, picture scenes, characters) from its concept, the chart's character list and short summaries of the approved stories before it (so nothing repeats) |
-| `bedtime.story-check` | Bedtime calm and safety check of one story's words, on top of `check.text-safety` |
+| `collection.suggest-concepts` | Fills empty concept lines from the theme, avoiding the filled ones |
+| `collection.write-story` | One story as JSON in the kind's tone (title, paragraphs, picture scenes, characters) from its concept, the chart's character list and short summaries of the approved stories before it (so nothing repeats) |
+| `collection.story-check` | The kind's extra check (from `StoryKinds`) on one story's words, on top of `check.text-safety` |
 
 Reused: `story.chart`, `story.picture`, `story.vision-check`, `story.auto-redraw`, `story.translate`,
 `listing.write`, `colouring.cover-art`, `colouring.cover-check`.
 
 ## Database
 
-Migration `AddStoryParts` (additive): table `StoryParts` (as above, index on `BookVersionId, Number`), and
-`Pages.StoryNumber` nullable `int`. New versions copy their story parts as they copy pages today.
+Migration `AddStoryParts` (additive): table `StoryParts` (as above, index on `BookVersionId, Number`),
+`Pages.StoryNumber` nullable `int`, and `Books.StoryKind` nullable `varchar(40)`. New versions copy their story parts as they copy pages today.
 
 ## Constitution Check
 
@@ -72,8 +74,8 @@ Migration `AddStoryParts` (additive): table `StoryParts` (as above, index on `Bo
 | II. Three gates | Status rules unchanged; Gates 1, 2 and 3 still required; per-story approvals are extra, recorded with who and when |
 | III. Spending | Every call through `AiGateway`; estimate at Gate 1 (about ₹225) and before every redraw; nothing runs while a story waits |
 | IV. AI behind interfaces, prompts are data | Three new prompt rows; words set by code |
-| V. Safe, original, disclosed | Bedtime calm check plus the safety check on every story before the owner sees it; edits are `HumanEdit` rows |
-| VI. Configuration | Story count, pictures per story and wording in `BookDefaults` |
+| V. Safe, original, disclosed | The kind's check plus the safety check on every story before the owner sees it; edits are `HumanEdit` rows |
+| VI. Configuration | Kinds, story count, pictures per story and wording in `BookDefaults` |
 | VII. Secrets | Not touched |
 
 ## Compatibility risks

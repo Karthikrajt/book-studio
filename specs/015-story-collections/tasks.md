@@ -1,4 +1,4 @@
-# Tasks: Bedtime story books (Phase 15)
+# Tasks: Story collection books, made story by story (Phase 15)
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Draft, waiting for the owner's approval.
 Starts only after Phase 14 is built. Tests first for every rule; `dotnet build` and `dotnet test` pass before each PR.
@@ -12,12 +12,14 @@ Starts only after Phase 14 is built. Tests first for every rule; `dotnet build` 
 - [ ] T001 [P] Tests first: `StoryPartRules`: allowed state moves; one active story at a time; the next story only
   after the one before is approved; at most 3 word redos
 - [ ] T002 [P] Tests first: `BookStatusRules` moves for StoryCollection equal the other types
-- [ ] T003 `StoryPart`, `StoryPartRules`, migration `AddStoryParts` (`StoryParts`, `Pages.StoryNumber`; additive)
-- [ ] T004 Prompts `bedtime.suggest-concepts`, `bedtime.write-story`, `bedtime.story-check`
+- [ ] T003 `StoryPart`, `StoryPartRules`, migration `AddStoryParts` (`StoryParts`, `Pages.StoryNumber`,
+  `Books.StoryKind`; additive)
+- [ ] T004 `BookDefaults.StoryKinds` with the starting list and Settings editor; prompts `collection.suggest-concepts`,
+  `collection.write-story`, `collection.story-check`
 - [ ] T005 Tests first: with fake models, a 3-story book writes story 1 only and waits; changing concept 2 before
-  approval of story 1 is used; editing words makes a `HumanEdit` and no AI call; the estimate matches the spec
-- [ ] T006 `StoryGenerator.WriteStoryAsync`, `ApproveWordsAsync`; `CostEstimator.EstimateBedtimeBookInr`
-- [ ] T007 New book "Bedtime stories" with the concept list and Suggest the rest; Gate 1 concept view; "Waiting for
+  approval of story 1 is used; editing words makes a `HumanEdit` and no AI call; the estimate matches the spec; each kind's tone and check text reach the prompts; a kind added in Settings works
+- [ ] T006 `StoryGenerator.WriteStoryAsync`, `ApproveWordsAsync`; `CostEstimator.EstimateCollectionInr`
+- [ ] T007 New book "Story collection" with the kind picker and the concept list and Suggest the rest; Gate 1 concept view; "Waiting for
   you" on Today and the book page
 
 ## Part 2 – Pictures per story (US2, US3) – PR 2
