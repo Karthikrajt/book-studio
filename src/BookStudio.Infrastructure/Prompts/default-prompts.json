@@ -1237,7 +1237,8 @@
       "maxPanels": "4",
       "maxBubbles": "2",
       "maxWords": "15",
-      "maxNarration": "20"
+      "maxNarration": "20",
+      "Language": "English"
     }
   },
   {

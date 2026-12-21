@@ -639,6 +639,11 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("Only comic pages have panels.");
         }
 
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            throw new InvalidOperationException("Write what should change, so the redraw can follow it.");
+        }
+
         if (panel is { } n && (n < 1 || n > spec.Panels.Count))
         {
             throw new InvalidOperationException($"Page {pageNumber} has {spec.Panels.Count} panels.");

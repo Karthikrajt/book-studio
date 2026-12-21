@@ -69,8 +69,8 @@ else
 
                     <section class="card" aria-labelledby="list-heading">
                         <div class="card-head">
-                            <h2 id="list-heading">@(collection ? "The stories" : story ? "The story" : "Page list")</h2>
-                            <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
+                            <h2 id="list-heading">@(collection ? "The stories" : book.Type == BookType.Comic ? "The comic script" : story ? "The story" : "Page list")</h2>
+                            <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(book.Type == BookType.Comic ? "comic pages" : story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
                         </div>
                         @if (collection)
                         {
@@ -87,7 +87,7 @@ else
                             <label class="field">
                                 <span>Dishu and Ruva inside the book</span>
                                 <select value="@book.HeroPresence" @onchange="SetHeroPresenceAsync" disabled="@Busy" aria-describedby="presence-hint">
-                                    @foreach (var presence in Enum.GetValues<HeroPresence>())
+                                    @foreach (var presence in Enum.GetValues<HeroPresence>().Where(p => p != HeroPresence.None))
                                     {
                                         <option value="@presence">@HeroPresenceRules.Label(presence)</option>
                                     }
@@ -99,7 +99,35 @@ else
                             @foreach (var item in version.Pages.OrderBy(p => p.Number))
                             {
                                 <li class="@(item.Flagged ? "check-bad" : "")">
-                                    @if (story)
+                                    @if (BookStudio.Core.Comics.ComicPageSpec.Parse(item.Text) is { } comic && book.Type == BookType.Comic)
+                                    {
+                                        <span class="chip chip-making">@BookStudio.Core.Comics.ComicLayouts.For(comic.Layout, comic.Panels.Count).Label</span>
+                                        <ol class="comic-script">
+                                            @foreach (var panel in comic.Panels)
+                                            {
+                                                <li>
+                                                    <small class="muted">Picture: @panel.Scene</small>
+                                                    @if (!string.IsNullOrWhiteSpace(panel.Narration))
+                                                    {
+                                                        <br /><span class="comic-narration">@panel.Narration</span>
+                                                    }
+                                                    @foreach (var bubble in panel.Bubbles)
+                                                    {
+                                                        <br /><span class="story-words"><strong>@bubble.Speaker</strong>@(bubble.Kind == BookStudio.Core.Comics.BubbleKind.Talk ? "" : $" ({bubble.Kind.ToString().ToLowerInvariant()}s)"): @bubble.Words</span>
+                                                    }
+                                                    @if (!string.IsNullOrWhiteSpace(panel.Sound))
+                                                    {
+                                                        <br /><strong>@panel.Sound</strong>
+                                                    }
+                                                </li>
+                                            }
+                                        </ol>
+                                        @foreach (var check in item.Checks.Where(c => !c.Passed))
+                                        {
+                                            <small>@check.Detail</small><br />
+                                        }
+                                    }
+                                    else if (story)
                                     {
                                         <span class="story-words">@item.Text</span>
                                         <br /><small class="muted">Picture: @item.Subject · words at the @(StoryRules.Placement(item.TextPlacement).ToLowerInvariant())</small>
@@ -180,7 +208,7 @@ else
                     <section class="card" aria-labelledby="cost-heading">
                         <h2 id="cost-heading">Cost and size</h2>
                         <div class="stat-row">
-                            <div class="stat"><span>@(collection ? "Stories" : story ? "Story pages" : book.Type == BookType.Activity ? "Activity pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
+                            <div class="stat"><span>@(collection ? "Stories" : book.Type == BookType.Comic ? "Comic pages" : story ? "Story pages" : book.Type == BookType.Activity ? "Activity pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
                             <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
                             <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
                         </div>
@@ -227,7 +255,7 @@ else
                             <textarea @bind="note" @bind:event="oninput" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
                         </label>
                         <div class="row">
-                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(collection ? "New story ideas with my note" : story ? "New story with my note" : "New page list with my note")</button>
+                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(collection ? "New story ideas with my note" : book.Type == BookType.Comic ? "New script with my note" : story ? "New story with my note" : "New page list with my note")</button>
                             <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
                         </div>
                     </section>
@@ -289,10 +317,12 @@ else
         // Character reference pictures sent with each drawing add a little to every page and the cover.
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
         collection = book.Type == BookType.StoryCollection;
-        story = book.Type is BookType.PictureStory or BookType.StoryCollection;
+        story = BookTypes.IsStory(book.Type);
         var estimator = scope.ServiceProvider.GetRequiredService<CostEstimator>();
         estimate = collection
             ? estimator.EstimateCollectionInr(book, (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).CollectionPicturesPerStory, references.PerPage, references.Cover)
+            : book.Type == BookType.Comic
+            ? estimator.EstimateComicInr(book, references.PerPage, references.Cover)
             : story
             ? estimator.EstimateStoryBookInr(book, references.PerPage, references.Cover)
             : book.Type == BookType.Activity

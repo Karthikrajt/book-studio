@@ -118,7 +118,7 @@ else
                 }
 
                 var state = PictureStates.Of(book, p);
-                var src = p.Image is null ? null : Ui.FileUrl(p.Image.FilePath);
+                var src = Picture(p);
                 if (selecting && canDecide)
                 {
                     var n = p.Number;
@@ -151,7 +151,7 @@ else
                                 <span class="tag tag-flag"><Icon Name="alert" Class="icon-sm" />Check</span>
                             }
                         </PageSheet>
-                        <span class="tile-caption"><span>Page @p.Number</span><span class="muted">@(!string.IsNullOrWhiteSpace(p.Name) ? p.Name : p.Text.Length > 60 ? p.Text[..60] + "…" : p.Text)</span></span>
+                        <span class="tile-caption"><span>Page @p.Number</span><span class="muted">@Caption(p)</span></span>
                     </a>
                     @if (src is not null)
                     {
@@ -162,7 +162,7 @@ else
             }
         </div>
 
-        <ImagePreview Src="@(preview?.Image is { } img ? Ui.FileUrl(img.FilePath) : null)" Title="@($"Page {preview?.Number}")" Alt="@($"Drawing for page {preview?.Number}: {preview?.Subject}")"
+        <ImagePreview Src="@(preview is { Image: not null } shown ? Picture(shown) : null)" Title="@($"Page {preview?.Number}")" Alt="@($"Drawing for page {preview?.Number}: {preview?.Subject}")"
                       Caption="@preview?.Subject" DownloadHref="@(preview?.Image is { } d ? Ui.FileUrl(d.FilePath, download: true) : null)" OnClose="() => preview = null" />
 
         <section class="card" aria-labelledby="files-heading">
@@ -289,10 +289,26 @@ else
         quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
         var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
-        pagePrice = book.Type is BookType.PictureStory or BookType.StoryCollection ? estimator.EstimateStoryRedrawInr(1, references.PerPage) : estimator.EstimateRedrawInr(1, references.PerPage);
+        pagePrice = book.Type == BookType.Comic ? estimator.EstimateComicRedrawInr(1, references.PerPage)
+            : book.Type is BookType.PictureStory or BookType.StoryCollection ? estimator.EstimateStoryRedrawInr(1, references.PerPage)
+            : estimator.EstimateRedrawInr(1, references.PerPage);
     }
 
     private decimal EstimateFor(int pages) => Math.Ceiling(pagePrice * pages);
+
+    /// <summary>A page's picture for the grid: a comic page as the app lettered it, once laid out.</summary>
+    private string? Picture(Page p) =>
+        p.Image is null ? null
+        : book?.Type == BookType.Comic && version?.InteriorPdfPath is not null ? Ui.FileUrl(BookStudio.Infrastructure.Books.BookFiles.ComicPage(book.Id, version.Number, p.Number))
+        : Ui.FileUrl(p.Image.FilePath);
+
+    private static string Caption(Page p)
+    {
+        var text = !string.IsNullOrWhiteSpace(p.Name) ? p.Name
+            : BookStudio.Core.Comics.ComicPageSpec.Parse(p.Text) is { } comic ? string.Join(" ", comic.AllWords())
+            : p.Text;
+        return text.Length > 60 ? text[..60] + "…" : text;
+    }
 
     private void ToggleSelect()
     {

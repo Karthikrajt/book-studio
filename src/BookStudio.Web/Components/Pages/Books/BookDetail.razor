@@ -63,7 +63,7 @@ else
 
         <BookActivityCard Book="book" Changed="LoadAsync" />
 
-        @if (version is not null && book.Type != BookType.StoryCollection && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed && !(book.Type == BookType.PictureStory && version.StoryChartApprovedAt is null))
+        @if (version is not null && book.Type != BookType.StoryCollection && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed && !(book.Type is BookType.PictureStory or BookType.Comic && version.StoryChartApprovedAt is null))
         {
             var pages = version.Pages.OrderBy(p => p.Number).ToList();
             <section class="card" aria-labelledby="live-heading">
