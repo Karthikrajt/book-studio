@@ -1,0 +1,95 @@
+# Implementation Plan: Bedtime story books (Phase 15)
+
+**Feature folder**: `specs/015-bedtime-story-books` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
+
+**Status**: Draft, waiting for the owner's approval. Starts only after Phase 14 is built.
+
+## Summary
+
+Switch on `BookType.StoryCollection` as "Bedtime stories". Reuse everything Phase 14 adds (story writer, story
+picture chart, colour pictures and checks, `StoryBookLayout`, square colour format, story page editor, Tamil) and add
+one thing: a story-by-story loop inside `Generating`, where each story's words and then its pictures wait for the
+owner's approval before the next story starts.
+
+One new table (`StoryParts`) in one additive migration. No new package, interface, provider or paid API.
+
+## Technical Context
+
+**Language/Version**: C# on .NET 10 (nullable, warnings as errors)
+**Primary Dependencies**: ASP.NET Core Blazor, EF Core + Npgsql, Hangfire, QuestPDF (all already used)
+**Storage**: PostgreSQL; migration `AddStoryParts`
+**Testing**: xUnit with fakes and a throw-away PostgreSQL; no real AI or store calls
+**Constraints**: phone-first review; merging to `main` deploys; previous release must run on the migrated database
+
+## What is reused (no duplicates)
+
+| Need | Reused (from Phase 14 unless noted) | Change |
+| --- | --- | --- |
+| Status moves and gates | `BookStatusRules`, `BookWorkflow`, `Approval` | none; the loop runs inside `Generating` |
+| Paid calls and limits | `AiGateway` | none |
+| Look of the book | `book.visual-bible` with `{{BookType}}` | bedtime palette words in the prompt's book-type section |
+| Chart | `story.chart`, `BookVersion.StoryChartAssetId`, `StoryGenerator.DrawChartAsync` / `ApproveChartAsync` | "add characters to the chart" before a later story |
+| Words and pictures | `StoryGenerator`, `BookPictures`, `story.picture`, `story.vision-check` | per-story entry points |
+| Editing | `DraftEditor` (`EditStoryTextAsync`, redraw, upload, earlier pictures, lock) | used while a story waits |
+| Layout | `StoryBookLayout`, `PrintFormat.PictureStory` | collection mode: contents page, story openers, inside picture between paragraphs |
+| Waiting signals | `BookJourney`, `BookActivity`, alerts (Phase 13) | "Waiting for you: story N words / pictures" |
+| Cost estimate | `CostEstimator.EstimateStoryBookInr` | `EstimateBedtimeBookInr` (stories × pictures) |
+
+## New pieces
+
+- **Entity `StoryPart`** (Core): `Id`, `BookVersionId`, `Number`, `Concept`, `Title`, `State` (`Waiting`,
+  `WritingWords`, `WordsReady`, `DrawingPictures`, `PicturesReady`, `Approved`), `WordsRedoCount`,
+  `ApprovedBy`, `ApprovedAt`. Pages of a story carry its number in a nullable `Pages.StoryNumber`.
+- **`StoryPartRules`** (Core, pure): allowed moves between those states; only one story not `Approved` or `Waiting`
+  at a time; the next story starts only when the one before it is `Approved`; at most 3 word redos.
+- **`StoryGenerator`** methods: `WriteStoryAsync(bookId, number)`, `ApproveWordsAsync`, `DrawStoryPicturesAsync`,
+  `ApprovePicturesAsync` (locks the story, queues the next one or the cover and layout), `ReopenStoryAsync`
+  (from Gate 2: `DraftReady → Generating` is an existing move).
+- **Screens**: New book "Bedtime stories" with the concept list (add, reorder, delete, Suggest the rest); a
+  **Story review** screen (words, then pictures) reached from Today and the book page; Gate 2 contents view.
+
+## Prompts (new rows, versioned, editable in Settings)
+
+| Key | What it does |
+| --- | --- |
+| `bedtime.suggest-concepts` | Fills empty concept lines from the theme, avoiding the filled ones |
+| `bedtime.write-story` | One story as JSON (title, paragraphs, picture scenes, characters) from its concept, the chart's character list and short summaries of the approved stories before it (so nothing repeats) |
+| `bedtime.story-check` | Bedtime calm and safety check of one story's words, on top of `check.text-safety` |
+
+Reused: `story.chart`, `story.picture`, `story.vision-check`, `story.auto-redraw`, `story.translate`,
+`listing.write`, `colouring.cover-art`, `colouring.cover-check`.
+
+## Database
+
+Migration `AddStoryParts` (additive): table `StoryParts` (as above, index on `BookVersionId, Number`), and
+`Pages.StoryNumber` nullable `int`. New versions copy their story parts as they copy pages today.
+
+## Constitution Check
+
+| Principle | How this plan complies |
+| --- | --- |
+| I. Improve, never rebuild | Reuses all Phase 14 pieces; one new entity because no existing one holds per-story state |
+| II. Three gates | Status rules unchanged; Gates 1, 2 and 3 still required; per-story approvals are extra, recorded with who and when |
+| III. Spending | Every call through `AiGateway`; estimate at Gate 1 (about ₹225) and before every redraw; nothing runs while a story waits |
+| IV. AI behind interfaces, prompts are data | Three new prompt rows; words set by code |
+| V. Safe, original, disclosed | Bedtime calm check plus the safety check on every story before the owner sees it; edits are `HumanEdit` rows |
+| VI. Configuration | Story count, pictures per story and wording in `BookDefaults` |
+| VII. Secrets | Not touched |
+
+## Compatibility risks
+
+- A book waits in `Generating` for days while the owner reads: Hangfire jobs must not hold the per-book lock while
+  waiting (each step is its own job, queued by the owner's approval).
+- `Pages.StoryNumber` is null for every existing book, so colouring and picture story books read as today.
+
+## Pull requests
+
+1. Concepts, Gate 1 and the story loop for words (US1, US3 words).
+2. Pictures per story with the chart, and the story review screen (US2, US3 pictures).
+3. Collection layout, contents page and Gate 2 (US4), then docs and roadmap.
+
+## Complexity Tracking
+
+| Exception | Why | Simpler option rejected because |
+| --- | --- | --- |
+| New table `StoryParts` | Per-story state and approvals must survive restarts and new versions | JSON on `BookVersion` can't be queried for "waiting for you" lists and has no audit of who approved |

@@ -38,7 +38,10 @@ flowchart TD
     C --> D{{Gate 1: read the story<br/>every page's words and scene<br/>estimated cost shown}}
     D -- Redo with a note --> B
     D -- Reject --> R([Rejected])
-    D -- Approve --> E[Draw each page in full colour<br/>about ₹6 a page<br/>hero pictures sent each time<br/>calm area left for the words]
+    D -- Approve --> P[Story picture chart<br/>heroes, other characters,<br/>places and things, about ₹6]
+    P --> Q{{You approve the chart}}
+    Q -- Redraw with a note --> P
+    Q -- Use this chart --> E[Draw each page in full colour<br/>about ₹7 a page<br/>chart and hero pictures sent each time<br/>calm area left for the words]
     E --> F[Check each picture<br/>heroes look right, no letters,<br/>words area clear, safe for children]
     F -- Failed --> G[Redraw once automatically] --> F
     F -- Passed --> H[Draw the cover<br/>AI paints title words, about ₹6<br/>cover check reads them back]
@@ -115,6 +118,22 @@ cost rows before each result is used, and moves the book to `DraftReady`.
 
 ---
 
+### US2a – A story picture chart keeps everything the same until the last page (Priority: P1)
+
+Right after Gate 1, before any page is drawn, the app makes one **story picture chart**: a single picture that shows
+Dishu and Ruva (from their locked pictures), every other character in the story (for example Grandma, the puppy),
+the main places (the house, the market street) and the key things (the red kite), all in the book's colours.
+
+The chart is shown to me with **Use this chart** or **Redraw with a note**. No page is drawn until I approve it.
+Then the chart is sent with **every** page picture, from the first page to the last, together with the heroes'
+pictures, and the picture check compares each page against it ("Grandma's green sari", "the kite is red").
+The chart is saved with the book version, so a redraw weeks later still matches the rest of the book.
+
+**Independent test**: after Gate 1, the book makes exactly one chart picture and waits; after approval, every page
+request carries the chart and both hero pictures; redrawing page 14 uses the same chart.
+
+---
+
 ### US3 – I review the story book page by page and fix what I don't like (Priority: P1)
 
 **Gate 2** shows the cover and every page as it will print: the picture with its words on it. Flagged pages are
@@ -172,6 +191,8 @@ language to Tamil and records the Gate 1 approval.
 - **FR-002** Book status moves are unchanged: story books use exactly the same `BookStatusRules` as colouring books.
 - **FR-003** No picture is drawn before Gate 1 is approved (US1). The Gate 1 sample picture stays off by default.
 - **FR-004** Every story includes Dishu and Ruva, uses their locked reference pictures, and follows the visual bible.
+- **FR-004a** No page picture is drawn before the owner approves the story picture chart, and every page picture is
+  drawn with it (US2a).
 - **FR-005** The words on inside pages are always set by the app, never painted by the picture model
   (constitution IV). Only the front cover may have AI-painted words, under the 1.1.0 exception.
 - **FR-006** All paid calls go through `AiGateway` with the existing limits; a story book's limit is the existing
@@ -190,17 +211,19 @@ and ₹90 to the dollar.
 | --- | --- | --- |
 | Story writing | 1 text | about ₹2 |
 | Visual bible, story safety check, listing | 3 text | about ₹2 |
-| Story pictures (16 pages) | 16 pictures + 16 checks | 16 × about ₹6.4 = ₹102 |
-| Redraw allowance (30%, in the estimate only) | | about ₹31 |
-| Front cover picture with painted words + check | 1 picture + 1 check | about ₹6.4 |
-| **Estimate shown at Gate 1** | | **about ₹145** |
-| Likely real cost with no redraws | | about ₹113 |
+| Story picture chart + check | 1 picture + 1 check | about ₹6.4 |
+| Story pictures (16 pages, each with the chart and both hero pictures) | 16 pictures + 16 checks | 16 × about ₹7.2 = ₹115 |
+| Redraw allowance (30%, in the estimate only) | | about ₹35 |
+| Front cover picture with painted words + check | 1 picture + 1 check | about ₹7.2 |
+| **Estimate shown at Gate 1** | | **about ₹168** |
+| Likely real cost with no redraws | | about ₹133 |
 
-- **24 story pages**: about ₹210 estimate. **High picture quality**: about ₹165 for 16 pages.
-- Each page redraw: about ₹6.4. Editing words, moving words, bringing back an earlier picture: free.
+- The chart adds about ₹24 a book (the chart itself, plus about ₹0.8 on every picture that carries it).
+- **24 story pages**: about ₹240 estimate. **High picture quality**: about ₹190 for 16 pages.
+- Each page redraw: about ₹7.2. Editing words, moving words, bringing back an earlier picture: free.
 - **Tamil edition** of a finished book (US5): about ₹10.
 - Rewriting the story at Gate 1: about ₹2 each time.
-- All of these fit under the ₹300 story-book limit; at about ₹145 a book, the ₹9,500 monthly limit allows about 60
+- All of these fit under the ₹300 story-book limit; at about ₹168 a book, the ₹9,500 monthly limit allows about 55
   story books.
 
 KDP's printing cost for premium colour is a store cost (taken from the sale price), not an AI cost; the KDP pack
@@ -211,8 +234,10 @@ shows KDP's price calculator link and the suggested ₹/$ prices from Settings (
 - Story collections (several short stories in one book) and activity books.
 - Kindle fixed-layout eBooks (KDP Kids' Book Creator is a desktop tool). Paperback PDF and Etsy printable first.
 - Audio, read-along and animation.
-- Sending the previous page's picture as an extra reference (better likeness, about ₹0.8 more per page): a Settings
-  switch can come later if the checks show it is needed.
+- Sending the previous page's picture as an extra reference (about ₹0.8 more per page): the story picture chart
+  covers this need; a Settings switch can come later if the checks show it is still needed.
+- Bedtime story books (several stories, each approved before the next): planned on their own in Phase 15
+  ([`specs/015-bedtime-story-books`](../015-bedtime-story-books/spec.md)).
 
 ## Honest risk: picture sharpness
 
@@ -229,7 +254,7 @@ the provider's current sizes and prices on its price page and updates the cost t
    page (half the pictures, about ₹75 a book, but looks plainer)?
 2. **Book size**: 8.5 × 8.5 in square (recommended) or 8 × 10 in portrait?
 3. **Story pages**: 16 by default (recommended), settable from 12 to 24?
-4. **Picture quality**: medium (recommended, about ₹145 a book) or high (about ₹165)?
+4. **Picture quality**: medium (recommended, about ₹168 a book) or high (about ₹190)?
 
 ## Success criteria
 
@@ -238,5 +263,5 @@ the provider's current sizes and prices on its price page and updates the cost t
 - **SC-002** The owner sees the full story and the cost before any picture is paid for.
 - **SC-003** Dishu and Ruva pass the likeness check on at least 90% of first drawings in the first five real books
   (measured on the Money and quality reports).
-- **SC-004** A 16-page book costs under ₹150 in AI calls on average.
+- **SC-004** A 16-page book costs under ₹170 in AI calls on average.
 - **SC-005** All existing tests still pass; new rules and layouts have tests.

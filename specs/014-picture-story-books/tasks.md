@@ -32,6 +32,11 @@ Tests come first for every rule. `dotnet build` and `dotnet test` pass before ea
 - [ ] T009 [US2] Move the drawing core from `ColouringGenerator` into `BookPictures`; all existing colouring tests
   pass unchanged
 - [ ] T010 [US2] Prompts `story.picture`, `story.vision-check` and `story.auto-redraw`
+- [ ] T010a [US2a] Tests first: after Gate 1 the book draws exactly one chart and waits for the owner; no page is
+  drawn before approval; every page and every later redraw carries the same chart; a chart redraw counts towards the
+  book's limits
+- [ ] T010b [US2a] Prompt `story.chart`, `BookVersion.StoryChartAssetId` (in migration `AddStoryPageLayout`),
+  `StoryGenerator.DrawChartAsync` and `ApproveChartAsync`; chart screen on Book detail
 - [ ] T011 [US2] Tests first: generating an approved 16-page story makes 16 pictures and checks with a cost row before
   each result, uses both hero references, redraws a failed picture once, stops at the monthly or book limit, and
   ends at `DraftReady`
@@ -40,7 +45,8 @@ Tests come first for every rule. `dotnet build` and `dotnet test` pass before ea
 
 ## Part 3 – Gate 2 story page editor (US3) – PR 3
 
-- [ ] T013 [US3] Migration `AddStoryPageLayout` (`Pages.TextPlacement`, `Books.PrintFormat`; additive)
+- [ ] T013 [US3] Migration `AddStoryPageLayout` (`Pages.TextPlacement`, `Books.PrintFormat`,
+  `BookVersions.StoryChartAssetId`; additive), added in Part 2 if the chart lands first
 - [ ] T014 [US3] Tests first: editing words makes a new version and a `HumanEdit` with no AI call; moving words is
   free; redraw, upload, earlier pictures and lock work on story pages as on colouring pages
 - [ ] T015 [US3] `DraftEditor.EditStoryTextAsync` and `MoveTextAsync`

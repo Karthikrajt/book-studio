@@ -29,9 +29,10 @@ the migrated database; colouring books must not change
 | --- | --- | --- |
 | Status moves and gates | `BookStatusRules`, `BookWorkflow`, `Approval` | none; tests add Picture story cases |
 | Paid calls and limits | `AiGateway` (monthly, per-book ₹300 story limit, 3 redos, cost row first) | none |
-| Prompts | `PromptTemplate`, `PromptLibrary`, `JsonAnswerChecker`, `default-prompts.json` | 5 new rows (below) |
+| Prompts | `PromptTemplate`, `PromptLibrary`, `JsonAnswerChecker`, `default-prompts.json` | 6 new rows (below) |
 | Look of the book | `book.visual-bible`, `VisualBible` | prompt gets `{{BookType}}` so story books ask for a colour palette and lighting |
 | Heroes | `CharacterReferences` (Dishu and Ruva locked pictures) | none |
+| Story picture chart | `Asset` (new kind `StoryChart`, added last in `AssetKind` so existing rows keep their numbers), `BookVersion` (copied to each new version), `CharacterReferences.ForRequest` | `BookVersion.StoryChartAssetId` (nullable); chart sent as the third reference picture |
 | Page data | `Page.Text` (already exists for stories), `Page.Subject` (picture description), `Page.Locked`, redo fields, `Checks` | `Page.TextPlacement` (new, nullable) |
 | Story JSON | `BookVersion.ManuscriptJson` (already exists) | holds the written story (title, summary, talk questions) |
 | Drawing a picture | the drawing core of `ColouringGenerator` (render prompt, add references, call through the gateway, save the asset with prompt key and version, check, auto-redraw once) | moved unchanged into an internal `BookPictures` helper used by both generators; colouring tests prove no change |
@@ -63,6 +64,7 @@ the migrated database; colouring books must not change
 | Key | Kind | What it does |
 | --- | --- | --- |
 | `story.write` | text, JSON | Writes the story: title, subtitle, summary, N pages each with `text`, `scene` (English), `characters`, `textPlacement` (top or bottom), plus 3 talk questions. Variables: idea, ages, language, pages, heroes, series. |
+| `story.chart` | image | One chart picture: heroes from their references, every other character, main places and key things from the story, labelled by position only (no letters) |
 | `story.picture` | image | Full-colour picture of one scene, visual bible, hero references, calm area at the top or bottom, no letters or words |
 | `story.vision-check` | vision | Heroes present and dressed right, no text, calm area clear, safe, matches the scene |
 | `story.translate` | text, JSON | US5: the words of every page in Tamil (or another language), same JSON shape |
@@ -79,6 +81,7 @@ Migration `AddStoryPageLayout` (additive, safe for the previous release):
 
 - `Pages.TextPlacement` nullable `varchar(10)` ("Top", "Bottom"); null for colouring pages.
 - `Books.PrintFormat` nullable `varchar(20)`; null means the colouring format, so existing books read as today.
+- `BookVersions.StoryChartAssetId` nullable `uuid`; null for colouring books.
 
 `BookDefaults` (a settings JSON, no migration) gains: `StoryPages` (16), `StoryPictureQuality` ("Medium"),
 `StoryTrim` ("8.5x8.5"), `StoryTypeLabel` ("Picture Story"), `TheEndText`, `TalkHeading`, `MeetHeroesHeading`,
@@ -89,6 +92,8 @@ Migration `AddStoryPageLayout` (additive, safe for the previous release):
 - **New book**: "Picture story" enabled; story pages slider (12–24); language picker (English default, Tamil).
 - **Gate 1**: for a story, a scrolling list of pages (number, words, picture description, words at top/bottom) and
   the estimate; Redo note rewrites the story.
+- **Story picture chart** (Book detail, after Gate 1): the chart full size with "Use this chart" and "Redraw with a
+  note" (cost shown); the book's journey shows "Waiting for you" while it waits.
 - **Gate 2 grid**: tiles show the picture with its words; flagged pages highlighted; select mode as Phase 5.
 - **Gate 2 story page** (`PageEditor` for stories): words box (save = new version + `HumanEdit`), Top/Bottom toggle,
   redraw with note or new description (cost shown), upload, earlier pictures, lock.
@@ -102,8 +107,8 @@ Migration `AddStoryPageLayout` (additive, safe for the previous release):
 | --- | --- |
 | I. Improve, never rebuild | Reuses the gates, gateway, prompts, characters, page engine, cover engine, print check and publishing; the shared drawing core is moved, not copied; colouring output is unchanged (existing tests) |
 | II. Three gates | No status rule changes; no picture before Gate 1; a Tamil edition passes Gate 1 (recorded confirmation), Gate 2 and Gate 3 on the normal path; tests for Picture story moves |
-| III. Spending | Every picture and text call goes through `AiGateway`; cost per book stated in the spec (about ₹145 estimate, ₹113 likely); the estimate is shown at Gate 1 and before every redraw |
-| IV. AI behind interfaces, prompts are data | Only `ITextModel`, `IImageModel`, `IVisionModel`; 5 new prompt rows; inside-page words set by code; only the cover uses the 1.1.0 painted-words exception |
+| III. Spending | Every picture and text call goes through `AiGateway`; cost per book stated in the spec (about ₹168 estimate, ₹133 likely); the estimate is shown at Gate 1 and before every redraw |
+| IV. AI behind interfaces, prompts are data | Only `ITextModel`, `IImageModel`, `IVisionModel`; 6 new prompt rows; inside-page words set by code; only the cover uses the 1.1.0 painted-words exception |
 | V. Safe, original, disclosed | Story text check plus picture checks before Gate 2; Dishu and Ruva are original; AI disclosure in the listing and pack; word edits are `HumanEdit` rows |
 | VI. Configuration | Trim, page counts, labels and wording in `BookDefaults`; KDP's weekly cap is per format (paperback), unchanged |
 | VII. Secrets | Not touched |
