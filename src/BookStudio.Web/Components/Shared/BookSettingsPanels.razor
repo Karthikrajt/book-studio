@@ -1,3 +1,4 @@
+@using BookStudio.Core.Books
 @using BookStudio.Core.Publishing
 @using BookStudio.Infrastructure.Settings
 @inherits StudioPage
@@ -71,6 +72,16 @@
             <span>Quick prompts in the page editor</span>
             <textarea rows="4" @bind="quickPrompts"></textarea>
             <span class="field-hint">One per line, up to 12.</span>
+        </label>
+        <label class="field">
+            <span>Kinds of story collection</span>
+            <textarea rows="6" @bind="storyKinds"></textarea>
+            <span class="field-hint">One kind per line: Name | tone and ending | extra check | closing line. For example: Bedtime | calm and gentle; ends with everyone asleep | nothing exciting or loud | Goodnight. A new line here is a new kind on New book.</span>
+        </label>
+        <label class="field">
+            <span>Pictures in each story of a collection</span>
+            <input type="number" min="@StoryPartRules.MinPicturesPerStory" max="@StoryPartRules.MaxPicturesPerStory" @bind="form.CollectionPicturesPerStory" />
+            <span class="field-hint">@StoryPartRules.MinPicturesPerStory to @StoryPartRules.MaxPicturesPerStory. Each picture costs about ₹7.</span>
         </label>
     </section>
 
@@ -201,6 +212,7 @@
     private BookDefaults? form;
     private string quickPrompts = "";
     private string backBullets = "";
+    private string storyKinds = "";
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -212,6 +224,7 @@
         form = System.Text.Json.JsonSerializer.Deserialize<BookDefaults>(System.Text.Json.JsonSerializer.Serialize(saved))!;
         quickPrompts = string.Join("\n", form.QuickPrompts);
         backBullets = string.Join("\n", form.BackBullets);
+        storyKinds = StoryKind.Format(form.StoryKinds);
     }
 
     private RenderFragment UseSelect(AiUse value, Action<AiUse> set) => __builder =>
@@ -228,6 +241,7 @@
     {
         form!.QuickPrompts = quickPrompts.Split('\n').ToList();
         form.BackBullets = backBullets.Split('\n').ToList();
+        form.StoryKinds = StoryKind.Parse(storyKinds);
         string? problem = null;
         await ActAsync(async sp => problem = await sp.GetRequiredService<BookDefaultsStore>().SaveAsync(form));
         Error = problem;

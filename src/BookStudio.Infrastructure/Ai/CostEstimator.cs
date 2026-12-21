@@ -41,6 +41,27 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
+    /// <summary>A story collection's estimate (Phase 15): the plan, the chart, each story's words and kind check, its
+    /// pictures with the heroes' pictures and the chart, a 30% redraw allowance on the pictures, the cover and the
+    /// listing. <paramref name="picturesPerStory"/> comes from Settings.</summary>
+    public decimal EstimateCollectionInr(Book book, int picturesPerStory, int referencesPerPage = 0, int referencesOnCover = 0)
+    {
+        var stories = StoryPartRules.ClampStories(book.PageCount);
+        var pictures = stories * StoryPartRules.ClampPictures(picturesPerStory);
+        var none = new Dictionary<string, string>();
+        var picture = image.EstimateCostUsd(new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)));
+        var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), []));
+        var chart = image.EstimateCostUsd(new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + check;
+        var cover = image.EstimateCostUsd(new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + check;
+        var plan = text.EstimateCostUsd(new TextRequest("collection.plan", new string('x', 2500), none));
+        var words = text.EstimateCostUsd(new TextRequest("collection.write-story", new string('x', 5000), none))
+            + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none));
+        var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
+        var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
+        var usd = pictures * (picture + check) * 1.3m + stories * words + chart + cover + plan + listing + bible;
+        return gateway.ToInr(usd);
+    }
+
     /// <summary>What redrawing one story page costs: a picture with the heroes' pictures and the chart, and its check.</summary>
     public decimal EstimateStoryRedrawInr(int pages, int referencesPerPage = 0)
     {

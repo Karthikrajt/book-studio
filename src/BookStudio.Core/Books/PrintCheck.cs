@@ -57,6 +57,21 @@ public static class PrintCheck
         ];
     }
 
+    /// <summary>A story collection's interior: square pages with bleed, KDP's minimum and an even count (the stories
+    /// flow, so the count is whatever they fill), and a picture for every story picture.</summary>
+    public static List<PageCheck> CollectionInterior(PdfFacts pdf, int pictures)
+    {
+        var size = (StoryRules.PageWidthWithBleed, StoryRules.PageHeightWithBleed);
+        var wrongSize = pdf.PageSizes.Select((s, i) => (s, i)).Where(x => !Near(x.s, size)).Select(x => x.i + 1).ToList();
+        return
+        [
+            new() { Name = "Interior page count", Passed = pdf.PageCount >= PrintSpec.MinPages && pdf.PageCount % 2 == 0, Detail = $"{pdf.PageCount} pages (KDP needs at least {PrintSpec.MinPages} and an even number)" },
+            new() { Name = "Interior page size", Passed = pdf.PageCount > 0 && wrongSize.Count == 0, Detail = wrongSize.Count == 0 ? $"Every page is {StoryRules.PageWidthWithBleed} × {StoryRules.PageHeightWithBleed} in ({StoryRules.TrimSize} in square with bleed)" : $"Wrong size on page(s) {string.Join(", ", wrongSize.Take(10))}" },
+            Fonts(pdf),
+            new() { Name = "Pictures in the file", Passed = pdf.Images >= pictures, Detail = $"{pdf.Images} picture(s) for {pictures} story picture(s)" },
+        ];
+    }
+
     /// <summary>A picture story's full cover: square front and back, premium-colour spine.</summary>
     public static List<PageCheck> StoryCover(PdfFacts pdf, int interiorPages)
     {

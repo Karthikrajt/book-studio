@@ -1,0 +1,201 @@
+using BookStudio.Core.Books;
+using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Jobs;
+using BookStudio.Infrastructure.Settings;
+using BookStudio.Infrastructure.Stories;
+using Hangfire;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookStudio.Infrastructure.Books;
+
+/// <summary>What the owner does while a story collection is made story by story (Phase 15): approve or rewrite a
+/// story's words, edit them, change a later story's concept, approve a story's pictures or redraw one. Each approval
+/// is recorded with who and when (as a <see cref="HumanEdit"/>); each change of words or concept makes a new version.
+/// These steps happen inside <see cref="BookStatus.Generating"/> and never replace Gates 1, 2 and 3.</summary>
+public sealed class StoryCollectionWorkflow(
+    BookStudioDbContext db,
+    IBackgroundJobClient jobs,
+    StoryGenerator stories,
+    ContentSafety safety,
+    AppSettings settings,
+    TimeProvider clock)
+{
+    /// <summary>The longest a story page's words may be when the owner edits them.</summary>
+    public const int MaxPageTextLength = 6000;
+
+    public async Task ApproveWordsAsync(Guid bookId, int number, string by, CancellationToken cancellationToken = default)
+    {
+        var (book, version, part) = await CurrentAsync(bookId, number, StoryPartState.WordsReady, cancellationToken);
+        StoryPartRules.MoveTo(part, StoryPartState.DrawingPictures);
+        book.StatusNote = $"Drawing story {number}'s pictures";
+        Record(book, version, null, $"Story {number} words", "", "Approved", by, 0);
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+    }
+
+    /// <summary>Asks for the current story's words again, with the owner's note. At most the redo limit (3).</summary>
+    public async Task RewriteWordsAsync(Guid bookId, int number, string? note, string by, CancellationToken cancellationToken = default)
+    {
+        var (book, _, part) = await CurrentAsync(bookId, number, StoryPartState.WordsReady, cancellationToken);
+        var max = Math.Clamp((await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage, 0, Page.MaxRedos);
+        if (part.WordsRedoCount >= max)
+        {
+            throw new InvalidOperationException($"Story {number} was written again {part.WordsRedoCount} times, the most allowed. Change the words yourself, or approve them.");
+        }
+
+        part.WordsRedoCount++;
+        StoryPartRules.MoveTo(part, StoryPartState.WritingWords);
+        book.StatusNote = $"Writing story {number} again";
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.RewriteCollectionStory(book.Id, number, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+    }
+
+    /// <summary>The owner's own words for one page of the story that waits for them. Free; a new version and a
+    /// <see cref="HumanEdit"/>. Blank lines separate paragraphs.</summary>
+    public async Task EditWordsAsync(Guid bookId, int pageNumber, string text, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        text = (text ?? "").Replace("\r", "", StringComparison.Ordinal).Trim();
+        if (text.Length is 0 or > MaxPageTextLength)
+        {
+            throw new InvalidOperationException($"A story page needs some words, up to {MaxPageTextLength:N0} characters.");
+        }
+
+        if (safety.Check(text) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("Those words can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = book.CurrentVersion ?? throw new InvalidOperationException("The book has no stories.");
+        var page = current.Pages.FirstOrDefault(p => p.Number == pageNumber) ?? throw new InvalidOperationException($"The book has no page {pageNumber}.");
+        Current(book, page.StoryNumber ?? 0, StoryPartState.WordsReady);
+        if (page.Text == text)
+        {
+            return;
+        }
+
+        var next = Next(book, current, $"Story {page.StoryNumber}: words changed by the owner");
+        var edited = next.Pages.First(p => p.Number == pageNumber);
+        Record(book, next, edited, $"Story {page.StoryNumber} words (page {pageNumber})", edited.Text, text, by, seconds);
+        edited.Text = text;
+        stories.ApplyWordChecks(book, next);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Changes the concept of a story that hasn't started yet. Free; a new version.</summary>
+    public async Task ChangeConceptAsync(Guid bookId, int number, string concept, string by, CancellationToken cancellationToken = default)
+    {
+        concept = (concept ?? "").Trim();
+        if (concept.Length is 0 or > StoryPart.MaxConceptLength)
+        {
+            throw new InvalidOperationException($"A story's idea needs 1 to {StoryPart.MaxConceptLength} characters.");
+        }
+
+        if (safety.Check(concept) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That idea can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = book.CurrentVersion ?? throw new InvalidOperationException("The book has no stories.");
+        if (book.Type != BookType.StoryCollection || book.Status != BookStatus.Generating
+            || current.StoryParts.FirstOrDefault(p => p.Number == number) is not { State: StoryPartState.Waiting } part)
+        {
+            throw new InvalidOperationException("Only a story that hasn't started yet can get a new idea.");
+        }
+
+        if (part.Concept == concept)
+        {
+            return;
+        }
+
+        var next = Next(book, current, $"Story {number}: new idea from the owner");
+        Record(book, next, null, $"Story {number} idea", part.Concept, concept, by, 0);
+        next.StoryParts.First(p => p.Number == number).Concept = concept;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Locks the current story and starts the next one (or the cover and layout after the last story).</summary>
+    public async Task ApprovePicturesAsync(Guid bookId, int number, string by, CancellationToken cancellationToken = default)
+    {
+        var (book, version, part) = await CurrentAsync(bookId, number, StoryPartState.PicturesReady, cancellationToken);
+        StoryPartRules.MoveTo(part, StoryPartState.Approved);
+        part.ApprovedBy = by;
+        part.ApprovedAt = clock.GetUtcNow();
+        var last = number == version.StoryParts.Max(p => p.Number);
+        book.StatusNote = last ? "Every story approved: painting the cover and laying out the book" : $"Writing story {number + 1} of {version.StoryParts.Count}";
+        Record(book, version, null, $"Story {number} pictures", "", "Approved", by, 0);
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+    }
+
+    /// <summary>Redraws one picture of the story that waits for the owner, with their note.</summary>
+    public async Task RedrawPictureAsync(Guid bookId, int pageNumber, string? note, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = book.CurrentVersion ?? throw new InvalidOperationException("The book has no stories.");
+        var page = current.Pages.FirstOrDefault(p => p.Number == pageNumber) ?? throw new InvalidOperationException($"The book has no page {pageNumber}.");
+        var part = Current(book, page.StoryNumber ?? 0, StoryPartState.PicturesReady);
+        var max = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+        if (!page.CanRedo(max))
+        {
+            throw new InvalidOperationException($"This picture was redrawn {page.RedoCount} times, the most allowed. Upload your own picture at Gate 2, or approve it.");
+        }
+
+        StoryPartRules.MoveTo(part, StoryPartState.DrawingPictures);
+        book.StatusNote = $"Redrawing a picture of story {part.Number}";
+        Record(book, current, page, $"Story {part.Number} picture (page {pageNumber}) redraw", "", string.IsNullOrWhiteSpace(note) ? "(no note)" : note.Trim(), by, 0);
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.RedrawCollectionPicture(book.Id, pageNumber, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+    }
+
+    private async Task<(Book Book, BookVersion Version, StoryPart Part)> CurrentAsync(Guid bookId, int number, StoryPartState state, CancellationToken cancellationToken)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        return (book, book.CurrentVersion!, Current(book, number, state));
+    }
+
+    /// <summary>The story that waits for the owner, when it is story <paramref name="number"/> in <paramref name="state"/>.</summary>
+    private static StoryPart Current(Book book, int number, StoryPartState state)
+    {
+        if (book.Type != BookType.StoryCollection || book.Status != BookStatus.Generating || book.CurrentVersion is not { } version
+            || version.StoryChartApprovedAt is null || StoryPartRules.Current(version.StoryParts) is not { } part || part.Number != number || part.State != state)
+        {
+            throw new InvalidOperationException(state == StoryPartState.WordsReady
+                ? $"Story {number}'s words aren't waiting for you."
+                : $"Story {number}'s pictures aren't waiting for you.");
+        }
+
+        return part;
+    }
+
+    private BookVersion Next(Book book, BookVersion current, string notes)
+    {
+        var next = current.CopyAsNext(notes);
+        next.Number = book.Versions.Max(v => v.Number) + 1;
+        foreach (var page in next.Pages)
+        {
+            page.Image = current.Pages.First(p => p.Number == page.Number).Image;
+        }
+
+        db.BookVersions.Add(next);
+        book.Versions.Add(next);
+        return next;
+    }
+
+    private void Record(Book book, BookVersion version, Page? page, string field, string before, string after, string by, int seconds) =>
+        db.HumanEdits.Add(new HumanEdit
+        {
+            BookId = book.Id,
+            BookVersionId = version.Id,
+            PageId = page?.Id,
+            Field = field,
+            Before = before,
+            After = after,
+            Seconds = Math.Clamp(seconds, 0, 3600),
+            By = by,
+            At = clock.GetUtcNow(),
+        });
+
+    private Task<Book> LoadAsync(Guid bookId, CancellationToken cancellationToken) => stories.LoadAsync(bookId, cancellationToken);
+}

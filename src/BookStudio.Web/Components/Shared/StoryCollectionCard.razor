@@ -1,0 +1,216 @@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+@* A story collection, story by story (Phase 15): the story that waits for the owner (its words, then its pictures),
+   the stories already approved and the ideas still to come, which the owner can change before they start. *@
+@if (version is not null)
+{
+    <section class="card" aria-labelledby="stories-@Book.Id">
+        <div class="card-head">
+            <h2 id="stories-@Book.Id">Stories</h2>
+            <span class="muted small">@version.StoryParts.Count(p => p.State == StoryPartState.Approved) of @version.StoryParts.Count approved</span>
+        </div>
+        <Notice Error="@Error" Message="@Message" />
+
+        @if (current is not null)
+        {
+            var pages = version.Pages.Where(p => p.StoryNumber == current.Number).OrderBy(p => p.Number).ToList();
+            <div class="stack">
+                <div>
+                    <p class="eyebrow">Story @current.Number of @version.StoryParts.Count</p>
+                    <h3>@(current.Title.Length > 0 ? current.Title : current.Concept)</h3>
+                    <p class="small muted">Your idea: @current.Concept</p>
+                </div>
+
+                @if (current.State == StoryPartState.WordsReady)
+                {
+                    @foreach (var check in pages.SelectMany(p => p.Checks).Where(c => c.Name is "Story length" or "Fits the kind" or "Heroes in the story" || (c.Name == "Safe subject" && c.Failed)))
+                    {
+                        <p class="small @(check.Passed ? "muted" : "form-error")">@(check.Passed ? "•" : "!") @check.Name: @check.Detail</p>
+                    }
+                    @foreach (var pg in pages)
+                    {
+                        var number = pg.Number;
+                        <label class="field">
+                            <span>Part @(pages.IndexOf(pg) + 1) (picture: @pg.Subject)</span>
+                            <textarea rows="10" maxlength="@StoryCollectionWorkflow.MaxPageTextLength" @bind="words[number]" @bind:event="oninput"></textarea>
+                        </label>
+                    }
+                    <p class="small">@StoryRules.WordCount(string.Join(" ", pages.Select(p => words.GetValueOrDefault(p.Number, p.Text)))) words. Leave a blank line between paragraphs. Your changes cost nothing.</p>
+                    <div class="row">
+                        @if (pages.Any(p => words.GetValueOrDefault(p.Number, p.Text) != p.Text))
+                        {
+                            <button type="button" class="button button-secondary" @onclick="SaveWordsAsync" disabled="@Busy"><Icon Name="check" Class="icon-sm" />Save my changes</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
+                        }
+                    </div>
+                    <label class="field">
+                        <span>Or ask for it to be written again</span>
+                        <textarea rows="2" maxlength="300" @bind="note" @bind:event="oninput" placeholder="For example: make Ruva braver and the ending calmer"></textarea>
+                        <span class="field-hint">About ₹2. Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
+                    </label>
+                    <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note) || current.WordsRedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Write it again with my note</button>
+                }
+                else if (current.State == StoryPartState.PicturesReady)
+                {
+                    <div class="page-grid">
+                        @foreach (var pg in pages)
+                        {
+                            var number = pg.Number;
+                            <div class="stack">
+                                <PageSheet Src="@(pg.Image is null ? null : Ui.FileUrl(pg.Image.FilePath))" Alt="@($"Story {current.Number}, picture {pages.IndexOf(pg) + 1}: {pg.Subject}")" State="@PictureStates.Of(Book, pg)" />
+                                @foreach (var check in pg.Checks.Where(c => c.Failed && c.Name == "Vision check"))
+                                {
+                                    <p class="small form-error">The check flagged it: @check.Detail</p>
+                                }
+                                <label class="field">
+                                    <span>What should change? (picture @(pages.IndexOf(pg) + 1))</span>
+                                    <textarea rows="2" maxlength="300" @bind="redrawNotes[number]" @bind:event="oninput" placeholder="For example: show Grandma smiling"></textarea>
+                                    <span class="field-hint">About @Ui.Rupees(PicturePrice). Redrawn @pg.RedoCount of @Page.MaxRedos times.</span>
+                                </label>
+                                <button type="button" class="button button-secondary" @onclick="() => RedrawAsync(number)" disabled="@(Busy || string.IsNullOrWhiteSpace(redrawNotes.GetValueOrDefault(number)) || pg.RedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Redraw this picture</button>
+                            </div>
+                        }
+                    </div>
+                    <button type="button" class="button" @onclick="ApprovePicturesAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />@(current.Number == version.StoryParts.Max(p => p.Number) ? "Approve the pictures and finish the book" : $"Approve the pictures and start story {current.Number + 1}")</button>
+                }
+                else
+                {
+                    <p class="small">@(current.State == StoryPartState.DrawingPictures ? "The pictures are being drawn with the story picture chart." : "The words are being written.") This page updates by itself.</p>
+                }
+            </div>
+        }
+
+        @if (version.StoryParts.Any(p => p.State == StoryPartState.Approved))
+        {
+            <h3>Approved</h3>
+            <ol class="page-list">
+                @foreach (var part in version.StoryParts.Where(p => p.State == StoryPartState.Approved).OrderBy(p => p.Number))
+                {
+                    <li value="@part.Number">@(part.Title.Length > 0 ? part.Title : part.Concept)</li>
+                }
+            </ol>
+        }
+
+        @if (version.StoryParts.Any(p => p.State == StoryPartState.Waiting))
+        {
+            <h3>Still to come</h3>
+            <p class="small">You can change an idea until its story starts. Changes are free.</p>
+            @foreach (var part in version.StoryParts.Where(p => p.State == StoryPartState.Waiting).OrderBy(p => p.Number))
+            {
+                var number = part.Number;
+                <div class="row">
+                    <label class="field" style="flex:1">
+                        <span>Story @number</span>
+                        <input maxlength="@StoryPart.MaxConceptLength" @bind="concepts[number]" @bind:event="oninput" />
+                    </label>
+                    @if (concepts.GetValueOrDefault(number, part.Concept) != part.Concept)
+                    {
+                        <button type="button" class="button button-secondary button-small" @onclick="() => SaveConceptAsync(number)" disabled="@Busy">Save</button>
+                    }
+                </div>
+            }
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The story collection, loaded with its versions, pages and pictures.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>Called after every action, so the page reloads.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>What one picture redraw costs, shown beside each redraw button.</summary>
+    [Parameter] public decimal PicturePrice { get; set; }
+
+    private BookVersion? version;
+    private StoryPart? current;
+    private string? shownVersion;
+    private string note = "";
+    private Dictionary<int, string> words = [];
+    private Dictionary<int, string> redrawNotes = [];
+    private Dictionary<int, string> concepts = [];
+
+    protected override void OnParametersSet()
+    {
+        version = Book.CurrentVersion;
+        current = version is null ? null : StoryPartRules.Current(version.StoryParts);
+        var key = version is null ? null : $"{version.Id}:{current?.Number}:{current?.State}:{version.Pages.Count}";
+        if (version is not null && key != shownVersion)
+        {
+            // A new version (or a new state) starts from what is saved; typing is kept while the page polls.
+            shownVersion = key;
+            words = version.Pages.ToDictionary(p => p.Number, p => p.Text);
+            concepts = version.StoryParts.ToDictionary(p => p.Number, p => p.Concept);
+        }
+
+        foreach (var page in version?.Pages ?? [])
+        {
+            redrawNotes.TryAdd(page.Number, "");
+        }
+    }
+
+    private async Task<bool> RunAsync(Func<IServiceProvider, string, Task> action, string message)
+    {
+        var by = await UserNameAsync();
+        var ok = await ActAsync(sp => action(sp, by), message);
+        await Changed.InvokeAsync();
+        return ok;
+    }
+
+    private Task ApproveWordsAsync()
+    {
+        var (id, number) = (Book.Id, current!.Number);
+        return RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().ApproveWordsAsync(id, number, by), $"Story {number}'s words approved. Its pictures are being drawn.");
+    }
+
+    private async Task SaveWordsAsync()
+    {
+        var id = Book.Id;
+        var changed = version!.Pages.Where(p => p.StoryNumber == current!.Number && words.GetValueOrDefault(p.Number, p.Text) != p.Text)
+            .Select(p => (p.Number, Text: words[p.Number])).ToList();
+        shownVersion = null;
+        await RunAsync(async (sp, by) =>
+        {
+            foreach (var (number, text) in changed)
+            {
+                await sp.GetRequiredService<StoryCollectionWorkflow>().EditWordsAsync(id, number, text, by, 0);
+            }
+        }, "Your words are saved.");
+    }
+
+    private async Task RewriteAsync()
+    {
+        var (id, number, text) = (Book.Id, current!.Number, note);
+        if (await RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().RewriteWordsAsync(id, number, text, by), $"Story {number} is being written again with your note."))
+        {
+            note = "";
+        }
+    }
+
+    private Task ApprovePicturesAsync()
+    {
+        var (id, number) = (Book.Id, current!.Number);
+        return RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().ApprovePicturesAsync(id, number, by), $"Story {number} approved and locked.");
+    }
+
+    private async Task RedrawAsync(int pageNumber)
+    {
+        var (id, text) = (Book.Id, redrawNotes.GetValueOrDefault(pageNumber));
+        if (await RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().RedrawPictureAsync(id, pageNumber, text, by), "The picture is being redrawn with your note."))
+        {
+            redrawNotes[pageNumber] = "";
+        }
+    }
+
+    private async Task SaveConceptAsync(int number)
+    {
+        var (id, text) = (Book.Id, concepts[number]);
+        shownVersion = null;
+        await RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().ChangeConceptAsync(id, number, text, by), $"Story {number}'s idea is saved.");
+    }
+}

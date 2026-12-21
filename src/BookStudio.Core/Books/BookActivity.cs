@@ -109,7 +109,7 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         var stages = new List<ActivityStage> { new("Plan approved at Gate 1", StepState.Done) };
 
         // Picture stories: the story picture chart comes first and waits for the owner's OK.
-        if (book.Type == BookType.PictureStory)
+        if (book.Type is BookType.PictureStory or BookType.StoryCollection)
         {
             var chartDrawn = version?.StoryChartAssetId is not null;
             var chartApproved = version?.StoryChartApprovedAt is not null;
@@ -118,12 +118,33 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
                 chartApproved ? "Approved by you" : chartDrawn ? "Waiting for you: approve it or redraw it with a note" : "Drawing the characters, places and things"));
             if (!chartApproved)
             {
-                stages.Add(new("Drawing the pages", StepState.Pending, null, 0, total));
+                stages.Add(book.Type == BookType.StoryCollection
+                    ? new("Writing and drawing the stories, one at a time", StepState.Pending, null, 0, version?.StoryParts.Count ?? 0)
+                    : new("Drawing the pages", StepState.Pending, null, 0, total));
                 stages.Add(new("Painting the colour cover picture", StepState.Pending));
                 stages.Add(new("Checking every page and laying out the print files", StepState.Pending));
                 stages.Add(new("Ready for your review at Gate 2", StepState.Pending));
                 return stages;
             }
+        }
+
+        // Story collections: one story at a time, each waiting for the owner twice (words, then pictures).
+        if (book.Type == BookType.StoryCollection && version is not null)
+        {
+            var parts = version.StoryParts;
+            var approved = parts.Count(p => p.State == StoryPartState.Approved);
+            var current = StoryPartRules.Current(parts);
+            stages.Add(new("Writing and drawing the stories, one at a time",
+                current is null ? StepState.Done : StoryPartRules.WaitsForOwner(current) ? StepState.YourTurn : StepState.Working,
+                current is null ? $"All {parts.Count} stories approved by you"
+                    : StoryPartRules.WaitsForOwner(current) ? StoryPartRules.WaitingNote(current)
+                    : current.State == StoryPartState.DrawingPictures ? $"Drawing story {current.Number}'s pictures"
+                    : $"Writing story {current.Number}",
+                approved, parts.Count));
+            stages.Add(new("Painting the colour cover picture", current is null && !coverDone ? StepState.Working : coverDone ? StepState.Done : StepState.Pending));
+            stages.Add(new("Laying out the print files", current is null && coverDone ? StepState.Working : StepState.Pending));
+            stages.Add(new("Ready for your review at Gate 2", StepState.Pending));
+            return stages;
         }
 
         stages.AddRange(

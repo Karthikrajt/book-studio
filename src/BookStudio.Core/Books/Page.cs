@@ -30,6 +30,10 @@ public sealed class Page
     /// <see cref="StoryRules.Bottom"/>. Null for colouring pages.</summary>
     public string? TextPlacement { get; set; }
 
+    /// <summary>In a story collection, the story this page belongs to (its <see cref="StoryPart.Number"/>). Null for
+    /// other books.</summary>
+    public int? StoryNumber { get; set; }
+
     public Guid? ImageAssetId { get; set; }
     public Asset? Image { get; set; }
 
@@ -70,6 +74,7 @@ public sealed class Page
         Fact = Fact,
         Text = Text,
         TextPlacement = TextPlacement,
+        StoryNumber = StoryNumber,
         ImageAssetId = ImageAssetId,
         Locked = Locked,
         RedoCount = RedoCount,

@@ -209,6 +209,14 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("StatusNote")
                         .HasColumnType("text");
 
+                    b.Property<string>("StoryConcepts")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<string>("StoryKind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("Subtitle")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -456,6 +464,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int?>("StoryNumber")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -507,6 +518,51 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Series");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Books.StoryPart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("BookVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("WordsRedoCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookVersionId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("StoryParts");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Common.Alert", b =>
@@ -1122,6 +1178,15 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Navigation("Image");
                 });
 
+            modelBuilder.Entity("BookStudio.Core.Books.StoryPart", b =>
+                {
+                    b.HasOne("BookStudio.Core.Books.BookVersion", null)
+                        .WithMany("StoryParts")
+                        .HasForeignKey("BookVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BookStudio.Core.Publishing.Listing", b =>
                 {
                     b.HasOne("BookStudio.Core.Books.Book", null)
@@ -1205,6 +1270,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
             modelBuilder.Entity("BookStudio.Core.Books.BookVersion", b =>
                 {
                     b.Navigation("Pages");
+
+                    b.Navigation("StoryParts");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Books.Series", b =>

@@ -257,7 +257,7 @@ else
         quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
         var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
-        pagePrice = book.Type == BookType.PictureStory ? estimator.EstimateStoryRedrawInr(1, references.PerPage) : estimator.EstimateRedrawInr(1, references.PerPage);
+        pagePrice = book.Type is BookType.PictureStory or BookType.StoryCollection ? estimator.EstimateStoryRedrawInr(1, references.PerPage) : estimator.EstimateRedrawInr(1, references.PerPage);
     }
 
     private decimal EstimateFor(int pages) => Math.Ceiling(pagePrice * pages);

@@ -47,7 +47,10 @@ public sealed class StoryGenerator(
     public const int ChartHeight = 1024;
 
     /// <summary>The checks made on the words, kept when the picture checks run again.</summary>
-    private static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story"];
+    internal static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story", "Story length", KindCheck];
+
+    /// <summary>A story collection's check that a story fits its kind (from <c>collection.story-check</c>).</summary>
+    internal const string KindCheck = "Fits the kind";
 
     /// <summary>Gate 1 preparation: the whole story (words and a picture description per page) and the look of the
     /// book. No picture is drawn. The book stays an idea.</summary>
@@ -325,6 +328,7 @@ public sealed class StoryGenerator(
     public async Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken = default)
     {
         var options = await defaults.GetAsync(cancellationToken);
+        var collection = book.Type == BookType.StoryCollection;
         var pageAspect = StoryRules.PageWidthWithBleed / StoryRules.PageHeightWithBleed;
         var pages = new List<StoryLayoutPage>();
         var pictures = new List<byte[]>();
@@ -344,7 +348,7 @@ public sealed class StoryGenerator(
 
             var picture = await files.ReadAsync(asset.FilePath, cancellationToken);
             pictures.Add(picture);
-            pages.Add(new StoryLayoutPage(ColourPicture.CropToAspect(picture, pageAspect, 0.5, CoverRules.PrintDpi), page.Text, StoryRules.Placement(page.TextPlacement)));
+            pages.Add(new StoryLayoutPage(collection ? picture : ColourPicture.CropToAspect(picture, pageAspect, 0.5, CoverRules.PrintDpi), page.Text, StoryRules.Placement(page.TextPlacement)));
         }
 
         if (pages.Count == 0)
@@ -369,7 +373,7 @@ public sealed class StoryGenerator(
             ? options.BackBulletsFor(pages.Count, book.Theme, book.AgeRange)
             : [.. version.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
         var chart = await ChartAsync(version, cancellationToken);
-        var story = new StoryLayoutBook(book.Title, book.Subtitle, penName, book.AgeRange, clock.GetUtcNow().Year, disclosure, pages)
+        var story = new StoryLayoutBook(book.Title, book.Subtitle, penName, book.AgeRange, clock.GetUtcNow().Year, disclosure, collection ? [] : pages)
         {
             Author = options.AuthorName.Length > 0 ? options.AuthorName : null,
             Logo = logo,
@@ -380,7 +384,27 @@ public sealed class StoryGenerator(
             CopyrightNote = "No part of this book may be copied or sold without permission.",
         };
 
-        var interiorPages = StoryRules.InteriorPages(pages.Count);
+        var storyTexts = options.Story ?? new();
+        byte[] interior;
+        int interiorPages;
+        if (collection)
+        {
+            var stories = CollectionStories(version, pages, options.KindFor(book.StoryKind).Closing);
+            interior = StoryBookLayout.CollectionInterior(story, stories);
+            var counted = PdfInspector.Read(interior).PageCount;
+            interiorPages = Math.Max(counted, PrintSpec.MinPages);
+            interiorPages += interiorPages % 2;
+            if (interiorPages > counted)
+            {
+                interior = StoryBookLayout.CollectionInterior(story, stories, interiorPages - counted);
+            }
+        }
+        else
+        {
+            interior = StoryBookLayout.Interior(story);
+            interiorPages = StoryRules.InteriorPages(pages.Count);
+        }
+
         var cover = new LayoutBook(
             book.Title,
             book.Subtitle,
@@ -393,7 +417,7 @@ public sealed class StoryGenerator(
             CoverColours.For(version.CoverColour, book.Title),
             logo,
             coverIndex,
-            options.Texts with { CoverLabel = (options.Story ?? new()).CoverLabel, BackBadge = (options.Story ?? new()).BackBadge })
+            options.Texts with { CoverLabel = collection ? storyTexts.CollectionLabel : storyTexts.CoverLabel, BackBadge = storyTexts.BackBadge })
         {
             CoverArt = coverArt,
             BackBullets = helps.ToList(),
@@ -409,7 +433,6 @@ public sealed class StoryGenerator(
             SpinePerPage = StoryRules.SpinePerPagePremiumColour,
         };
 
-        var interior = StoryBookLayout.Interior(story);
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
         version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
         version.PrintablePdfPath = BookFiles.Printable(book.Id, version.Number);
@@ -421,9 +444,36 @@ public sealed class StoryGenerator(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>A story collection's stories for the layout, in order: each page is a picture and the paragraphs after
+    /// it. <paramref name="pages"/> are the laid-out pages, in page order, one per page with a picture.</summary>
+    private static List<CollectionLayoutStory> CollectionStories(BookVersion version, List<StoryLayoutPage> pages, string closing)
+    {
+        var withPictures = version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is not null).ToList();
+        var byPage = withPictures.Zip(pages).ToList();
+        return version.StoryParts.OrderBy(s => s.Number)
+            .Select(part => new CollectionLayoutStory(
+                part.Title.Length > 0 ? part.Title : part.Concept,
+                byPage.Where(x => x.First.StoryNumber == part.Number)
+                    .Select(x => new CollectionLayoutPart(x.Second.Picture, Paragraphs(x.First.Text)))
+                    .ToList(),
+                closing))
+            .Where(s => s.Parts.Count > 0)
+            .ToList();
+    }
+
+    /// <summary>A story page's words split into paragraphs (blank lines between them).</summary>
+    internal static List<string> Paragraphs(string text) =>
+        [.. System.Text.RegularExpressions.Regex.Split(text.Replace("\r", "", StringComparison.Ordinal), @"\n\s*\n").Select(p => p.Trim()).Where(p => p.Length > 0)];
+
     /// <summary>The story's words and pictures are checked again after the owner edits a page's words.</summary>
     internal void ApplyWordChecks(Book book, BookVersion version)
     {
+        if (book.Type == BookType.StoryCollection)
+        {
+            ApplyCollectionWordChecks(book, version);
+            return;
+        }
+
         var heroNames = StoryRules.HeroNames(version.Hero);
         var missing = StoryRules.MissingHeroes(version.Pages.Select(p => $"{p.Text} {p.Subject}"), heroNames);
         foreach (var page in version.Pages.OrderBy(p => p.Number))
@@ -448,13 +498,51 @@ public sealed class StoryGenerator(
         }
     }
 
-    private async Task DrawChartAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)
+    /// <summary>A story collection's word checks, story by story: every page is checked for safety; each story's first
+    /// page carries its length and heroes checks, and keeps its kind check.</summary>
+    private void ApplyCollectionWordChecks(Book book, BookVersion version)
+    {
+        var heroNames = StoryRules.HeroNames(version.Hero);
+        foreach (var story in version.Pages.Where(p => p.StoryNumber is not null).GroupBy(p => p.StoryNumber!.Value))
+        {
+            var pages = story.OrderBy(p => p.Number).ToList();
+            var text = string.Join("\n\n", pages.Select(p => p.Text));
+            var missing = StoryRules.MissingHeroes(pages.Select(p => $"{p.Text} {p.Subject}"), heroNames);
+            foreach (var page in pages)
+            {
+                var kind = page.Checks.Where(c => c.Name == KindCheck);
+                var others = page.Checks.Where(c => !WordChecks.Contains(c.Name));
+                var checks = new List<PageCheck> { PageChecker.CheckSubject(safety, $"{page.Text} {page.Subject}") };
+                if (page == pages[0])
+                {
+                    checks.Add(StoryPartRules.CheckLength(text, book.AgeRange));
+                    if (heroNames.Count > 0)
+                    {
+                        checks.Add(new PageCheck
+                        {
+                            Name = "Heroes in the story",
+                            Passed = missing.Count == 0,
+                            Detail = missing.Count == 0 ? $"{string.Join(" and ", heroNames)} are in the story" : $"Missing from the story: {string.Join(", ", missing)}",
+                        });
+                    }
+
+                    checks.AddRange(kind);
+                }
+
+                page.Checks = [.. checks, .. others];
+            }
+        }
+    }
+
+    internal async Task DrawChartAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)
     {
         book.StatusNote = "Drawing the story picture chart";
         await db.SaveChangesAsync(cancellationToken);
 
         var template = await prompts.GetAsync("story.chart", cancellationToken);
-        var scenes = string.Join(" ", version.Pages.OrderBy(p => p.Number).Select(p => p.Subject));
+        var scenes = version.StoryParts.Count > 0
+            ? string.Join(" ", version.StoryParts.OrderBy(s => s.Number).Select(s => s.Concept.TrimEnd('.') + "."))
+            : string.Join(" ", version.Pages.OrderBy(p => p.Number).Select(p => p.Subject));
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
@@ -510,7 +598,7 @@ public sealed class StoryGenerator(
         logger.LogInformation("Drew the story chart of book {BookId}", book.Id);
     }
 
-    private async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
+    internal async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
     {
         var template = await prompts.GetAsync("story.picture", cancellationToken);
         var placement = StoryRules.Placement(page.TextPlacement);
@@ -562,11 +650,11 @@ public sealed class StoryGenerator(
         logger.LogInformation("Drew story page {Page} of book {BookId}", page.Number, book.Id);
     }
 
-    private async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    internal async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken, int? storyNumber = null)
     {
         ApplyWordChecks(book, version);
         var template = await prompts.GetAsync("story.vision-check", cancellationToken);
-        foreach (var page in version.Pages.Where(p => p.ImageAssetId is not null))
+        foreach (var page in version.Pages.Where(p => p.ImageAssetId is not null && (storyNumber is null || p.StoryNumber == storyNumber)))
         {
             var asset = page.Image ?? await db.Assets.FindAsync([page.ImageAssetId!.Value], cancellationToken);
             var words = page.Checks.Where(c => WordChecks.Contains(c.Name)).ToList();
@@ -596,10 +684,10 @@ public sealed class StoryGenerator(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static bool PictureCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !WordChecks.Contains(c.Name));
+    internal static bool PictureCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !WordChecks.Contains(c.Name));
 
     /// <summary>The approved chart picture, or null when the version has none (or its file is gone).</summary>
-    private async Task<byte[]?> ChartAsync(BookVersion version, CancellationToken cancellationToken)
+    internal async Task<byte[]?> ChartAsync(BookVersion version, CancellationToken cancellationToken)
     {
         if (version.StoryChartAssetId is not { } id || await db.Assets.FindAsync([id], cancellationToken) is not { } asset || !files.Exists(asset.FilePath))
         {
@@ -609,9 +697,10 @@ public sealed class StoryGenerator(
         return await files.ReadAsync(asset.FilePath, cancellationToken);
     }
 
-    private async Task<Book> LoadAsync(Guid bookId, CancellationToken cancellationToken) =>
+    internal async Task<Book> LoadAsync(Guid bookId, CancellationToken cancellationToken) =>
         await db.Books
             .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .Include(b => b.Versions).ThenInclude(v => v.StoryParts)
             .Include(b => b.Listings)
             .Include(b => b.Series)
             .AsSplitQuery()

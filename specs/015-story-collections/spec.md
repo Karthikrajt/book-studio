@@ -4,8 +4,8 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft, waiting for the owner's approval. Nothing is built before the owner says "approve Phase 15".
-Builds after Phase 14 (picture story books), which it reuses.
+**Status**: Built 2026-12-21 (the owner said "Go head" after Phase 14 shipped). Builds on Phase 14 (picture story
+books), which it reuses. See "Build notes" in [plan.md](plan.md) for what changed from this plan.
 
 **Input**: The owner, 2026-12-21: the colourful picture story book is planned on its own (Phase 14). A book of
 several stories is planned separately: the owner gives the concept for each story; each story is made first and

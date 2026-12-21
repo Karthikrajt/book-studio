@@ -89,7 +89,7 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("Use a PNG or JPEG of up to 15 MB.");
         }
 
-        if (await db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.PictureStory, cancellationToken))
+        if (await db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection), cancellationToken))
         {
             await ReplaceStoryPictureAsync(bookId, pageNumber, image, by, seconds, cancellationToken);
             return;
@@ -485,10 +485,11 @@ public sealed class DraftEditor(
     /// again. No AI call.</summary>
     public async Task EditStoryTextAsync(Guid bookId, int pageNumber, string text, string by, int seconds, CancellationToken cancellationToken = default)
     {
-        text = (text ?? "").Trim();
-        if (text.Length is 0 or > 600)
+        text = (text ?? "").Replace("\r", "", StringComparison.Ordinal).Trim();
+        var longest = await db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.StoryCollection, cancellationToken) ? StoryCollectionWorkflow.MaxPageTextLength : 600;
+        if (text.Length == 0 || text.Length > longest)
         {
-            throw new InvalidOperationException("A story page needs some words, up to 600 characters.");
+            throw new InvalidOperationException($"A story page needs some words, up to {longest:N0} characters.");
         }
 
         if (safety.Check(text) is { Count: > 0 } problems)
@@ -573,15 +574,15 @@ public sealed class DraftEditor(
 
     private static void EnsureStory(Book book)
     {
-        if (book.Type != BookType.PictureStory)
+        if (book.Type is not (BookType.PictureStory or BookType.StoryCollection))
         {
-            throw new InvalidOperationException("Only picture story pages have words to edit here.");
+            throw new InvalidOperationException("Only story pages have words to edit here.");
         }
     }
 
     /// <summary>Lays out the files the book type needs.</summary>
     private Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken) =>
-        book.Type == BookType.PictureStory ? stories.LayoutAsync(book, version, cancellationToken) : generator.LayoutAsync(book, version, cancellationToken);
+        book.Type is BookType.PictureStory or BookType.StoryCollection ? stories.LayoutAsync(book, version, cancellationToken) : generator.LayoutAsync(book, version, cancellationToken);
 
     private BookVersion NextVersion(Book book, BookVersion current, string notes)
     {

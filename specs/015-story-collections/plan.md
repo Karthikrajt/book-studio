@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/015-story-collections` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
 
-**Status**: Draft, waiting for the owner's approval. Starts only after Phase 14 is built.
+**Status**: Built 2026-12-21 in one pull request.
 
 ## Summary
 
@@ -89,6 +89,25 @@ Migration `AddStoryParts` (additive): table `StoryParts` (as above, index on `Bo
 1. Concepts, Gate 1 and the story loop for words (US1, US3 words).
 2. Pictures per story with the chart, and the story review screen (US2, US3 pictures).
 3. Collection layout, contents page and Gate 2 (US4), then docs and roadmap.
+
+## Build notes (2026-12-21)
+
+Built in one pull request. The four questions were answered with the recommended options: the owner types the
+concepts and empty lines are suggested; each story's words and then its pictures are approved; 2 pictures per story
+(Settings, 1 to 3); the starting list of kinds. Changes from the plan:
+
+- 3 to 15 stories (not 6 to 15), so a short collection or a quick test is possible. 10 is the default.
+- The concepts the owner types are kept on the book (`Books.StoryConcepts`) until Gate 1 preparation turns them into
+  `StoryParts`; one text call (`collection.plan`) fills empty lines and writes the title and blurb together, so there
+  is no separate "Suggest the rest" button or prompt.
+- Kinds are edited in Settings as one line each: `Name | tone | extra check | closing line`.
+- Each story's words are split into parts, one per picture: each part is a `Page` with `StoryNumber`, its picture
+  and its paragraphs, so the Gate 2 grid, page editor, redraws and uploads work unchanged.
+- The story-by-story loop lives in `CollectionGenerator` (jobs) and `StoryCollectionWorkflow` (the owner's actions);
+  the review is a card on the book page, not a separate screen.
+- `StoryParts` always load with their version (EF auto-include), so every version copy keeps them.
+- Not built yet: adding characters to the chart before a later story (the chart is drawn from every concept at the
+  start), reopening one story from Gate 2, starting each story on a right-hand page, and the Tamil edition.
 
 ## Complexity Tracking
 
