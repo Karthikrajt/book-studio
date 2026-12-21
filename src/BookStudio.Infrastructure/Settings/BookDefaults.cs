@@ -30,6 +30,10 @@ public sealed record BookDefaults
     /// A theme such as "nature" or "animals" suggests <see cref="HeroPresence.SomePages"/> anyway.</summary>
     public HeroPresence DefaultHeroPresence { get; set; } = HeroPresence.SomePages;
 
+    /// <summary>"How to draw" books for ages 5 and under get a dotted copy of the finished drawing to trace in the
+    /// "Now you try!" box (Settings → Page style).</summary>
+    public bool TraceForYoung { get; set; } = true;
+
     /// <summary>The heroes' superhero outfits, added to their looks in a superhero book (Settings → Book defaults).</summary>
     public string SuperheroLook { get; set; } = Superheroes.DefaultLook;
 
@@ -279,7 +283,29 @@ public sealed record BookTexts
 
     public const string DefaultTagline = "Two Little Brothers. Endless Adventures!";
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine];
+    // ---- "How to draw" books: these replace the colouring words above ----
+
+    public string DrawCoverLabel { get; set; } = "HOW TO DRAW";
+
+    /// <summary>The heading above each step-by-step page. {name} is the page's name.</summary>
+    public string DrawHeading { get; set; } = "How to draw {name}";
+
+    /// <summary>The box under the steps where the child draws on their own.</summary>
+    public string TryHeading { get; set; } = "Now you try!";
+
+    /// <summary>Under <see cref="TryHeading"/> when the box has a dotted drawing to trace (young children).</summary>
+    public string TraceLine { get; set; } = "Trace the dots first, then draw your own.";
+
+    public string DrawWelcomeLine { get; set; } = "Grab a pencil and learn to draw these {count} pictures, one easy step at a time. Then colour them in!";
+
+    public string DrawClosingLine { get; set; } = "You learned to draw every picture in";
+
+    /// <summary>The words for one book: the "how to draw" ones in a how-to-draw book.</summary>
+    public BookTexts For(BookType type) => type == BookType.HowToDraw
+        ? this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine }
+        : this;
+
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
@@ -294,6 +320,11 @@ public sealed record BookTexts
         if (BrandTagline.Length > 80)
         {
             return "The company tagline can be up to 80 characters, so it fits on the cover.";
+        }
+
+        if (!DrawHeading.Contains("{name}", StringComparison.Ordinal))
+        {
+            return "The \"how to draw\" page heading needs {name} where the page's name goes.";
         }
 
         return PageHeading.Contains("{name}", StringComparison.Ordinal) ? null : "The page heading needs {name} where the page's name goes.";

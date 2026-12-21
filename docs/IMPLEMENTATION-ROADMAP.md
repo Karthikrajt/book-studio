@@ -38,7 +38,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 14 | Picture story books | **Built** (2026-12-21, PR #40; Tamil edition open) | [`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md) | L |
 | 15 | Story collection books, story by story (bedtime, festivals, values…) | **Planned**, after Phase 14, waiting for the owner's approval | [`specs/015-story-collections`](../specs/015-story-collections/spec.md) | M |
 | 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Done** (2026-12-21, PR #43) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
-| 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Built** (2026-12-21) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
+| 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Done** (2026-12-21, PR #44) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
+| 18 | "How to draw" books (numbered steps, "Now you try!" box, dotted trace for young children) | **Built** (2026-12-21) | [`specs/018-how-to-draw`](../specs/018-how-to-draw/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -293,6 +294,13 @@ production-readiness report.
   checks fail look-alikes. Superhero books join the "Super Dishu & Captain Ruva" series; outfit reference pictures
   are drawn only when the owner taps "Make reference pictures" in Settings → Characters.
 - **Database changes:** `Books.Superheroes`; `BookVersions.Hero` up to 1200 characters. **AI cost:** none added.
+
+### Phase 18 – "How to draw" books
+
+- **Status:** built 2026-12-21 (same approval). A new book type: each page is one AI step sheet (4 steps for ages 5
+  and under, 6 for older) that the app cuts into numbered steps, with a "Now you try!" box and, for young children,
+  dotted lines to trace. Same gates, checks and stores as colouring books.
+- **Database changes:** none (book type stored as text). **AI cost:** one picture per page, as a colouring page.
 
 ## Dependencies
 

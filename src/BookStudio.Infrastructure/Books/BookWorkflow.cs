@@ -33,17 +33,21 @@ public sealed class BookWorkflow(
             PageCount = Math.Clamp(idea.PageCount, 10, 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
-            // A picture story follows Dishu and Ruva, so they are in every scene; the theme choice is for colouring books.
-            // A superhero book is about the boys themselves: on every page unless the owner chose otherwise.
-            HeroPresence = idea.Type == BookType.PictureStory
-                ? HeroPresence.EveryPage
-                : idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
-            Superheroes = idea.Superheroes && idea.Type != BookType.PictureStory,
+            // A picture story follows Dishu and Ruva, so they are in every scene. A superhero book is about the boys
+            // themselves: on every page unless the owner chose otherwise. A "how to draw" page teaches one simple thing,
+            // so the boys are on its cover only.
+            HeroPresence = idea.Type switch
+            {
+                BookType.PictureStory => HeroPresence.EveryPage,
+                BookType.HowToDraw => HeroPresence.CoverOnly,
+                _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
+            },
+            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.HowToDraw),
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
         // Superhero books join their own series, so they share a look and the outfit reference pictures.
-        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type != BookType.PictureStory ? Superheroes.SeriesName : idea.SeriesName;
+        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.HowToDraw) ? Superheroes.SeriesName : idea.SeriesName;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
             var name = seriesName.Trim();

@@ -146,7 +146,7 @@ public sealed class ListingBuilder(
 
     private static IEnumerable<(Store, BookFormat, decimal, string, List<string>)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags)
     {
-        if (type is BookType.Colouring or BookType.Activity)
+        if (type is BookType.Colouring or BookType.Activity or BookType.HowToDraw)
         {
             yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
             yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
