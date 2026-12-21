@@ -166,6 +166,11 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<string>("HeroPresence")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("Idea")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -460,6 +465,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("TextPlacement")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("WithHeroes")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

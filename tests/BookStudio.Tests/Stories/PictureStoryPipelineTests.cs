@@ -36,6 +36,17 @@ public sealed class PictureStoryPipelineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_story_always_has_the_heroes_in_every_scene_whatever_the_theme_choice_says()
+    {
+        await using var services = new TestServices(database);
+        using var scope = services.Scope();
+        var book = await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+            new NewIdea(BookType.PictureStory, "A walk in the forest", "", "Forest animals", "3-6", 16, null, null, "English", HeroPresence.CoverOnly), "owner");
+
+        Assert.Equal(HeroPresence.EveryPage, book.HeroPresence);
+    }
+
+    [Fact]
     public async Task The_story_is_written_for_gate_1_without_any_picture()
     {
         await using var services = new TestServices(database);

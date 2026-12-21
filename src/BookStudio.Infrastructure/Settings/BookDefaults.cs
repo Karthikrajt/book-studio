@@ -26,6 +26,10 @@ public sealed record BookDefaults
     public const string FirstHeroes =
         "Two Indian brothers. Dishu, the older boy (about 6): short wavy dark-brown hair, big brown eyes, a red polo shirt with a small grey elephant on it. Ruva, his little brother (about 4): curly brown hair, big brown eyes, a yellow t-shirt with a small blue car on it. Both are cheerful, kind and curious.";
 
+    /// <summary>Where the heroes appear in a new book when its theme gives no clear hint (Settings → Book style).
+    /// A theme such as "nature" or "animals" suggests <see cref="HeroPresence.SomePages"/> anyway.</summary>
+    public HeroPresence DefaultHeroPresence { get; set; } = HeroPresence.SomePages;
+
     /// <summary>"Author: …" on the front cover. Empty prints nothing.</summary>
     public string AuthorName { get; set; } = "";
 

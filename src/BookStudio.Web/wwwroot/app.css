@@ -998,6 +998,27 @@ details[open] > summary::after {
 .chip-rejected { background: var(--bad-bg); color: var(--bad-text); }
 .chip-idle { background: var(--idle-bg); color: var(--idle-text); }
 
+/* Gate 1 page list: whether Dishu and Ruva are drawn on a page. A real button, tapped to switch. */
+.hero-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-top: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-soft);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.hero-toggle.on { background: var(--primary-tint); border-color: var(--primary-tint); color: var(--primary-hover); }
+.hero-toggle:disabled { opacity: .6; cursor: default; }
+
 .number {
     font-variant-numeric: tabular-nums;
     font-weight: 600;

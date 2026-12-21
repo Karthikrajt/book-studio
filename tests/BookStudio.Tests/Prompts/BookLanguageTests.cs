@@ -80,11 +80,16 @@ public sealed class BookLanguageTests : IAsyncLifetime
         {
             var seed = PromptLibrary.LoadDefaults().Single(d => d.Key == key);
             Assert.Contains("{{Language}}", seed.Text);
-            Assert.Equal(seed.Replaces![0], seed.Text.Replace(line, ""));
+            // The first wording with the language sentence, and the one just before it (later wordings may add more).
+            var wordings = seed.Replaces!.Prepend(seed.Text).ToList();
+            var first = wordings.FindLastIndex(t => t.Contains("{{Language}}", StringComparison.Ordinal));
+            var withLanguage = wordings[first];
+            var previous = wordings[first + 1];
+            Assert.Equal(previous, withLanguage.Replace(line, ""));
 
             var values = (seed.Samples ?? []).ToDictionary(kv => kv.Key, kv => kv.Value?.GetValue<string>() ?? "");
-            var before = new PromptTemplate { Key = key, Text = seed.Replaces[0] }.Render(values);
-            var after = new PromptTemplate { Key = key, Text = seed.Text }.Render(values);
+            var before = new PromptTemplate { Key = key, Text = previous }.Render(values);
+            var after = new PromptTemplate { Key = key, Text = withLanguage }.Render(values);
             Assert.Equal(before, after.Replace(line.Replace("{{Language}}", "English"), ""));
         }
     }

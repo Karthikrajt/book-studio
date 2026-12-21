@@ -59,9 +59,14 @@ public sealed class ColouringGenerator(
                 ["ageRange"] = book.AgeRange,
                 ["count"] = book.PageCount.ToString(),
                 ["Language"] = book.Language,
+                ["HeroPlan"] = HeroPresenceRules.PlanText(book.HeroPresence, book.PageCount),
             };
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = ParsePageList(result.Text, book.PageCount);
+            // Without brand heroes every page is a "hero" page (an invented hero, or none at all, is planned by the AI).
+            var withHeroes = brandHeroes.Length > 0
+                ? HeroPresenceRules.Assign(book.HeroPresence, plan.Pages.Count, plan.Pages.Select(p => p.WithHeroes).ToList())
+                : Enumerable.Repeat(true, plan.Pages.Count).ToList();
 
             if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(plan.Title))
             {
@@ -93,6 +98,7 @@ public sealed class ColouringGenerator(
                     Subject = Truncate(p.Subject, 500),
                     Name = p.Name is null ? null : Truncate(p.Name, Page.MaxNameLength),
                     Fact = p.Fact is null ? null : Truncate(p.Fact, Page.MaxFactLength),
+                    WithHeroes = withHeroes[i],
                 }).ToList(),
             };
             db.BookVersions.Add(version);
@@ -163,7 +169,7 @@ public sealed class ColouringGenerator(
         {
             var brandHeroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
             var plan = new PlannedBook(book.Title, book.Subtitle, current.Hero, null,
-                current.Pages.OrderBy(p => p.Number).Select(p => new PlannedPage(p.Subject, p.Name, p.Fact)).ToList());
+                current.Pages.OrderBy(p => p.Number).Select(p => new PlannedPage(p.Subject, p.Name, p.Fact, p.WithHeroes)).ToList());
             var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, alwaysNew: true);
             var next = current.CopyAsNext(string.IsNullOrWhiteSpace(note) ? "New look of the book" : $"New look of the book: {Truncate(note.Trim(), 300)}");
             next.VisualBibleJson = bible.ToJson();
@@ -478,13 +484,14 @@ public sealed class ColouringGenerator(
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
-            ["character"] = HeroLine(Hero(book)),
+            // A page without the heroes shows only the theme: no hero line, no hero pictures, no people.
+            ["character"] = page.WithHeroes ? HeroLine(Hero(book)) : HeroPresenceRules.NoPeopleLine,
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
-            ["VisualBible"] = book.CurrentVersion?.VisualBible?.PromptText(forCover: false) ?? "",
+            ["VisualBible"] = (page.WithHeroes ? book.CurrentVersion?.VisualBible : book.CurrentVersion?.VisualBible?.WithoutCharacters())?.PromptText(forCover: false) ?? "",
         };
         // The locked characters' pictures (none for a book without them: the request is then as before).
-        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        var references = page.WithHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken) : BookReferences.None;
         values["References"] = references.WhoIsWho;
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
@@ -702,7 +709,12 @@ public sealed class ColouringGenerator(
         var checks = PageChecker.CheckImage(GreyBitmap.FromImageBytes(bytes), book.AgeRange);
 
         var template = await prompts.GetAsync("colouring.vision-check", cancellationToken);
-        var values = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["subject"] = page.Subject };
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["subject"] = page.Subject,
+            ["PeopleRule"] = page.WithHeroes ? "" : ", " + HeroPresenceRules.NoPeopleRule,
+        };
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
         var preview = GreyBitmap.FromImageBytes(bytes);
         var small = preview.Resize(preview.Width / 3, preview.Height / 3).ToPng(100);
@@ -775,7 +787,7 @@ public sealed class ColouringGenerator(
         var node = JsonNode.Parse(json) ?? throw new JsonException("Empty page list.");
         var pages = (node["pages"] as JsonArray ?? [])
             .Select(p => p is JsonObject o
-                ? new PlannedPage(Text(o["subject"]) ?? "", Text(o["name"]), Text(o["fact"]))
+                ? new PlannedPage(Text(o["subject"]) ?? "", Text(o["name"]), Text(o["fact"]), Flag(o["withHeroes"]))
                 : new PlannedPage(p?.GetValue<string>()?.Trim() ?? "", null, null))
             .Where(p => p.Subject.Length > 0)
             .Take(count)
@@ -799,7 +811,10 @@ public sealed class ColouringGenerator(
     private static string? Text(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
 
-    internal sealed record PlannedPage(string Subject, string? Name, string? Fact);
+    /// <summary>A true or false value, or null when it is missing or not a boolean.</summary>
+    private static bool? Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+
+    internal sealed record PlannedPage(string Subject, string? Name, string? Fact, bool? WithHeroes = null);
 
     internal sealed record PlannedBook(string? Title, string? Subtitle, string? Hero, string? Blurb, List<PlannedPage> Pages)
     {

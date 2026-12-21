@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BookStudio.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(BookStudioDbContext))]
-    [Migration("20261221023520_AddStoryPageLayout")]
+    [Migration("20261221030314_AddStoryPageLayout")]
     partial class AddStoryPageLayout
     {
         /// <inheritdoc />
@@ -168,6 +168,11 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<string>("HeroPresence")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("Idea")
                         .IsRequired()
@@ -463,6 +468,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("TextPlacement")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("WithHeroes")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

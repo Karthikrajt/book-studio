@@ -72,6 +72,19 @@ else
                             <h2 id="list-heading">@(story ? "The story" : "Page list")</h2>
                             <span class="muted small">@version.Pages.Count @(story ? "story pages" : "drawings")</span>
                         </div>
+                        @if (!story && !string.IsNullOrWhiteSpace(version.Hero))
+                        {
+                            <label class="field">
+                                <span>Dishu and Ruva inside the book</span>
+                                <select value="@book.HeroPresence" @onchange="SetHeroPresenceAsync" disabled="@Busy" aria-describedby="presence-hint">
+                                    @foreach (var presence in Enum.GetValues<HeroPresence>())
+                                    {
+                                        <option value="@presence">@HeroPresenceRules.Label(presence)</option>
+                                    }
+                                </select>
+                                <span class="field-hint" id="presence-hint">@HeroPresenceRules.Hint(book.HeroPresence) The cover always has them. They are on @version.Pages.Count(p => p.WithHeroes) of @version.Pages.Count pages; tap a page's tag to change it.</span>
+                            </label>
+                        }
                         <ol class="page-list">
                             @foreach (var item in version.Pages.OrderBy(p => p.Number))
                             {
@@ -95,6 +108,16 @@ else
                                         @if (!string.IsNullOrWhiteSpace(item.Fact))
                                         {
                                             <br /><small class="muted">Did you know? @item.Fact</small>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(version.Hero))
+                                        {
+                                            var number = item.Number;
+                                            <br />
+                                            <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
+                                                    aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
+                                                    @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
+                                                @(item.WithHeroes ? "Dishu & Ruva" : "Theme only")
+                                            </button>
                                         }
                                         @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
                                         {
@@ -224,6 +247,25 @@ else
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
         expectSample = !story && (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
             && book.StatusNote?.StartsWith("Waiting:", StringComparison.Ordinal) != true;
+    }
+
+    private async Task SetHeroPresenceAsync(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<HeroPresence>(e.Value?.ToString(), out var presence))
+        {
+            return;
+        }
+
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetHeroPresenceAsync(Id, presence, by), "Pages picked again for Dishu and Ruva.");
+        await LoadAsync();
+    }
+
+    private async Task ToggleHeroesAsync(int number)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().ToggleHeroesAsync(Id, number, by));
+        await LoadAsync();
     }
 
     private async Task SaveTitleAsync()

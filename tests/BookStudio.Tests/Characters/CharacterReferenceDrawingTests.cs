@@ -78,7 +78,7 @@ public sealed class CharacterReferenceDrawingTests : IAsyncLifetime
     {
         using var scope = services.Scope();
         var id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
-            new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 4, series, null), "owner")).Id;
+            new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 4, series, null, HeroPresence: HeroPresence.EveryPage), "owner")).Id;
         await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
         return id;
     }
@@ -283,7 +283,7 @@ public sealed class CharacterReferenceDrawingTests : IAsyncLifetime
 
         using var scope = services.Scope();
         var id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
-            new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 4, null, null), "owner")).Id;
+            new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 4, null, null, HeroPresence: HeroPresence.EveryPage), "owner")).Id;
         var book = await services.Db(scope).Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image).AsSplitQuery().FirstAsync(b => b.Id == id);
         Assert.Equal((3, 3), await services.Get<CharacterReferences>(scope).CountAsync(book));
     }
