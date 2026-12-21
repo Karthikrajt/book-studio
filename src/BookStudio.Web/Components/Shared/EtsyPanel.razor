@@ -1,0 +1,164 @@
+@using BookStudio.Infrastructure.Identity
+@using BookStudio.Infrastructure.Publishing
+@inherits StudioPage
+
+<section class="card" id="etsy" aria-labelledby="etsy-heading">
+    <h2 id="etsy-heading">Etsy shop</h2>
+    @if (view is null)
+    {
+        <Skeleton Kind="lines" Count="3" Label="Loading the Etsy connection" />
+    }
+    else
+    {
+        <p>
+            @if (view.Connected)
+            {
+                <span class="chip chip-live">Connected</span>
+                <span> @(view.ShopName ?? $"shop {view.ShopId}")@(view.ConnectedAt is { } at ? $" · since {at.ToLocalTime():d MMM yyyy}" : "")</span>
+            }
+            else
+            {
+                <span class="chip chip-idle">Not connected</span>
+                <span> Etsy drafts are only pretended until the shop is connected.</span>
+            }
+        </p>
+        @if (view.Unreadable)
+        {
+            <p class="form-error">The saved Etsy secret or sign-in can't be read on this server any more (its encryption keys changed). Paste the shared secret again and reconnect.</p>
+        }
+        @if (returned == "connected" && view.Connected)
+        {
+            <p class="form-ok" role="status">Your Etsy shop is connected. New Etsy drafts and sales go through it.</p>
+        }
+        else if (returned == "failed" && view.LastProblem is { } problem)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        else if (returned == "keys-missing")
+        {
+            <p class="form-error" role="alert">Save the Etsy keystring and shared secret first.</p>
+        }
+
+        @if (view.Connected)
+        {
+            <p class="small muted">
+                Sales are imported every morning at 6:30 AM (India).
+                @(view.LastSalesImportAt is { } last ? $"Last import {last.ToLocalTime():d MMM, h:mm tt}: {view.LastSalesImportNote}" : "No import yet.")
+            </p>
+        }
+
+        @if (!isAdmin)
+        {
+            <p class="muted">Only the owner's account (the first one made) can connect Etsy.</p>
+        }
+        else
+        {
+            <details open="@(!view.HasKeys)">
+                <summary>@(view.HasKeys ? "Etsy app keys" : "Step 1: add your Etsy app keys")</summary>
+                <ol class="small">
+                    <li>Open <strong>etsy.com/developers</strong>, sign in and choose <strong>Create a new app</strong> (or open Your apps).</li>
+                    <li>Add this callback address to the app exactly as shown: <code class="mono callback-address">@callback</code></li>
+                    <li>Copy the <strong>keystring</strong> and the <strong>shared secret</strong> here.</li>
+                </ol>
+                <fieldset class="form" disabled="@Busy">
+                    <legend class="sr-only">Etsy app keys</legend>
+                    <label class="field">
+                        <span>Keystring</span>
+                        <input @bind="keyString" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                    </label>
+                    <label class="field">
+                        <span>Shared secret</span>
+                        <input type="password" @bind="secret" autocomplete="off" spellcheck="false" placeholder="@(view.SecretHint is { } h && !view.FromServerFile ? $"saved: …{h} (leave empty to keep it)" : "paste the shared secret")" />
+                        <span class="field-hint">Stored encrypted on the server and never shown again.</span>
+                    </label>
+                    <button type="button" class="button button-secondary" @onclick="SaveKeysAsync" aria-busy="@(Busy ? "true" : null)">Save Etsy keys</button>
+                </fieldset>
+            </details>
+
+            @if (view.HasKeys)
+            {
+                <div class="row">
+                    <button type="button" class="button" @onclick="Connect" disabled="@Busy">@(view.Connected ? "Connect again" : "Connect Etsy shop")</button>
+                    @if (view.Connected)
+                    {
+                        <button type="button" class="button button-secondary" @onclick="ImportAsync" disabled="@Busy" aria-busy="@(importing ? "true" : null)">@(importing ? "Importing…" : "Import sales now")</button>
+                        <ConfirmButton Label="Disconnect" Question="Disconnect the Etsy shop? Drafts and sales imports stop until you connect again." ConfirmLabel="Yes, disconnect" OnConfirm="DisconnectAsync" Disabled="@Busy" />
+                    }
+                </div>
+                <p class="small muted">Connect opens Etsy's own sign-in page. Book Studio asks to read and write draft listings, read the shop's name and read its sales. It only ever makes drafts: you press Publish in Etsy.</p>
+            }
+        }
+        <Notice Error="@Error" Message="@Message" />
+    }
+</section>
+
+@code {
+    private EtsyConnectionView? view;
+    private bool isAdmin;
+    private bool importing;
+    private string keyString = "";
+    private string secret = "";
+    private string callback = "";
+    private string? returned;
+
+    protected override async Task OnInitializedAsync()
+    {
+        callback = Navigation.BaseUri.TrimEnd('/') + EtsyConnection.CallbackPath;
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        returned = query.TryGetValue("etsy", out var value) ? value.ToString() : null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        view = await scope.ServiceProvider.GetRequiredService<EtsyConnection>().GetAsync();
+        isAdmin = await scope.ServiceProvider.GetRequiredService<Admins>().IsAdminAsync(await UserIdAsync());
+        keyString = view.FromServerFile ? "" : view.KeyString ?? "";
+        secret = "";
+    }
+
+    private async Task SaveKeysAsync()
+    {
+        var (userId, by, key, value) = (await UserIdAsync() ?? "", await UserNameAsync(), keyString, secret);
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<EtsyConnection>().SaveKeysAsync(key, value, userId, by));
+        secret = "";
+        if (problem is not null)
+        {
+            Error = problem;
+            Message = null;
+            return;
+        }
+
+        Message ??= "Etsy keys saved. Now press Connect Etsy shop.";
+        returned = null;
+        await LoadAsync();
+    }
+
+    private void Connect() => Navigation.NavigateTo("etsy/connect", forceLoad: true);
+
+    private async Task ImportAsync()
+    {
+        importing = true;
+        string? note = null;
+        await ActAsync(async sp => note = await sp.GetRequiredService<EtsySalesImporter>().ImportAsync());
+        importing = false;
+        if (note is not null)
+        {
+            Message = note;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task DisconnectAsync()
+    {
+        var (userId, by) = (await UserIdAsync() ?? "", await UserNameAsync());
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<EtsyConnection>().DisconnectAsync(userId, by), "Etsy disconnected. You can also remove the app's access in your Etsy account settings.");
+        Error = problem ?? Error;
+        returned = null;
+        await LoadAsync();
+    }
+}

@@ -187,6 +187,8 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.Property(x => x.Currency).HasMaxLength(3);
             b.HasIndex(x => new { x.Store, x.StoreItemId, x.Date });
+            b.Property(x => x.StoreLineId).HasMaxLength(64);
+            b.HasIndex(x => new { x.Store, x.StoreLineId }).IsUnique().HasFilter("\"StoreLineId\" IS NOT NULL");
         });
 
         builder.Entity<Cost>(b =>

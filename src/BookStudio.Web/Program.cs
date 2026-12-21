@@ -138,6 +138,7 @@ var version = typeof(Program).Assembly
 app.MapGet("/version", () => Results.Text(version)).AllowAnonymous();
 
 app.MapAccountEndpoints();
+app.MapEtsyEndpoints();
 app.MapFileEndpoints();
 
 // Background jobs: see, retry or delete them. Owner only (password + authenticator).

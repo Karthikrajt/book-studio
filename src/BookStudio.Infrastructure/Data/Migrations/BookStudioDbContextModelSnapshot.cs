@@ -711,10 +711,18 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("StoreLineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("Units")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Store", "StoreLineId")
+                        .IsUnique()
+                        .HasFilter("\"StoreLineId\" IS NOT NULL");
 
                     b.HasIndex("Store", "StoreItemId", "Date");
 

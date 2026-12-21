@@ -8,7 +8,6 @@
 @using BookStudio.Infrastructure.Settings
 @using Microsoft.Extensions.Options
 @inherits StudioPage
-@inject IOptions<EtsyOptions> EtsySettings
 
 <Notice Error="@Error" Message="@Message" />
 
@@ -46,10 +45,7 @@
 
 <AiServicePanel />
 
-<section class="card" aria-labelledby="stores-heading">
-    <h2 id="stores-heading">Stores</h2>
-    <p>Etsy: @(EtsySettings.Value.IsConfigured ? "connected" : "not connected (drafts are only pretended)")</p>
-</section>
+<EtsyPanel />
 
 <section class="card" id="prompts" aria-labelledby="prompts-heading">
     <h2 id="prompts-heading">AI prompts</h2>

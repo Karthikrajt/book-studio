@@ -95,17 +95,18 @@ public sealed class Publisher(
                 var coverPath = version is null ? null : BookFiles.FrontCover(book.Id, version.Number);
                 var cover = coverPath is not null && files.Exists(coverPath) ? await files.ReadAsync(coverPath, cancellationToken) : null;
                 var fileName = $"{PublishingPackage.Slug(book.Title)}-letter.pdf";
-                var storeId = await client.CreateDraftAsync(listing, new ListingFiles(pdf, fileName, cover) { ExtraPdfs = extra }, cancellationToken);
+                var draft = await client.CreateDraftAsync(listing, new ListingFiles(pdf, fileName, cover) { ExtraPdfs = extra }, cancellationToken);
+                var storeId = draft.StoreId;
                 job.StoreId = storeId;
                 listing.StoreListingId = storeId;
                 job.Status = PublishJobStatus.Submitted;
-                job.Error = client.IsLive ? null : "Etsy isn't connected yet, so no real draft was made.";
+                job.Error = draft.Live ? null : "Etsy isn't connected yet, so no real draft was made.";
                 db.Alerts.Add(new Alert
                 {
-                    Level = client.IsLive ? AlertLevel.Info : AlertLevel.Warning,
+                    Level = draft.Live ? AlertLevel.Info : AlertLevel.Warning,
                     BookId = book.Id,
                     At = now,
-                    Message = client.IsLive
+                    Message = draft.Live
                         ? $"Etsy draft listing created for {book.Title}. Check it and press Publish in Etsy."
                         : $"Etsy isn't connected yet: no real draft was made for {book.Title}.",
                 });
