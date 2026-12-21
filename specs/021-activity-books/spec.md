@@ -1,6 +1,6 @@
-# Feature Specification: Activity books (Phase 19)
+# Feature Specification: Activity books (Phase 21)
 
-**Feature folder**: `specs/019-activity-books`
+**Feature folder**: `specs/021-activity-books`
 
 **Created**: 2026-12-21
 

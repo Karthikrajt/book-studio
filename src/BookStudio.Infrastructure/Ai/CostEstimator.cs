@@ -23,7 +23,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
-    /// <summary>An activity book (Phase 19), shown at Gate 1: only the picture activities are paid (one drawing and
+    /// <summary>An activity book (Phase 21), shown at Gate 1: only the picture activities are paid (one drawing and
     /// one check each, with a 30% redraw allowance); the app makes the other puzzles free. Plus the sticker sheet and
     /// its check, the colour cover and its check, the plan, the listing and the visual bible.
     /// <paramref name="paidPages"/> is the number of picture-activity pages in the plan.</summary>

@@ -403,7 +403,7 @@ public sealed record BookTexts
 
     public string DrawClosingLine { get; set; } = "You learned to draw every picture in";
 
-    // ---- Activity books (Phase 19): these replace the colouring words above ----
+    // ---- Activity books (Phase 21): these replace the colouring words above ----
 
     public string ActivityCoverLabel { get; set; } = "ACTIVITY BOOK";
 

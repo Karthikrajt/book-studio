@@ -52,7 +52,7 @@ public sealed partial class ColouringGenerator(
         {
             if (book.Type == BookType.Activity)
             {
-                // Activity books (Phase 19): the app picks each page's activity, then one text call plans the rest.
+                // Activity books (Phase 21): the app picks each page's activity, then one text call plans the rest.
                 await PlanActivityBookAsync(book, note, cancellationToken);
                 return;
             }

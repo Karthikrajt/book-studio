@@ -4,7 +4,7 @@ using BookStudio.Infrastructure.Imaging;
 
 namespace BookStudio.Tests.Activities;
 
-/// <summary>The app-made puzzles of activity books (Phase 19): every one can be solved, with exactly one answer,
+/// <summary>The app-made puzzles of activity books (Phase 21): every one can be solved, with exactly one answer,
 /// and the same seed always makes the same puzzle.</summary>
 public sealed class PuzzleTests
 {

@@ -18,7 +18,7 @@ services (web and worker); merging to `main` deploys. This report says what is i
 | Secrets | Env file `/etc/bookstudio/bookstudio.env` (0640), GitHub secrets for deploy, AI key encrypted with data protection and shown only as its last 4 characters; never logged | `CLAUDE.md` rule 6 |
 | Sign-in | Two accounts at most, TOTP required, no sign-up | `Auth` |
 | HTTPS | Let's Encrypt IP certificate renewed twice a day by cron | `deploy/setup-vps.sh` |
-| Monitoring | `/health` and `/version` endpoints, Hangfire dashboard at `/jobs` for the owner only | `Program.cs` |
+| Monitoring | `/health`, `/health/ready` (database and worker) and `/version`; uptime check every 15 minutes from GitHub Actions opens an issue assigned to the owner when the site, database, worker or HTTPS certificate has a problem, and closes it when fixed; Hangfire dashboard at `/jobs` for the owner only | `Program.cs`, `.github/workflows/uptime.yml` |
 
 ## Migration safety checklist (for every pull request that adds a migration)
 
@@ -30,6 +30,4 @@ services (web and worker); merging to `main` deploys. This report says what is i
 ## Still open
 
 - Automatic off-server backup copy (needs a cloud folder and its key).
-- External uptime check (for example a free ping service calling `/health`), so an outage reaches the owner's phone.
-- Etsy shop connection (OAuth) and sales import.
 - Push notifications for alerts (alerts show on Today only).

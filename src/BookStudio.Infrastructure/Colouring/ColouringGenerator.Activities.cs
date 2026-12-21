@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BookStudio.Infrastructure.Colouring;
 
-/// <summary>Activity books (Phase 19): the plan, the sticker sheet, each page built by the app (on an AI drawing
+/// <summary>Activity books (Phase 21): the plan, the sticker sheet, each page built by the app (on an AI drawing
 /// for picture activities) and its checks. Everything else (gates, redraws, layout, stores) is the colouring
 /// book's.</summary>
 public sealed partial class ColouringGenerator

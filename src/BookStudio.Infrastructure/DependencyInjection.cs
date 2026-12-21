@@ -108,8 +108,11 @@ public static class DependencyInjection
         services.AddScoped<FilesBackup>();
         services.AddScoped<BookJobLock>();
         services.AddScoped<BookJobs>();
-        services.AddHttpClient<EtsyClient>();
+        services.AddScoped<SalesJobs>();
+        services.AddHttpClient<EtsyConnection>();
+        services.AddScoped<EtsyClient>();
         services.AddScoped<IStoreClient>(sp => sp.GetRequiredService<EtsyClient>());
+        services.AddScoped<EtsySalesImporter>();
 
         // Job queue: Hangfire with its tables in PostgreSQL (schema "hangfire").
         var connectionString = ConnectionString(configuration);

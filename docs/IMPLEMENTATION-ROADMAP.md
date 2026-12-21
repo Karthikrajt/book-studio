@@ -30,7 +30,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 6 | Front and back cover generation | **Built** (compact: Tamil font) | [`specs/006-covers`](../specs/006-covers/spec.md) | L |
 | 7 | Book composition and PDF engine | **Built** (compact: paper, print checks) | [`specs/007-pdf-engine`](../specs/007-pdf-engine/spec.md) | L |
 | 8 | Quality validation engine | **Built** (compact) | [`specs/008-quality-report`](../specs/008-quality-report/spec.md) | M |
-| 9 | Publishing engine | **Built** (compact; Etsy OAuth open) | [`specs/009-publishing`](../specs/009-publishing/spec.md) | M |
+| 9 | Publishing engine | **Built** (compact; Etsy connection added in 19) | [`specs/009-publishing`](../specs/009-publishing/spec.md) | M |
 | 10 | AI cost and usage management | **Built** (compact) | [`specs/010-ai-cost`](../specs/010-ai-cost/spec.md) | S–M |
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
@@ -40,7 +40,9 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Done** (2026-12-21, PR #43) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
 | 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Done** (2026-12-21, PR #44) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
 | 18 | "How to draw" books (numbered steps, "Now you try!" box, dotted trace for young children) | **Built** (2026-12-21) | [`specs/018-how-to-draw`](../specs/018-how-to-draw/spec.md) | M |
-| 19 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/019-activity-books`](../specs/019-activity-books/spec.md) | M |
+| 19 | Etsy shop connection from Settings, real drafts, daily sales import | **Built** (2026-12-21, PR #50) | [`specs/019-etsy-connection`](../specs/019-etsy-connection/spec.md) | S |
+| 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
+| 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -303,7 +305,25 @@ production-readiness report.
   dotted lines to trace. Same gates, checks and stores as colouring books.
 - **Database changes:** none (book type stored as text). **AI cost:** one picture per page, as a colouring page.
 
-### Phase 19 – Activity books
+### Phase 19 – Etsy shop connection and sales import
+
+- **Status:** built 2026-12-21 (the owner said "1 ok"). Settings → Etsy shop takes the app's keystring and shared
+  secret (encrypted, owner only) and connects the shop with Etsy's OAuth sign-in (PKCE). Approved books then become
+  real Etsy drafts; paid orders are imported to Money every morning and on demand, each order line once.
+- **Database changes:** `Sales.StoreLineId` with a unique index. **AI cost:** none.
+- **Open:** whether Etsy accepts a callback on the server's IP address (no domain); tried when the owner connects.
+
+### Phase 20 – Uptime check and browser walk-through
+
+- **Status:** built 2026-12-21 ("other tech things"). `.github/workflows/uptime.yml` checks `/health`,
+  `/health/ready` (database and worker heartbeat) and the HTTPS certificate every 15 minutes, three tries a minute
+  apart; a problem opens an issue "Book Studio is down" assigned to the owner (GitHub email and phone app), closed
+  automatically when the site is back. The server address stays in the `VPS_HOST` secret, never in logs or issues.
+- **Browser walk-through:** every screen and all four book types (colouring, how to draw, picture story, story
+  collection) were taken through all three gates in headless Chromium with the stand-in AI, at 390, 820 and 1280 px:
+  no console errors, no server errors, no sideways scroll ([report](architecture/BROWSER-WALKTHROUGH.md)).
+- **Database changes:** none. **AI cost:** none.
+### Phase 21 – Activity books
 
 - **Status:** built 2026-12-21 (owner approved all 12 activities on a decision card), PR #49.
 - Switches on `BookType.Activity`: 12 activities, of which 7 are made by the app for free and 5 are built on one AI

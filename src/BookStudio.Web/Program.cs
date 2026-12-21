@@ -132,12 +132,26 @@ app.MapStaticAssets().AllowAnonymous();
 // Simple check that the app is up; used by the deploy script and monitoring.
 app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
 
+// Deeper check for the uptime monitor: the database answers and the night worker has checked in within two minutes.
+// Says only "ok" or what is down, nothing else.
+app.MapGet("/health/ready", async (BookStudioDbContext db, JobStorage jobs, CancellationToken cancellationToken) =>
+{
+    if (!await db.Database.CanConnectAsync(cancellationToken))
+    {
+        return Results.Text("database down", statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    var workerSeen = jobs.GetMonitoringApi().Servers().Any(s => s.Heartbeat is { } beat && DateTime.UtcNow - beat < TimeSpan.FromMinutes(2));
+    return workerSeen ? Results.Text("ok") : Results.Text("worker down", statusCode: StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
+
 // Shows which build is running (version and git commit), so a deploy can be checked from the phone.
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 app.MapGet("/version", () => Results.Text(version)).AllowAnonymous();
 
 app.MapAccountEndpoints();
+app.MapEtsyEndpoints();
 app.MapFileEndpoints();
 
 // Background jobs: see, retry or delete them. Owner only (password + authenticator).

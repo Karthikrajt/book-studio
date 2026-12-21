@@ -95,7 +95,7 @@ public sealed record LayoutBook(
     /// try!" box. Null for a colouring book.</summary>
     public StepLayout? Steps { get; init; }
 
-    /// <summary>An activity book (Phase 19): each page is a puzzle picture with its title and instruction, and the
+    /// <summary>An activity book (Phase 21): each page is a puzzle picture with its title and instruction, and the
     /// answers are printed at the back.</summary>
     public bool Activity { get; init; }
 

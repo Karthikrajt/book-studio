@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BookStudio.Tests.Activities;
 
-/// <summary>Activity books (Phase 19) through the gates with fake AI: only picture activities and the sticker sheet
+/// <summary>Activity books (Phase 21) through the gates with fake AI: only picture activities and the sticker sheet
 /// are paid, every puzzle is made and proved by the app, and the answers are printed at the back.</summary>
 public sealed class ActivityBookTests : IAsyncLifetime
 {

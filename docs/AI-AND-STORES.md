@@ -122,20 +122,36 @@ Settings → Books → "Character pictures sent with each page drawing" sets how
 1 (full body, the default) or 2 (full body and face), at most 4 in all. Each picture adds about ₹0.8 to a drawing.
 Books without locked characters, and books drawn before any were locked, are drawn exactly as before.
 
-## Etsy (draft listings)
+## Etsy (draft listings and sales)
 
-Create an app at etsy.com/developers, connect your shop once with OAuth (scopes `listings_w listings_r`), then add:
+Connect the shop from the phone, in **Settings → Etsy shop**:
+
+1. On **etsy.com/developers**, create an app (or open Your apps). Add the **callback address** that Settings shows,
+   exactly as shown: `https://<server address>/etsy/callback`.
+2. Paste the app's **keystring** and **shared secret** in Settings and press **Save Etsy keys**. The secret is stored
+   encrypted (like the AI key) and never shown again. Only the owner's account can do this.
+3. Press **Connect Etsy shop**, sign in at Etsy and press **Allow access**. Book Studio asks to read and write
+   listings, read the shop's name and read its sales (`listings_r listings_w shops_r transactions_r`).
+
+After that, each approved book's Etsy slot creates a real **draft** listing with the cover and the Letter and A4 PDFs.
+The app never activates a listing: you check each draft and press Publish in Etsy. Paid Etsy orders are imported to
+Money every morning at 6:30 AM (India) and with **Import sales now**; each order line is counted once. Revenue is the
+item price times the quantity, before Etsy's fees and taxes.
+
+The app refreshes the sign-in itself (Etsy changes the refresh token each time and the newest is kept, encrypted). If
+it stops working (for example after 90 days without any Etsy call), press **Connect again**.
+
+Before anything is saved in Settings, these server values still work as a fallback:
 
 ```bash
 Etsy__ApiKey=<keystring>:<shared secret>
-Etsy__RefreshToken=<refresh token from the first connection>
+Etsy__RefreshToken=<refresh token from connecting outside the app>
 Etsy__ShopId=<your shop id>
 # Etsy__TaxonomyId=1874   # category for the listing
+# Etsy__FirstImportDays=90  # how far back the first sales import looks
 ```
 
-The app refreshes the token itself and keeps the newest refresh token in the database. It only ever creates
-**drafts**; you check each one and press Publish in Etsy. Without these values, publishing to Etsy is pretended and
-the Today screen says so.
+Without a connection, publishing to Etsy is pretended and the Today screen says so.
 
 ## Store rules
 

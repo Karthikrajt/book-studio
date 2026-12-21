@@ -1,6 +1,6 @@
-# Implementation Plan: Activity books (Phase 19)
+# Implementation Plan: Activity books (Phase 21)
 
-**Feature folder**: `specs/019-activity-books` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
+**Feature folder**: `specs/021-activity-books` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
 
 **Status**: Built 2026-12-21 in PR #49.
 
