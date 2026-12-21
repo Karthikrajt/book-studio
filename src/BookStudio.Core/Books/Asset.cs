@@ -7,6 +7,9 @@ public enum AssetKind
     Cover,
     Spine,
     CharacterReference,
+
+    /// <summary>A picture story's chart: the characters, places and things every page is drawn from.</summary>
+    StoryChart,
 }
 
 /// <summary>A generated or processed image, with everything needed to make it again.</summary>

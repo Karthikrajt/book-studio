@@ -33,17 +33,21 @@ public sealed class BookWorkflow(
             PageCount = Math.Clamp(idea.PageCount, 10, 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
-            // A superhero book is about the boys themselves: on every page unless the owner chose otherwise. A "how
-            // to draw" page teaches one simple thing, so the boys are on its cover only.
-            HeroPresence = idea.Type == BookType.HowToDraw
-                ? HeroPresence.CoverOnly
-                : idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
-            Superheroes = idea.Superheroes && idea.Type != BookType.HowToDraw,
+            // A picture story follows Dishu and Ruva, so they are in every scene. A superhero book is about the boys
+            // themselves: on every page unless the owner chose otherwise. A "how to draw" page teaches one simple thing,
+            // so the boys are on its cover only.
+            HeroPresence = idea.Type switch
+            {
+                BookType.PictureStory => HeroPresence.EveryPage,
+                BookType.HowToDraw => HeroPresence.CoverOnly,
+                _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
+            },
+            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.HowToDraw),
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
         // Superhero books join their own series, so they share a look and the outfit reference pictures.
-        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes ? Superheroes.SeriesName : idea.SeriesName;
+        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.HowToDraw) ? Superheroes.SeriesName : idea.SeriesName;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
             var name = seriesName.Trim();
@@ -53,7 +57,7 @@ public sealed class BookWorkflow(
             book.SeriesNumber = series.NextNumber++;
         }
 
-        book.StatusNote = "Preparing the page list and a sample page";
+        book.StatusNote = book.Type == BookType.PictureStory ? "Writing the story" : "Preparing the page list and a sample page";
         db.Books.Add(book);
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null));
@@ -187,6 +191,45 @@ public sealed class BookWorkflow(
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.RedoVisualBible(book.Id, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
     }
+
+    // ---- Picture stories: the story picture chart, between Gate 1 and the pages ----
+
+    /// <summary>The owner approves the story picture chart: the pages are drawn with it from now on. Recorded as a
+    /// human decision on the version (who and when), as a human edit.</summary>
+    public async Task ApproveStoryChartAsync(Guid bookId, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = ChartWaiting(book);
+        current.StoryChartApprovedAt = clock.GetUtcNow();
+        book.StatusNote = "Drawing the pages with the story picture chart";
+        db.HumanEdits.Add(new HumanEdit
+        {
+            BookId = book.Id,
+            BookVersionId = current.Id,
+            Field = "Story picture chart",
+            Before = "",
+            After = "Approved",
+            By = by,
+            At = clock.GetUtcNow(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+    }
+
+    /// <summary>The owner asks for a new story picture chart with a note. Nothing is drawn on the pages yet.</summary>
+    public async Task RedrawStoryChartAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        ChartWaiting(book);
+        book.StatusNote = "Drawing a new story picture chart";
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.RedrawStoryChart(book.Id, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+    }
+
+    private static BookVersion ChartWaiting(Book book) =>
+        book.Type == BookType.PictureStory && book.Status == BookStatus.Generating && book.CurrentVersion is { StoryChartAssetId: not null, StoryChartApprovedAt: null } current
+            ? current
+            : throw new InvalidOperationException("There is no story picture chart waiting for you.");
 
     private static BookVersion AtGateOne(Book book) =>
         book.Status == BookStatus.Idea && book.CurrentVersion is { } current

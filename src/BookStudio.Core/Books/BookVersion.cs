@@ -56,6 +56,13 @@ public sealed class BookVersion
     /// <summary>True when the front cover shows the colour picture rather than a page's drawing.</summary>
     public bool UsesCoverArt => CoverArtAssetId is not null && CoverPageNumber is null or CoverArtPage;
 
+    /// <summary>A picture story's chart picture (characters, places and key things), drawn after Gate 1. Every
+    /// page picture is drawn with it. Null for colouring books.</summary>
+    public Guid? StoryChartAssetId { get; set; }
+
+    /// <summary>When the owner approved the chart. No page picture is drawn before this.</summary>
+    public DateTimeOffset? StoryChartApprovedAt { get; set; }
+
     public List<Page> Pages { get; set; } = [];
 
     /// <summary>Makes the next version: a copy of every page that later steps may change.
@@ -73,6 +80,8 @@ public sealed class BookVersion
         VisualBibleJson = VisualBibleJson,
         HelpsKids = HelpsKids,
         CoverArtAssetId = CoverArtAssetId,
+        StoryChartAssetId = StoryChartAssetId,
+        StoryChartApprovedAt = StoryChartApprovedAt,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
     };
 }

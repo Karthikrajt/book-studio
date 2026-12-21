@@ -69,10 +69,10 @@ else
 
                     <section class="card" aria-labelledby="list-heading">
                         <div class="card-head">
-                            <h2 id="list-heading">Page list</h2>
-                            <span class="muted small">@version.Pages.Count drawings</span>
+                            <h2 id="list-heading">@(story ? "The story" : "Page list")</h2>
+                            <span class="muted small">@version.Pages.Count @(story ? "story pages" : "drawings")</span>
                         </div>
-                        @if (!string.IsNullOrWhiteSpace(version.Hero))
+                        @if (!story && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
                                 <span>Dishu and Ruva inside the book</span>
@@ -89,28 +89,40 @@ else
                             @foreach (var item in version.Pages.OrderBy(p => p.Number))
                             {
                                 <li class="@(item.Flagged ? "check-bad" : "")">
-                                    @if (!string.IsNullOrWhiteSpace(item.Name))
+                                    @if (story)
                                     {
-                                        <strong>@item.Name</strong><span> · </span>
+                                        <span class="story-words">@item.Text</span>
+                                        <br /><small class="muted">Picture: @item.Subject · words at the @(StoryRules.Placement(item.TextPlacement).ToLowerInvariant())</small>
+                                        @foreach (var check in item.Checks.Where(c => !c.Passed))
+                                        {
+                                            <br /><small>@check.Detail</small>
+                                        }
                                     }
-                                    @item.Subject
-                                    @if (!string.IsNullOrWhiteSpace(item.Fact))
+                                    else
                                     {
-                                        <br /><small class="muted">Did you know? @item.Fact</small>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(version.Hero))
-                                    {
-                                        var number = item.Number;
-                                        <br />
-                                        <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
-                                                aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
-                                                @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
-                                            @(item.WithHeroes ? "Dishu & Ruva" : "Theme only")
-                                        </button>
-                                    }
-                                    @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
-                                    {
-                                        <br /><small>@check.Detail</small>
+                                        @if (!string.IsNullOrWhiteSpace(item.Name))
+                                        {
+                                            <strong>@item.Name</strong><span> · </span>
+                                        }
+                                        <text>@item.Subject</text>
+                                        @if (!string.IsNullOrWhiteSpace(item.Fact))
+                                        {
+                                            <br /><small class="muted">Did you know? @item.Fact</small>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(version.Hero))
+                                        {
+                                            var number = item.Number;
+                                            <br />
+                                            <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
+                                                    aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
+                                                    @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
+                                                @(item.WithHeroes ? "Dishu & Ruva" : "Theme only")
+                                            </button>
+                                        }
+                                        @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
+                                        {
+                                            <br /><small>@check.Detail</small>
+                                        }
                                     }
                                 </li>
                             }
@@ -122,7 +134,7 @@ else
                     <section class="card" aria-labelledby="cost-heading">
                         <h2 id="cost-heading">Cost and size</h2>
                         <div class="stat-row">
-                            <div class="stat"><span>Drawings</span><span class="big-number">@version.Pages.Count</span></div>
+                            <div class="stat"><span>@(story ? "Story pages" : "Drawings")</span><span class="big-number">@version.Pages.Count</span></div>
                             <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
                             <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
                         </div>
@@ -169,7 +181,7 @@ else
                             <textarea @bind="note" @bind:event="oninput" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
                         </label>
                         <div class="row">
-                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />New page list with my note</button>
+                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(story ? "New story with my note" : "New page list with my note")</button>
                             <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
                         </div>
                     </section>
@@ -184,6 +196,9 @@ else
 }
 
 @code {
+    /// <summary>A picture story shows its words and picture descriptions instead of a drawing list.</summary>
+    private bool story;
+
     [Parameter] public Guid Id { get; set; }
 
     private Book? book;
@@ -224,10 +239,13 @@ else
         await using var scope = ScopeFactory.CreateAsyncScope();
         // Character reference pictures sent with each drawing add a little to every page and the cover.
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
-        estimate = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateBookInr(book, references.PerPage, references.Cover);
+        story = book.Type == BookType.PictureStory;
+        estimate = story
+            ? scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateStoryBookInr(book, references.PerPage, references.Cover)
+            : scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateBookInr(book, references.PerPage, references.Cover);
         bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
-        expectSample = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
+        expectSample = !story && (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
             && book.StatusNote?.StartsWith("Waiting:", StringComparison.Ordinal) != true;
     }
 

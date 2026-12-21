@@ -62,6 +62,11 @@ Spending guards work the same with real AI: the monthly limit (₹9,500) and per
 ₹300 story) are checked before every paid call, and can be changed in Settings. Also set a hard monthly limit
 in the provider's own billing page (the plan says ₹10,000).
 
+Picture story books (Phase 14) cost more per page than colouring books, because each page is a colour picture sent
+with the hero references and the story picture chart. Rough estimate at medium quality: about ₹7 per story page,
+so about ₹168 for a 16-page book with its chart and cover (likely nearer ₹133). That stays under the ₹300 story
+limit. Changing words or moving them is free: the app sets the words, not the AI.
+
 ## Changing, trying and comparing prompts
 
 Settings → AI prompts holds every prompt the app sends, grouped by step (Ideas, Planning, Drawing, Covers, Checks,

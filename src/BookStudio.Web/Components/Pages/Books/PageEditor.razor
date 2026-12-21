@@ -208,6 +208,27 @@ else
                     }
                 </section>
 
+                @if (book.Type == BookType.PictureStory)
+                {
+                    <section class="card" aria-labelledby="story-words-heading">
+                        <h2 id="story-words-heading">The story on this page</h2>
+                        <label class="field">
+                            <span>Words</span>
+                            <textarea rows="4" @bind="storyText" @bind:event="oninput" maxlength="600" disabled="@(!canEdit)"></textarea>
+                            <span class="field-hint">@StoryRules.WordCount(storyText) words (up to @StoryRules.MaxWordsPerPage(book.AgeRange) for ages @book.AgeRange). Printed by the app over the picture, so changing them costs nothing.</span>
+                        </label>
+                        <button type="button" class="button button-secondary" @onclick="SaveStoryTextAsync" disabled="@(Busy || !canEdit || storyText.Trim() == current.Text)">Save words</button>
+                        <fieldset class="field">
+                            <legend>Where the words sit</legend>
+                            <div class="row">
+                                <button type="button" class="button @(StoryRules.Placement(current.TextPlacement) == StoryRules.Top ? "" : "button-secondary")" @onclick="() => MoveStoryTextAsync(StoryRules.Top)" disabled="@(Busy || !canEdit)" aria-pressed="@(StoryRules.Placement(current.TextPlacement) == StoryRules.Top ? "true" : "false")">Top</button>
+                                <button type="button" class="button @(StoryRules.Placement(current.TextPlacement) == StoryRules.Bottom ? "" : "button-secondary")" @onclick="() => MoveStoryTextAsync(StoryRules.Bottom)" disabled="@(Busy || !canEdit)" aria-pressed="@(StoryRules.Placement(current.TextPlacement) == StoryRules.Bottom ? "true" : "false")">Bottom</button>
+                            </div>
+                        </fieldset>
+                    </section>
+                }
+                else
+                {
                 <section class="card" aria-labelledby="words-heading">
                     <h2 id="words-heading">Words on this page</h2>
                     <label class="field">
@@ -222,6 +243,7 @@ else
                     </label>
                     <button type="button" class="button button-secondary" @onclick="SaveWordsAsync" disabled="@(Busy || !canEdit)">Save words</button>
                 </section>
+                }
 
                 <section class="card">
                     <label class="checkbox">
@@ -275,6 +297,7 @@ else
     private BookStudio.Infrastructure.Settings.BookTexts Words = new();
     private string pageName = "";
     private string pageFact = "";
+    private string storyText = "";
     private List<PageDrawing> history = [];
     private PageDrawing? compareWith;
     private bool previewOpen;
@@ -309,6 +332,7 @@ else
             subject = current?.Subject ?? "";
             pageName = current?.Name ?? "";
             pageFact = current?.Fact ?? "";
+            storyText = current?.Text ?? "";
             await using var scope = ScopeFactory.CreateAsyncScope();
             var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
             PromptIdeas = defaults.QuickPrompts;
@@ -392,6 +416,21 @@ else
         var by = await UserNameAsync();
         var (n, f, seconds) = (pageName, pageFact, Seconds);
         await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SavePageWordsAsync(Id, Number, n, f, by, seconds), "Saved. The book files were laid out again.");
+        await LoadAsync();
+    }
+
+    private async Task SaveStoryTextAsync()
+    {
+        var by = await UserNameAsync();
+        var (text, seconds) = (storyText, Seconds);
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().EditStoryTextAsync(Id, Number, text, by, seconds), "Saved. The book files were laid out again.");
+        await LoadAsync();
+    }
+
+    private async Task MoveStoryTextAsync(string placement)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<DraftEditor>().MoveStoryTextAsync(Id, Number, placement, by), "Moved. The book files were laid out again.");
         await LoadAsync();
     }
 

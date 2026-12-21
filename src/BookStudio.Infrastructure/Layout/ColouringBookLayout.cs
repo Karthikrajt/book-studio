@@ -72,6 +72,25 @@ public sealed record LayoutBook(
     /// <summary>A QR code (PNG) for the follow box, or null.</summary>
     public byte[]? FollowQr { get; init; }
 
+    /// <summary>The front cover's trim size in inches. Colouring books are 8.5 × 11; picture story books are square.</summary>
+    public double TrimWidth { get; init; } = PrintSpec.TrimWidth;
+    public double TrimHeight { get; init; } = PrintSpec.TrimHeight;
+
+    /// <summary>The interior page count the spine is sized for. Null counts the colouring-book pages.</summary>
+    public int? InteriorPageCount { get; init; }
+
+    /// <summary>Spine width per page in inches. Null uses <see cref="Paper"/>.</summary>
+    public double? SpinePerPage { get; init; }
+
+    /// <summary>The interior page count the cover is made for.</summary>
+    public int CoverInteriorPages => InteriorPageCount ?? PrintSpec.InteriorPages(Drawings.Count, BlankBacks);
+
+    /// <summary>The full cover (back, spine, front) with bleed, in inches.</summary>
+    public (double Width, double Height) CoverSize =>
+        (PrintSpec.Bleed + TrimWidth + SpineWidth + TrimWidth + PrintSpec.Bleed, PrintSpec.Bleed + TrimHeight + PrintSpec.Bleed);
+
+    public double SpineWidth => SpinePerPage is { } perPage ? CoverInteriorPages * perPage : PrintSpec.SpineWidth(CoverInteriorPages, Paper);
+
     /// <summary>For a "how to draw" book: each drawing is a step sheet, printed as numbered steps with a "Now you
     /// try!" box. Null for a colouring book.</summary>
     public StepLayout? Steps { get; init; }
@@ -116,6 +135,11 @@ public static class ColouringBookLayout
             using var stream = assembly.GetManifestResourceStream(name)!;
             FontManager.RegisterFontFromStream(stream);
         }
+    }
+
+    /// <summary>Registers the book fonts (the static constructor runs once), for other layouts that use them.</summary>
+    internal static void EnsureFonts()
+    {
     }
 
     private static PageSize Trim => new((float)PrintSpec.TrimWidth, (float)PrintSpec.TrimHeight, Unit.Inch);
@@ -262,10 +286,10 @@ public static class ColouringBookLayout
 
     private static void CoverPage(IDocumentContainer doc, LayoutBook book)
     {
-        var interiorPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks);
-        var (width, height) = PrintSpec.CoverSize(interiorPages, book.Paper);
-        var spine = (float)PrintSpec.SpineWidth(interiorPages, book.Paper);
-        var panel = (float)(PrintSpec.TrimWidth + PrintSpec.Bleed);
+        var interiorPages = book.CoverInteriorPages;
+        var (width, height) = book.CoverSize;
+        var spine = (float)book.SpineWidth;
+        var panel = (float)(book.TrimWidth + PrintSpec.Bleed);
         var bleed = (float)PrintSpec.Bleed;
 
         doc.Page(page =>
@@ -302,7 +326,7 @@ public static class ColouringBookLayout
     {
         var images = Document.Create(doc => doc.Page(page =>
         {
-            page.Size(Trim);
+            page.Size(new PageSize((float)book.TrimWidth, (float)book.TrimHeight, Unit.Inch));
             page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
             page.Content().Element(e => Front(e, book, 0));
         })).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png });

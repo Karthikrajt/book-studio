@@ -55,7 +55,7 @@ public sealed class PublishingPackage(BookStudioDbContext db, IFileStore files, 
             }
 
             AddText(zip, "listing.txt", ListingText(listing));
-            var printChecks = await print.CheckAsync(version, cancellationToken);
+            var printChecks = await print.CheckAsync(version, cancellationToken, book.Type);
             AddText(zip, "checklist.txt", Checklist(store, listing, stores.Value.For(store), printChecks));
         }
 

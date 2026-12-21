@@ -151,7 +151,7 @@ else
                                 <span class="tag tag-flag"><Icon Name="alert" Class="icon-sm" />Check</span>
                             }
                         </PageSheet>
-                        <span class="tile-caption"><span>Page @p.Number</span><span class="muted">@(string.IsNullOrWhiteSpace(p.Name) ? "" : p.Name)</span></span>
+                        <span class="tile-caption"><span>Page @p.Number</span><span class="muted">@(!string.IsNullOrWhiteSpace(p.Name) ? p.Name : p.Text.Length > 60 ? p.Text[..60] + "…" : p.Text)</span></span>
                     </a>
                     @if (src is not null)
                     {
@@ -254,9 +254,10 @@ else
         }
 
         await using var scope = ScopeFactory.CreateAsyncScope();
-        quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version);
+        quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
-        pagePrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateRedrawInr(1, references.PerPage);
+        var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
+        pagePrice = book.Type == BookType.PictureStory ? estimator.EstimateStoryRedrawInr(1, references.PerPage) : estimator.EstimateRedrawInr(1, references.PerPage);
     }
 
     private decimal EstimateFor(int pages) => Math.Ceiling(pagePrice * pages);

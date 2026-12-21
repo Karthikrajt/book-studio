@@ -105,16 +105,19 @@
                 </div>
                 <label class="field">
                     <span>Type</span>
-                    <InputSelect @bind-Value="form.Type">
+                    <InputSelect @bind-Value="form.Type" @bind-Value:after="TypeChanged">
                         <option value="@BookType.Colouring">Colouring book</option>
                         <option value="@BookType.HowToDraw">How to draw book</option>
                         <option value="@BookType.Activity" disabled>Activity book (later)</option>
-                        <option value="@BookType.PictureStory" disabled>Picture story (later)</option>
+                        <option value="@BookType.PictureStory">Picture story (full colour)</option>
                         <option value="@BookType.StoryCollection" disabled>Story collection (later)</option>
                     </InputSelect>
-                    <span class="field-hint">@(form.Type == BookType.HowToDraw
-                        ? $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover."
-                        : "Colouring books first; story books come in a later phase.")</span>
+                    <span class="field-hint">@(form.Type switch
+                    {
+                        BookType.PictureStory => "A full-colour story with Dishu and Ruva. You read and approve the whole story before any picture is drawn.",
+                        BookType.HowToDraw => $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover.",
+                        _ => "Story collections come in a later phase.",
+                    })</span>
                 </label>
                 <div class="grid">
                     <label class="field">
@@ -127,9 +130,9 @@
                         </InputSelect>
                     </label>
                     <label class="field">
-                        <span>Drawings</span>
-                        <InputNumber @bind-Value="form.PageCount" min="10" max="80" />
-                        <span class="field-hint">Between 10 and 80.</span>
+                        <span>@(form.Type == BookType.PictureStory ? "Story pages" : "Drawings")</span>
+                        <InputNumber @bind-Value="form.PageCount" min="@(form.Type == BookType.PictureStory ? StoryRules.MinStoryPages : 10)" max="@(form.Type == BookType.PictureStory ? StoryRules.MaxStoryPages : 80)" />
+                        <span class="field-hint">@(form.Type == BookType.PictureStory ? $"Between {StoryRules.MinStoryPages} and {StoryRules.MaxStoryPages}; {StoryRules.DefaultStoryPages} is usual. Each page is one colour picture." : "Between 10 and 80.")</span>
                     </label>
                 </div>
                 <label class="field">
@@ -142,7 +145,7 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
-                @if (hasHeroes && form.Type != BookType.HowToDraw)
+                @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.HowToDraw))
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.Superheroes" @bind:after="SuperheroesChanged" />
@@ -184,8 +187,8 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type == BookType.HowToDraw ? "How to draw book" : "Colouring book") · ages @form.AgeRange · @form.PageCount drawings · @form.Language</dd>
-                    @if (hasHeroes && form.Type != BookType.HowToDraw)
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.HowToDraw => "How to draw book", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type == BookType.PictureStory ? "story pages" : "drawings") · @form.Language</dd>
+                    @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.HowToDraw))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
@@ -210,7 +213,7 @@
             }
             else
             {
-                <button type="submit" class="button" disabled="@Busy" aria-busy="@(Busy && !suggesting ? "true" : null)">@(Busy && !suggesting ? "Starting…" : "Make the page list")</button>
+                <button type="submit" class="button" disabled="@Busy" aria-busy="@(Busy && !suggesting ? "true" : null)">@(Busy && !suggesting ? "Starting…" : form.Type == BookType.PictureStory ? "Write the story" : "Make the page list")</button>
             }
         </div>
     </EditForm>
@@ -318,12 +321,21 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName, form.Language, hasHeroes && form.Type != BookType.HowToDraw ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type != BookType.HowToDraw), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type == BookType.PictureStory ? StoryRules.ClampStoryPages(form.PageCount) : form.PageCount, form.Series, form.PenName, form.Language, hasHeroes && form.Type is not (BookType.PictureStory or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.HowToDraw)), by);
             id = book.Id;
         });
         if (ok)
         {
             Navigation.NavigateTo($"books/{id}/idea");
+        }
+    }
+
+    /// <summary>A picture story starts at the usual 16 story pages; a colouring book keeps its own range.</summary>
+    private void TypeChanged()
+    {
+        if (form.Type == BookType.PictureStory && form.PageCount is < StoryRules.MinStoryPages or > StoryRules.MaxStoryPages)
+        {
+            form.PageCount = StoryRules.DefaultStoryPages;
         }
     }
 

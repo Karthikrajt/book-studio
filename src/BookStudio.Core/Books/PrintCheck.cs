@@ -42,6 +42,34 @@ public static class PrintCheck
         ];
     }
 
+    /// <summary>A picture story's interior: square pages with bleed, and the page count from <see cref="StoryRules"/>.</summary>
+    public static List<PageCheck> StoryInterior(PdfFacts pdf, int storyPages)
+    {
+        var expectedPages = StoryRules.InteriorPages(storyPages);
+        var size = (StoryRules.PageWidthWithBleed, StoryRules.PageHeightWithBleed);
+        var wrongSize = pdf.PageSizes.Select((s, i) => (s, i)).Where(x => !Near(x.s, size)).Select(x => x.i + 1).ToList();
+        return
+        [
+            new() { Name = "Interior page count", Passed = pdf.PageCount == expectedPages, Detail = $"{pdf.PageCount} pages (expected {expectedPages}; KDP needs at least {PrintSpec.MinPages} and an even number)" },
+            new() { Name = "Interior page size", Passed = pdf.PageCount > 0 && wrongSize.Count == 0, Detail = wrongSize.Count == 0 ? $"Every page is {StoryRules.PageWidthWithBleed} × {StoryRules.PageHeightWithBleed} in ({StoryRules.TrimSize} in square with bleed)" : $"Wrong size on page(s) {string.Join(", ", wrongSize.Take(10))}" },
+            Fonts(pdf),
+            new() { Name = "Pictures in the file", Passed = pdf.Images >= storyPages, Detail = $"{pdf.Images} picture(s) for {storyPages} story page(s)" },
+        ];
+    }
+
+    /// <summary>A picture story's full cover: square front and back, premium-colour spine.</summary>
+    public static List<PageCheck> StoryCover(PdfFacts pdf, int interiorPages)
+    {
+        var (width, height) = StoryRules.CoverSize(interiorPages);
+        var size = pdf.PageSizes.FirstOrDefault();
+        return
+        [
+            new() { Name = "Cover is one page", Passed = pdf.PageCount == 1, Detail = $"{pdf.PageCount} page(s)" },
+            new() { Name = "Cover size", Passed = pdf.PageCount > 0 && Near(size, (width, height)), Detail = $"{size.Width:0.###} × {size.Height:0.###} in (expected {width:0.###} × {height:0.###} in for {interiorPages} premium colour pages)" },
+            Fonts(pdf),
+        ];
+    }
+
     private static PageCheck Fonts(PdfFacts pdf) => new()
     {
         Name = "Fonts embedded",

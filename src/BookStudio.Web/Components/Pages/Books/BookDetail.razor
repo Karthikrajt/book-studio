@@ -31,9 +31,34 @@ else
 
         <Notice Error="@Error" Message="@Message" />
 
+        @if (chart is not null && version is { StoryChartApprovedAt: null } && book.Status == BookStatus.Generating)
+        {
+            <section class="card" aria-labelledby="chart-heading">
+                <div class="card-head">
+                    <h2 id="chart-heading">Story picture chart</h2>
+                    <span class="muted small">Waiting for you</span>
+                </div>
+                <p class="small">Every page will be drawn with this chart, from the first page to the last, so the characters, places and things stay the same. No page is drawn until you approve it.</p>
+                <a href="@Ui.FileUrl(chart.FilePath)" target="_blank" rel="noopener"><img class="chart-picture" src="@Ui.FileUrl(chart.FilePath)" alt="The story picture chart: the characters, places and things of the story" style="width:100%;height:auto;border-radius:14px;border:1px solid var(--border, #E4E4EC)" /></a>
+                @if (chart.CheckPassed == false)
+                {
+                    <p class="small form-error">The automatic check flagged it: @chart.CheckNotes</p>
+                }
+                <label class="field">
+                    <span>What should change? (for a redraw)</span>
+                    <textarea @bind="chartNote" @bind:event="oninput" rows="2" maxlength="300" placeholder="For example: give Grandma a green sari"></textarea>
+                    <span class="field-hint">A redraw costs about @Ui.Rupees(chartPrice). Up to @Page.MaxRedos redraws.</span>
+                </label>
+                <div class="row">
+                    <button type="button" class="button" @onclick="ApproveChartAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Use this chart</button>
+                    <button type="button" class="button button-secondary" @onclick="RedrawChartAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(chartNote))"><Icon Name="refresh" Class="icon-sm" />Redraw with my note</button>
+                </div>
+            </section>
+        }
+
         <BookActivityCard Book="book" Changed="LoadAsync" />
 
-        @if (version is not null && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed)
+        @if (version is not null && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed && !(book.Type == BookType.PictureStory && version.StoryChartApprovedAt is null))
         {
             var pages = version.Pages.OrderBy(p => p.Number).ToList();
             <section class="card" aria-labelledby="live-heading">
@@ -219,6 +244,9 @@ else
     private decimal limit;
     private int edits;
     private List<PublishJob> jobs = [];
+    private Asset? chart;
+    private string chartNote = "";
+    private decimal chartPrice;
 
     protected override async Task OnInitializedAsync()
     {
@@ -242,13 +270,34 @@ else
         jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing).Where(j => listingIds.Contains(j.ListingId)).OrderBy(j => j.ScheduledFor).ToListAsync());
         await using var scope = ScopeFactory.CreateAsyncScope();
         limit = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
+        var chartId = book.CurrentVersion?.StoryChartAssetId;
+        chart = chartId is null ? null : await QueryAsync(db => db.Assets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == chartId));
+        if (chart is not null)
+        {
+            var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
+            chartPrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateStoryRedrawInr(1, references.Cover - 1);
+        }
+    }
+
+    private async Task ApproveChartAsync()
+    {
+        var by = await UserNameAsync();
+        await Do(sp => sp.GetRequiredService<BookWorkflow>().ApproveStoryChartAsync(Id, by), "Chart approved. The pages are being drawn with it.");
+    }
+
+    private async Task RedrawChartAsync()
+    {
+        var by = await UserNameAsync();
+        var note = chartNote;
+        await Do(sp => sp.GetRequiredService<BookWorkflow>().RedrawStoryChartAsync(Id, by, note), "A new chart is being drawn with your note.");
+        chartNote = "";
     }
 
     private static string NowText(Book book) => book.Status switch
     {
         BookStatus.Idea => "Waiting for your decision at Gate 1.",
         BookStatus.IdeaApproved => "Approved. The drawings will start shortly.",
-        BookStatus.Generating => "Drawings are being made and checked.",
+        BookStatus.Generating => book.StatusNote == BookStudio.Infrastructure.Stories.StoryGenerator.ChartWaitingNote ? "Waiting for you: approve the story picture chart." : "Drawings are being made and checked.",
         BookStatus.ChecksFailed => "Some pages failed the automatic checks and are being redrawn.",
         BookStatus.DraftReady => "The draft is ready for your review at Gate 2.",
         BookStatus.DraftApproved => "The listing text is being written.",

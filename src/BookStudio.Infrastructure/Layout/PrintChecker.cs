@@ -7,8 +7,9 @@ namespace BookStudio.Infrastructure.Layout;
 /// <summary>Checks a version's print files (interior and cover PDF) against the print specification.</summary>
 public sealed class PrintChecker(IFileStore files, BookDefaultsStore defaults)
 {
-    public async Task<List<PageCheck>> CheckAsync(BookVersion version, CancellationToken cancellationToken = default)
+    public async Task<List<PageCheck>> CheckAsync(BookVersion version, CancellationToken cancellationToken = default, BookType type = BookType.Colouring)
     {
+        var story = type == BookType.PictureStory;
         var settings = await defaults.GetAsync(cancellationToken);
         var drawings = version.Pages.Count(p => p.ImageAssetId is not null);
         var checks = new List<PageCheck>();
@@ -18,7 +19,8 @@ public sealed class PrintChecker(IFileStore files, BookDefaultsStore defaults)
         }
         else
         {
-            checks.AddRange(PrintCheck.Interior(PdfInspector.Read(await files.ReadAsync(interiorPath, cancellationToken)), drawings, settings.BlankBacks)
+            var interior = PdfInspector.Read(await files.ReadAsync(interiorPath, cancellationToken));
+            checks.AddRange((story ? PrintCheck.StoryInterior(interior, version.Pages.Count) : PrintCheck.Interior(interior, drawings, settings.BlankBacks))
                 .Select(c => c with { Name = c.Name.StartsWith("Interior", StringComparison.Ordinal) ? c.Name : "Interior: " + c.Name.ToLowerInvariant() }));
         }
 
@@ -28,7 +30,8 @@ public sealed class PrintChecker(IFileStore files, BookDefaultsStore defaults)
         }
         else
         {
-            checks.AddRange(PrintCheck.Cover(PdfInspector.Read(await files.ReadAsync(coverPath, cancellationToken)), PrintSpec.InteriorPages(drawings, settings.BlankBacks), settings.Paper)
+            var cover = PdfInspector.Read(await files.ReadAsync(coverPath, cancellationToken));
+            checks.AddRange((story ? PrintCheck.StoryCover(cover, StoryRules.InteriorPages(version.Pages.Count)) : PrintCheck.Cover(cover, PrintSpec.InteriorPages(drawings, settings.BlankBacks), settings.Paper))
                 .Select(c => c with { Name = c.Name.StartsWith("Cover", StringComparison.Ordinal) ? c.Name : "Cover: " + c.Name.ToLowerInvariant() }));
         }
 

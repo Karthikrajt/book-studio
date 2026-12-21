@@ -134,6 +134,9 @@ public sealed record BookDefaults
 
     public BookTexts Texts { get; set; } = new();
 
+    /// <summary>The fixed wording printed in picture story books.</summary>
+    public StoryTexts Story { get; set; } = new();
+
     /// <summary>The back-cover text for books without their own blurb.</summary>
     public string BackCoverText(int count, string theme, string ageRange) => Fill(BackCoverTemplate, count, theme, ageRange);
 
@@ -175,6 +178,11 @@ public sealed record BookDefaults
             return "Prices must be more than $0 and at most $1,000.";
         }
 
+        if ((Story ?? new()).Problem() is { } storyProblem)
+        {
+            return storyProblem;
+        }
+
         if (BackCoverTemplate.Length is 0 or > 1000)
         {
             return "The back-cover text needs 1 to 1,000 characters.";
@@ -212,6 +220,25 @@ public sealed record BookDefaults
 
         return Texts.Problem();
     }
+}
+
+/// <summary>The fixed wording printed in every picture story book (Phase 14).</summary>
+public sealed record StoryTexts
+{
+    /// <summary>The label for the cover, in place of the colouring book's "COLOURING BOOK".</summary>
+    public string CoverLabel { get; set; } = "PICTURE STORY";
+    public string Dedication { get; set; } = "For every little reader who loves a good story.";
+    public string MeetHeading { get; set; } = "Meet the characters";
+    public string TheEnd { get; set; } = "The End";
+    public string TalkHeading { get; set; } = "Let's talk about the story";
+    public string HelpsHeading { get; set; } = "This book helps kids:";
+
+    /// <summary>The small box on the back cover, in place of the colouring book's.</summary>
+    public string BackBadge { get; set; } = "Read · Learn · Smile!";
+
+    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge];
+
+    public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;
 }
 
 /// <summary>The fixed wording printed in every colouring book.</summary>
