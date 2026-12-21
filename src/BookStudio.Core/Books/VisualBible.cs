@@ -62,6 +62,9 @@ public sealed record VisualBible
     public VisualBible WithBrandHeroes(string heroes) =>
         string.IsNullOrWhiteSpace(heroes) ? this : this with { Characters = [new BibleCharacter { Name = "The brand's heroes", Look = heroes.Trim() }] };
 
+    /// <summary>The bible without its characters, for a page that shows only the theme.</summary>
+    public VisualBible WithoutCharacters() => this with { Characters = [] };
+
     /// <summary>The words added to a picture prompt. Pages get no palette or lighting (they are black and white
     /// line art); the cover gets both.</summary>
     public string PromptText(bool forCover)

@@ -22,6 +22,7 @@ public sealed class BookWorkflow(
     {
         var language = BookLanguages.Normalise(idea.Language)
             ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
+        var settings = await defaults.GetAsync(cancellationToken);
         var book = new Book
         {
             Type = idea.Type,
@@ -31,7 +32,8 @@ public sealed class BookWorkflow(
             AgeRange = idea.AgeRange.Trim(),
             PageCount = Math.Clamp(idea.PageCount, 10, 80),
             Language = language,
-            PenName = string.IsNullOrWhiteSpace(idea.PenName) ? (await defaults.GetAsync(cancellationToken)).PenName : idea.PenName.Trim(),
+            PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
+            HeroPresence = idea.HeroPresence ?? HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence),
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
@@ -113,6 +115,60 @@ public sealed class BookWorkflow(
         });
         await db.SaveChangesAsync(cancellationToken);
         return next;
+    }
+
+    /// <summary>Gate 1: where the heroes appear. Picks the pages again for the new choice (keeping the current
+    /// pages when they already fit it) in a new version; the page list itself stays.</summary>
+    public async Task SetHeroPresenceAsync(Guid bookId, HeroPresence presence, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = AtGateOne(book);
+        var pages = current.Pages.OrderBy(p => p.Number).ToList();
+        var flags = HeroPresenceRules.Assign(presence, pages.Count, pages.Select(p => (bool?)p.WithHeroes).ToList());
+        if (book.HeroPresence == presence && flags.SequenceEqual(pages.Select(p => p.WithHeroes)))
+        {
+            return;
+        }
+
+        var before = HeroPresenceRules.Label(book.HeroPresence);
+        book.HeroPresence = presence;
+        var next = current.CopyAsNext($"Dishu and Ruva: {HeroPresenceRules.Label(presence).ToLowerInvariant()}");
+        foreach (var page in next.Pages)
+        {
+            page.WithHeroes = flags[pages.FindIndex(p => p.Number == page.Number)];
+        }
+
+        await SaveHeroEditAsync(book, next, before, HeroPresenceRules.Label(presence), by, cancellationToken);
+    }
+
+    /// <summary>Gate 1: puts the heroes on one page, or takes them off it, in a new version.</summary>
+    public async Task ToggleHeroesAsync(Guid bookId, int pageNumber, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = AtGateOne(book);
+        var was = current.Pages.FirstOrDefault(p => p.Number == pageNumber)?.WithHeroes
+            ?? throw new InvalidOperationException("Page not found.");
+        var next = current.CopyAsNext(was ? $"Page {pageNumber} without Dishu and Ruva" : $"Page {pageNumber} with Dishu and Ruva");
+        next.Pages.First(p => p.Number == pageNumber).WithHeroes = !was;
+        await SaveHeroEditAsync(book, next, $"Page {pageNumber}: {(was ? "with" : "without")} heroes", $"Page {pageNumber}: {(was ? "without" : "with")} heroes", by, cancellationToken);
+    }
+
+    private async Task SaveHeroEditAsync(Book book, BookVersion next, string before, string after, string by, CancellationToken cancellationToken)
+    {
+        db.BookVersions.Add(next);
+        book.Versions.Add(next);
+        await db.SaveChangesAsync(cancellationToken);
+        db.HumanEdits.Add(new HumanEdit
+        {
+            BookId = book.Id,
+            BookVersionId = next.Id,
+            Field = "Heroes",
+            Before = before,
+            After = after,
+            By = by,
+            At = clock.GetUtcNow(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Gate 1 "New look": asks the AI for a new visual bible, with the owner's note. The page list stays.</summary>
@@ -288,4 +344,5 @@ public sealed record NewIdea(
     int PageCount,
     string? SeriesName,
     string? PenName,
-    string? Language = null);
+    string? Language = null,
+    HeroPresence? HeroPresence = null);

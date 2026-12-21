@@ -17,7 +17,17 @@
         <label class="field">
             <span>The brand's heroes</span>
             <textarea rows="4" @bind="form.Heroes" maxlength="500"></textarea>
-            <span class="field-hint">Their names and looks, put in every book's pictures, blurb and facts. Empty lets the AI invent a character for each book.</span>
+            <span class="field-hint">Their names and looks, put in every book's covers, blurbs and their pages. Empty lets the AI invent a character for each book.</span>
+        </label>
+        <label class="field">
+            <span>Heroes inside a new book</span>
+            <select @bind="form.DefaultHeroPresence">
+                @foreach (var presence in Enum.GetValues<BookStudio.Core.Books.HeroPresence>())
+                {
+                    <option value="@presence">@BookStudio.Core.Books.HeroPresenceRules.Label(presence)</option>
+                }
+            </select>
+            <span class="field-hint">Used when the theme gives no hint. Theme books (nature, animals, vehicles) suggest "Cover and a few pages", and an idea that names Dishu or Ruva suggests "Every page". Each book can change it.</span>
         </label>
         <div class="grid">
             <label class="field">
