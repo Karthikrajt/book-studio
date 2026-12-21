@@ -42,6 +42,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 18 | "How to draw" books (numbered steps, "Now you try!" box, dotted trace for young children) | **Built** (2026-12-21) | [`specs/018-how-to-draw`](../specs/018-how-to-draw/spec.md) | M |
 | 19 | Etsy shop connection from Settings, real drafts, daily sales import | **Built** (2026-12-21, PR #50) | [`specs/019-etsy-connection`](../specs/019-etsy-connection/spec.md) | S |
 | 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
+| 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -322,6 +323,14 @@ production-readiness report.
   collection) were taken through all three gates in headless Chromium with the stand-in AI, at 390, 820 and 1280 px:
   no console errors, no server errors, no sideways scroll ([report](architecture/BROWSER-WALKTHROUGH.md)).
 - **Database changes:** none. **AI cost:** none.
+### Phase 21 – Activity books
+
+- **Status:** built 2026-12-21 (owner approved all 12 activities on a decision card), PR #49.
+- Switches on `BookType.Activity`: 12 activities, of which 7 are made by the app for free and 5 are built on one AI
+  picture each; one sticker sheet per book is cut up and reused; every puzzle is proved solvable; answers at the back.
+- **Database changes:** none (activity data in `Pages.Text`, one activity in `Books.StoryKind`, new asset kind
+  `StickerSheet` stored as text). **AI cost:** about ₹85–100 for 30 mixed pages; about ₹15 for a book of only
+  free puzzles. Flow: [`architecture/activity-book-flow.png`](architecture/activity-book-flow.png).
 
 ## Dependencies
 

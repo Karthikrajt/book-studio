@@ -16,6 +16,16 @@ public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
     {
         var seed = request.Seed ?? StableHash(request.Prompt);
         var random = new Random((int)(seed & 0x7FFFFFFF));
+        if (request.PromptKey == "activity.sticker-sheet")
+        {
+            return Task.FromResult(new ImageResult(StickerSheet(request.Width, request.Height, random).ToPng(72), Model, seed, new AiUsage(0, 0, 1, costUsd)));
+        }
+
+        if (request.PromptKey == "activity.picture" && request.Prompt.Contains("same on both sides", StringComparison.Ordinal))
+        {
+            return Task.FromResult(new ImageResult(Butterfly(request.Width, request.Height).ToPng(72), Model, seed, new AiUsage(0, 0, 1, costUsd)));
+        }
+
         // Draw small and scale up, which keeps the fake fast.
         var w = request.Width / 2;
         var h = request.Height / 2;
@@ -72,6 +82,50 @@ public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
 
         var full = bmp.Resize(request.Width, request.Height);
         return Task.FromResult(new ImageResult(full.ToPng(72), Model, seed, new AiUsage(0, 0, 1, costUsd)));
+    }
+
+    /// <summary>A stand-in sticker sheet: 12 small shapes in a 4 × 3 grid.</summary>
+    private static GreyBitmap StickerSheet(int width, int height, Random random)
+    {
+        var bmp = new GreyBitmap(width, height);
+        var (cw, ch) = (width / 4f, height / 3f);
+        var t = Math.Max(4f, width / 200f);
+        for (var i = 0; i < 12; i++)
+        {
+            var (cx, cy) = (cw * (i % 4 + 0.5f), ch * (i / 4 + 0.5f));
+            var r = Math.Min(cw, ch) * (0.25f + (float)random.NextDouble() * 0.1f);
+            var points = 3 + i % 5;
+            var shape = Enumerable.Range(0, points).Select(k => (cx + MathF.Cos(k * 2 * MathF.PI / points - MathF.PI / 2) * r, cy + MathF.Sin(k * 2 * MathF.PI / points - MathF.PI / 2) * r)).ToList();
+            if (i % 3 == 0)
+            {
+                bmp.DrawEllipse(cx, cy, r, r * 0.8f, t);
+            }
+            else
+            {
+                bmp.DrawPolygon(shape, t);
+            }
+
+            bmp.FillEllipse(cx, cy, r * 0.12f, r * 0.12f);
+        }
+
+        return bmp;
+    }
+
+    /// <summary>A stand-in mirror-symmetric drawing for "draw the other half".</summary>
+    private static GreyBitmap Butterfly(int width, int height)
+    {
+        var bmp = new GreyBitmap(width, height);
+        var (cx, cy) = (width / 2f, height / 2f);
+        var t = Math.Max(4f, width / 90f);
+        bmp.DrawEllipse(cx, cy, width * 0.04f, height * 0.18f, t);
+        foreach (var side in new[] { -1f, 1f })
+        {
+            bmp.DrawEllipse(cx + side * width * 0.2f, cy - height * 0.08f, width * 0.16f, height * 0.1f, t);
+            bmp.DrawEllipse(cx + side * width * 0.17f, cy + height * 0.1f, width * 0.12f, height * 0.08f, t);
+            bmp.DrawEllipse(cx + side * width * 0.2f, cy - height * 0.08f, width * 0.05f, width * 0.05f, t);
+        }
+
+        return bmp;
     }
 
     private static bool Inside(int x, int y, float cx, float cy, float rx, float ry)

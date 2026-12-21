@@ -70,7 +70,7 @@ else
                     <section class="card" aria-labelledby="list-heading">
                         <div class="card-head">
                             <h2 id="list-heading">@(collection ? "The stories" : story ? "The story" : "Page list")</h2>
-                            <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(story ? "story pages" : "drawings")}")</span>
+                            <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
                         </div>
                         @if (collection)
                         {
@@ -104,6 +104,42 @@ else
                                         <span class="story-words">@item.Text</span>
                                         <br /><small class="muted">Picture: @item.Subject · words at the @(StoryRules.Placement(item.TextPlacement).ToLowerInvariant())</small>
                                         @foreach (var check in item.Checks.Where(c => !c.Passed))
+                                        {
+                                            <br /><small>@check.Detail</small>
+                                        }
+                                    }
+                                    else if (BookStudio.Core.Activities.ActivitySpec.Parse(item.Text) is { } activity)
+                                    {
+                                        var paid = BookStudio.Core.Activities.ActivityRules.NeedsPicture(activity.Kind);
+                                        <span class="chip @(paid ? "chip-making" : "chip-live")">@BookStudio.Core.Activities.ActivityRules.Label(activity.Kind) · @(paid ? "AI picture" : "Free")</span>
+                                        <br />
+                                        @if (!string.IsNullOrWhiteSpace(item.Name))
+                                        {
+                                            <strong>@item.Name</strong>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.Fact))
+                                        {
+                                            <br /><small>@item.Fact</small>
+                                        }
+                                        @if (paid)
+                                        {
+                                            <br /><small class="muted">Picture: @item.Subject</small>
+                                        }
+                                        @if (activity.Words.Count > 0)
+                                        {
+                                            <br /><small class="muted">Words: @string.Join(", ", activity.Words)</small>
+                                        }
+                                        @if (paid && !string.IsNullOrWhiteSpace(version.Hero))
+                                        {
+                                            var number = item.Number;
+                                            <br />
+                                            <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
+                                                    aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
+                                                    @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
+                                                @(item.WithHeroes ? "Dishu & Ruva" : "Theme only")
+                                            </button>
+                                        }
+                                        @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
                                         {
                                             <br /><small>@check.Detail</small>
                                         }
@@ -144,7 +180,7 @@ else
                     <section class="card" aria-labelledby="cost-heading">
                         <h2 id="cost-heading">Cost and size</h2>
                         <div class="stat-row">
-                            <div class="stat"><span>@(collection ? "Stories" : story ? "Story pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
+                            <div class="stat"><span>@(collection ? "Stories" : story ? "Story pages" : book.Type == BookType.Activity ? "Activity pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
                             <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
                             <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
                         </div>
@@ -259,10 +295,12 @@ else
             ? estimator.EstimateCollectionInr(book, (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).CollectionPicturesPerStory, references.PerPage, references.Cover)
             : story
             ? estimator.EstimateStoryBookInr(book, references.PerPage, references.Cover)
+            : book.Type == BookType.Activity
+            ? estimator.EstimateActivityInr(version?.Pages.Count(p => BookStudio.Core.Activities.ActivitySpec.Parse(p.Text) is { } a && BookStudio.Core.Activities.ActivityRules.NeedsPicture(a.Kind)) ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), references.PerPage, references.Cover)
             : estimator.EstimateBookInr(book, references.PerPage, references.Cover);
         bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
-        expectSample = !story && (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
+        expectSample = !story && book.Type != BookType.Activity && (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
             && book.StatusNote?.StartsWith("Waiting:", StringComparison.Ordinal) != true;
     }
 

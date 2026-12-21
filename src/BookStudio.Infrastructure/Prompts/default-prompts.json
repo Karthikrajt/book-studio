@@ -415,6 +415,176 @@
     }
   },
   {
+    "key": "activity.page-list",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Plans an activity book (Phase 21). The app has already chosen each page's activity ({{Pages}}, one line per page with its numbers); this writes the title, the blurb, what the book helps with, 12 sticker objects, 12 theme words and, per page, the drawing subject (only used by picture activities), a short title, a one-line instruction and any words the page needs. {{HeroPlan}} says where the brand's heroes go.",
+    "text": "Plan an activity book (puzzles and games, black and white) for children aged {ageRange}. Theme: {theme}. Owner's idea: {idea}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: {{HeroPlan}}; use their names in page titles such as \"Help Dishu find the kite!\" and return their description unchanged as hero. The app has already chosen the activity of each page:\n{{Pages}}\nReturn exactly one page for each line, in the same order. For each page write: name, a cheerful title of 2 to 6 words; instruction, one short sentence telling the child what to do, using the numbers given on its line (such as \"Find 5 differences between the two pictures.\"); subject, what the AI must draw, used only by picture activities (for the others write a few words about the page): for Dot-to-dot ONE simple thing with a clear outline on its own, such as \"a sailing boat\"; for Spot the difference a friendly scene with at least 8 small separate things in it (flowers, stars, birds, buttons); for Find the hidden things a busy scene; for Colour by number ONE simple picture made of big closed shapes; for Draw the other half ONE thing that is exactly the same on its left and right side, seen from the front, such as \"a butterfly\" or \"a rocket\"; words, only for Word search (6 to 10 single theme words of 3 to 8 letters, no spaces), Find the hidden things (exactly 6 small things that are clearly in the scene, also named in the subject) and Trace the lines (2 short theme words); otherwise an empty list; and withHeroes, true when the brand's heroes are in that page's picture. Also write: stickers, exactly 12 different small theme things that are easy to recognise as tiny black-and-white pictures (\"a kite\", \"an umbrella\"), no people; words, 12 single theme words of 3 to 8 letters. Also the back-cover blurb: 2 or 3 warm, honest sentences (40 to 70 words) for a parent, naming a few of the activities; and helps: exactly 4 short lines (3 to 7 words) on what the book helps children do, such as \"Build focus and patience\". Never use known characters, brands, logos or real people. Nothing scary, violent, sad or romantic. Write every word for the book (title, subtitle, hero, blurb, helps, names, instructions, subjects and stickers) in {{Language}}; words for Word search and Trace the lines are always in English letters. Return JSON: {\"title\": string, \"subtitle\": string, \"hero\": string, \"blurb\": string, \"helps\": [string], \"stickers\": [string], \"words\": [string], \"pages\": [{\"subject\": string, \"name\": string, \"instruction\": string, \"words\": [string], \"withHeroes\": boolean}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "pages",
+        "stickers"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hero": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "stickers": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "type": "string"
+          }
+        },
+        "words": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "subject"
+            ],
+            "properties": {
+              "subject": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "instruction": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "withHeroes": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "4-7",
+      "theme": "rainy day",
+      "idea": "Fun puzzles on a rainy day",
+      "heroes": "none",
+      "Language": "English",
+      "HeroPlan": "put them in a few pages",
+      "Pages": "1: Maze\n2: Spot the difference (5 differences)\n3: Word search (6 words)"
+    }
+  },
+  {
+    "key": "activity.sticker-sheet",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "One picture per activity book: 12 small things in a 4 × 3 grid, which the app cuts into stickers for mazes, matching, counting, patterns, sudoku and tracing. {{HeroStickers}} asks for the heroes' heads in the first two places when the book has them.",
+    "text": "A sheet of 12 small, separate cartoon pictures for a children's activity book (ages {ageRange}), arranged in a neat grid of 4 across and 3 down with wide plain white gaps between them, each one centred in its own space and about the same size: {stickers}. {{HeroStickers}} Each picture is simple, cute and easy to recognise when printed small. Bold, thick, clean black outlines of even weight, no shading, no grey, no colour, no fill, pure white background. No numbers, letters, words, frames or borders. Original designs only: no known characters, brands or logos. {{VisualBible}}",
+    "samples": {
+      "ageRange": "4-7",
+      "stickers": "1 a kite, 2 an umbrella, 3 a frog, 4 a boot, 5 a cloud, 6 a duck, 7 a leaf, 8 a snail, 9 a raindrop, 10 a boat, 11 a rainbow, 12 a puddle",
+      "HeroStickers": "",
+      "VisualBible": ""
+    }
+  },
+  {
+    "key": "activity.picture",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "The one AI drawing a picture activity is built on. The app then makes the puzzle (dots along the outline, changes for spot the difference, numbers in the areas, half taken away), so the drawing itself has no dots, numbers or text. {{Activity}} is the activity's name.",
+    "text": "A black-and-white line drawing for a children's activity book (ages {ageRange}), for the activity \"{{Activity}}\": {subject}. Follow the rule for this activity. Dot-to-dot: one single thing on its own, large and centred, with one clear unbroken outer outline and only a few simple lines inside, no background. Spot the difference: a friendly scene with at least 8 small separate things drawn apart from each other (flowers, stars, birds, buttons, spots), each a small closed shape. Find the hidden things: a busy, friendly scene where each of these things is drawn small but complete somewhere in the picture: {things}. Colour by number: one simple picture made of big, closed shapes, with few small details, and an empty background. Draw the other half: one single thing seen straight from the front, exactly mirror-symmetric (its left side is a perfect mirror of its right side), large and centred, no background. Bold, thick, clean black outlines of even weight, closed shapes, no shading, no grey, no colour, no fill, pure white background. No numbers, letters, words, dots, frames or borders. Original design only: no known characters, brands or logos. {character} {note} {{VisualBible}}",
+    "samples": {
+      "ageRange": "4-7",
+      "subject": "a sailing boat",
+      "Activity": "Dot-to-dot",
+      "things": "",
+      "character": "",
+      "note": "",
+      "VisualBible": ""
+    }
+  },
+  {
+    "key": "activity.vision-check",
+    "category": "Checks",
+    "outputFormat": "vision",
+    "notes": "Asks a vision model whether the drawing for a picture activity is usable. {{Activity}} is the activity's name; {things} lists what must be hidden in a hidden-things scene.",
+    "text": "This should be a black-and-white drawing for the children's activity \"{{Activity}}\" (ages {ageRange}) showing: {subject}. {things} Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text, letters, numbers or dots, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, it clearly shows the subject, and it suits the activity (Dot-to-dot: one thing with a clear outline; Spot the difference: several small separate details; Find the hidden things: every listed thing is in the scene; Colour by number: big closed shapes; Draw the other half: the same on both sides)?",
+    "samples": {
+      "ageRange": "4-7",
+      "subject": "a sailing boat",
+      "Activity": "Dot-to-dot",
+      "things": "",
+      "PeopleRule": "",
+      "CostumeRule": ""
+    }
+  },
+  {
     "key": "character.sheet",
     "category": "Drawing",
     "outputFormat": "image",

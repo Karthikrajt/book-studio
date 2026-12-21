@@ -23,6 +23,24 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
+    /// <summary>An activity book (Phase 21), shown at Gate 1: only the picture activities are paid (one drawing and
+    /// one check each, with a 30% redraw allowance); the app makes the other puzzles free. Plus the sticker sheet and
+    /// its check, the colour cover and its check, the plan, the listing and the visual bible.
+    /// <paramref name="paidPages"/> is the number of picture-activity pages in the plan.</summary>
+    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0)
+    {
+        var none = new Dictionary<string, string>();
+        var drawing = image.EstimateCostUsd(new ImageRequest("activity.picture", new string('x', 600), 1024, 1536, References: Pictures(referencesPerPage)));
+        var check = vision.EstimateCostUsd(new VisionRequest("activity.vision-check", new string('x', 400), []));
+        var stickers = image.EstimateCostUsd(new ImageRequest("activity.sticker-sheet", new string('x', 600), 1536, 1024, References: Pictures(referencesPerPage))) + check;
+        var cover = image.EstimateCostUsd(new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover))) + check;
+        var plan = text.EstimateCostUsd(new TextRequest("activity.page-list", new string('x', 4000), none));
+        var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
+        var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
+        var usd = Math.Max(0, paidPages) * (drawing + check) * 1.3m + stickers + cover + plan + listing + bible;
+        return gateway.ToInr(usd);
+    }
+
     /// <summary>A picture story book (Phase 14), shown at Gate 1 before any picture is paid for: the story picture
     /// chart and its check, one colour picture and check per page with the heroes' pictures and the chart, a 30%
     /// allowance for redraws, the cover with the chart, the listing, the story and the visual bible.</summary>

@@ -1,3 +1,4 @@
+using BookStudio.Core.Activities;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Infrastructure.Colouring;
@@ -109,6 +110,7 @@ public sealed class DraftEditor(
         PageOf(current, pageNumber);
         var version = NextVersion(book, current, $"Page {pageNumber}: the owner's own drawing");
         var page = PageOf(version, pageNumber);
+        var activity = book.Type == BookType.Activity ? ActivitySpec.Parse(page.Text) : null;
 
         var asset = new Asset
         {
@@ -128,11 +130,27 @@ public sealed class DraftEditor(
         db.Assets.Add(asset);
 
         var before = page.ImageAssetId?.ToString() ?? "";
-        page.Image = asset;
-        page.ImageAssetId = asset.Id;
         page.RedoRequested = false;
         page.RedoSubject = null;
-        page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. PageChecker.CheckImage(cleaned, book.AgeRange)];
+        var keep = page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat").Concat(PageChecker.CheckImage(cleaned, book.AgeRange)).ToList();
+        if (activity is not null && ActivityRules.NeedsPicture(activity.Kind))
+        {
+            // The owner's drawing becomes the picture the puzzle is built on (dots, differences, numbers…).
+            await generator.RebuildActivityPageAsync(book, page, (asset, cleaned), newSeed: false, keep, AssetOrigins.Upload, cancellationToken);
+        }
+        else
+        {
+            page.Image = asset;
+            page.ImageAssetId = asset.Id;
+            page.Checks = keep;
+            if (activity is not null)
+            {
+                // The owner's own puzzle page: the app's answer no longer fits it.
+                page.Text = (activity with { AnswerAssetId = null, Works = true, Proof = "Your own page." }).ToJson();
+                page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat")];
+            }
+        }
+
         Edit(book, version, page, $"Page {page.Number} drawing", before, $"Own drawing {asset.Id}", by, seconds);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -372,6 +390,18 @@ public sealed class DraftEditor(
         var page = PageOf(version, pageNumber);
         var before = page.ImageAssetId?.ToString() ?? "";
         var asset = await db.Assets.FirstAsync(a => a.Id == assetId, cancellationToken);
+        if (book.Type == BookType.Activity)
+        {
+            // An activity page's answer and proof belong to its puzzle picture: bring them back with it.
+            var earlierText = await db.Pages.AsNoTracking()
+                .Where(p => p.ImageAssetId == assetId && db.BookVersions.Any(v => v.Id == p.BookVersionId && v.BookId == bookId))
+                .Select(p => p.Text).FirstOrDefaultAsync(cancellationToken);
+            if (earlierText is not null)
+            {
+                page.Text = earlierText;
+            }
+        }
+
         page.Image = asset;
         page.ImageAssetId = asset.Id;
         page.RedoRequested = false;
@@ -379,6 +409,31 @@ public sealed class DraftEditor(
         page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"),
             .. chosen.Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat")).Select(c => c with { })];
         Edit(book, version, page, $"Page {page.Number} drawing", before, $"Earlier drawing {asset.Id}", by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+    }
+
+    /// <summary>Makes a new puzzle on an activity page, free and at once: no AI call and no redraw used. A picture
+    /// activity keeps its drawing and gets new changes or numbers where it has them. Saved in a new version.</summary>
+    public async Task NewPuzzleAsync(Guid bookId, int pageNumber, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        var old = PageOf(current, pageNumber);
+        if (book.Type != BookType.Activity || ActivitySpec.Parse(old.Text) is not { } spec)
+        {
+            throw new InvalidOperationException("Only activity pages can get a new puzzle.");
+        }
+
+        if (old.Locked)
+        {
+            throw new InvalidOperationException("This page is locked. Unlock it to change its puzzle.");
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: a new {ActivityRules.Label(spec.Kind).ToLowerInvariant()}");
+        var page = PageOf(version, pageNumber);
+        var before = page.ImageAssetId?.ToString() ?? "";
+        await generator.RebuildActivityPageAsync(book, page, null, newSeed: true, page.Checks, AssetOrigins.Owner, cancellationToken);
+        Edit(book, version, page, $"Page {page.Number} puzzle", before, $"New puzzle {page.ImageAssetId}", by, seconds);
         await db.SaveChangesAsync(cancellationToken);
         await LayoutAsync(book, version, cancellationToken);
     }

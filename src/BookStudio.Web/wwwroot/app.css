@@ -2092,6 +2092,7 @@ ul.updates .check-bad::before {
 @media (min-width: 900px) { .compare { grid-template-columns: 1fr 1fr; } }
 .compare figure { margin: 0; }
 .compare img { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; }
+.answer-preview { display: block; width: 100%; max-width: 420px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; }
 
 /* =========================================================================================================
    20. Cover editor: colour swatches and picture picker

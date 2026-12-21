@@ -136,6 +136,36 @@ else
                     </section>
                 }
 
+                @if (activity is not null)
+                {
+                    var paid = BookStudio.Core.Activities.ActivityRules.NeedsPicture(activity.Kind);
+                    <section class="card" aria-labelledby="activity-heading">
+                        <div class="spread">
+                            <h2 id="activity-heading">@BookStudio.Core.Activities.ActivityRules.Label(activity.Kind)</h2>
+                            <span class="chip @(paid ? "chip-making" : "chip-live")">@(paid ? "Built on an AI picture" : "Made by the app")</span>
+                        </div>
+                        <p class="small @(activity.Works ? "" : "form-error")">@(activity.Works ? "Checked: " : "Problem: ")@activity.Proof</p>
+                        @if (activity.Words.Count > 0)
+                        {
+                            <p class="small muted">Words: @string.Join(", ", activity.Words)</p>
+                        }
+                        <div class="row">
+                            <button type="button" class="button" @onclick="NewPuzzleAsync" disabled="@(Busy || !canEdit || current.Locked)" aria-busy="@(Busy && newPuzzle ? "true" : null)">
+                                <Icon Name="sparkles" Class="icon-sm" />@(Busy && newPuzzle ? "Making a new puzzle…" : "New puzzle (free)")
+                            </button>
+                            @if (answerPath is not null)
+                            {
+                                <button type="button" class="button button-secondary" aria-pressed="@(showAnswer ? "true" : "false")" @onclick="() => showAnswer = !showAnswer">@(showAnswer ? "Hide the answer" : "Show the answer")</button>
+                            }
+                        </div>
+                        <p class="small">@(paid ? "A new puzzle keeps this picture and makes new changes, dots or numbers where it can. To get a different picture, redraw it below (a paid AI call)." : "A new puzzle is made at once, with no AI call and no redraw used.")</p>
+                        @if (showAnswer && answerPath is not null)
+                        {
+                            <img class="answer-preview" src="@Ui.FileUrl(answerPath)" alt="The answer to page @current.Number" />
+                        }
+                    </section>
+                }
+
                 <section class="card" aria-labelledby="change-heading">
                     <div class="spread">
                         <h2 id="change-heading">Change this page</h2>
@@ -155,7 +185,11 @@ else
                         <button type="button" class="@(mode == "upload" ? "active" : "")" aria-pressed="@(mode == "upload")" @onclick="@(() => mode = "upload")">Use my own drawing</button>
                     </div>
 
-                    @if (mode == "prompt")
+                    @if (mode == "prompt" && activity is not null && !BookStudio.Core.Activities.ActivityRules.NeedsPicture(activity.Kind))
+                    {
+                        <p>The app makes this puzzle, so there is nothing to redraw: tap "New puzzle" above. You can also use your own page.</p>
+                    }
+                    else if (mode == "prompt")
                     {
                         @if (current.RedoRequested)
                         {
@@ -371,9 +405,34 @@ else
             return;
         }
 
+        activity = book?.Type == BookType.Activity ? BookStudio.Core.Activities.ActivitySpec.Parse(current?.Text) : null;
+        var answerId = activity?.AnswerAssetId;
+        answerPath = answerId is null ? null : await QueryAsync(db => db.Assets.Where(a => a.Id == answerId).Select(a => a.FilePath).FirstOrDefaultAsync());
         await using var scope = ScopeFactory.CreateAsyncScope();
         history = await scope.ServiceProvider.GetRequiredService<DraftEditor>().PageHistoryAsync(Id, Number);
         compareWith = null;
+    }
+
+    private BookStudio.Core.Activities.ActivitySpec? activity;
+    private string? answerPath;
+    private bool showAnswer;
+    private bool newPuzzle;
+
+    private async Task NewPuzzleAsync()
+    {
+        var by = await UserNameAsync();
+        var seconds = Seconds;
+        newPuzzle = true;
+        try
+        {
+            await ActAsync(sp => sp.GetRequiredService<DraftEditor>().NewPuzzleAsync(Id, Number, by, seconds), "A new puzzle is on the page. Nothing was charged.");
+        }
+        finally
+        {
+            newPuzzle = false;
+        }
+
+        await LoadAsync();
     }
 
     private async Task UseEarlierAsync()

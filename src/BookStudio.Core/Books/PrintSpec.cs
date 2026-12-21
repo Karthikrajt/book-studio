@@ -31,9 +31,10 @@ public static class PrintSpec
     /// <summary>Interior page count: the front matter, each drawing (plus its blank back unless
     /// <paramref name="blankBacks"/> is off), and a closing certificate page, rounded up to an even number
     /// and at least <see cref="MinPages"/>.</summary>
-    public static int InteriorPages(int drawings, bool blankBacks = true)
+    /// <param name="answerPages">An activity book's answers pages, printed before the closing page.</param>
+    public static int InteriorPages(int drawings, bool blankBacks = true, int answerPages = 0)
     {
-        var pages = FrontMatter(blankBacks) + drawings * (blankBacks ? 2 : 1) + 1;
+        var pages = FrontMatter(blankBacks) + drawings * (blankBacks ? 2 : 1) + answerPages + 1;
         pages = Math.Max(pages, MinPages);
         return pages % 2 == 0 ? pages : pages + 1;
     }

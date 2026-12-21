@@ -105,6 +105,19 @@
             <input type="checkbox" @bind="form.TraceForYoung" />
             <span><strong>Dotted lines to trace in "how to draw" books for ages 5 and under</strong><br /><span class="muted small">The "@form.Texts.TryHeading" box shows the finished drawing as dots to trace. Older children get an empty box.</span></span>
         </label>
+        <fieldset class="field">
+            <legend>Activities in mixed activity books</legend>
+            <span class="field-hint">Switched-off activities are never planned in a mixed book. You can still make a book of only one activity in New book.</span>
+            @foreach (var kind in BookStudio.Core.Activities.ActivityRules.All)
+            {
+                var name = kind.ToString();
+                var on = !form.ActivitiesOff.Contains(name);
+                <label class="checkbox">
+                    <input type="checkbox" checked="@on" @onchange="e => SetActivity(name, e.Value is true)" />
+                    <span>@BookStudio.Core.Activities.ActivityRules.Label(kind) <span class="muted small">· @(BookStudio.Core.Activities.ActivityRules.NeedsPicture(kind) ? "one AI picture" : "free") · ages @BookStudio.Core.Activities.ActivityRules.MinAge(kind)+</span></span>
+                </label>
+            }
+        </fieldset>
         <label class="checkbox">
             <input type="checkbox" @bind="form.SampleAtGate1" />
             <span><strong>Draw a sample page at Gate 1</strong><br /><span class="muted small">One paid picture per idea, and one more for every Redo. Off: Gate 1 shows the plan, names, facts and cost, and nothing is drawn until you approve.</span></span>
@@ -198,6 +211,13 @@
             <label class="field"><span>How to draw: trace line</span><input @bind="form.Texts.TraceLine" maxlength="400" /></label>
             <label class="field"><span>How to draw: welcome line</span><input @bind="form.Texts.DrawWelcomeLine" maxlength="400" /><span class="field-hint">{count} is the number of pictures.</span></label>
             <label class="field"><span>How to draw: last page line</span><input @bind="form.Texts.DrawClosingLine" maxlength="400" /></label>
+            <label class="field"><span>Activity book: cover label</span><input @bind="form.Texts.ActivityCoverLabel" maxlength="400" /></label>
+            <label class="field"><span>Activity book: page heading</span><input @bind="form.Texts.ActivityHeading" maxlength="400" /><span class="field-hint">{name} is the page's title.</span></label>
+            <label class="field"><span>Activity book: welcome line</span><input @bind="form.Texts.ActivityWelcomeLine" maxlength="400" /><span class="field-hint">{count} is the number of puzzles.</span></label>
+            <label class="field"><span>Activity book: last page line</span><input @bind="form.Texts.ActivityClosingLine" maxlength="400" /></label>
+            <label class="field"><span>Activity book: answers heading</span><input @bind="form.Texts.AnswersHeading" maxlength="400" /></label>
+            <label class="field"><span>Activity book: answer label</span><input @bind="form.Texts.AnswerLabel" maxlength="400" /><span class="field-hint">{number} is the puzzle's page number.</span></label>
+            <label class="field"><span>Colour-by-number colours</span><input @bind="form.Texts.ColourWords" maxlength="400" /><span class="field-hint">In order, separated by commas: the first is colour 1.</span></label>
         </div>
         <label class="field"><span>Copyright note</span><textarea rows="2" @bind="form.Texts.CopyrightNote" maxlength="400"></textarea></label>
         <label class="field"><span>About this book</span><textarea rows="2" @bind="form.Texts.AboutBook" maxlength="400"></textarea></label>
@@ -261,5 +281,14 @@
     {
         await ActAsync(sp => sp.GetRequiredService<BookDefaultsStore>().ResetAsync(), "Back to the starting values.");
         await LoadAsync();
+    }
+
+    private void SetActivity(string name, bool on)
+    {
+        form!.ActivitiesOff.Remove(name);
+        if (!on)
+        {
+            form.ActivitiesOff.Add(name);
+        }
     }
 }
