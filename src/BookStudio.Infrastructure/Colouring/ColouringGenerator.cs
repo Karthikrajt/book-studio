@@ -661,6 +661,14 @@ public sealed class ColouringGenerator(
         await files.SaveAsync(asset.FilePath, result.Png, cancellationToken);
         db.Assets.Add(asset);
 
+        await CheckCoverAsync(book, asset, result.Png, paintedWords, cancellationToken);
+        return asset;
+    }
+
+    /// <summary>The cover check (one small vision call): safe for children, the painted words spelled right, sharp
+    /// enough to print. The result and its reason are kept on the picture.</summary>
+    private async Task CheckCoverAsync(Book book, Asset asset, byte[] png, IReadOnlyList<string>? paintedWords, CancellationToken cancellationToken)
+    {
         var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
         var checkValues = new Dictionary<string, string>
         {
@@ -669,12 +677,39 @@ public sealed class ColouringGenerator(
             ["TextRule"] = CoverLayoutPrompt.TextRule(paintedWords),
             ["CostumeRule"] = CostumeRule(book),
         };
-        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), png), cancellationToken);
+        var size = ColourPicture.Size(png);
         var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
         asset.CheckPassed = vision.Passed && sharpEnough;
         asset.CheckNotes = vision.Passed && !sharpEnough ? "the picture is too small to print sharply" : Truncate(vision.Notes, 300);
+    }
 
-        return asset;
+    /// <summary>At Gate 2, checks a cover picture again (one small vision call, no new picture), for example after
+    /// the check's wording was improved. A picture that now passes can be picked in the cover editor.</summary>
+    public async Task RecheckCoverAsync(Guid bookId, Guid assetId, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var asset = await db.Assets.FirstOrDefaultAsync(a => a.Id == assetId && a.BookId == bookId && a.Kind == AssetKind.Cover, cancellationToken)
+            ?? throw new InvalidOperationException("Cover picture not found.");
+        if (book.Status != BookStatus.DraftReady)
+        {
+            throw new InvalidOperationException("Cover pictures can only be checked again while the draft waits at Gate 2.");
+        }
+
+        // The words this picture was asked to paint (none when it was painted without words).
+        var paintedWords = CoverLayoutPrompt.HasPaintedWords(asset.Prompt) ? await CoverWordsAsync(book, cancellationToken) : null;
+        await CheckCoverAsync(book, asset, await files.ReadAsync(asset.FilePath, cancellationToken), paintedWords, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The words painted on this book's cover: brand, series or tagline, title, subtitle.</summary>
+    private async Task<IReadOnlyList<string>> CoverWordsAsync(Book book, CancellationToken cancellationToken)
+    {
+        var settings = await defaults.GetAsync(cancellationToken);
+        var series = book.SeriesId is { } seriesId ? await db.Series.Where(x => x.Id == seriesId).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken) : null;
+        var brand = string.IsNullOrWhiteSpace(book.PenName) ? settings.PenName : book.PenName;
+        var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.BrandTagline : series;
+        return CoverLayoutPrompt.PaintedWords(brand, ribbon, book.Title, book.Subtitle);
     }
 
     private string? Hero(Book book) => book.CurrentVersion?.Hero;

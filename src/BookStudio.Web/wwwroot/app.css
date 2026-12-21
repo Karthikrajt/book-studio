@@ -3289,3 +3289,18 @@ a.journey-link:hover {
 /* 27. Error screens (Phase 7) ------------------------------------------------ */
 .error-card { margin-block: var(--space-6); }
 .error-card .row { justify-content: center; flex-wrap: wrap; }
+
+/* Cover editor: why a cover picture failed its check, with "Check again". */
+.check-reason {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-3);
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: var(--bad-bg);
+    color: var(--bad-text);
+}
+
+.check-reason p { flex-basis: 100%; margin: 0; color: inherit; }

@@ -77,8 +77,8 @@ public static class CoverLayoutPrompt
     public static string TextRule(IReadOnlyList<string>? paintedWords) =>
         paintedWords is null || paintedWords.Count == 0
             ? "no text or letters"
-            : "the only words on it are these, each spelled exactly right, letter for letter: " + string.Join("; ", paintedWords.Select(w => $"\"{w}\"")) +
-              " (any misspelt, missing, doubled or extra word, letter or number fails)";
+            : "the only words on it are these, each spelled right, letter for letter: " + string.Join("; ", paintedWords.Select(w => $"\"{w}\"")) +
+              " (any misspelt, missing, doubled or extra word, letter or number fails; capital letters, the style of apostrophes, quotes and dashes, and where a line breaks do not matter)";
 
     public static string For(string brand, string? series, string title, string? subtitle, string ageRange, bool withLogo)
     {
