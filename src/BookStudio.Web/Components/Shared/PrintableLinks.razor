@@ -1,0 +1,20 @@
+@using BookStudio.Core.Books
+@using BookStudio.Core.Common
+@using BookStudio.Infrastructure.Books
+@inject IFileStore Files
+
+@* One link per home-printer paper size (US Letter, A4). A size whose file isn't there yet (books laid out before
+   A4 was added) is left out until the files are laid out again. *@
+@foreach (var size in PrintableSize.All)
+{
+    var path = BookFiles.PrintableBeside(LetterPath, size);
+    if (Files.Exists(path))
+    {
+        <a class="button button-secondary" href="@Ui.FileUrl(path)" target="_blank"><Icon Name="file" Class="icon-sm" />Printable PDF · @size.Name</a>
+    }
+}
+
+@code {
+    /// <summary>The US Letter printable's path (<c>BookVersion.PrintablePdfPath</c>).</summary>
+    [Parameter, EditorRequired] public string LetterPath { get; set; } = "";
+}

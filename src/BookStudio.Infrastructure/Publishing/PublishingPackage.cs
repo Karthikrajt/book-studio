@@ -36,10 +36,22 @@ public sealed class PublishingPackage(BookStudioDbContext db, IFileStore files, 
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
         {
-            await AddFileAsync(zip, version.InteriorPdfPath, $"{slug}-interior.pdf", cancellationToken);
             if (store == Store.Kdp)
             {
+                await AddFileAsync(zip, version.InteriorPdfPath, $"{slug}-interior.pdf", cancellationToken);
                 await AddFileAsync(zip, version.CoverPdfPath, $"{slug}-cover.pdf", cancellationToken);
+            }
+            else if (version.PrintablePdfPath is { } letter)
+            {
+                // Home printers: one printable per paper size (US Letter, A4), as the listing's digital files.
+                foreach (var size in PrintableSize.All)
+                {
+                    await AddFileAsync(zip, BookFiles.PrintableBeside(letter, size), $"{slug}-{size.Key}.pdf", cancellationToken);
+                }
+            }
+            else
+            {
+                await AddFileAsync(zip, version.InteriorPdfPath, $"{slug}-interior.pdf", cancellationToken);
             }
 
             AddText(zip, "listing.txt", ListingText(listing));
@@ -94,7 +106,7 @@ public sealed class PublishingPackage(BookStudioDbContext db, IFileStore files, 
         text.AppendLine("[ ] Answer the AI-disclosure questions exactly as in listing.txt");
         text.AppendLine(store == Store.Kdp
             ? "[ ] Upload the interior and cover PDFs, open the previewer, and check every page"
-            : "[ ] Add the interior PDF as the digital file and check the listing preview");
+            : $"[ ] Add the printable PDFs ({string.Join(" and ", PrintableSize.All.Select(s => s.Name))}) as the digital files and check the listing preview");
         text.AppendLine("[ ] Press Publish yourself, then mark the book in Book Studio");
         if (rule.CapFor(listing.Format) is { } cap)
         {
@@ -124,7 +136,7 @@ public sealed class PublishingPackage(BookStudioDbContext db, IFileStore files, 
         stream.Write(bytes);
     }
 
-    private static string Slug(string title)
+    internal static string Slug(string title)
     {
         var slug = new string(title.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
         while (slug.Contains("--", StringComparison.Ordinal))

@@ -82,10 +82,20 @@ public sealed class Publisher(
             {
                 var version = book.CurrentVersion;
                 var pdf = version?.PrintablePdfPath is { } p && files.Exists(p) ? await files.ReadAsync(p, cancellationToken) : null;
+                // The other paper sizes (A4) go up as extra digital files on the same listing.
+                var extra = new List<(byte[] Pdf, string Name)>();
+                foreach (var size in PrintableSize.All.Where(s => s != PrintableSize.Letter))
+                {
+                    if (version?.PrintablePdfPath is { } letter && BookFiles.PrintableBeside(letter, size) is var sp && files.Exists(sp))
+                    {
+                        extra.Add((await files.ReadAsync(sp, cancellationToken), $"{PublishingPackage.Slug(book.Title)}-{size.Key}.pdf"));
+                    }
+                }
+
                 var coverPath = version is null ? null : BookFiles.FrontCover(book.Id, version.Number);
                 var cover = coverPath is not null && files.Exists(coverPath) ? await files.ReadAsync(coverPath, cancellationToken) : null;
-                var fileName = new string(book.Title.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-') + ".pdf";
-                var storeId = await client.CreateDraftAsync(listing, new ListingFiles(pdf, fileName, cover), cancellationToken);
+                var fileName = $"{PublishingPackage.Slug(book.Title)}-letter.pdf";
+                var storeId = await client.CreateDraftAsync(listing, new ListingFiles(pdf, fileName, cover) { ExtraPdfs = extra }, cancellationToken);
                 job.StoreId = storeId;
                 listing.StoreListingId = storeId;
                 job.Status = PublishJobStatus.Submitted;
