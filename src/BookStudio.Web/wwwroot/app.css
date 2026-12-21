@@ -740,7 +740,8 @@ fieldset {
     min-width: 0;
 }
 
-fieldset.stack {
+fieldset.stack,
+fieldset.form {
     border: 0;
     padding: 0;
     margin: 0;

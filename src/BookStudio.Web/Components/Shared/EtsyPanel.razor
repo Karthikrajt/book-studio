@@ -57,10 +57,11 @@
                 <summary>@(view.HasKeys ? "Etsy app keys" : "Step 1: add your Etsy app keys")</summary>
                 <ol class="small">
                     <li>Open <strong>etsy.com/developers</strong>, sign in and choose <strong>Create a new app</strong> (or open Your apps).</li>
-                    <li>Add this callback address to the app exactly as shown: <code class="mono">@callback</code></li>
+                    <li>Add this callback address to the app exactly as shown: <code class="mono callback-address">@callback</code></li>
                     <li>Copy the <strong>keystring</strong> and the <strong>shared secret</strong> here.</li>
                 </ol>
                 <fieldset class="form" disabled="@Busy">
+                    <legend class="sr-only">Etsy app keys</legend>
                     <label class="field">
                         <span>Keystring</span>
                         <input @bind="keyString" autocomplete="off" autocapitalize="off" spellcheck="false" />
