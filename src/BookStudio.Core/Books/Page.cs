@@ -19,6 +19,10 @@ public sealed class Page
     public const int MaxNameLength = 80;
     public const int MaxFactLength = 300;
 
+    /// <summary>True when the brand's heroes are drawn on this page (see <see cref="HeroPresence"/>). A page
+    /// without them shows only the theme, with no people.</summary>
+    public bool WithHeroes { get; set; } = true;
+
     /// <summary>The page's words (story books). Empty for colouring pages.</summary>
     public string Text { get; set; } = "";
 
@@ -67,6 +71,7 @@ public sealed class Page
         RedoNote = RedoNote,
         RedoRequested = RedoRequested,
         RedoSubject = RedoSubject,
+        WithHeroes = WithHeroes,
         Checks = Checks.Select(c => c with { }).ToList(),
     };
 }

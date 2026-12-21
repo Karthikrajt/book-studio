@@ -28,6 +28,9 @@ public sealed class Book
     /// <summary>How many drawings or story pages the book should have.</summary>
     public int PageCount { get; set; } = 30;
 
+    /// <summary>Where the brand's heroes appear inside the book. The cover always has them.</summary>
+    public HeroPresence HeroPresence { get; set; } = HeroPresence.EveryPage;
+
     public BookStatus Status { get; private set; } = BookStatus.Idea;
     public DateTimeOffset StatusChangedAt { get; private set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

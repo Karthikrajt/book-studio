@@ -139,6 +139,19 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
+                @if (hasHeroes)
+                {
+                    <label class="field">
+                        <span>Dishu and Ruva inside the book</span>
+                        <InputSelect @bind-Value="form.HeroPresence" @bind-Value:after="() => heroesChosen = true" aria-describedby="heroes-hint">
+                            @foreach (var presence in Enum.GetValues<HeroPresence>())
+                            {
+                                <option value="@presence">@HeroPresenceRules.Label(presence)</option>
+                            }
+                        </InputSelect>
+                        <span class="field-hint" id="heroes-hint">@HeroPresenceRules.Hint(form.HeroPresence) The cover always has them. @(heroesChosen ? "" : "Suggested from the theme.") You can change single pages at Gate 1.</span>
+                    </label>
+                }
             </section>
         }
         else
@@ -165,6 +178,10 @@
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
                     <dt>Book</dt><dd>Colouring book · ages @form.AgeRange · @form.PageCount drawings · @form.Language</dd>
+                    @if (hasHeroes)
+                    {
+                        <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)</dd>
+                    }
                     @if (!string.IsNullOrWhiteSpace(form.Series))
                     {
                         <dt>Series</dt><dd>@form.Series</dd>
@@ -205,10 +222,18 @@
         if (!ideaMissing)
         {
             step++;
+            if (step == 2 && !heroesChosen)
+            {
+                // A suggestion from the theme until the owner picks one themselves.
+                form.HeroPresence = HeroPresenceRules.Suggest(form.Theme, form.Idea, defaultHeroPresence);
+            }
         }
     }
 
     private string defaultPenName = "";
+    private bool hasHeroes;
+    private bool heroesChosen;
+    private HeroPresence defaultHeroPresence = HeroPresence.SomePages;
     private List<string> AgeRanges = ["3-5", "3-6", "4-8", "6-10", "Adults"];
 
     protected override async Task OnInitializedAsync()
@@ -216,6 +241,8 @@
         await using var scope = ScopeFactory.CreateAsyncScope();
         var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
         defaultPenName = defaults.PenName;
+        hasHeroes = defaults.Heroes.Trim().Length > 0;
+        defaultHeroPresence = defaults.DefaultHeroPresence;
         form.AgeRange = defaults.AgeRange;
         form.PageCount = defaults.PageCount;
         if (!AgeRanges.Contains(defaults.AgeRange))
@@ -269,7 +296,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName, form.Language), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.PageCount, form.Series, form.PenName, form.Language, hasHeroes ? form.HeroPresence : null), by);
             id = book.Id;
         });
         if (ok)
@@ -304,6 +331,8 @@
         public string? PenName { get; set; }
 
         public string Language { get; set; } = BookLanguages.English;
+
+        public HeroPresence HeroPresence { get; set; } = HeroPresence.SomePages;
     }
 
     private sealed record Suggestion(string Title, string Type, string Theme, string AgeRange, int PageCount, string Series, string Why);

@@ -35,6 +35,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
 | 13 | Complete UI/UX redesign (8 sub-phases) | **Done** (2026-12-20, PRs #31–#38) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
+| 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Built** (2026-12-21) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -274,6 +275,14 @@ production-readiness report.
 - **Sub-phases:** 1 analysis · 2 design system · 3 app shell · 4 main screens · 5 generation workflow, stage
   tracking and image gallery · 6 cover studio · 7 polish · 8 testing.
 - **Database changes:** none. **AI cost:** none.
+
+### Phase 16 – Where Dishu and Ruva appear
+
+- **Status:** built 2026-12-21 (approved in the project thread: "All in order... Do not wait for me").
+- Each book chooses Every page, Cover and a few pages, or Cover only (suggested from the theme; Settings default).
+  Theme pages are drawn and checked with no people and no hero pictures; the cover always has the boys. Gate 1 can
+  change the choice and single pages.
+- **Database changes:** `Books.HeroPresence`, `Pages.WithHeroes`. **AI cost:** none added (slightly less per theme page).
 
 ## Dependencies
 

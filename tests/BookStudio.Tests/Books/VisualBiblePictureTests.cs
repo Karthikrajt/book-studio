@@ -55,7 +55,7 @@ public sealed class VisualBiblePictureTests : IAsyncLifetime
         {
             await services.Get<PromptLibrary>(scope).SeedAsync();
             id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
-                new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 10, null, null), "owner")).Id;
+                new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 10, null, null, HeroPresence: HeroPresence.EveryPage), "owner")).Id;
             await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
         }
 
