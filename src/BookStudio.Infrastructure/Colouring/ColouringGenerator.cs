@@ -63,7 +63,15 @@ public sealed class ColouringGenerator(
                 ["Language"] = book.Language,
                 ["HeroPlan"] = HeroPresenceRules.PlanText(book.HeroPresence, book.PageCount),
                 ["Superheroes"] = book.Superheroes && brandHeroes.Length > 0 ? settings.SuperheroRules : "",
+                ["BookKind"] = "",
             };
+            if (book.Type == BookType.HowToDraw)
+            {
+                // What each subject of a "how to draw" book must be: one simple thing, drawn in steps.
+                var rule = await prompts.GetAsync("howtodraw.page-plan", cancellationToken);
+                values["BookKind"] = rule.Render(new Dictionary<string, string> { ["steps"] = HowToDraw.Steps(book.AgeRange).ToString() }).Trim();
+            }
+
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = ParsePageList(result.Text, book.PageCount);
             // Without brand heroes every page is a "hero" page (an invented hero, or none at all, is planned by the AI).
@@ -406,7 +414,7 @@ public sealed class ColouringGenerator(
 
                 drawings.Add(await files.ReadAsync(asset.FilePath, cancellationToken));
                 words.Add(new LayoutPage(
-                    settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? settings.Texts.HeadingFor(page.Name.Trim()) : null,
+                    settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? settings.Texts.For(book.Type).HeadingFor(page.Name.Trim()) : null,
                     settings.ShowFacts && !string.IsNullOrWhiteSpace(page.Fact) ? page.Fact.Trim() : null));
             }
         }
@@ -429,9 +437,12 @@ public sealed class ColouringGenerator(
             CoverColours.For(version.CoverColour, book.Title),
             await branding.GetLogoAsync(cancellationToken),
             coverIndex,
-            settings.Texts)
+            settings.Texts.For(book.Type))
         {
             Pages = words,
+            Steps = book.Type == BookType.HowToDraw
+                ? new StepLayout(HowToDraw.Steps(book.AgeRange), settings.TraceForYoung && HowToDraw.ForYoungChildren(book.AgeRange))
+                : null,
             BlankBacks = settings.BlankBacks,
             CoverArt = coverArt,
             BackBullets = string.IsNullOrWhiteSpace(version.HelpsKids)
@@ -482,8 +493,9 @@ public sealed class ColouringGenerator(
 
     private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
     {
-        var template = await prompts.GetAsync("colouring.line-art", cancellationToken);
-        var values = new Dictionary<string, string>
+        var howToDraw = book.Type == BookType.HowToDraw;
+        var template = await prompts.GetAsync(howToDraw ? "howtodraw.steps" : "colouring.line-art", cancellationToken);
+        var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
@@ -667,6 +679,19 @@ public sealed class ColouringGenerator(
 
     private string? Hero(Book book) => book.CurrentVersion?.Hero;
 
+    /// <summary>The step-sheet grid of a "how to draw" book, for its drawing and check prompts (none otherwise).</summary>
+    internal static Dictionary<string, string> StepValues(Book book)
+    {
+        if (book.Type != BookType.HowToDraw)
+        {
+            return [];
+        }
+
+        var steps = HowToDraw.Steps(book.AgeRange);
+        var (columns, rows) = HowToDraw.Grid(steps);
+        return new() { ["Steps"] = steps.ToString(), ["Columns"] = columns.ToString(), ["Rows"] = rows.ToString() };
+    }
+
     /// <summary>For the picture checks: a superhero book must not look like a known superhero.</summary>
     internal static string CostumeRule(Book book) => book.Superheroes ? ", " + Superheroes.CheckRule : "";
 
@@ -704,10 +729,11 @@ public sealed class ColouringGenerator(
         }
 
         var bytes = await files.ReadAsync(asset.FilePath, cancellationToken);
-        var checks = PageChecker.CheckImage(GreyBitmap.FromImageBytes(bytes), book.AgeRange);
+        var steps = book.Type == BookType.HowToDraw ? HowToDraw.Steps(book.AgeRange) : 1;
+        var checks = PageChecker.CheckImage(GreyBitmap.FromImageBytes(bytes), book.AgeRange, panels: steps);
 
-        var template = await prompts.GetAsync("colouring.vision-check", cancellationToken);
-        var values = new Dictionary<string, string>
+        var template = await prompts.GetAsync(book.Type == BookType.HowToDraw ? "howtodraw.vision-check" : "colouring.vision-check", cancellationToken);
+        var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,

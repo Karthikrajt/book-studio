@@ -81,6 +81,7 @@ public sealed class Book
         BookType.PictureStory => "Picture story",
         BookType.StoryCollection => "Story collection",
         BookType.Activity => "Activity book",
+        BookType.HowToDraw => "How to draw book",
         _ => Type.ToString(),
     };
 }

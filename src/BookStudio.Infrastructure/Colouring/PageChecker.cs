@@ -8,7 +8,9 @@ namespace BookStudio.Infrastructure.Colouring;
 public static class PageChecker
 {
     /// <summary>Pixel checks on the cleaned page. <paramref name="ageRange"/> decides how much detail is too much.</summary>
-    public static List<PageCheck> CheckImage(GreyBitmap page, string ageRange)
+    /// <param name="panels">How many drawings share the picture (a "how to draw" step sheet has one per step), so
+    /// the detail limit grows with them.</param>
+    public static List<PageCheck> CheckImage(GreyBitmap page, string ageRange, int panels = 1)
     {
         var checks = new List<PageCheck>();
         var (expectedW, expectedH) = PrintSpec.DrawingPixels;
@@ -41,7 +43,7 @@ public static class PageChecker
         small.Threshold(200);
         var regions = small.CountWhiteRegions(minPixels: 30);
         var young = IsYoung(ageRange);
-        var maxRegions = young ? 120 : 600;
+        var maxRegions = (young ? 120 : 600) * Math.Max(1, panels);
         checks.Add(new PageCheck
         {
             Name = "Closed shapes",
