@@ -100,6 +100,14 @@
         }
     </ul>
 
+    @if (Superheroes.Starters.Any(h => characters.All(c => c.Name != h.Name)))
+    {
+        <div class="card card-soft">
+            <p><strong>Superhero outfits</strong><br /><span class="small">Add Super Dishu and Captain Ruva, the boys in their own superhero outfits, for superhero books. They start as drafts: nothing is drawn until you open one and tap "Make reference pictures".</span></p>
+            <button type="button" class="button button-secondary" @onclick="AddSuperheroesAsync" disabled="@Busy">Add Super Dishu and Captain Ruva</button>
+        </div>
+    }
+
     <details>
         <summary>Add a character</summary>
         <div class="form">
@@ -156,6 +164,12 @@
         await using var scope = ScopeFactory.CreateAsyncScope();
         characters = await scope.ServiceProvider.GetRequiredService<CharacterStudio>().ListAsync();
         series = await QueryAsync(db => db.Series.AsNoTracking().OrderBy(s => s.Name).ToListAsync());
+    }
+
+    private async Task AddSuperheroesAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddSuperheroesAsync(), "Added as drafts. Open each one to make its reference pictures.");
+        await LoadAsync();
     }
 
     private string SeriesName(Guid? id) => series.FirstOrDefault(s => s.Id == id)?.Name ?? "–";

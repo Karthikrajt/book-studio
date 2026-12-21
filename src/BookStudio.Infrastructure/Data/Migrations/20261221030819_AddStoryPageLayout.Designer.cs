@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BookStudio.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(BookStudioDbContext))]
-    [Migration("20261221030314_AddStoryPageLayout")]
+    [Migration("20261221030819_AddStoryPageLayout")]
     partial class AddStoryPageLayout
     {
         /// <inheritdoc />
@@ -216,6 +216,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("Superheroes")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Theme")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -274,8 +277,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(600)");
 
                     b.Property<string>("Hero")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasMaxLength(1200)
+                        .HasColumnType("character varying(1200)");
 
                     b.Property<string>("InteriorPdfPath")
                         .HasColumnType("text");

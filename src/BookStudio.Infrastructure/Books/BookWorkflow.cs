@@ -34,15 +34,19 @@ public sealed class BookWorkflow(
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
             // A picture story follows Dishu and Ruva, so they are in every scene; the theme choice is for colouring books.
+            // A superhero book is about the boys themselves: on every page unless the owner chose otherwise.
             HeroPresence = idea.Type == BookType.PictureStory
                 ? HeroPresence.EveryPage
-                : idea.HeroPresence ?? HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence),
+                : idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
+            Superheroes = idea.Superheroes && idea.Type != BookType.PictureStory,
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
-        if (!string.IsNullOrWhiteSpace(idea.SeriesName))
+        // Superhero books join their own series, so they share a look and the outfit reference pictures.
+        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type != BookType.PictureStory ? Superheroes.SeriesName : idea.SeriesName;
+        if (!string.IsNullOrWhiteSpace(seriesName))
         {
-            var name = idea.SeriesName.Trim();
+            var name = seriesName.Trim();
             var series = await db.Series.FirstOrDefaultAsync(s => s.Name == name, cancellationToken)
                 ?? db.Series.Add(new Series { Name = name, Theme = book.Theme, AgeRange = book.AgeRange }).Entity;
             book.Series = series;
@@ -387,4 +391,5 @@ public sealed record NewIdea(
     string? SeriesName,
     string? PenName,
     string? Language = null,
-    HeroPresence? HeroPresence = null);
+    HeroPresence? HeroPresence = null,
+    bool Superheroes = false);

@@ -31,6 +31,24 @@ public sealed class CharacterStudio(
 
     public const int PictureSize = 1024;
 
+    /// <summary>Adds Super Dishu and Captain Ruva as drafts in the superhero series, once (Settings → Characters).
+    /// Nothing is drawn: the owner makes their reference pictures and locks them like any other character.
+    /// Returns how many were added.</summary>
+    public async Task<int> AddSuperheroesAsync(CancellationToken cancellationToken = default)
+    {
+        var added = 0;
+        foreach (var (name, description) in Superheroes.Starters)
+        {
+            if (!await db.Characters.AnyAsync(c => c.Name == name && c.State != CharacterState.Archived, cancellationToken))
+            {
+                await AddAsync(name, description, isBrand: false, Superheroes.SeriesName, cancellationToken);
+                added++;
+            }
+        }
+
+        return added;
+    }
+
     /// <summary>The brand's first characters, added once as drafts. Their words come from the starting brand heroes
     /// text; the owner makes their pictures and locks them.</summary>
     public static readonly (string Name, string Description)[] BrandStarters =

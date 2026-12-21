@@ -30,6 +30,19 @@ public sealed record BookDefaults
     /// A theme such as "nature" or "animals" suggests <see cref="HeroPresence.SomePages"/> anyway.</summary>
     public HeroPresence DefaultHeroPresence { get; set; } = HeroPresence.SomePages;
 
+    /// <summary>The heroes' superhero outfits, added to their looks in a superhero book (Settings → Book defaults).</summary>
+    public string SuperheroLook { get; set; } = Superheroes.DefaultLook;
+
+    /// <summary>What superhero books may show, for the page planner: kind help only, never fighting.</summary>
+    public string SuperheroRules { get; set; } = Superheroes.DefaultRules;
+
+    /// <summary>The heroes' looks for one book: with their superhero outfits in a superhero book.</summary>
+    public string HeroesFor(Book book)
+    {
+        var heroes = Heroes.Trim();
+        return heroes.Length > 0 && book.Superheroes && SuperheroLook.Trim().Length > 0 ? $"{heroes} {SuperheroLook.Trim()}" : heroes;
+    }
+
     /// <summary>"Author: …" on the front cover. Empty prints nothing.</summary>
     public string AuthorName { get; set; } = "";
 
@@ -134,6 +147,11 @@ public sealed record BookDefaults
         if (CharacterPicturesPerPage is < 0 or > MaxCharacterPicturesPerPage)
         {
             return $"Character pictures per drawing must be 0 to {MaxCharacterPicturesPerPage}.";
+        }
+
+        if ((SuperheroLook ?? "").Length > 600 || (SuperheroRules ?? "").Length > 800)
+        {
+            return "The superhero outfits can be up to 600 characters and the superhero rules up to 800.";
         }
 
         if (string.IsNullOrWhiteSpace(PenName) || PenName.Length > 100)
@@ -340,6 +358,8 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
         {
             Revision = BookDefaults.CurrentRevision,
             Heroes = value.Heroes.Trim(),
+            SuperheroLook = (value.SuperheroLook ?? "").Trim(),
+            SuperheroRules = (value.SuperheroRules ?? "").Trim(),
             AuthorName = value.AuthorName.Trim(),
             FollowHandle = value.FollowHandle.Trim(),
             FollowLink = value.FollowLink.Trim(),

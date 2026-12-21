@@ -31,6 +31,9 @@ public sealed class Book
     /// <summary>Where the brand's heroes appear inside the book. The cover always has them.</summary>
     public HeroPresence HeroPresence { get; set; } = HeroPresence.EveryPage;
 
+    /// <summary>A superhero book: the heroes wear their own superhero outfits (see <see cref="Books.Superheroes"/>).</summary>
+    public bool Superheroes { get; set; }
+
     public BookStatus Status { get; private set; } = BookStatus.Idea;
     public DateTimeOffset StatusChangedAt { get; private set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
