@@ -22,6 +22,10 @@ public sealed class Page
     /// <summary>The page's words (story books). Empty for colouring pages.</summary>
     public string Text { get; set; } = "";
 
+    /// <summary>Where a story page's words sit on its picture: <see cref="StoryRules.Top"/> or
+    /// <see cref="StoryRules.Bottom"/>. Null for colouring pages.</summary>
+    public string? TextPlacement { get; set; }
+
     public Guid? ImageAssetId { get; set; }
     public Asset? Image { get; set; }
 
@@ -61,6 +65,7 @@ public sealed class Page
         Name = Name,
         Fact = Fact,
         Text = Text,
+        TextPlacement = TextPlacement,
         ImageAssetId = ImageAssetId,
         Locked = Locked,
         RedoCount = RedoCount,

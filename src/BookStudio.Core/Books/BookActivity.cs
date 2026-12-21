@@ -106,14 +106,33 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         var coverDone = version?.CoverArtAssetId is not null;
         var redrawing = book.Status == BookStatus.ChecksFailed || note.Contains("redraw", StringComparison.OrdinalIgnoreCase);
 
-        var stages = new List<ActivityStage>
+        var stages = new List<ActivityStage> { new("Plan approved at Gate 1", StepState.Done) };
+
+        // Picture stories: the story picture chart comes first and waits for the owner's OK.
+        if (book.Type == BookType.PictureStory)
         {
-            new("Plan approved at Gate 1", StepState.Done),
+            var chartDrawn = version?.StoryChartAssetId is not null;
+            var chartApproved = version?.StoryChartApprovedAt is not null;
+            stages.Add(new("Story picture chart",
+                chartApproved ? StepState.Done : chartDrawn ? StepState.YourTurn : StepState.Working,
+                chartApproved ? "Approved by you" : chartDrawn ? "Waiting for you: approve it or redraw it with a note" : "Drawing the characters, places and things"));
+            if (!chartApproved)
+            {
+                stages.Add(new("Drawing the pages", StepState.Pending, null, 0, total));
+                stages.Add(new("Painting the colour cover picture", StepState.Pending));
+                stages.Add(new("Checking every page and laying out the print files", StepState.Pending));
+                stages.Add(new("Ready for your review at Gate 2", StepState.Pending));
+                return stages;
+            }
+        }
+
+        stages.AddRange(
+        [
             new("Drawing the pages",
                 book.Status == BookStatus.IdeaApproved && drawn == 0 ? StepState.Working : allDrawn ? StepState.Done : StepState.Working,
                 allDrawn ? $"{total} drawings" : book.Status == BookStatus.IdeaApproved && drawn == 0 ? "Starting shortly" : $"Drawing page {drawn + 1} of {total}",
                 drawn, total),
-        };
+        ]);
 
         if (wantsCover)
         {

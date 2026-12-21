@@ -132,6 +132,21 @@ Five small PRs, each built and tested on its own (see [tasks.md](tasks.md)):
 4. Square colour layout, cover, print check, KDP pack and Etsy.
 5. Tamil edition, then docs and roadmap.
 
+## Build notes (2026-12-21)
+
+Built in one pull request (the owner asked to go ahead while another thread works, so the five planned PRs were
+folded into one). Changes from the plan:
+
+- Answers used for the four questions: one picture on every page with the words on it, 8.5 × 8.5 in square,
+  16 story pages (12–24 allowed), medium picture quality.
+- The square interior page with bleed is 8.625 × 8.75 in (8.5 in trim plus 0.125 in bleed on three sides).
+- No `Books.PrintFormat` column: the book type decides the format. `StoryRules` in Core holds the sizes.
+- No `BookPictures` extraction: `StoryGenerator` calls `ColouringGenerator`'s drawing helpers, which became
+  `internal`. This keeps the shared file's changes small while another thread edits it.
+- Chart approval is stored as `BookVersion.StoryChartApprovedAt` and recorded as a `HumanEdit`.
+- Not built yet: the Tamil edition (US5), story-specific quick prompts in the page editor, and Letter/A4 printables
+  for stories (the Etsy printable is the interior PDF).
+
 ## Complexity Tracking
 
 None: no exception to the constitution is needed.

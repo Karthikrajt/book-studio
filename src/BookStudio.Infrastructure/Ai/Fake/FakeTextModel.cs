@@ -20,6 +20,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "ideas.suggest" => SuggestIdeas(),
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
+            "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>() },
             _ => new { text = "This is placeholder text from the fake AI model." },
@@ -73,6 +74,31 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         var blurb = $"Stand-in blurb: {pages.Length} friendly pictures about {theme} to colour, made for ages {ageRange}. The real AI writes two or three warm sentences here.";
         string[] helps = [$"Explore {theme}", "Learn new words", "Develop creativity through colouring", "Build focus and patience"];
         return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", hero, blurb, helps, pages };
+    }
+
+    /// <summary>A stand-in picture story: short pages that name the brand heroes when they are set, so the story
+    /// checks pass.</summary>
+    private static object Story(string theme, int count, string heroes)
+    {
+        var names = BookStudio.Core.Books.StoryRules.HeroNames(heroes);
+        var who = names.Count == 0 ? "The two friends" : string.Join(" and ", names);
+        var pages = Enumerable.Range(1, Math.Clamp(count, 1, 40))
+            .Select(i => new
+            {
+                text = $"{who} have a happy day. This is page {i}.",
+                scene = $"{who} smiling {Places[i % Places.Length]}, a stand-in scene about {theme}.",
+                textPlacement = i % 2 == 0 ? "Top" : "Bottom",
+            })
+            .ToArray();
+        return new
+        {
+            title = $"{Capitalise(theme)} Day",
+            subtitle = "A picture story",
+            blurb = $"Stand-in blurb: a warm picture story about {theme}. The real AI writes two or three sentences here.",
+            helps = new[] { $"Explore {theme}", "Learn new words", "Share and be kind", "Love reading together" },
+            talk = new[] { "What was your favourite part?", "How did the friends help each other?", "What would you do next?" },
+            pages,
+        };
     }
 
     private static object VisualBible(string theme, string heroes) => new

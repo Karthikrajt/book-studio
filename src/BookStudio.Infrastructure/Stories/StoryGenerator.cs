@@ -1,0 +1,660 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using BookStudio.Core.Ai;
+using BookStudio.Core.Books;
+using BookStudio.Core.Common;
+using BookStudio.Core.Money;
+using BookStudio.Infrastructure.Ai;
+using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Characters;
+using BookStudio.Infrastructure.Colouring;
+using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Imaging;
+using BookStudio.Infrastructure.Layout;
+using BookStudio.Infrastructure.Prompts;
+using BookStudio.Infrastructure.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace BookStudio.Infrastructure.Stories;
+
+/// <summary>
+/// Makes picture story books (Phase 14): the story for Gate 1 (text only, no picture is paid for before the owner
+/// approves it), then the story picture chart, which waits for the owner's OK, then one full-colour picture per page
+/// drawn with the chart and the heroes' pictures, the checks, the cover and the square colour print files.
+/// It reuses the colouring generator's visual bible, cover painting and stop handling, and the same gateway, prompts,
+/// character references and status rules.
+/// </summary>
+public sealed class StoryGenerator(
+    BookStudioDbContext db,
+    AiGateway ai,
+    PromptLibrary prompts,
+    IFileStore files,
+    ContentSafety safety,
+    Branding branding,
+    BookDefaultsStore defaults,
+    CharacterReferences characters,
+    AppSettings settings,
+    ColouringGenerator colouring,
+    TimeProvider clock,
+    ILogger<StoryGenerator> logger)
+{
+    /// <summary>Story pages are square.</summary>
+    public const int PictureSize = 1024;
+
+    /// <summary>The chart is a wide sheet: characters on top, places and things below.</summary>
+    public const int ChartWidth = 1536;
+    public const int ChartHeight = 1024;
+
+    /// <summary>The checks made on the words, kept when the picture checks run again.</summary>
+    private static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story"];
+
+    /// <summary>Gate 1 preparation: the whole story (words and a picture description per page) and the look of the
+    /// book. No picture is drawn. The book stays an idea.</summary>
+    public async Task PrepareIdeaAsync(Guid bookId, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (book.Status != BookStatus.Idea)
+        {
+            return;
+        }
+
+        try
+        {
+            var count = StoryRules.ClampStoryPages(book.PageCount);
+            var heroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
+            var template = await prompts.GetAsync("story.write", cancellationToken);
+            var values = new Dictionary<string, string>
+            {
+                ["ageRange"] = book.AgeRange,
+                ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
+                ["theme"] = book.Theme,
+                ["heroes"] = heroes.Length > 0 ? heroes : "none",
+                ["count"] = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["maxWords"] = StoryRules.MaxWordsPerPage(book.AgeRange).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["Language"] = book.Language,
+            };
+            var result = await ai.PromptJsonAsync(book.Id, "story", template, values, cancellationToken: cancellationToken);
+            var story = ParseStory(result.Text, count);
+
+            if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(story.Title))
+            {
+                book.Title = ColouringGenerator.Truncate(story.Title, 200);
+            }
+
+            if (string.IsNullOrWhiteSpace(book.Subtitle) && !string.IsNullOrWhiteSpace(story.Subtitle))
+            {
+                book.Subtitle = ColouringGenerator.Truncate(story.Subtitle, 200);
+            }
+
+            var plan = new ColouringGenerator.PlannedBook(book.Title, book.Subtitle, heroes, story.Blurb,
+                story.Pages.Select(p => new ColouringGenerator.PlannedPage(p.Scene, null, null)).ToList());
+            var bible = await colouring.VisualBibleForAsync(book, plan, heroes, note, cancellationToken);
+
+            var version = new BookVersion
+            {
+                BookId = book.Id,
+                Number = (book.Versions.Count == 0 ? 0 : book.Versions.Max(v => v.Number)) + 1,
+                VisualBibleJson = bible.ToJson(),
+                Notes = string.IsNullOrWhiteSpace(note) ? "Story for Gate 1" : $"New story: {note}",
+                ManuscriptJson = result.Text,
+                Hero = heroes.Length > 0 ? ColouringGenerator.Truncate(heroes, BookVersion.MaxHeroLength) : null,
+                HelpsKids = story.Helps.Count == 0 ? null : ColouringGenerator.Truncate(string.Join('\n', story.Helps), BookVersion.MaxHelpsKidsLength),
+                BackCoverText = story.Blurb is null ? null : ColouringGenerator.Truncate(story.Blurb, 1000),
+                Pages = story.Pages.Select((p, i) => new Page
+                {
+                    Number = i + 1,
+                    Text = p.Text,
+                    Subject = ColouringGenerator.Truncate(p.Scene, 500),
+                    TextPlacement = StoryRules.Placement(p.Placement),
+                }).ToList(),
+            };
+            db.BookVersions.Add(version);
+            book.Versions.Add(version);
+            ApplyWordChecks(book, version);
+            book.StatusNote = null;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await colouring.NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await colouring.StopAsync(book, ex, cancellationToken);
+        }
+    }
+
+    /// <summary>After Gate 1. First the story picture chart is drawn and the book waits for the owner to approve it.
+    /// Once approved, every page is drawn with the chart, checked, failed pictures are redrawn once, the cover is
+    /// painted, the files are laid out and the draft goes to Gate 2.</summary>
+    public async Task GenerateAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (book.Status is BookStatus.IdeaApproved or BookStatus.ChecksFailed)
+        {
+            book.MoveTo(BookStatus.Generating, "Drawing the story picture chart");
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (book.Status != BookStatus.Generating)
+        {
+            return;
+        }
+
+        var version = book.CurrentVersion ?? throw new InvalidOperationException("The book has no story.");
+        try
+        {
+            if (version.StoryChartAssetId is null)
+            {
+                await DrawChartAsync(book, version, note: null, cancellationToken);
+                return;
+            }
+
+            if (version.StoryChartApprovedAt is null)
+            {
+                book.StatusNote = ChartWaitingNote;
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+
+            var chart = await ChartAsync(version, cancellationToken);
+            foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
+            {
+                await DrawPageAsync(book, version, page, chart, note: null, AssetOrigins.First, cancellationToken);
+                book.StatusNote = $"Drew page {page.Number} of {version.Pages.Count}";
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
+            {
+                book.StatusNote = "Painting the cover picture";
+                var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, "story.cover-art", chart is null ? null : [chart]);
+                version.CoverArtAssetId = art.Id;
+                if (art.CheckPassed == false)
+                {
+                    version.CoverPageNumber ??= 1;
+                    db.Alerts.Add(new Alert
+                    {
+                        Level = AlertLevel.Warning,
+                        BookId = book.Id,
+                        At = clock.GetUtcNow(),
+                        Message = $"The cover picture for \"{book.Title}\" failed its check ({art.CheckNotes}). Page 1 is on the cover for now; make another cover option in the cover editor.",
+                    });
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await CheckAllAsync(book, version, cancellationToken);
+
+            var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+            var failed = version.Pages.Where(p => p.Flagged && p.CanRedo(maxRedos) && PictureCheckFailed(p)).ToList();
+            if (failed.Count > 0)
+            {
+                book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
+                await db.SaveChangesAsync(cancellationToken);
+                book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
+                var autoNote = (await prompts.GetAsync("story.auto-redraw", cancellationToken)).Text.Trim();
+                foreach (var page in failed)
+                {
+                    page.RedoCount++;
+                    await DrawPageAsync(book, version, page, chart, autoNote, AssetOrigins.Automatic, cancellationToken);
+                }
+
+                await CheckAllAsync(book, version, cancellationToken);
+            }
+
+            await LayoutAsync(book, version, cancellationToken);
+            var flagged = version.Pages.Count(p => p.Flagged);
+            book.MoveTo(BookStatus.DraftReady, flagged == 0 ? null : $"{flagged} page(s) flagged by the checks");
+            db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Draft ready for review: {book.Title}" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await colouring.NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await colouring.StopAsync(book, ex, cancellationToken);
+        }
+    }
+
+    /// <summary>The note on a book whose chart waits for the owner.</summary>
+    public const string ChartWaitingNote = "Waiting for you: approve the story picture chart";
+
+    /// <summary>The owner asked for a new chart with a note, before any page is drawn. A new version holds it; the
+    /// old chart stays on file. At most <see cref="Page.MaxRedos"/> redraws.</summary>
+    public async Task RedrawChartAsync(Guid bookId, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (book.Status != BookStatus.Generating || book.CurrentVersion is not { } current || current.StoryChartApprovedAt is not null)
+        {
+            return;
+        }
+
+        var made = await db.Assets.CountAsync(a => a.BookId == book.Id && a.Kind == AssetKind.StoryChart, cancellationToken);
+        if (made > Page.MaxRedos)
+        {
+            book.StatusNote = "The chart was redrawn the most times allowed. Approve it, or reject the idea and start again.";
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        var next = current.CopyAsNext(string.IsNullOrWhiteSpace(note) ? "New story picture chart" : $"New story picture chart: {ColouringGenerator.Truncate(note.Trim(), 300)}");
+        next.StoryChartAssetId = null;
+        db.BookVersions.Add(next);
+        book.Versions.Add(next);
+        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await DrawChartAsync(book, next, note, cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await colouring.NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await colouring.StopAsync(book, ex, cancellationToken);
+        }
+    }
+
+    /// <summary>After a Gate 2 redo: a new version with the pages the owner asked for redrawn, using their notes.</summary>
+    public async Task RedoPagesAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (book.Status != BookStatus.Generating)
+        {
+            return;
+        }
+
+        var current = book.CurrentVersion ?? throw new InvalidOperationException("The book has no pages.");
+        var requested = current.Pages.Where(p => p.RedoRequested).OrderBy(p => p.Number).ToList();
+        var version = current.CopyAsNext("Redo: " + string.Join("; ", requested.Select(p => $"page {p.Number}" + (string.IsNullOrWhiteSpace(p.RedoNote) ? "" : $" ({p.RedoNote})"))));
+        db.BookVersions.Add(version);
+        book.Versions.Add(version);
+        foreach (var old in requested)
+        {
+            old.RedoRequested = false;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            var chart = await ChartAsync(version, cancellationToken);
+            var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+            foreach (var page in version.Pages.Where(p => p.RedoRequested).ToList())
+            {
+                if (page.CanRedo(maxRedos))
+                {
+                    if (!string.IsNullOrWhiteSpace(page.RedoSubject))
+                    {
+                        page.Subject = ColouringGenerator.Truncate(page.RedoSubject.Trim(), 500);
+                    }
+
+                    page.RedoCount++;
+                    await DrawPageAsync(book, version, page, chart, page.RedoNote, AssetOrigins.Owner, cancellationToken);
+                }
+
+                page.RedoRequested = false;
+                page.RedoSubject = null;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await CheckAllAsync(book, version, cancellationToken);
+            await LayoutAsync(book, version, cancellationToken);
+            book.MoveTo(BookStatus.DraftReady, "Redrawn pages are ready");
+            db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Redrawn pages ready: {book.Title}" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await colouring.NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await colouring.StopAsync(book, ex, cancellationToken);
+        }
+    }
+
+    /// <summary>Lays out the square colour interior, the full cover (square front, premium-colour spine), the front
+    /// cover picture and its preview. The Etsy file is the interior itself.</summary>
+    public async Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken = default)
+    {
+        var options = await defaults.GetAsync(cancellationToken);
+        var pageAspect = StoryRules.PageWidthWithBleed / StoryRules.PageHeightWithBleed;
+        var pages = new List<StoryLayoutPage>();
+        var pictures = new List<byte[]>();
+        var coverIndex = 0;
+        foreach (var page in version.Pages.OrderBy(p => p.Number))
+        {
+            var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
+            if (asset is null || !files.Exists(asset.FilePath))
+            {
+                continue;
+            }
+
+            if (page.Number == (version.CoverPageNumber ?? 1))
+            {
+                coverIndex = pictures.Count;
+            }
+
+            var picture = await files.ReadAsync(asset.FilePath, cancellationToken);
+            pictures.Add(picture);
+            pages.Add(new StoryLayoutPage(ColourPicture.CropToAspect(picture, pageAspect, 0.5, CoverRules.PrintDpi), page.Text, StoryRules.Placement(page.TextPlacement)));
+        }
+
+        if (pages.Count == 0)
+        {
+            return;
+        }
+
+        byte[]? coverArt = null;
+        var wordsInPicture = false;
+        if (version.UsesCoverArt && await db.Assets.FindAsync([version.CoverArtAssetId!.Value], cancellationToken) is { } art && files.Exists(art.FilePath))
+        {
+            wordsInPicture = options.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art.Prompt);
+            var raw = await files.ReadAsync(art.FilePath, cancellationToken);
+            coverArt = ColouringGenerator.FullFrontArt(raw, (StoryRules.TrimSize + StoryRules.Bleed) / (StoryRules.TrimSize + 2 * StoryRules.Bleed));
+        }
+
+        var listing = book.Listings.FirstOrDefault();
+        var logo = await branding.GetLogoAsync(cancellationToken);
+        var penName = string.IsNullOrWhiteSpace(book.PenName) ? options.PenName : book.PenName;
+        var disclosure = listing?.AiDisclosure ?? options.Disclosure;
+        var helps = string.IsNullOrWhiteSpace(version.HelpsKids)
+            ? options.BackBulletsFor(pages.Count, book.Theme, book.AgeRange)
+            : [.. version.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+        var chart = await ChartAsync(version, cancellationToken);
+        var story = new StoryLayoutBook(book.Title, book.Subtitle, penName, book.AgeRange, clock.GetUtcNow().Year, disclosure, pages)
+        {
+            Author = options.AuthorName.Length > 0 ? options.AuthorName : null,
+            Logo = logo,
+            Chart = chart,
+            Talk = TalkQuestions(version.ManuscriptJson),
+            Helps = helps.ToList(),
+            Texts = options.Story ?? new(),
+            CopyrightNote = "No part of this book may be copied or sold without permission.",
+        };
+
+        var interiorPages = StoryRules.InteriorPages(pages.Count);
+        var cover = new LayoutBook(
+            book.Title,
+            book.Subtitle,
+            penName,
+            book.AgeRange,
+            clock.GetUtcNow().Year,
+            disclosure,
+            pictures,
+            string.IsNullOrWhiteSpace(version.BackCoverText) ? options.BackCoverText(pages.Count, book.Theme, book.AgeRange) : version.BackCoverText,
+            CoverColours.For(version.CoverColour, book.Title),
+            logo,
+            coverIndex,
+            options.Texts with { CoverLabel = (options.Story ?? new()).CoverLabel, BackBadge = (options.Story ?? new()).BackBadge })
+        {
+            CoverArt = coverArt,
+            BackBullets = helps.ToList(),
+            FullPicture = options.FullPictureCover,
+            WordsInPicture = wordsInPicture,
+            Series = book.Series?.Name is { Length: > 0 } series ? series : null,
+            Author = options.AuthorName.Length > 0 ? options.AuthorName : null,
+            FollowHandle = options.FollowHandle.Length > 0 ? options.FollowHandle : null,
+            FollowQr = options.FollowLink.Length > 0 ? QrCode.Png(options.FollowLink) : null,
+            TrimWidth = StoryRules.TrimSize,
+            TrimHeight = StoryRules.TrimSize,
+            InteriorPageCount = interiorPages,
+            SpinePerPage = StoryRules.SpinePerPagePremiumColour,
+        };
+
+        var interior = StoryBookLayout.Interior(story);
+        version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
+        version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
+        version.PrintablePdfPath = BookFiles.Printable(book.Id, version.Number);
+        await files.SaveAsync(version.InteriorPdfPath, interior, cancellationToken);
+        await files.SaveAsync(version.CoverPdfPath, ColouringBookLayout.Cover(cover), cancellationToken);
+        await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), ColouringBookLayout.FrontCoverImage(cover), cancellationToken);
+        await files.SaveAsync(version.PrintablePdfPath, interior, cancellationToken);
+        await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), ColouringBookLayout.FullCoverImage(cover), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The story's words and pictures are checked again after the owner edits a page's words.</summary>
+    internal void ApplyWordChecks(Book book, BookVersion version)
+    {
+        var heroNames = StoryRules.HeroNames(version.Hero);
+        var missing = StoryRules.MissingHeroes(version.Pages.Select(p => $"{p.Text} {p.Subject}"), heroNames);
+        foreach (var page in version.Pages.OrderBy(p => p.Number))
+        {
+            var others = page.Checks.Where(c => !WordChecks.Contains(c.Name));
+            var checks = new List<PageCheck>
+            {
+                PageChecker.CheckSubject(safety, $"{page.Text} {page.Subject}"),
+                StoryRules.CheckWords(page.Text, book.AgeRange),
+            };
+            if (page.Number == 1 && heroNames.Count > 0)
+            {
+                checks.Add(new PageCheck
+                {
+                    Name = "Heroes in the story",
+                    Passed = missing.Count == 0,
+                    Detail = missing.Count == 0 ? $"{string.Join(" and ", heroNames)} are in the story" : $"Missing from the story: {string.Join(", ", missing)}",
+                });
+            }
+
+            page.Checks = [.. checks, .. others];
+        }
+    }
+
+    private async Task DrawChartAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)
+    {
+        book.StatusNote = "Drawing the story picture chart";
+        await db.SaveChangesAsync(cancellationToken);
+
+        var template = await prompts.GetAsync("story.chart", cancellationToken);
+        var scenes = string.Join(" ", version.Pages.OrderBy(p => p.Number).Select(p => p.Subject));
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["characters"] = string.IsNullOrWhiteSpace(version.Hero) ? "the story's main characters" : version.Hero.Trim().TrimEnd('.') + ", and every other person or animal in the story",
+            ["places"] = "the main places in the story",
+            ["things"] = "the key things in the story. The story's scenes: " + ColouringGenerator.Truncate(scenes, 1500),
+            ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
+            ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
+        };
+        var references = await characters.ForBookAsync(book, forCover: true, cancellationToken);
+        values["References"] = references.WhoIsWho;
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ChartWidth, ChartHeight, ImageQuality.Medium, References: references.ForRequest);
+        var result = await ai.ImageAsync(book.Id, "story picture chart", request, cancellationToken);
+
+        var size = ColourPicture.Size(result.Png);
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = AssetKind.StoryChart,
+            Prompt = request.Prompt,
+            PromptKey = template.Key,
+            PromptVersion = template.Version,
+            Model = result.Model,
+            Seed = result.Seed,
+            Width = size.Width,
+            Height = size.Height,
+            Dpi = CoverRules.PrintDpi,
+            ReferenceCharacterIds = references.CharacterIds,
+            Origin = string.IsNullOrWhiteSpace(note) ? AssetOrigins.First : AssetOrigins.Owner,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        asset.FilePath = BookFiles.StoryChart(book.Id, asset.Id);
+        await files.SaveAsync(asset.FilePath, result.Png, cancellationToken);
+        db.Assets.Add(asset);
+
+        var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
+        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme, ["TextRule"] = "no text or letters" };
+        var vision = await ai.VisionAsync(book.Id, "story chart check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
+        asset.CheckPassed = vision.Passed;
+        asset.CheckNotes = ColouringGenerator.Truncate(vision.Notes, 300);
+
+        version.StoryChartAssetId = asset.Id;
+        version.StoryChartApprovedAt = null;
+        book.StatusNote = ChartWaitingNote;
+        db.Alerts.Add(new Alert
+        {
+            Level = AlertLevel.Info,
+            BookId = book.Id,
+            At = clock.GetUtcNow(),
+            Message = $"The story picture chart for \"{book.Title}\" is ready. Approve it (or redraw it with a note) before the pages are drawn.",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Drew the story chart of book {BookId}", book.Id);
+    }
+
+    private async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
+    {
+        var template = await prompts.GetAsync("story.picture", cancellationToken);
+        var placement = StoryRules.Placement(page.TextPlacement);
+        var values = new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["scene"] = page.Subject,
+            ["character"] = ColouringGenerator.HeroLine(version.Hero),
+            ["placement"] = placement.ToLowerInvariant(),
+            ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
+            ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
+        };
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        var pictures = references.Pictures.ToList();
+        var whoIsWho = references.WhoIsWho;
+        if (chart is not null)
+        {
+            pictures.Add(chart);
+            whoIsWho = (whoIsWho + $" Picture {pictures.Count} is the story chart: draw every character, place and thing exactly as it shows them.").Trim();
+        }
+
+        values["References"] = whoIsWho;
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var result = await ai.ImageAsync(book.Id, $"story picture page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
+
+        var size = ColourPicture.Size(result.Png);
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = AssetKind.Illustration,
+            Prompt = request.Prompt,
+            PromptKey = template.Key,
+            PromptVersion = template.Version,
+            Model = result.Model,
+            Seed = result.Seed,
+            Width = size.Width,
+            Height = size.Height,
+            Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / StoryRules.PageWidthWithBleed),
+            ReferenceCharacterIds = references.CharacterIds,
+            Origin = origin,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        asset.FilePath = BookFiles.Page(book.Id, asset.Id);
+        await files.SaveAsync(asset.FilePath, result.Png, cancellationToken);
+        db.Assets.Add(asset);
+        page.Image = asset;
+        page.ImageAssetId = asset.Id;
+        page.Checks = [.. page.Checks.Where(c => WordChecks.Contains(c.Name))];
+        logger.LogInformation("Drew story page {Page} of book {BookId}", page.Number, book.Id);
+    }
+
+    private async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    {
+        ApplyWordChecks(book, version);
+        var template = await prompts.GetAsync("story.vision-check", cancellationToken);
+        foreach (var page in version.Pages.Where(p => p.ImageAssetId is not null))
+        {
+            var asset = page.Image ?? await db.Assets.FindAsync([page.ImageAssetId!.Value], cancellationToken);
+            var words = page.Checks.Where(c => WordChecks.Contains(c.Name)).ToList();
+            if (asset is null || !files.Exists(asset.FilePath))
+            {
+                page.Checks = [.. words, new PageCheck { Name = "Picture", Passed = false, Detail = "The picture file is missing" }];
+                continue;
+            }
+
+            var values = new Dictionary<string, string>
+            {
+                ["ageRange"] = book.AgeRange,
+                ["scene"] = page.Subject,
+                ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "no fixed description" : version.Hero,
+                ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
+            };
+            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.Render(values), await files.ReadAsync(asset.FilePath, cancellationToken)), cancellationToken);
+            page.Checks = [.. words, new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) }];
+        }
+
+        var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText} {version.HelpsKids}");
+        if (titleProblems.Count > 0)
+        {
+            db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Check the title of \"{book.Title}\": {string.Join("; ", titleProblems)}" });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool PictureCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !WordChecks.Contains(c.Name));
+
+    /// <summary>The approved chart picture, or null when the version has none (or its file is gone).</summary>
+    private async Task<byte[]?> ChartAsync(BookVersion version, CancellationToken cancellationToken)
+    {
+        if (version.StoryChartAssetId is not { } id || await db.Assets.FindAsync([id], cancellationToken) is not { } asset || !files.Exists(asset.FilePath))
+        {
+            return null;
+        }
+
+        return await files.ReadAsync(asset.FilePath, cancellationToken);
+    }
+
+    private async Task<Book> LoadAsync(Guid bookId, CancellationToken cancellationToken) =>
+        await db.Books
+            .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+            .Include(b => b.Listings)
+            .Include(b => b.Series)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken)
+        ?? throw new InvalidOperationException($"Book {bookId} not found.");
+
+    /// <summary>The talk questions written with the story, for the page after "The End".</summary>
+    internal static IReadOnlyList<string> TalkQuestions(string? manuscriptJson)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(manuscriptJson) || JsonNode.Parse(manuscriptJson)?["talk"] is not JsonArray talk
+                ? []
+                : talk.Select(Text).OfType<string>().Where(q => q.Length <= 200).Take(4).ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    internal static WrittenStory ParseStory(string json, int count)
+    {
+        var node = JsonNode.Parse(json) ?? throw new AiServiceException("The story came back empty.", badAnswer: true);
+        var pages = (node["pages"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Select(o => new WrittenPage(Text(o["text"]) ?? "", Text(o["scene"]) ?? "", Text(o["textPlacement"])))
+            .Where(p => p.Text.Length > 0 && p.Scene.Length > 0)
+            .Take(count)
+            .ToList();
+        if (pages.Count == 0)
+        {
+            throw new AiServiceException("The story has no pages.", badAnswer: true);
+        }
+
+        var helps = (node["helps"] as JsonArray ?? []).Select(Text).OfType<string>().Where(h => h.Length <= 80).Take(6).ToList();
+        return new WrittenStory(Text(node["title"]), Text(node["subtitle"]), Text(node["blurb"]), helps, pages);
+    }
+
+    private static string? Text(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
+
+    internal sealed record WrittenPage(string Text, string Scene, string? Placement);
+
+    internal sealed record WrittenStory(string? Title, string? Subtitle, string? Blurb, List<string> Helps, List<WrittenPage> Pages);
+}

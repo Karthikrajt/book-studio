@@ -124,7 +124,7 @@ public sealed class ColouringGenerator(
     /// <summary>The book's visual bible: a series book starts from the bible of the series' latest book approved at
     /// Gate 1 (no AI call); any other book gets one from <c>book.visual-bible</c>. The brand's heroes always replace
     /// the characters, word for word.</summary>
-    private async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false)
+    internal async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false)
     {
         if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
@@ -464,7 +464,7 @@ public sealed class ColouringGenerator(
 
     /// <summary>A full-picture cover's art cut to a front's shape (mostly from the bottom, so the scene sits
     /// lower and the words stay over the open sky at the top), then enlarged for print.</summary>
-    private static byte[] FullFrontArt(byte[] art, double aspect)
+    internal static byte[] FullFrontArt(byte[] art, double aspect)
     {
         var cut = ColourPicture.CropToAspect(art, aspect, CoverRules.FullPictureTopCropShare, CoverRules.PrintDpi);
         var (w, h) = ColourPicture.Size(cut);
@@ -538,7 +538,10 @@ public sealed class ColouringGenerator(
 
         try
         {
-            var art = await PaintCoverAsync(book, version, note, cancellationToken);
+            // A picture story's cover is painted from its own prompt, with the story chart so it matches the pages.
+            var art = book.Type == BookType.PictureStory
+                ? await PaintCoverAsync(book, version, note, cancellationToken, "story.cover-art", await StoryChartAsync(version, cancellationToken))
+                : await PaintCoverAsync(book, version, note, cancellationToken);
             book.StatusNote = art.CheckPassed == false
                 ? $"The new cover picture failed its check ({art.CheckNotes}), so it can't be used."
                 : "A new cover option is ready. Pick it under \"Picture on the front\" in the cover editor.";
@@ -568,9 +571,9 @@ public sealed class ColouringGenerator(
     }
 
     /// <summary>One colour cover picture: one paid picture and one check, with the result kept on the picture.</summary>
-    private async Task<Asset> PaintCoverAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)
+    internal async Task<Asset> PaintCoverAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken, string promptKey = "colouring.cover-art", IReadOnlyList<byte[]>? extraReferences = null, int width = ImageWidth, int height = ImageHeight)
     {
-        var template = await prompts.GetAsync("colouring.cover-art", cancellationToken);
+        var template = await prompts.GetAsync(promptKey, cancellationToken);
         var subjects = version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
         var values = new Dictionary<string, string>
         {
@@ -585,6 +588,11 @@ public sealed class ColouringGenerator(
         var references = await characters.ForBookAsync(book, forCover: true, cancellationToken);
         values["References"] = references.WhoIsWho;
         var pictures = references.Pictures.ToList();
+        if (extraReferences is not null)
+        {
+            pictures.AddRange(extraReferences);
+        }
+
         var settings = await defaults.GetAsync(cancellationToken);
         values["CoverLayout"] = "";
         values["CoverText"] = CoverLayoutPrompt.NoText;
@@ -616,7 +624,7 @@ public sealed class ColouringGenerator(
             }
         }
 
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -648,6 +656,12 @@ public sealed class ColouringGenerator(
 
         return asset;
     }
+
+    /// <summary>A picture story's chart picture as a reference list, or null when it has none.</summary>
+    private async Task<IReadOnlyList<byte[]>?> StoryChartAsync(BookVersion version, CancellationToken cancellationToken) =>
+        version.StoryChartAssetId is { } id && await db.Assets.FindAsync([id], cancellationToken) is { } chart && files.Exists(chart.FilePath)
+            ? [await files.ReadAsync(chart.FilePath, cancellationToken)]
+            : null;
 
     private string? Hero(Book book) => book.CurrentVersion?.Hero;
 
@@ -721,7 +735,7 @@ public sealed class ColouringGenerator(
 
     /// <summary>The AI service refused or failed a call. The step stops (no automatic retries of paid calls),
     /// and the owner sees the provider's own reason on the book and in the updates.</summary>
-    private async Task StopAsync(Book book, AiServiceException ex, CancellationToken cancellationToken)
+    internal async Task StopAsync(Book book, AiServiceException ex, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         var fresh = await db.Books.FirstAsync(b => b.Id == book.Id, cancellationToken);
@@ -738,7 +752,7 @@ public sealed class ColouringGenerator(
         ? $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed calls. The service is usually back within minutes: try again later."
         : $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed call. Fix it (in Settings → AI service, where Test shows which call fails, or on the provider's site), then try again.";
 
-    private async Task NoteAsync(Book book, string message, CancellationToken cancellationToken)
+    internal async Task NoteAsync(Book book, string message, CancellationToken cancellationToken)
     {
         // The spending guard stopped a call. Nothing more is spent; the owner sees why on the book.
         db.ChangeTracker.Clear();
@@ -793,5 +807,5 @@ public sealed class ColouringGenerator(
         public List<string> Helps { get; init; } = [];
     }
 
-    private static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
+    internal static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];
 }

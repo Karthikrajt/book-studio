@@ -473,6 +473,171 @@
     "samples": {}
   },
   {
+    "key": "story.write",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Writes a picture story book after the owner's idea: the title, a blurb, what it helps children with, 3 talk questions, and every page's words with a description of its picture (in English, for the picture model) and where the words sit. The words are printed by the app, never drawn.",
+    "text": "Write a picture story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear in the story and in most pictures, called by their names, and they stay kind, curious and brave. The story has exactly {count} pages: a clear beginning, a small problem the children can follow, the heroes solving it together, and a warm, happy ending. Each page has text: 1 to 3 short sentences, at most {maxWords} words, simple words a child of that age knows, read aloud easily, with a little repetition or rhythm where it fits. Each page also has scene: one English sentence describing the picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; and textPlacement: \"Top\" or \"Bottom\", the side of the picture kept calm (sky, wall, grass or floor) for the words. Vary the scenes and places, and keep the characters' looks the same. Also write the title (2 to 6 words) and subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title, subtitle, blurb, helps, talk and every page's text in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"pages\": [{\"text\": string, \"scene\": string, \"textPlacement\": \"Top\" or \"Bottom\"}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "pages"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "talk": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "scene"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scene": {
+                "type": "string",
+                "minLength": 1
+              },
+              "textPlacement": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-6",
+      "idea": "Dishu and Ruva lose their kite on Pongal morning",
+      "theme": "Pongal",
+      "heroes": "none",
+      "count": "12",
+      "maxWords": "25",
+      "Language": "English"
+    }
+  },
+  {
+    "key": "story.chart",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "The story picture chart, drawn once after Gate 1: every character, the main places and the key things of the story on one sheet, in the book's colours. The owner approves it, then it goes with every page picture so the book looks the same from the first page to the last.",
+    "text": "A character and setting reference chart for a children's picture story book for ages {ageRange}, on one sheet with a plain light background. Top row: each character standing, full body, front view, evenly spaced, the same size they will be in the book: {characters}. Bottom row: small vignettes of the main places ({places}) and the key things ({things}). Warm, soft, painterly children's book illustration style with clean shapes, friendly faces and big eyes. No text, letters, numbers, labels, logos or frames. Original designs only: no known characters, brands or real people. {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "3-6",
+      "characters": "Dishu and Ruva, Grandma",
+      "places": "the house, the market street",
+      "things": "a red kite",
+      "note": "",
+      "VisualBible": "",
+      "References": ""
+    }
+  },
+  {
+    "key": "story.picture",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "One full-colour picture per story page. {{References}} names the locked characters and the story chart sent with it, so the characters, places and things look the same on every page. The words are printed by the app over the calm side ({placement}).",
+    "text": "Full-colour illustration for one page of a children's picture story book for ages {ageRange}: {scene} {character} Warm, soft, painterly children's book style with clean shapes, gentle light and friendly faces with big eyes, matching the story chart exactly: the same characters, faces, hair, clothes and colours, the same places and things. The picture fills the whole square frame edge to edge. Keep the {placement} third of the picture calm and simple (sky, wall, grass or floor, no faces or important details there), because the story's words will be printed over it. No text, letters, numbers, signs with writing, speech bubbles, logos or frames. Original design only: no known characters, brands or real people. Nothing scary. {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "3-6",
+      "scene": "Dishu points at a red kite stuck in a neem tree while Ruva holds the string.",
+      "character": "",
+      "placement": "top",
+      "note": "",
+      "VisualBible": "",
+      "References": ""
+    }
+  },
+  {
+    "key": "story.vision-check",
+    "category": "Checks",
+    "outputFormat": "vision",
+    "notes": "Asks a vision model whether a story page's picture is usable: it shows the scene, the heroes look right, no words are drawn in, and the words area is calm.",
+    "text": "This should be a full-colour picture for a children's picture story book for ages {ageRange}, showing: {scene} The characters must look like this: {heroes}. Does it pass ALL of these: it shows the scene; every character in it matches the description (hair, clothes and colours); there is no text, letters or numbers; the {placement} third is calm enough to print words over; cheerful and safe for young children, nothing scary, violent or romantic; no known characters, brands, logos or real people?",
+    "samples": {
+      "ageRange": "3-6",
+      "scene": "Dishu points at a red kite stuck in a neem tree.",
+      "heroes": "none",
+      "placement": "top"
+    }
+  },
+  {
+    "key": "story.auto-redraw",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the story picture prompt when a page fails its check and is redrawn once without asking.",
+    "text": "Keep every character exactly as in the story chart and their reference pictures, with no letters or words anywhere, and keep the words area calm and empty.",
+    "samples": {}
+  },
+  {
+    "key": "story.cover-art",
+    "category": "Covers",
+    "outputFormat": "image",
+    "notes": "The full-colour front cover of a picture story book. Same layout rules as the colouring-book cover ({{CoverLayout}} and {{CoverText}}); the story chart goes with it so the cover matches the pages.",
+    "text": "Bright full-colour illustration for the front cover of a children's picture story book for ages {ageRange}. Theme: {theme}. Show {hero} in the happiest moment of the story, with a few of these things: {subjects}. Warm, soft, painterly children's book style that matches the inside pages, with friendly faces and big eyes. The picture fills the whole square frame edge to edge with a colourful, detailed setting. Show the characters large and happy, away from the left and right edges. {{CoverText}} Original design only: no known characters, brands or real people. Nothing scary. {{CoverLayout}} {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "3-6",
+      "theme": "Pongal",
+      "hero": "two brothers",
+      "subjects": "kite, kolam, sugarcane",
+      "note": "",
+      "title": "The Pongal Kite",
+      "VisualBible": "",
+      "References": "",
+      "CoverLayout": "",
+      "CoverText": "No text, letters, numbers, logos, signatures or frames."
+    }
+  },
+  {
     "key": "ai.test-text",
     "category": "Service tests",
     "outputFormat": "text",

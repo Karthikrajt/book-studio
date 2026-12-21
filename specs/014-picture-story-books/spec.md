@@ -168,7 +168,7 @@ The full cover (back, spine, front) uses KDP's colour-paper spine width. The KDP
 8.5 × 8.5 in, bleed" and includes the AI-disclosure answers. The Etsy draft offers the same PDF as a printable
 download. The print check (Phase 7) checks the new size, bleed and picture resolution.
 
-**Independent test**: a 16-page story makes an interior PDF of 24 pages at 8.75 × 8.75 in (with bleed) and a cover
+**Independent test**: a 16-page story makes an interior PDF of 24 pages at 8.625 × 8.75 in (8.5 in square plus bleed) and a cover
 PDF whose spine width matches the colour-paper rule; the print check passes.
 
 ---

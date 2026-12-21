@@ -15,6 +15,7 @@ namespace BookStudio.Infrastructure.Jobs;
 /// <summary>The background jobs the worker runs. The web app only queues them.</summary>
 public sealed class BookJobs(
     ColouringGenerator colouring,
+    BookStudio.Infrastructure.Stories.StoryGenerator stories,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -38,7 +39,17 @@ public sealed class BookJobs(
 
     [AutomaticRetry(Attempts = 2)]
     public Task PrepareIdea(Guid bookId, string? note) =>
-        ForBookAsync(bookId, nameof(PrepareIdea), ShortJob, () => colouring.PrepareIdeaAsync(bookId, note));
+        ForBookAsync(bookId, nameof(PrepareIdea), ShortJob, async () =>
+        {
+            if (await IsStoryAsync(bookId))
+            {
+                await stories.PrepareIdeaAsync(bookId, note);
+            }
+            else
+            {
+                await colouring.PrepareIdeaAsync(bookId, note);
+            }
+        });
 
     [AutomaticRetry(Attempts = 1)]
     public Task RedoVisualBible(Guid bookId, string? note) =>
@@ -46,11 +57,39 @@ public sealed class BookJobs(
 
     [AutomaticRetry(Attempts = 2)]
     public Task Generate(Guid bookId) =>
-        ForBookAsync(bookId, nameof(Generate), LongJob, () => colouring.GenerateAsync(bookId));
+        ForBookAsync(bookId, nameof(Generate), LongJob, async () =>
+        {
+            if (await IsStoryAsync(bookId))
+            {
+                await stories.GenerateAsync(bookId);
+            }
+            else
+            {
+                await colouring.GenerateAsync(bookId);
+            }
+        });
 
     [AutomaticRetry(Attempts = 2)]
     public Task RedoPages(Guid bookId) =>
-        ForBookAsync(bookId, nameof(RedoPages), LongJob, () => colouring.RedoPagesAsync(bookId));
+        ForBookAsync(bookId, nameof(RedoPages), LongJob, async () =>
+        {
+            if (await IsStoryAsync(bookId))
+            {
+                await stories.RedoPagesAsync(bookId);
+            }
+            else
+            {
+                await colouring.RedoPagesAsync(bookId);
+            }
+        });
+
+    /// <summary>A picture story's chart, redrawn with the owner's note before any page is drawn.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task RedrawStoryChart(Guid bookId, string? note) =>
+        ForBookAsync(bookId, nameof(RedrawStoryChart), ShortJob, () => stories.RedrawChartAsync(bookId, note));
+
+    private Task<bool> IsStoryAsync(Guid bookId) =>
+        db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.PictureStory);
 
     [AutomaticRetry(Attempts = 1)]
     public Task DrawCoverOption(Guid bookId, string? note) =>

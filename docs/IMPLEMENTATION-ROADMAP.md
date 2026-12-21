@@ -35,7 +35,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
 | 13 | Complete UI/UX redesign (8 sub-phases) | **Done** (2026-12-20, PRs #31–#38) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
-| 14 | Picture story books | **Planned**, waiting for the owner's approval | [`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md) | L |
+| 14 | Picture story books | **Built** (2026-12-21, PR #40; Tamil edition open) | [`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md) | L |
 | 15 | Story collection books, story by story (bedtime, festivals, values…) | **Planned**, after Phase 14, waiting for the owner's approval | [`specs/015-story-collections`](../specs/015-story-collections/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.

@@ -23,6 +23,32 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(usd);
     }
 
+    /// <summary>A picture story book (Phase 14), shown at Gate 1 before any picture is paid for: the story picture
+    /// chart and its check, one colour picture and check per page with the heroes' pictures and the chart, a 30%
+    /// allowance for redraws, the cover with the chart, the listing, the story and the visual bible.</summary>
+    public decimal EstimateStoryBookInr(Book book, int referencesPerPage = 0, int referencesOnCover = 0)
+    {
+        var pages = StoryRules.ClampStoryPages(book.PageCount);
+        var none = new Dictionary<string, string>();
+        var picture = image.EstimateCostUsd(new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)));
+        var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), []));
+        var chart = image.EstimateCostUsd(new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + check;
+        var cover = image.EstimateCostUsd(new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + check;
+        var story = text.EstimateCostUsd(new TextRequest("story.write", new string('x', 3000), none));
+        var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
+        var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
+        var usd = pages * (picture + check) * 1.3m + chart + cover + story + listing + bible;
+        return gateway.ToInr(usd);
+    }
+
+    /// <summary>What redrawing one story page costs: a picture with the heroes' pictures and the chart, and its check.</summary>
+    public decimal EstimateStoryRedrawInr(int pages, int referencesPerPage = 0)
+    {
+        var picture = image.EstimateCostUsd(new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)));
+        var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), []));
+        return gateway.ToInr(Math.Max(0, pages) * (picture + check));
+    }
+
     /// <summary>What redrawing <paramref name="pages"/> pages costs: a drawing and its check each, with the
     /// book's character pictures. Shown before the owner confirms a group redraw.</summary>
     public decimal EstimateRedrawInr(int pages, int referencesPerPage = 0)

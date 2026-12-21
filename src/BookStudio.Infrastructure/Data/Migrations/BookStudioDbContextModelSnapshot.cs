@@ -284,6 +284,12 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("PrintablePdfPath")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("StoryChartApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("StoryChartAssetId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("VisualBibleJson")
                         .HasMaxLength(8000)
                         .HasColumnType("character varying(8000)");
@@ -450,6 +456,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("TextPlacement")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.HasKey("Id");
 

@@ -9,7 +9,7 @@ namespace BookStudio.Infrastructure.Books;
 /// Free: no AI call is made.</summary>
 public sealed class QualityReporter(IFileStore files, PrintChecker print)
 {
-    public async Task<QualityReport> BuildAsync(BookVersion version, CancellationToken cancellationToken = default)
+    public async Task<QualityReport> BuildAsync(BookVersion version, CancellationToken cancellationToken = default, BookType type = BookType.Colouring)
     {
         var drawings = new List<DrawingFacts>();
         foreach (var page in version.Pages.Where(p => p.Image is not null).OrderBy(p => p.Number))
@@ -23,7 +23,7 @@ public sealed class QualityReporter(IFileStore files, PrintChecker print)
             drawings.Add(new DrawingFacts(page.Number, hash, page.Image.Width, page.Image.Height));
         }
 
-        var printChecks = version.InteriorPdfPath is null && version.CoverPdfPath is null ? [] : await print.CheckAsync(version, cancellationToken);
+        var printChecks = version.InteriorPdfPath is null && version.CoverPdfPath is null ? [] : await print.CheckAsync(version, cancellationToken, type);
         return QualityReport.Build(version.Pages, drawings, printChecks);
     }
 }

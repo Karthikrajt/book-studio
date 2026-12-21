@@ -107,6 +107,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.RedoSubject).HasMaxLength(500);
             b.Property(x => x.Name).HasMaxLength(Page.MaxNameLength);
             b.Property(x => x.Fact).HasMaxLength(Page.MaxFactLength);
+            b.Property(x => x.TextPlacement).HasMaxLength(10);
             b.HasOne(x => x.Image).WithMany().HasForeignKey(x => x.ImageAssetId).OnDelete(DeleteBehavior.SetNull);
             b.Property(x => x.Checks).HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, Json),

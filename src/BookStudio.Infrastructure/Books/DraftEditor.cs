@@ -14,6 +14,7 @@ public sealed class DraftEditor(
     BookStudioDbContext db,
     BookWorkflow workflow,
     ColouringGenerator generator,
+    BookStudio.Infrastructure.Stories.StoryGenerator stories,
     ContentSafety safety,
     IFileStore files,
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
@@ -88,6 +89,12 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("Use a PNG or JPEG of up to 15 MB.");
         }
 
+        if (await db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.PictureStory, cancellationToken))
+        {
+            await ReplaceStoryPictureAsync(bookId, pageNumber, image, by, seconds, cancellationToken);
+            return;
+        }
+
         GreyBitmap cleaned;
         try
         {
@@ -129,7 +136,7 @@ public sealed class DraftEditor(
         Edit(book, version, page, $"Page {page.Number} drawing", before, $"Own drawing {asset.Id}", by, seconds);
         await db.SaveChangesAsync(cancellationToken);
 
-        await generator.LayoutAsync(book, version, cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
     }
 
     /// <summary>Changes the words printed with one drawing: its name (the page heading) and its "Did you know?"
@@ -171,7 +178,7 @@ public sealed class DraftEditor(
 
         page.Checks = [PageChecker.CheckSubject(safety, ColouringGenerator.PageWords(page)), .. page.Checks.Where(c => c.Name != "Safe subject")];
         await db.SaveChangesAsync(cancellationToken);
-        await generator.LayoutAsync(book, version, cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
     }
 
     /// <summary>Asks for one more colour cover picture, with the owner's wish (may be empty). It is painted by
@@ -316,7 +323,7 @@ public sealed class DraftEditor(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await generator.LayoutAsync(book, version, cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
     }
 
     /// <summary>Every drawing a page number has had in this book's versions, newest first, with why it was made.
@@ -373,7 +380,7 @@ public sealed class DraftEditor(
             .. chosen.Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat")).Select(c => c with { })];
         Edit(book, version, page, $"Page {page.Number} drawing", before, $"Earlier drawing {asset.Id}", by, seconds);
         await db.SaveChangesAsync(cancellationToken);
-        await generator.LayoutAsync(book, version, cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
     }
 
     /// <summary>Marks several pages for a redraw with one note and starts one redraw job. Locked pages and pages
@@ -470,8 +477,111 @@ public sealed class DraftEditor(
     public async Task RebuildFilesAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
-        await generator.LayoutAsync(book, version, cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
     }
+
+    /// <summary>Picture stories: changes the words printed on one page. A new version holds them, the change is a
+    /// human edit, the words are checked again (safety, length for the age, heroes), and the files are laid out
+    /// again. No AI call.</summary>
+    public async Task EditStoryTextAsync(Guid bookId, int pageNumber, string text, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        text = (text ?? "").Trim();
+        if (text.Length is 0 or > 600)
+        {
+            throw new InvalidOperationException("A story page needs some words, up to 600 characters.");
+        }
+
+        if (safety.Check(text) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("Those words can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        EnsureStory(book);
+        if (PageOf(current, pageNumber).Text == text)
+        {
+            return;
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: words changed by the owner");
+        var page = PageOf(version, pageNumber);
+        Edit(book, version, page, $"Page {page.Number} words", page.Text, text, by, seconds);
+        page.Text = text;
+        stories.ApplyWordChecks(book, version);
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+    }
+
+    /// <summary>Picture stories: moves a page's words to the top or the bottom of its picture. Free.</summary>
+    public async Task MoveStoryTextAsync(Guid bookId, int pageNumber, string placement, string by, CancellationToken cancellationToken = default)
+    {
+        placement = StoryRules.Placement(placement);
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        EnsureStory(book);
+        if (StoryRules.Placement(PageOf(current, pageNumber).TextPlacement) == placement)
+        {
+            return;
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: words moved to the {placement.ToLowerInvariant()}");
+        var page = PageOf(version, pageNumber);
+        Edit(book, version, page, $"Page {page.Number} words place", page.TextPlacement ?? "", placement, by, 0);
+        page.TextPlacement = placement;
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+    }
+
+    /// <summary>Picture stories: the owner's own colour picture for a page, kept in colour (not cleaned to line art).</summary>
+    private async Task ReplaceStoryPictureAsync(Guid bookId, int pageNumber, byte[] image, string by, int seconds, CancellationToken cancellationToken)
+    {
+        var (width, height) = ColourPicture.Size(image);
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidOperationException("That file could not be read as a picture. Use a PNG or JPEG.");
+        }
+
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        PageOf(current, pageNumber);
+        var version = NextVersion(book, current, $"Page {pageNumber}: the owner's own picture");
+        var page = PageOf(version, pageNumber);
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = AssetKind.Illustration,
+            Prompt = "Picture uploaded by the owner",
+            Model = "owner upload",
+            Origin = AssetOrigins.Upload,
+            Width = width,
+            Height = height,
+            Dpi = (int)Math.Floor(width / StoryRules.PageWidthWithBleed),
+            CreatedAt = clock.GetUtcNow(),
+        };
+        asset.FilePath = BookFiles.Page(book.Id, asset.Id);
+        await files.SaveAsync(asset.FilePath, image, cancellationToken);
+        db.Assets.Add(asset);
+
+        var before = page.ImageAssetId?.ToString() ?? "";
+        page.Image = asset;
+        page.ImageAssetId = asset.Id;
+        page.RedoRequested = false;
+        page.RedoSubject = null;
+        page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Words fit the age" or "Heroes in the story")];
+        Edit(book, version, page, $"Page {page.Number} picture", before, $"Own picture {asset.Id}", by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+    }
+
+    private static void EnsureStory(Book book)
+    {
+        if (book.Type != BookType.PictureStory)
+        {
+            throw new InvalidOperationException("Only picture story pages have words to edit here.");
+        }
+    }
+
+    /// <summary>Lays out the files the book type needs.</summary>
+    private Task LayoutAsync(Book book, BookVersion version, CancellationToken cancellationToken) =>
+        book.Type == BookType.PictureStory ? stories.LayoutAsync(book, version, cancellationToken) : generator.LayoutAsync(book, version, cancellationToken);
 
     private BookVersion NextVersion(Book book, BookVersion current, string notes)
     {
