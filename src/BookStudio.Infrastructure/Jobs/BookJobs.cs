@@ -17,6 +17,7 @@ public sealed class BookJobs(
     ColouringGenerator colouring,
     BookStudio.Infrastructure.Stories.StoryGenerator stories,
     BookStudio.Infrastructure.Stories.CollectionGenerator collections,
+    BookStudio.Infrastructure.Stories.EditionMaker editions,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -64,7 +65,11 @@ public sealed class BookJobs(
     public Task Generate(Guid bookId) =>
         ForBookAsync(bookId, nameof(Generate), LongJob, async () =>
         {
-            if (await IsCollectionAsync(bookId))
+            if (await IsEditionWaitingAsync(bookId))
+            {
+                await editions.MakeAsync(bookId);
+            }
+            else if (await IsCollectionAsync(bookId))
             {
                 await collections.GenerateAsync(bookId);
             }
@@ -110,6 +115,11 @@ public sealed class BookJobs(
     /// <summary>Picture stories and story collections: both use the story pictures, checks and layout.</summary>
     private Task<bool> IsStoryAsync(Guid bookId) =>
         db.Books.AnyAsync(b => b.Id == bookId && (b.Type == BookType.PictureStory || b.Type == BookType.StoryCollection));
+
+    /// <summary>An edition in another language whose words are not translated yet: its Generating step is the
+    /// translation, not drawing.</summary>
+    private Task<bool> IsEditionWaitingAsync(Guid bookId) =>
+        db.Books.AnyAsync(b => b.Id == bookId && b.EditionOfId != null && !b.Versions.Any());
 
     private Task<bool> IsCollectionAsync(Guid bookId) =>
         db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.StoryCollection);

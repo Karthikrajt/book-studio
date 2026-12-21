@@ -71,6 +71,68 @@ public sealed class BookWorkflow(
         return book;
     }
 
+    /// <summary>The book statuses after Gate 2, when an edition in another language can be made.</summary>
+    public static readonly IReadOnlySet<BookStatus> EditionStatuses = new HashSet<BookStatus>
+    {
+        BookStatus.DraftApproved, BookStatus.ListingReady, BookStatus.ListingApproved, BookStatus.Queued,
+        BookStatus.Publishing, BookStatus.InStoreReview, BookStatus.Live,
+    };
+
+    /// <summary>The languages a story book that passed Gate 2 can get an edition in: every offered language except its
+    /// own and those it already has an edition in (one that wasn't rejected or retired).</summary>
+    public async Task<IReadOnlyList<string>> EditionLanguagesAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await db.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
+        if (book is null || book.EditionOfId is not null || book.Type is not (BookType.PictureStory or BookType.StoryCollection) || !EditionStatuses.Contains(book.Status))
+        {
+            return [];
+        }
+
+        var taken = await db.Books.Where(b => b.EditionOfId == bookId && b.Status != BookStatus.Rejected && b.Status != BookStatus.Retired)
+            .Select(b => b.Language).ToListAsync(cancellationToken);
+        return [.. BookLanguages.Offered.Where(l => l != book.Language && !taken.Contains(l))];
+    }
+
+    /// <summary>The owner's "Make an edition" on a story book that passed Gate 2: a new book in the same series with the
+    /// same pictures. The owner's confirmation is recorded as the edition's Gate 1 approval; its Generating step
+    /// translates the words (see <c>EditionMaker</c>) and it then waits at Gate 2 like any draft.</summary>
+    public async Task<Book> MakeEditionAsync(Guid sourceId, string language, string by, CancellationToken cancellationToken = default)
+    {
+        var normalised = BookLanguages.Normalise(language);
+        if (normalised is null || !(await EditionLanguagesAsync(sourceId, cancellationToken)).Contains(normalised))
+        {
+            throw new InvalidOperationException($"An edition in {language} can't be made for this book. Editions are for story books past Gate 2, once per language.");
+        }
+
+        var source = await LoadAsync(sourceId, cancellationToken);
+        var edition = new Book
+        {
+            Type = source.Type,
+            Title = source.Title,
+            Subtitle = source.Subtitle,
+            Idea = $"{normalised} edition of \"{source.Title}\"",
+            Theme = source.Theme,
+            SeriesId = source.SeriesId,
+            SeriesNumber = source.SeriesNumber,
+            AgeRange = source.AgeRange,
+            Language = normalised,
+            PenName = source.PenName,
+            PageCount = source.PageCount,
+            HeroPresence = source.HeroPresence,
+            StoryKind = source.StoryKind,
+            StoryConcepts = source.StoryConcepts,
+            EditionOfId = source.Id,
+            CreatedBy = by,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        db.Books.Add(edition);
+        Log(edition, 1, ApprovalDecision.Approved, by, $"Make a {normalised} edition of \"{source.Title}\" with the same pictures");
+        edition.MoveTo(BookStatus.IdeaApproved, $"Translating the words into {normalised}");
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.Generate(edition.Id));
+        return edition;
+    }
+
     // ---- Gate 1: idea ----
 
     public async Task ApproveIdeaAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)

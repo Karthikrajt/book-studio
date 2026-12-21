@@ -67,8 +67,8 @@ Tests come first for every rule. `dotnet build` and `dotnet test` pass before ea
 
 ## Part 5 – Tamil edition and records (US5) – PR 5
 
-- [ ] T022 (deferred to a later PR) [US5] Prompt `story.translate`
-- [ ] T023 (deferred to a later PR) [US5] Tests first: making an edition copies the picture assets (no image call), adds one text cost row,
+- [x] T022 [US5] Prompt `story.translate`
+- [x] T023 [US5] Tests first: making an edition copies the picture assets (no image call), adds one text cost row,
   records the Gate 1 approval, moves Idea → IdeaApproved → Generating → DraftReady, and keeps the English book unchanged
-- [ ] T024 (deferred to a later PR) [US5] `StoryGenerator.MakeEditionAsync`; Book detail button with its cost
+- [x] T024 [US5] `EditionMaker.MakeAsync` (instead of `StoryGenerator.MakeEditionAsync`); Book detail button with its cost
 - [x] T025 Record: `docs/IMPLEMENTATION-ROADMAP.md`, `docs/AI-AND-STORES.md` (story costs), `docs/PROJECT-NOTES.md`

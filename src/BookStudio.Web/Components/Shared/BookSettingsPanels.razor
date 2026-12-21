@@ -71,7 +71,12 @@
         <label class="field">
             <span>Quick prompts in the page editor</span>
             <textarea rows="4" @bind="quickPrompts"></textarea>
-            <span class="field-hint">One per line, up to 12.</span>
+            <span class="field-hint">For colouring and other drawing books. One per line, up to 12.</span>
+        </label>
+        <label class="field">
+            <span>Quick prompts for story pages</span>
+            <textarea rows="4" @bind="storyQuickPrompts"></textarea>
+            <span class="field-hint">For picture stories and story collections. One per line, up to 12.</span>
         </label>
         <label class="field">
             <span>Kinds of story collection</span>
@@ -211,6 +216,7 @@
 @code {
     private BookDefaults? form;
     private string quickPrompts = "";
+    private string storyQuickPrompts = "";
     private string backBullets = "";
     private string storyKinds = "";
 
@@ -223,6 +229,7 @@
         // Edit a copy, so nothing changes until Save.
         form = System.Text.Json.JsonSerializer.Deserialize<BookDefaults>(System.Text.Json.JsonSerializer.Serialize(saved))!;
         quickPrompts = string.Join("\n", form.QuickPrompts);
+        storyQuickPrompts = string.Join("\n", form.StoryQuickPrompts);
         backBullets = string.Join("\n", form.BackBullets);
         storyKinds = StoryKind.Format(form.StoryKinds);
     }
@@ -240,6 +247,7 @@
     private async Task SaveAsync()
     {
         form!.QuickPrompts = quickPrompts.Split('\n').ToList();
+        form.StoryQuickPrompts = storyQuickPrompts.Split('\n').ToList();
         form.BackBullets = backBullets.Split('\n').ToList();
         form.StoryKinds = StoryKind.Parse(storyKinds);
         string? problem = null;

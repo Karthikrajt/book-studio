@@ -35,5 +35,5 @@ Starts only after Phase 14 is built. Tests first for every rule; `dotnet build` 
 - [x] T011 Tests first: a 3-story book lays out with a contents page whose page numbers match, each story on a
   right-hand page, the inside picture between paragraphs, Tamil in Noto Sans Tamil; the print check passes
 - [x] T012 `StoryBookLayout` collection mode; cover and KDP pack as Phase 14
-- [ ] T013 (open: Gate 2 shows every page; "Reopen this story" is not built yet) Gate 2 contents view and "Reopen this story" (`ReopenStoryAsync`)
+- [x] T013 (Gate 2 shows every page; "Open one story again" panel) Gate 2 contents view and "Reopen this story" (`ReopenStoryAsync`)
 - [x] T014 Record: `docs/IMPLEMENTATION-ROADMAP.md`, `docs/AI-AND-STORES.md`, `docs/PROJECT-NOTES.md`

@@ -855,6 +855,69 @@
     }
   },
   {
+    "key": "story.translate",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Makes an edition of a finished story book in another language: translates the title, subtitle, blurb, what the book helps with, the talk questions and every text in order. The pictures are reused, so nothing is drawn. Used once per picture story, and once per story (plus once for the titles) for a story collection.",
+    "text": "Translate this children's book, for ages {ageRange}, from English into {language}. Keep the meaning, the warmth and the gentle rhythm, and use simple, everyday {language} words a child of that age knows, as a {language}-speaking parent would read aloud. Keep the heroes' names as names (write them in {language} script). Keep every text the same length or shorter, keep blank lines between paragraphs, and never add or drop a text. Never use known characters, brands or real people. Book: {source} Return JSON with the same keys, every value translated: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"texts\": [string]} where texts has exactly {count} items in the same order. Keys that are null or empty in the book stay null or empty.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "texts"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "talk": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "texts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-6",
+      "language": "Tamil",
+      "count": "1",
+      "source": "{\"title\": \"Moon Picnic\", \"subtitle\": null, \"blurb\": null, \"helps\": [], \"talk\": [], \"texts\": [\"Dishu and Ruva pack a picnic for the moon.\"]}"
+    }
+  },
+  {
     "key": "ai.test-text",
     "category": "Service tests",
     "outputFormat": "text",

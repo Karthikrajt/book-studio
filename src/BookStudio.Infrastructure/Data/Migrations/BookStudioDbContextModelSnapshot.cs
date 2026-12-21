@@ -166,6 +166,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<Guid?>("EditionOfId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("HeroPresence")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -240,6 +243,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EditionOfId");
 
                     b.HasIndex("SeriesId");
 

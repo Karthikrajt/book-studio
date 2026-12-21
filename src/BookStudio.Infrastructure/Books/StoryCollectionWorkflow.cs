@@ -129,6 +129,43 @@ public sealed class StoryCollectionWorkflow(
         jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
     }
 
+    /// <summary>At Gate 2, sends one story of a finished collection back for another look (the owner's Gate 2 redo,
+    /// <c>DraftReady → Generating</c>): a new version where that story's words wait for the owner again, with its
+    /// pictures kept. The owner then edits, rewrites or approves the words, redraws or approves the pictures, and the
+    /// book is laid out and comes back to Gate 2. The other stories stay approved.</summary>
+    public async Task ReopenStoryAsync(Guid bookId, int number, string? note, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = book.CurrentVersion;
+        if (book.Type != BookType.StoryCollection || book.Status != BookStatus.DraftReady || current is null
+            || current.StoryParts.FirstOrDefault(p => p.Number == number) is not { State: StoryPartState.Approved })
+        {
+            throw new InvalidOperationException($"Story {number} can only be opened again while the finished collection waits at Gate 2.");
+        }
+
+        var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        var next = Next(book, current, $"Story {number} opened again at Gate 2" + (trimmed is null ? "" : $": {trimmed}"));
+        var part = next.StoryParts.First(p => p.Number == number);
+        StoryPartRules.MoveTo(part, StoryPartState.WordsReady);
+        part.ApprovedBy = null;
+        part.ApprovedAt = null;
+        var approval = new Approval
+        {
+            BookId = book.Id,
+            Gate = 2,
+            Decision = ApprovalDecision.Redo,
+            Note = $"Story {number}" + (trimmed is null ? "" : $": {trimmed}"),
+            By = by,
+            At = clock.GetUtcNow(),
+            VersionNumber = next.Number,
+        };
+        db.Approvals.Add(approval);
+        book.Approvals.Add(approval);
+        Record(book, next, null, $"Story {number}", "Approved", "Opened again at Gate 2" + (trimmed is null ? "" : $": {trimmed}"), by, 0);
+        book.MoveTo(BookStatus.Generating, StoryPartRules.WaitingNote(part));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Redraws one picture of the story that waits for the owner, with their note.</summary>
     public async Task RedrawPictureAsync(Guid bookId, int pageNumber, string? note, string by, CancellationToken cancellationToken = default)
     {

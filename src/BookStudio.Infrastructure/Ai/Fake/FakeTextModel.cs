@@ -24,6 +24,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
             "collection.write-story" => CollectionStory(Get(v, "concept", "a happy day"), Get(v, "heroes", "none"), int.TryParse(Get(v, "pictures", "2"), out var parts) ? parts : 2, int.TryParse(Get(v, "minWords", "200"), out var min) ? min : 200),
             "collection.story-check" => new { passed = true, notes = "Fits the kind" },
+            "story.translate" => Translate(Get(v, "language", "Tamil"), Get(v, "source", "{}")),
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>() },
             _ => new { text = "This is placeholder text from the fake AI model." },
@@ -32,6 +33,19 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         var json = JsonSerializer.Serialize(answer, JsonOptions);
         var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
         return Task.FromResult(new TextResult(json, Model, usage));
+    }
+
+    /// <summary>A stand-in translation: every text marked with the language, so the edition's pages are easy to tell
+    /// apart from the original's.</summary>
+    private static object Translate(string language, string source)
+    {
+        using var doc = JsonDocument.Parse(source);
+        var root = doc.RootElement;
+        string? One(string key) => root.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 } t ? $"[{language}] {t}" : null;
+        string[] Many(string key) => root.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Array
+            ? [.. e.EnumerateArray().Select(x => $"[{language}] {x.GetString()}")]
+            : [];
+        return new { title = One("title"), subtitle = One("subtitle"), blurb = One("blurb"), helps = Many("helps"), talk = Many("talk"), texts = Many("texts") };
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

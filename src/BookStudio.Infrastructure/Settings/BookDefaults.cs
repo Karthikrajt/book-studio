@@ -104,6 +104,14 @@ public sealed record BookDefaults
     /// <summary>Quick additions offered under the prompt box in the page editor, one per line.</summary>
     public List<string> QuickPrompts { get; set; } = ["make it simpler", "thicker lines", "bigger", "fewer small details", "add a happy face", "more space to colour"];
 
+    /// <summary>Quick additions for story pages (picture stories and story collections), one per line.</summary>
+    public List<string> StoryQuickPrompts { get; set; } =
+        ["happier faces", "show both boys clearly", "brighter colours", "softer bedtime colours", "simpler background", "closer view of the heroes", "keep the calm side clear for the words"];
+
+    /// <summary>The quick prompts for a book of this type.</summary>
+    public List<string> QuickPromptsFor(BookStudio.Core.Books.BookType type) =>
+        type is BookStudio.Core.Books.BookType.PictureStory or BookStudio.Core.Books.BookType.StoryCollection ? StoryQuickPrompts : QuickPrompts;
+
     /// <summary>Print the page name as a heading above each drawing, as in "Colour the Busy Bee!".</summary>
     public bool ShowPageNames { get; set; } = true;
 
@@ -485,6 +493,7 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
             PenName = value.PenName.Trim(),
             AgeRange = value.AgeRange.Trim(),
             QuickPrompts = value.QuickPrompts.Select(p => p.Trim()).Where(p => p.Length > 0).Distinct().Take(12).ToList(),
+            StoryQuickPrompts = (value.StoryQuickPrompts ?? []).Select(p => p.Trim()).Where(p => p.Length > 0).Distinct().Take(12).ToList(),
             BackBullets = value.BackBullets.Select(p => p.Trim()).Where(p => p.Length > 0).ToList(),
         };
         if (cleaned.Problem() is { } problem)

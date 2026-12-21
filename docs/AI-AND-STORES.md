@@ -68,6 +68,10 @@ so about ₹168 for a 16-page book with its chart and cover (likely nearer ₹13
 limit. Changing words or moving them is free: the app sets the words, not the AI.
 
 Story collections (Phase 15) are made one story at a time, so a book that is stopped only costs what was made so far.
+
+An edition of a finished story book in another language (Book detail, after Gate 2) reuses every picture: it costs
+one translation call for a picture story (about ₹1–2), or one for the titles plus one per story for a collection,
+and a new cover picture (about ₹6) only when the cover has its words painted in.
 Each story is about ₹2 of words plus 2 pictures at about ₹7 each; a 10-story book is about ₹225 at Gate 1 (likely
 nearer ₹182 with no redraws). Nothing is spent while a story waits for the owner.
 

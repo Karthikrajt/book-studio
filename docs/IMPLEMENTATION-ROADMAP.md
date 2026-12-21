@@ -35,8 +35,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
 | 13 | Complete UI/UX redesign (8 sub-phases) | **Done** (2026-12-20, PRs #31–#38) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
-| 14 | Picture story books | **Built** (2026-12-21, PR #40; Tamil edition open) | [`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md) | L |
-| 15 | Story collection books, story by story (bedtime, festivals, values…) | **Built** (2026-12-21; reopen one story at Gate 2 open) | [`specs/015-story-collections`](../specs/015-story-collections/spec.md) | M |
+| 14 | Picture story books | **Built** (2026-12-21, PR #40; Tamil edition, story quick prompts and Letter/A4 printables added later) | [`specs/014-picture-story-books`](../specs/014-picture-story-books/spec.md) | L |
+| 15 | Story collection books, story by story (bedtime, festivals, values…) | **Built** (2026-12-21, PR #47; reopen one story at Gate 2 and right-hand story starts added later) | [`specs/015-story-collections`](../specs/015-story-collections/spec.md) | M |
 | 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Done** (2026-12-21, PR #43) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
 | 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Done** (2026-12-21, PR #44) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
 | 18 | "How to draw" books (numbered steps, "Now you try!" box, dotted trace for young children) | **Built** (2026-12-21) | [`specs/018-how-to-draw`](../specs/018-how-to-draw/spec.md) | M |
