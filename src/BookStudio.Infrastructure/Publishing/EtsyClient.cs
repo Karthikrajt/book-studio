@@ -26,7 +26,11 @@ public sealed class EtsyOptions
 }
 
 /// <summary>Files to attach to a store listing.</summary>
-public sealed record ListingFiles(byte[]? Pdf, string PdfName, byte[]? CoverPng);
+public sealed record ListingFiles(byte[]? Pdf, string PdfName, byte[]? CoverPng)
+{
+    /// <summary>More digital files for the same listing, such as the A4 copy of the printable.</summary>
+    public IReadOnlyList<(byte[] Pdf, string Name)> ExtraPdfs { get; init; } = [];
+}
 
 /// <summary>Creates draft listings on a store that has an API.</summary>
 public interface IStoreClient
@@ -88,14 +92,15 @@ public sealed class EtsyClient(HttpClient http, IOptions<EtsyOptions> options, A
             await SendAsync(image, cancellationToken);
         }
 
-        if (files.Pdf is { } pdf)
+        var pdfs = files.Pdf is { } main ? new[] { (Pdf: main, Name: files.PdfName) }.Concat(files.ExtraPdfs) : files.ExtraPdfs;
+        foreach (var (pdf, name) in pdfs)
         {
             using var file = Request(HttpMethod.Post, $"application/shops/{o.ShopId}/listings/{listingId}/files", token);
             var content = new MultipartFormDataContent();
             var part = new ByteArrayContent(pdf);
             part.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-            content.Add(part, "file", files.PdfName);
-            content.Add(new StringContent(files.PdfName), "name");
+            content.Add(part, "file", name);
+            content.Add(new StringContent(name), "name");
             file.Content = content;
             await SendAsync(file, cancellationToken);
         }

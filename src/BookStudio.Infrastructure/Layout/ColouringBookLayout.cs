@@ -301,29 +301,32 @@ public static class ColouringBookLayout
         return images.First();
     }
 
-    /// <summary>A printable PDF for Etsy: one drawing per letter-size page, no blank backs.</summary>
-    public static byte[] Printable(LayoutBook book, byte[] frontCoverPng)
+    /// <summary>A printable PDF for Etsy on US Letter paper: one drawing per page, no blank backs.</summary>
+    public static byte[] Printable(LayoutBook book) => Printable(book, PrintableSize.Letter);
+
+    /// <summary>A printable PDF for Etsy on one home-printer paper size: the front cover laid out for that paper
+    /// (edge to edge, never shrunk with white strips), then one drawing per page, no blank backs. For a
+    /// full-picture front, <see cref="LayoutBook.CoverArt"/> should already be cut to the paper's shape.</summary>
+    public static byte[] Printable(LayoutBook book, PrintableSize size)
     {
+        var paper = new PageSize((float)size.WidthInches, (float)size.HeightInches, Unit.Inch);
         return Document.Create(doc =>
         {
             doc.Page(page =>
             {
-                page.Size(Trim);
-                page.Content().Image(frontCoverPng).FitArea();
+                page.Size(paper);
+                page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
+                page.Content().Element(e => Front(e, book, 0));
             });
             doc.Page(page =>
             {
-                Setup(page, 1f);
-                page.Content().AlignBottom().Column(col =>
+                Setup(page, 0.8f, paper);
+                page.Content().Element(e => WelcomePage(e, book));
+                page.Footer().Column(col =>
                 {
-                    col.Spacing(8);
-                    if (book.Logo is not null)
-                    {
-                        col.Item().Height(0.6f, Unit.Inch).AlignLeft().Image(book.Logo).FitArea();
-                    }
-
-                    col.Item().Text($"Copyright © {book.Year} {book.PenName}. {book.Words.PrintableLicence}").FontSize(10);
-                    col.Item().Text(Statement(book)).FontSize(10);
+                    col.Spacing(4);
+                    col.Item().AlignCenter().Text($"Copyright © {book.Year} {book.PenName}. {book.Words.PrintableLicence}").FontSize(8.5f).FontColor("#5C5870").AlignCenter();
+                    col.Item().AlignCenter().Text(Statement(book)).FontSize(8.5f).FontColor("#5C5870").AlignCenter();
                 });
             });
             for (var i = 0; i < book.Drawings.Count; i++)
@@ -333,13 +336,58 @@ public static class ColouringBookLayout
                 var number = i + 1;
                 doc.Page(page =>
                 {
-                    Setup(page, 0.5f);
+                    Setup(page, 0.5f, paper);
                     page.Content().Element(e => DrawingPage(e, book, drawing, words, 0.15f));
                     page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {number}").FontSize(8).FontColor("#8A869A");
                 });
             }
         }).GeneratePdf();
     }
+
+    /// <summary>The printable's second page, as in the brand's sample books: the logo, "Welcome, Little Artist!",
+    /// the title, a friendly line and a "This book belongs to" box. Every word comes from Settings.</summary>
+    private static void WelcomePage(IContainer container, LayoutBook book)
+    {
+        container.AlignMiddle().Column(col =>
+        {
+            col.Spacing(14);
+            if (book.Logo is not null)
+            {
+                col.Item().AlignCenter().Height(book.LogoCutOut ? 2.1f : 1.2f, Unit.Inch).Image(book.Logo).FitArea();
+            }
+
+            col.Item().PaddingTop(6).AlignCenter().Text(book.Words.WelcomeHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(38).FontColor(book.CoverColour).AlignCenter();
+            col.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(24).FontColor(Ink).AlignCenter();
+            if (!string.IsNullOrWhiteSpace(book.Subtitle))
+            {
+                col.Item().AlignCenter().Text(book.Subtitle).FontSize(14).FontColor("#5C5870").AlignCenter();
+            }
+
+            var line = WelcomeLine(book);
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                col.Item().PaddingTop(8).PaddingHorizontal(0.4f, Unit.Inch).Background(FactPaper).Border(1.5f).BorderColor(Sun).CornerRadius(18)
+                    .PaddingVertical(14).PaddingHorizontal(20).Text(line).FontSize(15).LineHeight(1.35f).FontColor(Ink).AlignCenter();
+            }
+
+            col.Item().PaddingTop(22).PaddingHorizontal(0.4f, Unit.Inch)
+                .Border(2).BorderColor(book.CoverColour).CornerRadius(18).Padding(22).Column(name =>
+                {
+                    name.Spacing(18);
+                    name.Item().AlignCenter().Text(book.Words.BelongsTo).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(20).FontColor(book.CoverColour);
+                    name.Item().PaddingHorizontal(30).Height(28).BorderBottom(1.5f).BorderColor(SoftLine);
+                });
+
+            if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
+            {
+                col.Item().PaddingTop(10).AlignCenter().Text(book.Words.BrandTagline).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(13).FontColor(book.CoverColour);
+            }
+        });
+    }
+
+    /// <summary>The welcome page's line with the number of pictures filled in.</summary>
+    internal static string WelcomeLine(LayoutBook book) =>
+        book.Words.WelcomeLine.Replace("{count}", book.Drawings.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     /// <summary>A drawing page: the heading on top, the drawing in a rounded frame, and the fact in a soft box
     /// with a tab label underneath. Pages without a heading or fact give the drawing all the room.</summary>
@@ -854,9 +902,9 @@ public static class ColouringBookLayout
         container.AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(8).PaddingHorizontal(18)
             .Text($"Ages {book.AgeRange}").FontFamily(TitleFont, TamilFont).Bold().FontSize(20).FontColor(Ink);
 
-    private static void Setup(PageDescriptor page, float marginInches)
+    private static void Setup(PageDescriptor page, float marginInches, PageSize? size = null)
     {
-        page.Size(Trim);
+        page.Size(size ?? Trim);
         page.Margin(marginInches, Unit.Inch);
         page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
     }

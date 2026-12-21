@@ -11,4 +11,13 @@ public static class BookFiles
     public static string CoverPreview(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-full.png";
     public static string FrontCover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-front.png";
     public static string Printable(Guid bookId, int version) => $"books/{bookId:N}/v{version}/printable.pdf";
+
+    /// <summary>The printable PDF for one paper size. US Letter keeps the original <c>printable.pdf</c> name, so
+    /// <see cref="BookStudio.Core.Books.BookVersion.PrintablePdfPath"/> still points at it.</summary>
+    public static string Printable(Guid bookId, int version, BookStudio.Core.Books.PrintableSize size) =>
+        size == BookStudio.Core.Books.PrintableSize.Letter ? Printable(bookId, version) : $"books/{bookId:N}/v{version}/printable-{size.Key}.pdf";
+
+    /// <summary>The printable for another paper size, next to the US Letter one.</summary>
+    public static string PrintableBeside(string letterPath, BookStudio.Core.Books.PrintableSize size) =>
+        size == BookStudio.Core.Books.PrintableSize.Letter ? letterPath : letterPath.Replace("printable.pdf", $"printable-{size.Key}.pdf", StringComparison.Ordinal);
 }
