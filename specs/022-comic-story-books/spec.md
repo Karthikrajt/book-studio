@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft, waiting for the owner's approval. Nothing is built before the owner approves Phase 22.
+**Status**: Built 2026-12-21 after the owner approved the plan as written (see build notes in tasks.md).
 
 **Input**: The owner wrote "Story with comics type..." and sent a photo of a printed Tamil comic ("Like this"):
 full-colour pages, about three big panels a page with soft, rounded frames, a narration box in each panel and speech

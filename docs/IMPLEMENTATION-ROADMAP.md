@@ -43,7 +43,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 19 | Etsy shop connection from Settings, real drafts, daily sales import | **Built** (2026-12-21, PR #50) | [`specs/019-etsy-connection`](../specs/019-etsy-connection/spec.md) | S |
 | 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
 | 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
-| 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Planned**, waiting for approval | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
+| 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -335,7 +335,8 @@ production-readiness report.
 
 ### Phase 22 – Comic story books
 
-- **Status:** plan only (2026-12-21), waiting for the owner's approval.
+- **Status:** done (PR #52, 2026-12-21). Layout switching at Gate 2 and Settings for comic word limits are not
+  built (constants for now).
 - A new book type `Comic`: the owner approves the whole comic script (pages, panels, bubbles) at Gate 1, then the
   story picture chart; one AI picture per page is cut by the app into 3 or 4 panels in rounded frames; every
   bubble, narration box and sound word is lettered by the app (English or Tamil). Cast per book: Dishu and Ruva

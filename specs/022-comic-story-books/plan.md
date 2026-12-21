@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/022-comic-story-books` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
 
-**Status**: Plan only. Waiting for the owner's approval.
+**Status**: Built 2026-12-21 (see build notes in tasks.md).
 
 ## Summary
 
