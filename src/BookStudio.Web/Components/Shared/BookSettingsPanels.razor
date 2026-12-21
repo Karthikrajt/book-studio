@@ -29,6 +29,16 @@
             </select>
             <span class="field-hint">Used when the theme gives no hint. Theme books (nature, animals, vehicles) suggest "Cover and a few pages", and an idea that names Dishu or Ruva suggests "Every page". Each book can change it.</span>
         </label>
+        <label class="field">
+            <span>Superhero outfits</span>
+            <textarea rows="4" @bind="form.SuperheroLook" maxlength="600"></textarea>
+            <span class="field-hint">Added to the heroes' looks in a superhero book. Keep them your own: no web patterns, bat symbols, letter shields or armour.</span>
+        </label>
+        <label class="field">
+            <span>Superhero rules</span>
+            <textarea rows="4" @bind="form.SuperheroRules" maxlength="800"></textarea>
+            <span class="field-hint">What superhero books may show, for the page planner. Kind help only; never fighting or villains.</span>
+        </label>
         <div class="grid">
             <label class="field">
                 <span>Social-media name (back cover)</span>

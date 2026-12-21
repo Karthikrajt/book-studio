@@ -119,6 +119,13 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         var locked = await db.Characters.AsNoTracking()
             .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)))
             .ToListAsync(cancellationToken);
+
+        // A superhero book is drawn from the outfit pictures of its series (Super Dishu and Captain Ruva) when they
+        // are locked, not from the everyday brand pictures: the two would disagree about the clothes.
+        if (book.Superheroes && locked.Any(c => !c.IsBrand))
+        {
+            locked = locked.Where(c => !c.IsBrand).ToList();
+        }
         return Ordered(locked.GroupBy(c => c.LineageId).Select(g => g.OrderByDescending(c => c.Version).First()));
     }
 

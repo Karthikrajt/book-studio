@@ -35,7 +35,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 11 | UI/UX improvements | **Built** (compact: version changes) | [`specs/011-ui-pass`](../specs/011-ui-pass/spec.md) | M |
 | 12 | Production readiness | **Built** (compact) | [`specs/012-production-readiness`](../specs/012-production-readiness/spec.md) | M |
 | 13 | Complete UI/UX redesign (8 sub-phases) | **Done** (2026-12-20, PRs #31–#38) | [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md) | L |
-| 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Built** (2026-12-21) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
+| 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Done** (2026-12-21, PR #43) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
+| 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Built** (2026-12-21) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -283,6 +284,13 @@ production-readiness report.
   Theme pages are drawn and checked with no people and no hero pictures; the cover always has the boys. Gate 1 can
   change the choice and single pages.
 - **Database changes:** `Books.HeroPresence`, `Pages.WithHeroes`. **AI cost:** none added (slightly less per theme page).
+
+### Phase 17 – Superhero books
+
+- **Status:** built 2026-12-21 (same approval). Original outfits only; known superheroes are never drawn and the
+  checks fail look-alikes. Superhero books join the "Super Dishu & Captain Ruva" series; outfit reference pictures
+  are drawn only when the owner taps "Make reference pictures" in Settings → Characters.
+- **Database changes:** `Books.Superheroes`; `BookVersions.Hero` up to 1200 characters. **AI cost:** none added.
 
 ## Dependencies
 
