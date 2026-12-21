@@ -50,7 +50,7 @@
                     <InputSelect @bind-Value="form.Type" @bind-Value:after="TypeChanged">
                         <option value="@BookType.Colouring">Colouring book</option>
                         <option value="@BookType.HowToDraw">How to draw book</option>
-                        <option value="@BookType.Activity" disabled>Activity book (later)</option>
+                        <option value="@BookType.Activity">Activity book (mazes, dot-to-dot, puzzles)</option>
                         <option value="@BookType.PictureStory">Picture story (full colour)</option>
                         <option value="@BookType.StoryCollection">Story collection (several short stories)</option>
                     </InputSelect>
@@ -59,6 +59,7 @@
                         BookType.PictureStory => "A full-colour story with Dishu and Ruva. You read and approve the whole story before any picture is drawn.",
                         BookType.HowToDraw => $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover.",
                         BookType.StoryCollection => "Several short stories in one book. You give the idea for each story; each one is written, then drawn, and waits for your OK before the next.",
+                        BookType.Activity => "Puzzles on one theme: mazes, dot-to-dot, spot the difference, matching and more, with the answers at the back. Most puzzles are made by the app for free; only a few pages need an AI picture.",
                         _ => "Black-and-white pictures for children to colour.",
                     })</span>
                 </label>
@@ -70,6 +71,20 @@
                         <span class="validation-message">Write the idea in a line.</span>
                     }
                 </label>
+                @if (form.Type == BookType.Activity)
+                {
+                    <label class="field">
+                        <span>Activities</span>
+                        <InputSelect @bind-Value="form.Activity" aria-describedby="activity-hint">
+                            <option value="">Mixed: a different activity on each page</option>
+                            @foreach (var kind in BookStudio.Core.Activities.ActivityRules.All)
+                            {
+                                <option value="@kind.ToString()">Only @BookStudio.Core.Activities.ActivityRules.Label(kind).ToLowerInvariant()</option>
+                            }
+                        </InputSelect>
+                        <span class="field-hint" id="activity-hint">@ActivityHint()</span>
+                    </label>
+                }
                 @if (form.Type == BookType.StoryCollection)
                 {
                     <label class="field">
@@ -149,7 +164,7 @@
                         </InputSelect>
                     </label>
                     <label class="field">
-                        <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.StoryCollection => "Stories", _ => "Drawings" })</span>
+                        <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.StoryCollection => "Stories", BookType.Activity => "Activity pages", _ => "Drawings" })</span>
                         <InputNumber @bind-Value="form.PageCount" min="@MinCount" max="@MaxCount" />
                         <span class="field-hint">@(form.Type switch
                         {
@@ -211,7 +226,7 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.StoryCollection => "stories", _ => "drawings" }) · @form.Language</dd>
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", _ => "drawings" }) · @form.Language</dd>
                     @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
@@ -354,7 +369,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw), form.Type == BookType.StoryCollection ? form.StoryKind : null, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw), form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
             id = book.Id;
         });
         if (ok)
@@ -375,6 +390,20 @@
                 _ => defaultPageCount,
             };
         }
+    }
+
+    private string ActivityName() => BookStudio.Core.Activities.ActivityRules.Parse(form.Activity) is { } kind ? BookStudio.Core.Activities.ActivityRules.Label(kind) : form.Activity;
+
+    private string ActivityHint()
+    {
+        if (BookStudio.Core.Activities.ActivityRules.Parse(form.Activity) is { } kind)
+        {
+            return BookStudio.Core.Activities.ActivityRules.NeedsPicture(kind)
+                ? "Every page needs one AI picture (about ₹5 each)."
+                : "Made by the app: no AI picture on any page, only the sticker sheet and the cover.";
+        }
+
+        return $"About {(int)(BookStudio.Core.Activities.ActivityRules.MaxPaidShare * 100)}% of pages need an AI picture; the rest are made by the app for free. You see each page's activity and the cost at Gate 1.";
     }
 
     private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => 10 };
@@ -413,6 +442,9 @@
         public int PageCount { get; set; } = 30;
 
         public string StoryKind { get; set; } = "";
+
+        /// <summary>An activity book's one activity, or empty for a mixed book.</summary>
+        public string Activity { get; set; } = "";
 
         [StringLength(Book.MaxStoryConceptsLength)]
         public string? StoryConcepts { get; set; }

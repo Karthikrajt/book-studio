@@ -17,9 +17,9 @@ public static class PrintCheck
     /// <summary>Sizes may differ by this much (inches) from the expected size.</summary>
     public const double Tolerance = 0.02;
 
-    public static List<PageCheck> Interior(PdfFacts pdf, int drawings, bool blankBacks)
+    public static List<PageCheck> Interior(PdfFacts pdf, int drawings, bool blankBacks, int answerPages = 0)
     {
-        var expectedPages = PrintSpec.InteriorPages(drawings, blankBacks);
+        var expectedPages = PrintSpec.InteriorPages(drawings, blankBacks, answerPages);
         var wrongSize = pdf.PageSizes.Select((s, i) => (s, i)).Where(x => !Near(x.s, (PrintSpec.TrimWidth, PrintSpec.TrimHeight))).Select(x => x.i + 1).ToList();
         return
         [

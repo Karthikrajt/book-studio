@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Plan only. Needs the owner's approval ("approve Phase 19") and a confirmed activity list before building.
+**Status**: Approved 2026-12-21 (decision card: "Approve as planned", all 12 activities); built in PR #49.
 
 ## Why
 

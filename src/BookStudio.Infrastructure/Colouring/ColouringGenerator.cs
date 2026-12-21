@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BookStudio.Core.Activities;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
@@ -21,7 +22,7 @@ namespace BookStudio.Infrastructure.Colouring;
 /// Makes colouring books: the page list and a sample page for Gate 1, every drawing after Gate 1,
 /// redrawn pages after Gate 2, the automatic checks, and the print files.
 /// </summary>
-public sealed class ColouringGenerator(
+public sealed partial class ColouringGenerator(
     BookStudioDbContext db,
     AiGateway ai,
     PromptLibrary prompts,
@@ -49,6 +50,13 @@ public sealed class ColouringGenerator(
 
         try
         {
+            if (book.Type == BookType.Activity)
+            {
+                // Activity books (Phase 19): the app picks each page's activity, then one text call plans the rest.
+                await PlanActivityBookAsync(book, note, cancellationToken);
+                return;
+            }
+
             var template = await prompts.GetAsync("colouring.page-list", cancellationToken);
             var settings = await defaults.GetAsync(cancellationToken);
             // The brand's heroes, with their superhero outfits in a superhero book.
@@ -249,6 +257,12 @@ public sealed class ColouringGenerator(
         var version = book.CurrentVersion ?? throw new InvalidOperationException("The book has no page list.");
         try
         {
+            if (book.Type == BookType.Activity)
+            {
+                // One sticker sheet for the whole book, before any page that uses its stickers.
+                await EnsureStickerSheetAsync(book, version, cancellationToken);
+            }
+
             foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
             {
                 await DrawPageAsync(book, page, note: null, cancellationToken, AssetOrigins.First);
@@ -289,7 +303,7 @@ public sealed class ColouringGenerator(
                 var autoNote = (await prompts.GetAsync("colouring.auto-redraw", cancellationToken)).Text.Trim();
                 foreach (var page in failed)
                 {
-                    page.RedoCount++;
+                    page.RedoCount += RedoCost(book, page);
                     await DrawPageAsync(book, page, autoNote, cancellationToken, AssetOrigins.Automatic);
                 }
 
@@ -339,14 +353,14 @@ public sealed class ColouringGenerator(
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
             foreach (var page in version.Pages.Where(p => p.RedoRequested).ToList())
             {
-                if (page.CanRedo(maxRedos))
+                if (page.CanRedo(maxRedos) || (RedoCost(book, page) == 0 && !page.Locked))
                 {
                     if (!string.IsNullOrWhiteSpace(page.RedoSubject))
                     {
                         page.Subject = Truncate(page.RedoSubject.Trim(), 500);
                     }
 
-                    page.RedoCount++;
+                    page.RedoCount += RedoCost(book, page);
                     await DrawPageAsync(book, page, page.RedoNote, cancellationToken, AssetOrigins.Owner);
                 }
 
@@ -402,6 +416,8 @@ public sealed class ColouringGenerator(
         }
 
         var coverIndex = 0;
+        var activityBook = book.Type == BookType.Activity;
+        var answers = new List<LayoutAnswer>();
         foreach (var page in version.Pages.OrderBy(p => p.Number))
         {
             var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
@@ -413,6 +429,20 @@ public sealed class ColouringGenerator(
                 }
 
                 drawings.Add(await files.ReadAsync(asset.FilePath, cancellationToken));
+                if (activityBook)
+                {
+                    // An activity page always has its title and its instruction (kept in the page's fact).
+                    words.Add(new LayoutPage(
+                        string.IsNullOrWhiteSpace(page.Name) ? null : settings.Texts.For(book.Type).HeadingFor(page.Name.Trim()),
+                        string.IsNullOrWhiteSpace(page.Fact) ? null : page.Fact.Trim()));
+                    if (ActivitySpec.Parse(page.Text)?.AnswerAssetId is { } answerId && await db.Assets.FindAsync([answerId], cancellationToken) is { } answer && files.Exists(answer.FilePath))
+                    {
+                        answers.Add(new LayoutAnswer(drawings.Count, await files.ReadAsync(answer.FilePath, cancellationToken)));
+                    }
+
+                    continue;
+                }
+
                 words.Add(new LayoutPage(
                     settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? settings.Texts.For(book.Type).HeadingFor(page.Name.Trim()) : null,
                     settings.ShowFacts && !string.IsNullOrWhiteSpace(page.Fact) ? page.Fact.Trim() : null));
@@ -440,6 +470,8 @@ public sealed class ColouringGenerator(
             settings.Texts.For(book.Type))
         {
             Pages = words,
+            Activity = activityBook,
+            Answers = answers,
             Steps = book.Type == BookType.HowToDraw
                 ? new StepLayout(HowToDraw.Steps(book.AgeRange), settings.TraceForYoung && HowToDraw.ForYoungChildren(book.AgeRange))
                 : null,
@@ -493,8 +525,16 @@ public sealed class ColouringGenerator(
 
     private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
     {
+        var activity = book.Type == BookType.Activity ? ActivitySpec.Parse(page.Text) ?? new ActivitySpec { Seed = page.Number } : null;
+        if (activity is not null && !ActivityRules.NeedsPicture(activity.Kind))
+        {
+            // An app-made puzzle: free, no AI call. A redo makes a new puzzle from the next seed.
+            await BuildActivityPageAsync(book, page, activity, null, origin, newSeed: origin != AssetOrigins.First, cancellationToken);
+            return;
+        }
+
         var howToDraw = book.Type == BookType.HowToDraw;
-        var template = await prompts.GetAsync(howToDraw ? "howtodraw.steps" : "colouring.line-art", cancellationToken);
+        var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : "colouring.line-art", cancellationToken);
         var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
@@ -505,6 +545,12 @@ public sealed class ColouringGenerator(
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
             ["VisualBible"] = (page.WithHeroes ? book.CurrentVersion?.VisualBible : book.CurrentVersion?.VisualBible?.WithoutCharacters())?.PromptText(forCover: false) ?? "",
         };
+        if (activity is not null)
+        {
+            values["Activity"] = ActivityRules.Label(activity.Kind);
+            values["things"] = activity.Kind == ActivityKind.HiddenThings ? string.Join(", ", activity.Words) : "";
+        }
+
         // The locked characters' pictures (none for a book without them: the request is then as before).
         var references = page.WithHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken) : BookReferences.None;
         values["References"] = references.WhoIsWho;
@@ -533,6 +579,13 @@ public sealed class ColouringGenerator(
         await files.SaveAsync(asset.FilePath, cleaned.ToPng(PrintSpec.Dpi), cancellationToken);
 
         db.Assets.Add(asset);
+        if (activity is not null)
+        {
+            // The drawing is the puzzle's source; the page shows the puzzle the app builds on it.
+            await BuildActivityPageAsync(book, page, activity, (asset, cleaned), origin, newSeed: false, cancellationToken);
+            return;
+        }
+
         page.Image = asset;
         page.ImageAssetId = asset.Id;
         page.Checks = [];
@@ -771,6 +824,11 @@ public sealed class ColouringGenerator(
 
     private async Task<List<PageCheck>> CheckImageAsync(Book book, Page page, CancellationToken cancellationToken)
     {
+        if (book.Type == BookType.Activity)
+        {
+            return await CheckActivityPageAsync(book, page, cancellationToken);
+        }
+
         var asset = page.Image ?? await db.Assets.FindAsync([page.ImageAssetId!.Value], cancellationToken);
         if (asset is null || !files.Exists(asset.FilePath))
         {
@@ -814,7 +872,9 @@ public sealed class ColouringGenerator(
     }
 
     /// <summary>All the words of a page that get printed or drawn, for the safety check.</summary>
-    internal static string PageWords(Page page) => string.Join(" ", new[] { page.Subject, page.Name, page.Fact }.Where(t => !string.IsNullOrWhiteSpace(t)));
+    internal static string PageWords(Page page) => string.Join(" ", new[] { page.Subject, page.Name, page.Fact }
+        .Concat(ActivitySpec.Parse(page.Text)?.Words ?? [])
+        .Where(t => !string.IsNullOrWhiteSpace(t)));
 
     private static bool ImageCheckFailed(Page page) =>
         page.Checks.Any(c => !c.Passed && c.Name is not ("Safe subject" or "Not a repeat"));

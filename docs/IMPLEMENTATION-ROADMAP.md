@@ -40,7 +40,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 16 | Where Dishu and Ruva appear (every page / cover and a few pages / cover only) | **Done** (2026-12-21, PR #43) | [`specs/016-hero-presence`](../specs/016-hero-presence/spec.md) | S |
 | 17 | Superhero books (Super Dishu and Captain Ruva, original outfits) | **Done** (2026-12-21, PR #44) | [`specs/017-superhero-books`](../specs/017-superhero-books/spec.md) | S |
 | 18 | "How to draw" books (numbered steps, "Now you try!" box, dotted trace for young children) | **Built** (2026-12-21) | [`specs/018-how-to-draw`](../specs/018-how-to-draw/spec.md) | M |
-| 19 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Planned** (plan only, waiting for approval) | [`specs/019-activity-books`](../specs/019-activity-books/spec.md) | M |
+| 19 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/019-activity-books`](../specs/019-activity-books/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -305,10 +305,11 @@ production-readiness report.
 
 ### Phase 19 – Activity books
 
-- **Status:** plan only (2026-12-21). Needs the owner's approval and a confirmed activity list.
+- **Status:** built 2026-12-21 (owner approved all 12 activities on a decision card), PR #49.
 - Switches on `BookType.Activity`: 12 activities, of which 7 are made by the app for free and 5 are built on one AI
   picture each; one sticker sheet per book is cut up and reused; every puzzle is proved solvable; answers at the back.
-- **Database changes:** none planned. **AI cost:** about ₹85–100 for 30 mixed pages; about ₹15 for a book of only
+- **Database changes:** none (activity data in `Pages.Text`, one activity in `Books.StoryKind`, new asset kind
+  `StickerSheet` stored as text). **AI cost:** about ₹85–100 for 30 mixed pages; about ₹15 for a book of only
   free puzzles. Flow: [`architecture/activity-book-flow.png`](architecture/activity-book-flow.png).
 
 ## Dependencies

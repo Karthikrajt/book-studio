@@ -83,7 +83,7 @@ public sealed record LayoutBook(
     public double? SpinePerPage { get; init; }
 
     /// <summary>The interior page count the cover is made for.</summary>
-    public int CoverInteriorPages => InteriorPageCount ?? PrintSpec.InteriorPages(Drawings.Count, BlankBacks);
+    public int CoverInteriorPages => InteriorPageCount ?? PrintSpec.InteriorPages(Drawings.Count, BlankBacks, AnswerPages);
 
     /// <summary>The full cover (back, spine, front) with bleed, in inches.</summary>
     public (double Width, double Height) CoverSize =>
@@ -95,6 +95,16 @@ public sealed record LayoutBook(
     /// try!" box. Null for a colouring book.</summary>
     public StepLayout? Steps { get; init; }
 
+    /// <summary>An activity book (Phase 19): each page is a puzzle picture with its title and instruction, and the
+    /// answers are printed at the back.</summary>
+    public bool Activity { get; init; }
+
+    /// <summary>The answer pictures of an activity book, with the number of the puzzle they belong to.</summary>
+    public IReadOnlyList<LayoutAnswer> Answers { get; init; } = [];
+
+    /// <summary>How many pages the answers section takes.</summary>
+    public int AnswerPages => BookStudio.Core.Activities.ActivityRules.AnswerPages(Answers.Count);
+
     /// <summary>True when the front shows the full-picture design.</summary>
     public bool FullPictureFront => FullPicture && CoverArt is not null;
 
@@ -103,6 +113,9 @@ public sealed record LayoutBook(
 
 /// <summary>The words printed with one drawing. Null leaves them out.</summary>
 public sealed record LayoutPage(string? Heading, string? Fact);
+
+/// <summary>One answer in an activity book's answers section: the answer picture and the puzzle's number.</summary>
+public sealed record LayoutAnswer(int Number, byte[] Picture);
 
 /// <summary>How a "how to draw" page is printed: <paramref name="Count"/> steps cut from the step sheet, and a
 /// dotted copy of the finished drawing to trace when <paramref name="Trace"/> is set.</summary>
@@ -147,8 +160,8 @@ public static class ColouringBookLayout
     /// <summary>The KDP print interior. No bleed: drawings stay inside the safe margins.</summary>
     public static byte[] Interior(LayoutBook book)
     {
-        var totalPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks);
-        var used = PrintSpec.FrontMatter(book.BlankBacks) + book.Drawings.Count * (book.BlankBacks ? 2 : 1) + 1;
+        var totalPages = PrintSpec.InteriorPages(book.Drawings.Count, book.BlankBacks, book.AnswerPages);
+        var used = PrintSpec.FrontMatter(book.BlankBacks) + book.Drawings.Count * (book.BlankBacks ? 2 : 1) + book.AnswerPages + 1;
 
         return Document.Create(doc =>
         {
@@ -248,6 +261,9 @@ public static class ColouringBookLayout
                     BlankPage(doc);
                 }
             }
+
+            // An activity book's answers, before the certificate.
+            AnswersPages(doc, book, null);
 
             // 5. A certificate to finish, then blank pages up to KDP's minimum and an even count.
             doc.Page(page =>
@@ -373,6 +389,8 @@ public static class ColouringBookLayout
                     page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {number}").FontSize(8).FontColor("#8A869A");
                 });
             }
+
+            AnswersPages(doc, book, paper);
         }).GeneratePdf();
     }
 
@@ -425,6 +443,12 @@ public static class ColouringBookLayout
     /// with a tab label underneath. Pages without a heading or fact give the drawing all the room.</summary>
     private static void DrawingPage(IContainer container, LayoutBook book, byte[] drawing, LayoutPage words, float framePadding)
     {
+        if (book.Activity)
+        {
+            ActivityPage(container, book, drawing, words);
+            return;
+        }
+
         if (book.Steps is { } steps)
         {
             StepsPage(container, book, drawing, words, steps);
@@ -453,6 +477,73 @@ public static class ColouringBookLayout
                 });
             }
         });
+    }
+
+    /// <summary>An activity page: the title, the instruction on a sunny strip, and the puzzle (made by the app at the
+    /// size of the drawing area, so it is never stretched).</summary>
+    private static void ActivityPage(IContainer container, LayoutBook book, byte[] puzzle, LayoutPage words)
+    {
+        container.Decoration(d =>
+        {
+            d.Before().Column(top =>
+            {
+                if (words.Heading is { } heading)
+                {
+                    top.Item().AlignCenter().Text(heading).FontFamily(TitleFont, TamilFont).Bold().FontSize(HeadingSize(heading)).FontColor(book.CoverColour);
+                }
+
+                if (words.Fact is { } instruction)
+                {
+                    top.Item().PaddingTop(6).PaddingBottom(10).AlignCenter().Background(FactPaper).Border(1.5f).BorderColor(Sun).CornerRadius(999)
+                        .PaddingVertical(5).PaddingHorizontal(16).Text(instruction).FontSize(13).SemiBold().FontColor(Ink).AlignCenter();
+                }
+            });
+            d.Content().AlignCenter().AlignMiddle().Image(puzzle).FitArea();
+        });
+    }
+
+    /// <summary>The answers section of an activity book: 6 small answers a page (2 across, 3 down), each labelled
+    /// with its puzzle's page number. Nothing when the book has no answers.</summary>
+    private static void AnswersPages(IDocumentContainer doc, LayoutBook book, PageSize? paper)
+    {
+        var per = BookStudio.Core.Activities.ActivityRules.AnswersPerPage;
+        for (var start = 0; start < book.Answers.Count; start += per)
+        {
+            var chunk = book.Answers.Skip(start).Take(per).ToList();
+            doc.Page(page =>
+            {
+                Setup(page, 0.6f, paper);
+                page.Content().Column(col =>
+                {
+                    col.Spacing(8);
+                    col.Item().AlignCenter().Text(book.Words.AnswersHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(26).FontColor(book.CoverColour);
+                    for (var r = 0; r < 3; r++)
+                    {
+                        var row = chunk.Skip(r * 2).Take(2).ToList();
+                        col.Item().Height(2.85f, Unit.Inch).Row(line =>
+                        {
+                            line.Spacing(12);
+                            for (var c = 0; c < 2; c++)
+                            {
+                                if (c >= row.Count)
+                                {
+                                    line.RelativeItem();
+                                    continue;
+                                }
+
+                                var answer = row[c];
+                                line.RelativeItem().Border(1.2f).BorderColor(SoftLine).CornerRadius(14).Padding(6).Decoration(cell =>
+                                {
+                                    cell.Before().AlignCenter().Text(book.Words.AnswerLabel.Replace("{number}", answer.Number.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+                                        .FontFamily(TitleFont, TamilFont).SemiBold().FontSize(11).FontColor(Ink);
+                                    cell.Content().AlignCenter().AlignMiddle().Image(answer.Picture).FitArea();
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+        }
     }
 
     /// <summary>A "how to draw" page: the heading, the numbered steps cut from the step sheet (the numbers are printed

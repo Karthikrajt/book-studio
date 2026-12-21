@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/019-activity-books` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
 
-**Status**: Plan only, waiting for the owner's approval.
+**Status**: Built 2026-12-21 in PR #49.
 
 ## Summary
 
@@ -61,3 +61,20 @@ A one-activity book of mazes, word searches or sudoku costs only the sticker she
 
 One pull request, as Phases 16–18, with one commit per part: rules and puzzle makers with tests; prompts and
 generator; picture makers; layout and answers; New book, Gate 1, Gate 2 and Settings; docs and roadmap.
+
+## Build notes (2026-12-21)
+
+- Every puzzle is drawn as SVG (sharp lines, letters and numbers; stickers and drawings embedded as PNG) and turned
+  into a 7 × 8.5 in picture at 300 DPI (`ActivitySvg`, `ActivityMaker`), so the Gate 2 grid, page history, uploads
+  and layout treat it like any page drawing. The page heading and instruction are printed by the layout.
+- The page's activity, seed, words, AI drawing, answer picture and proof live as JSON in `Page.Text`
+  (`ActivitySpec`), copied with every version; a one-activity book keeps its activity in `Books.StoryKind`. No migration.
+- The sticker sheet is an `Asset` of the new kind `StickerSheet` (enum stored as text), drawn once per book after
+  Gate 1 and checked like a page; with the heroes in the book its first two stickers are their heads.
+- Free pages: "New puzzle (free)" at Gate 2 (next seed, no AI call, no redraw used). Picture pages keep the paid
+  redraw (3 at most) and a "New puzzle" that keeps the drawing. The owner's own drawing on a picture page becomes the
+  puzzle's drawing.
+- Answers: 6 a page before the closing page; the page count, spine and print checks count them.
+- Checks: "Puzzle works" (the app's proof) on every page; picture pages also get the pixel and vision checks on
+  their drawing. App-made pages make no AI call at all.
+- Not built: Tamil letters in word search and tracing (Tamil books leave word search out and trace lines only).

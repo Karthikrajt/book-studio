@@ -10,6 +10,9 @@ public enum AssetKind
 
     /// <summary>A picture story's chart: the characters, places and things every page is drawn from.</summary>
     StoryChart,
+
+    /// <summary>An activity book's sticker sheet: 12 small pictures the app cuts up for its puzzles (Phase 19).</summary>
+    StickerSheet,
 }
 
 /// <summary>A generated or processed image, with everything needed to make it again.</summary>

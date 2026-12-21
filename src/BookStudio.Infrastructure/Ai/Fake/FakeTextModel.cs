@@ -19,6 +19,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         {
             "ideas.suggest" => SuggestIdeas(),
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
+            "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
             "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
             "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
@@ -46,6 +47,38 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             ? [.. e.EnumerateArray().Select(x => $"[{language}] {x.GetString()}")]
             : [];
         return new { title = One("title"), subtitle = One("subtitle"), blurb = One("blurb"), helps = Many("helps"), talk = Many("talk"), texts = Many("texts") };
+    }
+
+    /// <summary>A stand-in activity plan: one page for each line the app sent, with a title, an instruction and,
+    /// where the activity needs them, words.</summary>
+    private static object ActivityPlan(string theme, string pages)
+    {
+        string[] words = ["kite", "sun", "rain", "boat", "frog", "duck", "leaf", "cloud"];
+        string[] things = ["umbrella", "boot", "snail", "bird", "star", "flower", "kite", "duck", "leaf", "cloud", "boat", "frog"];
+        var lines = pages.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return new
+        {
+            title = $"{theme} Puzzle Fun",
+            subtitle = "Mazes, matching and more",
+            hero = "",
+            blurb = $"A happy {theme.ToLowerInvariant()} activity book with mazes, matching and spot the difference. Answers at the back.",
+            helps = new[] { "Build focus and patience", "Practise counting", "Learn new words", "Develop pencil control" },
+            stickers = things,
+            words,
+            pages = lines.Select((line, i) =>
+            {
+                var activity = line.Contains(':') ? line[(line.IndexOf(':') + 1)..].Trim() : line;
+                var needsWords = activity.StartsWith("Word search", StringComparison.Ordinal) || activity.StartsWith("Find the hidden", StringComparison.Ordinal) || activity.StartsWith("Trace", StringComparison.Ordinal);
+                return new
+                {
+                    subject = activity.StartsWith("Draw the other half", StringComparison.Ordinal) ? "a butterfly, the same on both sides" : $"a {theme.ToLowerInvariant()} scene {i + 1}",
+                    name = $"Puzzle {i + 1}",
+                    instruction = $"Do the {activity.ToLowerInvariant()}.",
+                    words = needsWords ? words.Take(6).ToArray() : Array.Empty<string>(),
+                    withHeroes = i % 4 == 0,
+                };
+            }).ToArray(),
+        };
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

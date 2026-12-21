@@ -43,7 +43,13 @@ public sealed class BookWorkflow(
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
             Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw),
-            StoryKind = idea.Type == BookType.StoryCollection ? settings.KindFor(idea.StoryKind).Name : null,
+            // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
+            StoryKind = idea.Type switch
+            {
+                BookType.StoryCollection => settings.KindFor(idea.StoryKind).Name,
+                BookType.Activity => BookStudio.Core.Activities.ActivityRules.Parse(idea.StoryKind)?.ToString(),
+                _ => null,
+            },
             StoryConcepts = idea.Type == BookType.StoryCollection ? (idea.StoryConcepts ?? "").Length > Book.MaxStoryConceptsLength ? idea.StoryConcepts![..Book.MaxStoryConceptsLength] : idea.StoryConcepts ?? "" : null,
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),

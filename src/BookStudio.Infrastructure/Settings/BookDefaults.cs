@@ -34,6 +34,13 @@ public sealed record BookDefaults
     /// "Now you try!" box (Settings → Page style).</summary>
     public bool TraceForYoung { get; set; } = true;
 
+    /// <summary>Activities left out of mixed activity books (Settings → Page style), by name. Empty uses them all.</summary>
+    public List<string> ActivitiesOff { get; set; } = [];
+
+    /// <summary>The activities a mixed activity book can use.</summary>
+    public List<BookStudio.Core.Activities.ActivityKind> ActivitiesOn() =>
+        BookStudio.Core.Activities.ActivityRules.All.Where(k => !ActivitiesOff.Contains(k.ToString())).ToList();
+
     /// <summary>The heroes' superhero outfits, added to their looks in a superhero book (Settings → Book defaults).</summary>
     public string SuperheroLook { get; set; } = Superheroes.DefaultLook;
 
@@ -396,12 +403,38 @@ public sealed record BookTexts
 
     public string DrawClosingLine { get; set; } = "You learned to draw every picture in";
 
-    /// <summary>The words for one book: the "how to draw" ones in a how-to-draw book.</summary>
-    public BookTexts For(BookType type) => type == BookType.HowToDraw
-        ? this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine }
-        : this;
+    // ---- Activity books (Phase 19): these replace the colouring words above ----
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine];
+    public string ActivityCoverLabel { get; set; } = "ACTIVITY BOOK";
+
+    /// <summary>The heading above each activity page. {name} is the page's title.</summary>
+    public string ActivityHeading { get; set; } = "{name}";
+
+    public string ActivityWelcomeLine { get; set; } = "Grab a pencil and enjoy these {count} puzzles: mazes, matching, counting and more. The answers are at the back!";
+
+    public string ActivityClosingLine { get; set; } = "You finished every puzzle in";
+
+    /// <summary>The heading of the answers section at the back.</summary>
+    public string AnswersHeading { get; set; } = "Answers";
+
+    /// <summary>The label under each answer. {number} is the puzzle's page number.</summary>
+    public string AnswerLabel { get; set; } = "Page {number}";
+
+    /// <summary>The colours of colour-by-number pages, in order (1 = the first), separated by commas.</summary>
+    public string ColourWords { get; set; } = "red, yellow, blue, green, orange, purple";
+
+    /// <summary>The colour words as a list.</summary>
+    public List<string> ColourList() => ColourWords.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+
+    /// <summary>The words for one book: the "how to draw" ones in a how-to-draw book, the activity ones in an activity book.</summary>
+    public BookTexts For(BookType type) => type switch
+    {
+        BookType.HowToDraw => this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine },
+        BookType.Activity => this with { CoverLabel = ActivityCoverLabel, PageHeading = ActivityHeading, WelcomeLine = ActivityWelcomeLine, ClosingLine = ActivityClosingLine },
+        _ => this,
+    };
+
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, AnswersHeading, AnswerLabel, ColourWords];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
