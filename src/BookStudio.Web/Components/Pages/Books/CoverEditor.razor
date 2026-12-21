@@ -127,6 +127,20 @@ else
                             </label>
                         }
                     </fieldset>
+                    @foreach (var (option, i) in coverOptions.Select((o, i) => (o, i)).Where(x => x.o.CheckPassed == false))
+                    {
+                        var failedId = option.Id;
+                        <div class="check-reason" role="note">
+                            <p><strong>Colour @(i + 1) failed its check:</strong> @(string.IsNullOrWhiteSpace(option.CheckNotes) ? "no reason was given." : option.CheckNotes)</p>
+                            @if (canEdit)
+                            {
+                                <button type="button" class="button button-secondary button-small" @onclick="() => RecheckAsync(failedId)" disabled="@Busy" aria-busy="@(rechecking == failedId ? "true" : null)">
+                                    @(rechecking == failedId ? "Checking…" : "Check again")
+                                </button>
+                                <span class="small muted">One small check (well under ₹1), no new picture.</span>
+                            }
+                        </div>
+                    }
                     <p class="small muted">Colour pictures are painted for the cover; page drawings are printed in line art.</p>
 
                     <details class="sub-panel" open="@(painting || coverOptions.Count == 0)">
@@ -236,6 +250,17 @@ else
     private int coverPage = 1;
     private Guid? coverArtId;
     private List<Asset> coverOptions = [];
+    private Guid? rechecking;
+
+    /// <summary>Checks a failed cover picture again with the current check wording (no new picture).</summary>
+    private async Task RecheckAsync(Guid assetId)
+    {
+        rechecking = assetId;
+        var bookId = Id;
+        await ActAsync(sp => sp.GetRequiredService<BookStudio.Infrastructure.Colouring.ColouringGenerator>().RecheckCoverAsync(bookId, assetId), "Checked again.");
+        rechecking = null;
+        await LoadAsync();
+    }
     private List<PageCheck> checks = [];
     private string view = "front";
     private bool previewOpen;
