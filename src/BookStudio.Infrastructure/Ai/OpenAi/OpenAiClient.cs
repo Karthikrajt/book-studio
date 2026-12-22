@@ -55,11 +55,11 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             body["response_format"] = new JsonObject { ["type"] = "json_object" };
         }
 
-        var json = await PostAsync("chat/completions", body, cancellationToken);
+        var (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
         var choice = json["choices"]?[0];
         var text = choice?["message"]?["content"]?.GetValue<string>() ?? "";
         var cutOff = choice?["finish_reason"]?.GetValue<string>() == "length";
-        return new TextResult(text, Settings.TextModel, ChatUsage(json), cutOff);
+        return new TextResult(text, Settings.TextModel, ChatUsage(json, timedOut), cutOff);
     }
 
     public async Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
@@ -88,11 +88,11 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             path = "images/edits";
         }
 
-        var json = await PostAsync(path, body, cancellationToken);
+        var (json, timedOut) = await PostAsync(path, body, cancellationToken);
         var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
             ?? throw new AiServiceException("The image service returned no image.");
         return new ImageResult(Convert.FromBase64String(b64), Settings.ImageModel, request.Seed,
-            new AiUsage(0, 0, 1, EstimateCostUsd(request)));
+            new AiUsage(0, 0, 1, EstimateCostUsd(request), timedOut));
     }
 
     public async Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
@@ -115,7 +115,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
                     }),
             }),
         };
-        var json = await PostAsync("chat/completions", body, cancellationToken);
+        var (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
         var text = json["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "{}";
         var passed = false;
         var notes = text;
@@ -130,18 +130,18 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             // Not JSON: treat as failed and keep the text as the reason.
         }
 
-        return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json));
+        return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json, timedOut));
     }
 
     /// <summary>The nearest size the image API accepts: portrait, landscape or square.</summary>
     internal static string ImageSize(int width, int height) =>
         height > width * 1.15 ? "1024x1536" : width > height * 1.15 ? "1536x1024" : "1024x1024";
 
-    private AiUsage ChatUsage(JsonNode json)
+    private AiUsage ChatUsage(JsonNode json, int timedOut)
     {
         var input = json["usage"]?["prompt_tokens"]?.GetValue<int>() ?? 0;
         var output = json["usage"]?["completion_tokens"]?.GetValue<int>() ?? 0;
-        return new AiUsage(input, output, 0, TokenCost(input, output));
+        return new AiUsage(input, output, 0, TokenCost(input, output), timedOut);
     }
 
     private decimal TokenCost(int input, int output) =>
@@ -150,7 +150,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     /// <summary>The model names the saved key can use, from the service's free model list, sorted.</summary>
     public async Task<List<string>> ListModelsAsync(CancellationToken cancellationToken = default)
     {
-        var json = await SendAsync(HttpMethod.Get, "models", null, cancellationToken);
+        var (json, _) = await SendAsync(HttpMethod.Get, "models", null, cancellationToken);
         return (json["data"]?.AsArray() ?? [])
             .Select(m => m?["id"]?.GetValue<string>())
             .OfType<string>()
@@ -171,12 +171,13 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         return (text, image);
     }
 
-    private Task<JsonNode> PostAsync(string path, JsonObject body, CancellationToken cancellationToken) =>
+    private Task<(JsonNode Json, int TimedOut)> PostAsync(string path, JsonObject body, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, path, body, cancellationToken);
 
     /// <summary>Sends one call, trying again after short-lived errors (busy, server error, time-out, no connection)
-    /// as set in <see cref="OpenAiOptions.Retries"/>. Refusals that need a fix fail at once.</summary>
-    private async Task<JsonNode> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
+    /// as set in <see cref="OpenAiOptions.Retries"/>. Refusals that need a fix fail at once.
+    /// Tries that got no answer in time are counted, because the provider may still charge for them.</summary>
+    private async Task<(JsonNode Json, int TimedOut)> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(Settings.ApiKey))
         {
@@ -185,24 +186,26 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
 
         var settings = Settings;
         var retries = Math.Max(0, settings.Retries);
+        var timedOut = 0;
         for (var attempt = 0; ; attempt++)
         {
             var (json, error, retryAfter) = await SendOnceAsync(settings, method, path, body, cancellationToken);
             if (json is not null)
             {
-                return json;
+                return (json, timedOut);
             }
 
-            if (!error!.Transient)
+            timedOut += error!.TimedOutCalls;
+            if (!error.Transient)
             {
-                throw error;
+                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut };
             }
 
             if (attempt >= retries)
             {
-                throw retries == 0
-                    ? error
-                    : new AiServiceException($"The AI service was busy or unreachable after {retries + 1} tries. {error.Message}", error, transient: true);
+                throw new AiServiceException(
+                    retries == 0 ? error.Message : $"The AI service was busy or unreachable after {retries + 1} tries. {error.Message}",
+                    error, transient: true) { TimedOutCalls = timedOut };
             }
 
             await Task.Delay(settings.RetryDelay(attempt + 1, retryAfter), cancellationToken);
@@ -224,7 +227,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            return (null, new AiServiceException($"The AI service took longer than {settings.TimeoutSeconds} seconds to answer ({path}).", ex, transient: true), null);
+            return (null, new AiServiceException($"The AI service took longer than {settings.TimeoutSeconds} seconds to answer ({path}).", ex, transient: true) { TimedOutCalls = 1 }, null);
         }
         catch (HttpRequestException ex)
         {

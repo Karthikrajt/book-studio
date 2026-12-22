@@ -142,6 +142,21 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     /// <summary>One story outline (<c>story.plan</c>): one for each story.</summary>
     private decimal OutlineUsd() => text.EstimateCostUsd(new TextRequest("story.plan", new string('x', 4000), new Dictionary<string, string>()));
 
+    /// <summary>What writing a story again at Gate 1 costs: the outline and the story or script (for a collection,
+    /// the plan of its stories) and the look of the book. A usual answer is counted, like the other estimates.</summary>
+    public decimal EstimateStoryRewriteInr(BookType type)
+    {
+        var none = new Dictionary<string, string>();
+        var words = type switch
+        {
+            BookType.Comic => new TextRequest("comic.script", new string('x', 6000), none),
+            BookType.StoryCollection => new TextRequest("collection.plan", new string('x', 2500), none),
+            _ => new TextRequest("story.write", new string('x', 3000), none),
+        };
+        var outline = type == BookType.StoryCollection ? 0m : OutlineUsd();
+        return gateway.ToInr(outline + text.EstimateCostUsd(words) + text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none)));
+    }
+
     /// <summary>The gateway holds room for a full-length JSON answer (<see cref="AiGateway.DefaultJsonTokens"/>) while a
     /// call runs, then keeps only what it cost. The estimates above count a usual answer for each text call, so one
     /// call's extra room is added: a book whose limit covers its estimate isn't stopped by that hold.</summary>

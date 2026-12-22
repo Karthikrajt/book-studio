@@ -1,7 +1,9 @@
 namespace BookStudio.Core.Ai;
 
 /// <summary>What a paid AI call used and cost, as the provider reports it (or as estimated from list prices).</summary>
-public sealed record AiUsage(int InputTokens = 0, int OutputTokens = 0, int Images = 0, decimal CostUsd = 0m);
+/// <param name="TimedOutCalls">Earlier tries of the same call that got no answer in time. The provider may have charged
+/// for them, and their cost is not in <paramref name="CostUsd"/>.</param>
+public sealed record AiUsage(int InputTokens = 0, int OutputTokens = 0, int Images = 0, decimal CostUsd = 0m, int TimedOutCalls = 0);
 
 /// <summary>A request to a text model.</summary>
 /// <param name="PromptKey">The stored prompt template this came from, such as "colouring.page-list".</param>

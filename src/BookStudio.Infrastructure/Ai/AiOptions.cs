@@ -45,7 +45,7 @@ public sealed class OpenAiOptions
     public int TimeoutSeconds { get; set; } = 180;
 
     /// <summary>How many more times a call is tried after a short-lived error (busy, server error, time-out).
-    /// Failed calls are not charged by the provider. 0 turns retries off.</summary>
+    /// Refused calls are not charged by the provider; timed-out ones may be, and are recorded. 0 turns retries off.</summary>
     public int Retries { get; set; } = 3;
 
     /// <summary>Seconds to wait before each retry; the last value is used again if there are more retries. Empty

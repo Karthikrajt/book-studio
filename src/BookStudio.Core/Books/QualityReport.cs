@@ -1,3 +1,5 @@
+using BookStudio.Core.Stories;
+
 namespace BookStudio.Core.Books;
 
 public enum QualityLevel
@@ -27,7 +29,7 @@ public sealed record QualityReport(IReadOnlyList<QualityItem> Items)
 
     public int Count(QualityLevel level) => Items.Count(i => i.Level == level);
 
-    public static QualityReport Build(IReadOnlyList<Page> pages, IReadOnlyList<DrawingFacts> drawings, IReadOnlyList<PageCheck> printChecks)
+    public static QualityReport Build(IReadOnlyList<Page> pages, IReadOnlyList<DrawingFacts> drawings, IReadOnlyList<PageCheck> printChecks, IReadOnlyList<StoryFinding>? story = null)
     {
         var items = new List<QualityItem>();
         var missing = pages.Where(p => p.ImageAssetId is null).Select(p => p.Number).ToList();
@@ -78,6 +80,7 @@ public sealed record QualityReport(IReadOnlyList<QualityItem> Items)
         var pagesChecked = pages.Count(p => p.Checks.Count > 0 && p.Checks.All(c => c.Passed));
         items.Add(new("Page checks", "Pages that passed every check", pagesChecked == pages.Count ? QualityLevel.Pass : QualityLevel.Warning, $"{pagesChecked} of {pages.Count}"));
 
+        items.AddRange((story ?? []).Select(f => new QualityItem("Story", f.Name, f.Warning ? QualityLevel.Warning : QualityLevel.Pass, f.Detail, f.Page)));
         items.AddRange(printChecks.Select(c => new QualityItem("Print files", c.Name, c.Passed ? QualityLevel.Pass : QualityLevel.Failed, c.Detail ?? "")));
         return new QualityReport(items);
     }

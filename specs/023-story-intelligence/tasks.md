@@ -30,10 +30,10 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
 
 ## PR 3 – Free checks
 
-- [ ] T019 `StoryChecks`: repeated sentences, paragraphs and near-identical pages; planned refrains exempt
-- [ ] T020 Page order, missing content, character names, unexplained place changes, missing transitions
-- [ ] T021 Sentence length in English and Tamil; vocabulary level in English only, otherwise "Not checked"
-- [ ] T022 Show results at Gate 1, on the collection card and in the Gate 2 report
+- [x] T019 `StoryChecks`: repeated sentences, paragraphs and near-identical pages; planned refrains exempt
+- [x] T020 Page order, missing content, character names, unexplained place changes, missing transitions
+- [x] T021 Sentence length in English and Tamil; vocabulary level in English only, otherwise "Not checked"
+- [x] T022 Show results at Gate 1, on the collection card and in the Gate 2 report
 
 ## PR 4 – Safety, review and scoring
 
@@ -86,3 +86,12 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
 - T017: answers already paid for are kept in `books/<id>/story-steps.json` until the story is saved, keyed by the exact
   question. A half-written book never shows as a version, and an earlier good story stays the current one.
 - T018: the outline also shows on the collection card for the current story.
+
+## Build notes (PR 3)
+
+- The checks are worked out when a story is shown, not stored: they are free, never out of date, and old books get them.
+- Every finding is a warning. None is a page check, so nothing is flagged, redrawn or blocked because of one.
+- Names, planned characters and the reading level are checked in English only. Repeats, page order, places and
+  sentence length are checked in every language; a translated edition skips sentence length.
+- The reading level is the Flesch-Kincaid school grade, with the profile's oldest age minus 3 as the limit.
+- Contradictory actions and time jumps need the AI review (PR 4).
