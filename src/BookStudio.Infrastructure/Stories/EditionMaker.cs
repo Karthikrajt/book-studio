@@ -4,6 +4,7 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Data;
@@ -28,6 +29,9 @@ public sealed class EditionMaker(
     ColouringGenerator colouring,
     TimeProvider clock)
 {
+    /// <summary>The prompt and model of the last translation call, kept with the edition's version.</summary>
+    private StoryPromptUse? translator;
+
     /// <summary>Translates the words and lays the edition out. Runs as the edition's Generating step, after the owner's
     /// "Make an edition" was recorded as its Gate 1 approval. Does nothing once the edition has a version.</summary>
     public async Task MakeAsync(Guid bookId, CancellationToken cancellationToken = default)
@@ -75,7 +79,15 @@ public sealed class EditionMaker(
             else
             {
                 await TranslateStoryAsync(book, source, version, cancellationToken);
+
+                // Every page's words are new, so nothing the owner accepted in the source's words carries over.
+                foreach (var page in version.Pages)
+                {
+                    page.Checks = page.Checks.Select(c => StoryGenerator.WordChecks.Contains(c.Name) ? c with { Overridden = false, OverrideNote = null } : c).ToList();
+                }
             }
+
+            version.RecordPrompt(translator ?? throw new InvalidOperationException("Nothing was translated."));
 
             db.BookVersions.Add(version);
             book.Versions.Add(version);
@@ -227,6 +239,7 @@ public sealed class EditionMaker(
             throw new AiServiceException($"The translation came back with {answer.Texts.Count} of {source.Texts.Count} texts. Try again.", badAnswer: true);
         }
 
+        translator = new StoryPromptUse(template.Key, template.Version, result.Model);
         return answer;
     }
 

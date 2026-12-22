@@ -89,7 +89,24 @@ public static class StoryRules
             .ToList();
     }
 
-    /// <summary>The heroes missing from the whole story (words and picture descriptions together).</summary>
+    /// <summary>Every hero is named in the words the child reads; being in a picture description is not enough. In
+    /// another language the names may be written in its own script ("டிஷு"), so there the English picture
+    /// descriptions count too.</summary>
+    public static PageCheck CheckHeroes(IEnumerable<Page> pages, IReadOnlyList<string> heroNames, string? language)
+    {
+        var english = BookLanguages.Normalise(language) == BookLanguages.English;
+        var missing = MissingHeroes(pages.Select(p => english ? p.Text : $"{p.Text} {p.Subject}"), heroNames);
+        return new PageCheck
+        {
+            Name = "Heroes in the story",
+            Passed = missing.Count == 0,
+            Detail = missing.Count > 0 ? $"{(english ? "Never named in the story's words" : "Missing from the story")}: {string.Join(", ", missing)}"
+                : english ? $"{string.Join(" and ", heroNames)} are named in the story"
+                : $"{string.Join(" and ", heroNames)} are in the story's scenes (names in {language} words are not checked)",
+        };
+    }
+
+    /// <summary>The heroes not named anywhere in <paramref name="storyText"/>.</summary>
     public static IReadOnlyList<string> MissingHeroes(IEnumerable<string> storyText, IReadOnlyList<string> heroNames)
     {
         var all = string.Join(" ", storyText);

@@ -4,6 +4,7 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Comics;
 using BookStudio.Core.Money;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Books;
 using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Imaging;
@@ -35,7 +36,7 @@ public sealed partial class StoryGenerator
     private ComicRules.LimitTable? comicLimits;
 
     /// <summary>The word checks, after reading the brand heroes' names from Settings (comics need them).</summary>
-    internal async Task ApplyWordChecksAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    internal async Task ApplyWordChecksAsync(Book book, BookVersion version, CancellationToken cancellationToken, int? changedPage = null)
     {
         if (book.Type == BookType.Comic)
         {
@@ -44,7 +45,7 @@ public sealed partial class StoryGenerator
             comicLimits = settings.ComicLimits;
         }
 
-        ApplyWordChecks(book, version);
+        ApplyWordChecks(book, version, changedPage);
     }
 
     private async Task PrepareComicAsync(Book book, string? note, CancellationToken cancellationToken)
@@ -72,7 +73,7 @@ public sealed partial class StoryGenerator
             ["speakers"] = ownCast ? "" : string.Join(", ", StoryRules.HeroNames(heroes)),
             ["Language"] = book.Language,
         };
-        var result = await ai.PromptJsonAsync(book.Id, "comic script", template, values, cancellationToken: cancellationToken);
+        var result = await ai.PromptJsonAsync(book.Id, "comic script", template, values, check: answer => StoryAnswer.Comic(answer, count, limits.Panels), cancellationToken: cancellationToken);
         var comic = ParseComic(result.Text, count, limits.Panels);
 
         if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(comic.Title))
@@ -110,6 +111,7 @@ public sealed partial class StoryGenerator
                 WithHeroes = !ownCast,
             }).ToList(),
         };
+        version.RecordPrompt(new StoryPromptUse(template.Key, template.Version, result.Model));
         db.BookVersions.Add(version);
         book.Versions.Add(version);
         await ApplyWordChecksAsync(book, version, cancellationToken);
@@ -118,7 +120,7 @@ public sealed partial class StoryGenerator
     }
 
     /// <summary>The comic's word checks: every page's words for safety and the age, and on page 1 the cast check.</summary>
-    private void ApplyComicWordChecks(Book book, BookVersion version, IReadOnlyList<string>? brandNames)
+    private void ApplyComicWordChecks(Book book, BookVersion version, IReadOnlyList<string>? brandNames, int? changedPage)
     {
         var specs = version.Pages.OrderBy(p => p.Number).Select(p => (Page: p, Spec: ComicPageSpec.Parse(p.Text))).ToList();
         var ownCast = book.HeroPresence == HeroPresence.None;
@@ -142,7 +144,7 @@ public sealed partial class StoryGenerator
                 checks.AddRange(cast is not null ? [cast] : page.Checks.Where(c => c.Name == "Heroes in the story"));
             }
 
-            page.Checks = [.. checks, .. bubbles, .. others.Where(c => c.Name != BubblesCheck)];
+            page.Checks = [.. KeepAccepted(page, [.. checks, .. bubbles], page.Number == changedPage), .. others.Where(c => c.Name != BubblesCheck)];
         }
     }
 
@@ -325,12 +327,12 @@ public sealed partial class StoryGenerator
             page.Checks =
             [
                 .. page.Checks.Where(c => c.Name != BubblesCheck),
-                new PageCheck
+                .. KeepAccepted(page, [new PageCheck
                 {
                     Name = BubblesCheck,
                     Passed = problems.Count == 0,
                     Detail = problems.Count == 0 ? "Every bubble and box fits" : ColouringGenerator.Truncate(string.Join("; ", problems), 300),
-                },
+                }], changed: false),
             ];
             if (page.Number == (version.CoverPageNumber ?? 1))
             {

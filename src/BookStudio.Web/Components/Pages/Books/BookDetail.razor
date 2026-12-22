@@ -264,6 +264,10 @@ else
                             {
                                 <br /><span class="muted small">@string.Join(" · ", VersionDiff.Between(ordered[i - 1], v))</span>
                             }
+                            @if (v.StoryPlan is { Prompts.Count: > 0 } plan)
+                            {
+                                <br /><span class="muted small">Words by @string.Join(", ", plan.Prompts.Select(p => $"{p.Key} v{p.Version} ({p.Model})").Distinct())</span>
+                            }
                             @if (v.InteriorPdfPath is { } interior && v != book.CurrentVersion)
                             {
                                 <br /><a class="small" href="@Ui.FileUrl(interior)" target="_blank" rel="noopener">Open this version's interior PDF</a>

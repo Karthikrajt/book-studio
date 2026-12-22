@@ -1,3 +1,5 @@
+using BookStudio.Core.Stories;
+
 namespace BookStudio.Core.Books;
 
 /// <summary>One version of a book's contents. Every regeneration or edit makes a new version;
@@ -63,6 +65,19 @@ public sealed class BookVersion
     /// <summary>When the owner approved the chart. No page picture is drawn before this.</summary>
     public DateTimeOffset? StoryChartApprovedAt { get; set; }
 
+    /// <summary>How the story was made (<see cref="Stories.StoryPlan"/>) as JSON. Null for books without a story and
+    /// for versions made before Phase 23.</summary>
+    public string? StoryPlanJson { get; set; }
+
+    public StoryPlan? StoryPlan => StoryPlan.Parse(StoryPlanJson);
+
+    /// <summary>The story review as JSON (Phase 23). Null until the story is reviewed. It is not copied to the next
+    /// version, because it describes this version's words.</summary>
+    public string? StoryReviewJson { get; set; }
+
+    /// <summary>Records which stored prompt and model wrote the words (or one story's words).</summary>
+    public void RecordPrompt(StoryPromptUse use) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(use).ToJson();
+
     public List<Page> Pages { get; set; } = [];
 
     /// <summary>A story collection's stories, in order. Empty for other books.</summary>
@@ -85,6 +100,7 @@ public sealed class BookVersion
         CoverArtAssetId = CoverArtAssetId,
         StoryChartAssetId = StoryChartAssetId,
         StoryChartApprovedAt = StoryChartApprovedAt,
+        StoryPlanJson = StoryPlanJson,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
         StoryParts = StoryParts.OrderBy(s => s.Number).Select(s => s.Copy()).ToList(),
     };

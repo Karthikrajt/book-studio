@@ -100,6 +100,9 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.HelpsKids).HasMaxLength(BookVersion.MaxHelpsKidsLength);
             b.Property(x => x.VisualBibleJson).HasMaxLength(VisualBible.MaxJsonLength);
             b.Ignore(x => x.VisualBible);
+            b.Property(x => x.StoryPlanJson).HasColumnType("jsonb");
+            b.Property(x => x.StoryReviewJson).HasColumnType("jsonb");
+            b.Ignore(x => x.StoryPlan);
             b.Ignore(x => x.UsesCoverArt);
             b.HasMany(x => x.Pages).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);
             b.HasMany(x => x.StoryParts).WithOne().HasForeignKey(p => p.BookVersionId).OnDelete(DeleteBehavior.Cascade);

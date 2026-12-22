@@ -1,0 +1,77 @@
+# Tasks: Story intelligence (Phase 23)
+
+Approved by the owner on 2026-12-22. Tests come first for every rule. All automated tests use fake models.
+
+## PR 1 – Defects and a fair baseline
+
+- [x] T001 Add ages 5-7, 7-9 and 9-12 to New book; keep the current choices
+- [x] T002 Migration `AddStoryPlanAndReview`; `CopyAsNext` copies the plan; old versions still open
+- [x] T003 Save the text prompt keys, versions and model with each new story
+- [x] T004 Refuse missing or extra pages, empty text and empty scenes in picture stories, comics and collection parts
+- [x] T005 `AiGateway` retry sends the exact problems; test that it still stops after two answers
+- [x] T006 Keep accepted checks on pages whose words did not change; a changed page is checked afresh
+- [x] T007 Hero check reads the printed words, not the picture descriptions
+- [x] T008 Pass cancellation tokens through the story jobs
+- [x] T009 Match `CostEstimator` answer-token limits to `AiGateway`
+- [ ] T010 **Owner, after deploy:** make the five baseline stories at Gate 1. Do not approve them, so no picture is paid for. Record cost and prompt versions
+
+**Stop: PR 2 must not merge before T010 is done.**
+
+## PR 2 – Profiles and planning
+
+- [ ] T011 `AgeProfile` with overlap tests for every age choice, "Adults" and unreadable values
+- [ ] T012 Profiles in `BookDefaults` and Settings, with validation
+- [ ] T013 Story kinds for picture stories and comics; older books with no kind still work
+- [ ] T014 `StoryPlan`, its parser and tests
+- [ ] T015 `story.plan` and `StoryEditor.PlanAsync`; `FakeTextModel` answers it
+- [ ] T016 Send plan and profile to the three writers; update the writing prompts; test with an owner-edited prompt
+- [ ] T017 Save finished steps; test that a repeated job does not pay for them again
+- [ ] T018 Outline at Gate 1
+
+## PR 3 – Free checks
+
+- [ ] T019 `StoryChecks`: repeated sentences, paragraphs and near-identical pages; planned refrains exempt
+- [ ] T020 Page order, missing content, character names, unexplained place changes, missing transitions
+- [ ] T021 Sentence length in English and Tamil; vocabulary level in English only, otherwise "Not checked"
+- [ ] T022 Show results at Gate 1, on the collection card and in the Gate 2 report
+
+## PR 4 – Safety, review and scoring
+
+- [ ] T023 Use `check.text-safety` for every new or changed story; spelling is reported separately
+- [ ] T024 `StoryReview`, weights and the four results; test that a high score cannot hide a safety failure
+- [ ] T025 `story.review` and `StoryEditor.ReviewAsync`; test bad answers, time-outs and spending stops
+- [ ] T026 One automatic repair of weak pages; test that a second never runs
+- [ ] T027 Report at Gate 1 and on the collection card; "Out of date" and "Check this story"
+- [ ] T028 Hold Gate 1 approval while a safety check fails, in both `BookWorkflow` and the screen
+- [ ] T029 New steps in the Gate 1 estimate; weights and limits in Settings
+
+## PR 5 – Improve words
+
+- [ ] T030 `story.improve`: page, paragraph, dialogue, ending, simpler, more creative, more feeling, continuity
+- [ ] T031 New job at Gate 1, Gate 2 and collection `WordsReady`; new version; neighbours checked
+- [ ] T032 Tests: locked pages, approved stories, page order, other pages unchanged, three-rewrite limit
+- [ ] T033 Warn when words and a drawn scene disagree; keep the scene
+- [ ] T034 Comic captions and bubbles only; scenes, layouts and speaker sides unchanged
+- [ ] T035 Before and after view, estimated cost, and "Use earlier words"
+
+## PR 6 – Proof and finish
+
+- [ ] T036 **Owner:** make the same five stories with the new flow, and run the same review on both sets
+- [ ] T037 **Owner:** read the five pairs blind and choose the better story in each
+- [ ] T038 Benchmark report: checks, scores, choices, real cost and failures, even if stories did not improve
+- [ ] T039 Decide whether checks use a smaller model; if yes, add the optional model choice and its prices
+- [ ] T040 Regression through all three gates: picture story, collection, comic, how-to-draw, activity, colouring and superhero colouring; editions and publishing pack
+- [ ] T041 Update the roadmap, `CLAUDE.md`, `docs/AI-AND-STORES.md` and phone testing steps
+- [ ] T042 Final delivery report with the brief's 15 items
+
+**Stop here. Do not start Phase 24.**
+
+## Build notes (PR 1)
+
+- T004: a comic page with more panels than the limit is refused too; before, the extra panels were dropped silently.
+- T007: for languages other than English the picture descriptions still count, because names may be in another script.
+- T008: the six job methods keep an overload without a token, so jobs queued before the update still run. A call
+  stopped half way keeps its reserved cost, because the provider may still charge for it.
+- T009: one full-length answer's room is added to story estimates (about ₹5.4 at today's prices), instead of counting
+  every text call at its maximum.
+- `StoryReviewJson` is not copied to the next version: it describes one version's words.

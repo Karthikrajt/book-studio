@@ -564,7 +564,7 @@ public sealed class DraftEditor(
         var page = PageOf(version, pageNumber);
         Edit(book, version, page, $"Page {page.Number} words", page.Text, text, by, seconds);
         page.Text = text;
-        stories.ApplyWordChecks(book, version);
+        stories.ApplyWordChecks(book, version, pageNumber);
         await db.SaveChangesAsync(cancellationToken);
         await LayoutAsync(book, version, cancellationToken);
     }
@@ -621,7 +621,7 @@ public sealed class DraftEditor(
         var page = PageOf(version, pageNumber);
         Edit(book, version, page, $"Page {page.Number} bubbles", before.PlainText(), after.PlainText(), by, seconds);
         page.Text = after.ToJson();
-        await stories.ApplyWordChecksAsync(book, version, cancellationToken);
+        await stories.ApplyWordChecksAsync(book, version, cancellationToken, pageNumber);
         await db.SaveChangesAsync(cancellationToken);
         await LayoutAsync(book, version, cancellationToken);
 

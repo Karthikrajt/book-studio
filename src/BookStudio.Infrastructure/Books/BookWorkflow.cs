@@ -76,7 +76,7 @@ public sealed class BookWorkflow(
         };
         db.Books.Add(book);
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null));
+        jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null, CancellationToken.None));
         return book;
     }
 
@@ -138,7 +138,7 @@ public sealed class BookWorkflow(
         Log(edition, 1, ApprovalDecision.Approved, by, $"Make a {normalised} edition of \"{source.Title}\" with the same pictures");
         edition.MoveTo(BookStatus.IdeaApproved, $"Translating the words into {normalised}");
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.Generate(edition.Id));
+        jobs.Enqueue<BookJobs>(j => j.Generate(edition.Id, CancellationToken.None));
         return edition;
     }
 
@@ -155,7 +155,7 @@ public sealed class BookWorkflow(
         Log(book, 1, ApprovalDecision.Approved, by, note);
         book.MoveTo(BookStatus.IdeaApproved, "Waiting for the generator");
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
     }
 
     public async Task RedoIdeaAsync(Guid bookId, string by, string note, CancellationToken cancellationToken = default)
@@ -165,7 +165,7 @@ public sealed class BookWorkflow(
         Log(book, 1, ApprovalDecision.Redo, by, note);
         book.StatusNote = "Making a new page list";
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note));
+        jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note, CancellationToken.None));
     }
 
     /// <summary>The owner's own changes to the look of the book at Gate 1: a new version holds them, and the change
@@ -291,7 +291,7 @@ public sealed class BookWorkflow(
             At = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
     }
 
     /// <summary>The owner asks for a new story picture chart with a note. Nothing is drawn on the pages yet.</summary>
@@ -301,7 +301,7 @@ public sealed class BookWorkflow(
         ChartWaiting(book);
         book.StatusNote = "Drawing a new story picture chart";
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.RedrawStoryChart(book.Id, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+        jobs.Enqueue<BookJobs>(j => j.RedrawStoryChart(book.Id, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), CancellationToken.None));
     }
 
     private static BookVersion ChartWaiting(Book book) =>
@@ -338,7 +338,7 @@ public sealed class BookWorkflow(
         Log(book, 2, ApprovalDecision.Redo, by, string.Join("; ", requested.Select(p => $"Page {p.Number}: {p.RedoNote}")));
         book.MoveTo(BookStatus.Generating, $"Redrawing {requested.Count} page(s)");
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.RedoPages(book.Id));
+        jobs.Enqueue<BookJobs>(j => j.RedoPages(book.Id, CancellationToken.None));
     }
 
     // ---- Gate 3: listing ----
@@ -413,20 +413,20 @@ public sealed class BookWorkflow(
         switch (book.Status)
         {
             case BookStatus.Idea:
-                jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null));
+                jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null, CancellationToken.None));
                 break;
             case BookStatus.IdeaApproved:
             case BookStatus.ChecksFailed:
-                jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+                jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
                 break;
             case BookStatus.Generating:
                 if (book.CurrentVersion?.Pages.Any(p => p.RedoRequested) == true)
                 {
-                    jobs.Enqueue<BookJobs>(j => j.RedoPages(book.Id));
+                    jobs.Enqueue<BookJobs>(j => j.RedoPages(book.Id, CancellationToken.None));
                 }
                 else
                 {
-                    jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+                    jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
                 }
 
                 break;
