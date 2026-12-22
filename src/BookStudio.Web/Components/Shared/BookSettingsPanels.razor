@@ -88,6 +88,20 @@
             <input type="number" min="@StoryPartRules.MinPicturesPerStory" max="@StoryPartRules.MaxPicturesPerStory" @bind="form.CollectionPicturesPerStory" />
             <span class="field-hint">@StoryPartRules.MinPicturesPerStory to @StoryPartRules.MaxPicturesPerStory. Each picture costs about ₹7.</span>
         </label>
+        <fieldset class="field" id="comic-limits">
+            <legend>Comic word limits</legend>
+            <span class="field-hint">For comic story books, by the top of the book's age range. The comic script is asked to stay inside them, and the word check at Gate 1 and Gate 2 flags anything longer. Used for new scripts and the next edit.</span>
+            @foreach (var (band, limits) in ComicBands())
+            {
+                <p class="small"><strong>@band</strong></p>
+                <div class="grid">
+                    <label class="field"><span>Panels a page</span><input type="number" min="1" max="4" @bind="limits.Panels" /></label>
+                    <label class="field"><span>Bubbles a panel</span><input type="number" min="0" max="3" @bind="limits.BubblesPerPanel" /></label>
+                    <label class="field"><span>Words a bubble</span><input type="number" min="3" max="40" @bind="limits.WordsPerBubble" /></label>
+                    <label class="field"><span>Words a narration box</span><input type="number" min="3" max="50" @bind="limits.WordsPerNarration" /></label>
+                </div>
+            }
+        </fieldset>
     </section>
 
     <section class="card" id="page-style" aria-labelledby="style-heading">
@@ -234,6 +248,17 @@
 }
 
 @code {
+    private IEnumerable<(string Band, BookStudio.Core.Comics.ComicRules.Limits Limits)> ComicBands()
+    {
+        form!.ComicLimits ??= new();
+        form.ComicLimits.UpToSix ??= new();
+        form.ComicLimits.UpToEight ??= new();
+        form.ComicLimits.Older ??= new();
+        yield return ("Ages up to 6", form.ComicLimits.UpToSix);
+        yield return ("Ages 7 to 8", form.ComicLimits.UpToEight);
+        yield return ("Ages 9 and up", form.ComicLimits.Older);
+    }
+
     private BookDefaults? form;
     private string quickPrompts = "";
     private string storyQuickPrompts = "";

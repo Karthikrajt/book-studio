@@ -67,6 +67,9 @@ public static class AssetOrigins
     public const string Owner = "owner";
     public const string Upload = "upload";
 
+    /// <summary>A comic panel cut from its page picture when the owner changed the page's layout (no AI call).</summary>
+    public const string Cut = "cut";
+
     /// <summary>Plain words for a drawing's origin, for the page editor.</summary>
     public static string Describe(Asset asset) => asset.Origin switch
     {
@@ -74,6 +77,7 @@ public static class AssetOrigins
         Automatic => "Automatic redraw after a failed check",
         Owner => "Your redraw",
         Upload => "Your drawing",
+        Cut => "Cut from the page picture",
         _ => asset.Model == "owner upload" ? "Your drawing" : "Drawing",
     };
 }

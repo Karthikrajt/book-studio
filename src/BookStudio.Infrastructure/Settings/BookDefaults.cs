@@ -159,6 +159,10 @@ public sealed record BookDefaults
     /// <summary>Pictures in each story of a story collection: the opening picture and inside pictures (1 to 3).</summary>
     public int CollectionPicturesPerStory { get; set; } = StoryPartRules.DefaultPicturesPerStory;
 
+    /// <summary>Comic story books: the most panels, bubbles and words for each age band (Settings → Book
+    /// defaults). The script prompt asks for them and the word check flags anything longer.</summary>
+    public BookStudio.Core.Comics.ComicRules.LimitTable ComicLimits { get; set; } = new();
+
     /// <summary>The kind named <paramref name="name"/>, or the first kind (or a plain one) when it is gone.</summary>
     public StoryKind KindFor(string? name) =>
         (StoryKinds ?? []).FirstOrDefault(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase))
@@ -214,6 +218,11 @@ public sealed record BookDefaults
         if (StoryKind.ListProblem(StoryKinds) is { } kindProblem)
         {
             return kindProblem;
+        }
+
+        if ((ComicLimits ?? new()).Problem() is { } comicProblem)
+        {
+            return comicProblem;
         }
 
         if (CollectionPicturesPerStory is < StoryPartRules.MinPicturesPerStory or > StoryPartRules.MaxPicturesPerStory)

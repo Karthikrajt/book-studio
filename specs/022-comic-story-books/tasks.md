@@ -20,8 +20,11 @@ Built 2026-12-21 (owner approved "as planned"). Notes below say where the build 
   pictures, not even on the cover). Dishu and Ruva comics use `EveryPage`.
 - The script gives each bubble's speaker side (left, middle, right); the page prompt asks the AI to place the
   speakers there and the vision check confirms it. The app places bubbles from those sides (`BubblePlacer`).
-- The panel layout comes from the script ("Layout: big-top" etc.); there is no layout switch at Gate 2 yet and no
-  Settings screen for word limits or layouts (they are constants in `ComicRules` / `ComicLayouts`).
+- The panel layout comes from the script ("Layout: big-top" etc.). At Gate 2 the owner can switch a page to another
+  layout with the same number of panels: free (the current picture is cut into its panels along the old layout and
+  each is fitted into its new frame, `AssetOrigins.Cut`) or as a redraw of the whole page (one AI picture).
+- Comic word limits per age band (panels, bubbles, words per bubble and per narration box) are in Settings → Book
+  defaults (`BookDefaults.ComicLimits`); the script prompt and the word check use them.
 - Bubbles are lettered as SVG in Nunito (fill-only text, the outline of sound words is drawn as offset copies) so
   the fonts stay embedded; Fredoka is not used inside comic pages.
 - Gate 2: the bubble editor is free (no AI call); "What to redraw" picks the whole page or one panel (one AI

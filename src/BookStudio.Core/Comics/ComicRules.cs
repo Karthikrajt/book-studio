@@ -51,20 +51,87 @@ public static class ComicRules
         return total + total % 2;
     }
 
-    /// <summary>The word limits for an age range.</summary>
-    public sealed record Limits(int Panels, int BubblesPerPanel, int WordsPerBubble, int WordsPerNarration);
-
-    public static Limits LimitsFor(string? ageRange) => StoryRules.AgeTop(ageRange) switch
+    /// <summary>The word limits for one age band (Settings → Book defaults → Comic word limits).</summary>
+    public sealed record Limits
     {
-        <= 6 => new Limits(3, 1, 10, 12),
-        <= 8 => new Limits(4, 2, 15, 20),
-        _ => new Limits(4, 3, 20, 25),
-    };
+        public Limits()
+        {
+        }
+
+        public Limits(int panels, int bubblesPerPanel, int wordsPerBubble, int wordsPerNarration)
+        {
+            Panels = panels;
+            BubblesPerPanel = bubblesPerPanel;
+            WordsPerBubble = wordsPerBubble;
+            WordsPerNarration = wordsPerNarration;
+        }
+
+        /// <summary>Most panels on a page (1 to 4).</summary>
+        public int Panels { get; set; } = 3;
+
+        /// <summary>Most speech bubbles in one panel (0 to 3).</summary>
+        public int BubblesPerPanel { get; set; } = 1;
+
+        /// <summary>Most words in one bubble (3 to 40).</summary>
+        public int WordsPerBubble { get; set; } = 10;
+
+        /// <summary>Most words in one narration box (3 to 50).</summary>
+        public int WordsPerNarration { get; set; } = 12;
+
+        /// <summary>What is wrong with these limits, in plain words, or null.</summary>
+        public string? Problem(string band)
+        {
+            if (Panels is < 1 or > 4)
+            {
+                return $"{band}: panels per page must be 1 to 4.";
+            }
+
+            if (BubblesPerPanel is < 0 or > 3)
+            {
+                return $"{band}: bubbles per panel must be 0 to 3.";
+            }
+
+            if (WordsPerBubble is < 3 or > 40)
+            {
+                return $"{band}: words per bubble must be 3 to 40.";
+            }
+
+            return WordsPerNarration is < 3 or > 50 ? $"{band}: words per narration box must be 3 to 50." : null;
+        }
+    }
+
+    /// <summary>The word limits for each age band; the owner can change them in Settings.</summary>
+    public sealed record LimitTable
+    {
+        /// <summary>Books whose ages end at 6 or below.</summary>
+        public Limits UpToSix { get; set; } = new(3, 1, 10, 12);
+
+        /// <summary>Books whose ages end at 7 or 8.</summary>
+        public Limits UpToEight { get; set; } = new(4, 2, 15, 20);
+
+        /// <summary>Older readers.</summary>
+        public Limits Older { get; set; } = new(4, 3, 20, 25);
+
+        public string? Problem() =>
+            (UpToSix ?? new()).Problem("Ages up to 6") ?? (UpToEight ?? new()).Problem("Ages 7 to 8") ?? (Older ?? new()).Problem("Ages 9 and up");
+    }
+
+    /// <summary>The word limits for an age range, from the owner's table (or the starting one).</summary>
+    public static Limits LimitsFor(string? ageRange, LimitTable? table = null)
+    {
+        table ??= new LimitTable();
+        return StoryRules.AgeTop(ageRange) switch
+        {
+            <= 6 => table.UpToSix ?? new LimitTable().UpToSix,
+            <= 8 => table.UpToEight ?? new LimitTable().UpToEight,
+            _ => table.Older ?? new LimitTable().Older,
+        };
+    }
 
     /// <summary>Every bubble and narration box is short enough for the age range, and the page has words.</summary>
-    public static PageCheck CheckWords(ComicPageSpec spec, string? ageRange)
+    public static PageCheck CheckWords(ComicPageSpec spec, string? ageRange, LimitTable? table = null)
     {
-        var limits = LimitsFor(ageRange);
+        var limits = LimitsFor(ageRange, table);
         var problems = new List<string>();
         if (!spec.AllWords().Any())
         {

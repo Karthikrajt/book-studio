@@ -137,4 +137,27 @@ public sealed class ComicRulesTests
         Assert.True(fitted.Fits);
         Assert.True(fitted.Lines.Count >= 2);
     }
+
+    [Fact]
+    public void Owner_limits_replace_the_starting_ones_and_bad_values_are_refused()
+    {
+        var table = new ComicRules.LimitTable { UpToSix = new ComicRules.Limits(2, 1, 5, 6) };
+        Assert.Equal(2, ComicRules.LimitsFor("3-6", table).Panels);
+        Assert.Equal(new ComicRules.LimitTable().UpToEight, ComicRules.LimitsFor("5-8", table));
+        Assert.Null(new ComicRules.LimitTable().Problem());
+        Assert.NotNull(new ComicRules.LimitTable { Older = new ComicRules.Limits(5, 1, 10, 10) }.Problem());
+        Assert.NotNull(new ComicRules.LimitTable { UpToEight = new ComicRules.Limits(3, 1, 2, 10) }.Problem());
+
+        var page = new ComicPageSpec { Panels = [new ComicPanel { Scene = "s", Bubbles = [new ComicBubble { Speaker = "Mira", Words = "one two three four five six" }] }] };
+        Assert.True(ComicRules.CheckWords(page, "3-6").Passed);
+        Assert.False(ComicRules.CheckWords(page, "3-6", table).Passed);
+    }
+
+    [Fact]
+    public void A_page_can_switch_only_to_layouts_with_the_same_number_of_panels()
+    {
+        Assert.Equal([ComicLayouts.ThreeRows, ComicLayouts.BigTop, ComicLayouts.BigBottom], ComicLayouts.Matching(3).Select(l => l.Name));
+        Assert.Single(ComicLayouts.Matching(4));
+        Assert.All(ComicLayouts.Matching(2), l => Assert.Equal(2, l.PanelCount));
+    }
 }

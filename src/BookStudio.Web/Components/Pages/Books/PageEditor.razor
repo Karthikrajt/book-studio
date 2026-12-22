@@ -260,6 +260,36 @@ else
                     }
                 </section>
 
+                @if (comic is not null && ComicLayouts.Matching(comic.Panels.Count) is { Count: > 1 } choices)
+                {
+                    var now = ComicLayouts.For(comic.Layout, comic.Panels.Count);
+                    <section class="card form" aria-labelledby="comic-layout-heading">
+                        <h2 id="comic-layout-heading">Panel layout</h2>
+                        <p class="small muted">Now: <strong>@now.Label</strong>. The scenes and words stay the same.</p>
+                        <label class="field">
+                            <span>New layout</span>
+                            <select @bind="newLayout" disabled="@(!canEdit || current.Locked)">
+                                @foreach (var choice in choices)
+                                {
+                                    <option value="@choice.Name">@choice.Label@(choice.Name == now.Name ? " (now)" : "")</option>
+                                }
+                            </select>
+                        </label>
+                        <fieldset class="field">
+                            <legend>Pictures</legend>
+                            <label class="checkbox">
+                                <input type="radio" name="layout-pictures" checked="@(!layoutRedraw)" @onchange="() => layoutRedraw = false" disabled="@(!canEdit)" />
+                                <span><strong>Keep the pictures (free)</strong><br /><span class="muted small">The app fits each panel's picture into its new frame. Some of a picture may be cropped.</span></span>
+                            </label>
+                            <label class="checkbox">
+                                <input type="radio" name="layout-pictures" checked="@layoutRedraw" @onchange="() => layoutRedraw = true" disabled="@(!canEdit || !current.CanRedo(maxRedos))" />
+                                <span><strong>Redraw the page in the new layout</strong><br /><span class="muted small">One AI picture (about ₹7), counts towards this page's @maxRedos redraws.</span></span>
+                            </label>
+                        </fieldset>
+                        <button type="button" class="button" @onclick="ChangeLayoutAsync" disabled="@(Busy || !canEdit || current.Locked || newLayout == now.Name)" aria-busy="@(Busy ? "true" : null)">Change the layout</button>
+                    </section>
+                }
+
                 @if (comic is not null)
                 {
                     <section class="card form" aria-labelledby="comic-words-heading">
@@ -494,6 +524,7 @@ else
 
         activity = book?.Type == BookType.Activity ? BookStudio.Core.Activities.ActivitySpec.Parse(current?.Text) : null;
         comic = book?.Type == BookType.Comic ? ComicPageSpec.Parse(current?.Text) : null;
+        newLayout = comic is null ? "" : ComicLayouts.For(comic.Layout, comic.Panels.Count).Name;
         panels = comic?.Panels.Select(p => new PanelEdit
         {
             Scene = p.Scene,
@@ -539,6 +570,23 @@ else
             : current?.Image is { } image ? Ui.FileUrl(image.FilePath) : "";
 
     private static string Short(string text) => text.Length > 70 ? text[..70] + "…" : text;
+
+    private string newLayout = "";
+    private bool layoutRedraw;
+
+    private async Task ChangeLayoutAsync()
+    {
+        var by = await UserNameAsync();
+        var (name, redraw, note, seconds) = (newLayout, layoutRedraw, prompt, Seconds);
+        var ok = await ActAsync(sp => sp.GetRequiredService<DraftEditor>().ChangeComicLayoutAsync(Id, Number, name, redraw, note, redraw, by, seconds),
+            redraw ? "Redrawing this page in the new layout. Stay here to see it." : "Done. The pictures were fitted into the new layout; nothing was charged.");
+        layoutRedraw = false;
+        await LoadAsync();
+        if (ok && redraw)
+        {
+            PollWhile(() => Working(book), LoadAsync, 4);
+        }
+    }
 
     private async Task SaveComicAsync()
     {
