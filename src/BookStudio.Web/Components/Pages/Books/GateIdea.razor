@@ -254,6 +254,10 @@ else
                             <span>Note (needed for a new page list)</span>
                             <textarea @bind="note" @bind:event="oninput" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
                         </label>
+                        @if (story)
+                        {
+                            <p class="small muted">@(rewrites switch { 0 => "Not rewritten yet.", 1 => "Rewritten once.", _ => $"Rewritten {rewrites} times." }) The next rewrite costs about @Ui.Rupees(rewriteCost).</p>
+                        }
                         <div class="row">
                             <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(collection ? "New story ideas with my note" : book.Type == BookType.Comic ? "New script with my note" : story ? "New story with my note" : "New page list with my note")</button>
                             <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
@@ -289,6 +293,10 @@ else
     private string HeaderTitle => string.IsNullOrWhiteSpace(book?.Title) ? "New idea" : book.Title;
     private decimal estimate;
     private decimal bookLimit;
+
+    /// <summary>How often the owner asked for the story again at Gate 1, and about what one more time costs.</summary>
+    private int rewrites;
+    private decimal rewriteCost;
     private string title = "";
     private string subtitle = "";
     private string? note;
@@ -328,6 +336,12 @@ else
             : book.Type == BookType.Activity
             ? estimator.EstimateActivityInr(version?.Pages.Count(p => BookStudio.Core.Activities.ActivitySpec.Parse(p.Text) is { } a && BookStudio.Core.Activities.ActivityRules.NeedsPicture(a.Kind)) ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), references.PerPage, references.Cover)
             : estimator.EstimateBookInr(book, references.PerPage, references.Cover);
+        if (story)
+        {
+            rewrites = await QueryAsync(db => db.Approvals.CountAsync(a => a.BookId == Id && a.Gate == 1 && a.Decision == ApprovalDecision.Redo));
+            rewriteCost = estimator.EstimateStoryRewriteInr(book.Type);
+        }
+
         bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
         expectSample = !story && book.Type != BookType.Activity && (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
