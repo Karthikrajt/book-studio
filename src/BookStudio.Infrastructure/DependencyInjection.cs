@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterStudio>();
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterReferences>();
         services.AddScoped<ColouringGenerator>();
+        services.AddScoped<BookStudio.Infrastructure.Stories.StoryEditor>();
         services.AddScoped<BookStudio.Infrastructure.Stories.StoryGenerator>();
         services.AddScoped<BookStudio.Infrastructure.Stories.CollectionGenerator>();
         services.AddScoped<BookStudio.Infrastructure.Stories.EditionMaker>();

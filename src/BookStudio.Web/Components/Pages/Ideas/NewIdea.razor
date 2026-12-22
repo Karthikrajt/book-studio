@@ -88,6 +88,20 @@
                         <span class="field-hint" id="activity-hint">@ActivityHint()</span>
                     </label>
                 }
+                @if (form.Type is BookType.PictureStory or BookType.Comic)
+                {
+                    <label class="field">
+                        <span>Kind of story</span>
+                        <InputSelect @bind-Value="form.OneStoryKind" aria-describedby="one-kind-hint">
+                            <option value="">Let the AI choose</option>
+                            @foreach (var kind in storyKinds)
+                            {
+                                <option value="@kind.Name">@kind.Name</option>
+                            }
+                        </InputSelect>
+                        <span class="field-hint" id="one-kind-hint">@KindHint(form.OneStoryKind)</span>
+                    </label>
+                }
                 @if (form.Type == BookType.StoryCollection)
                 {
                     <label class="field">
@@ -98,7 +112,7 @@
                                 <option value="@kind.Name">@kind.Name</option>
                             }
                         </InputSelect>
-                        <span class="field-hint" id="kind-hint">@KindHint()</span>
+                        <span class="field-hint" id="kind-hint">@KindHint(form.StoryKind)</span>
                     </label>
                     <label class="field">
                         <span>Your idea for each story, one per line</span>
@@ -388,7 +402,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic), form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic), form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
             id = book.Id;
         });
         if (ok)
@@ -430,9 +444,9 @@
 
     private int MaxCount => form.Type switch { BookType.PictureStory => StoryRules.MaxStoryPages, BookType.Comic => ComicRules.MaxPages, BookType.StoryCollection => StoryPartRules.MaxStories, _ => 80 };
 
-    private string KindHint()
+    private string KindHint(string name)
     {
-        var tone = storyKinds.FirstOrDefault(k => k.Name == form.StoryKind)?.Tone ?? "";
+        var tone = storyKinds.FirstOrDefault(k => k.Name == name)?.Tone ?? "";
         return (tone.Length > 0 ? char.ToUpperInvariant(tone[0]) + tone[1..].TrimEnd('.') + ". " : "") + "You can change this list in Settings → Book defaults.";
     }
 
@@ -462,6 +476,9 @@
         public int PageCount { get; set; } = 30;
 
         public string StoryKind { get; set; } = "";
+
+        /// <summary>The kind of a picture story or comic; empty lets the AI choose.</summary>
+        public string OneStoryKind { get; set; } = "";
 
         /// <summary>An activity book's one activity, or empty for a mixed book.</summary>
         public string Activity { get; set; } = "";

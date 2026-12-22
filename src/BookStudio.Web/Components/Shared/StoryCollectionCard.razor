@@ -24,6 +24,7 @@
 
                 @if (current.State == StoryPartState.WordsReady)
                 {
+                    <StoryOutlineView Outline="@version.StoryPlan?.OutlineFor(current.Number)" />
                     @foreach (var check in pages.SelectMany(p => p.Checks).Where(c => c.Name is "Story length" or "Fits the kind" or "Heroes in the story" || (c.Name == "Safe subject" && c.Failed)))
                     {
                         <p class="small @(check.Passed ? "muted" : "form-error")">@(check.Passed ? "•" : "!") @check.Name: @check.Detail</p>
@@ -50,7 +51,7 @@
                     <label class="field">
                         <span>Or ask for it to be written again</span>
                         <textarea rows="2" maxlength="300" @bind="note" @bind:event="oninput" placeholder="For example: make Ruva braver and the ending calmer"></textarea>
-                        <span class="field-hint">About ₹2. Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
+                        <span class="field-hint">About ₹4 (a new outline and the words). Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
                     </label>
                     <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note) || current.WordsRedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Write it again with my note</button>
                 }

@@ -78,6 +78,9 @@ public sealed class BookVersion
     /// <summary>Records which stored prompt and model wrote the words (or one story's words).</summary>
     public void RecordPrompt(StoryPromptUse use) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(use).ToJson();
 
+    /// <summary>Keeps the outline the words (or one story's words) were written from.</summary>
+    public void RecordOutline(StoryOutline outline) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(outline).ToJson();
+
     public List<Page> Pages { get; set; } = [];
 
     /// <summary>A story collection's stories, in order. Empty for other books.</summary>

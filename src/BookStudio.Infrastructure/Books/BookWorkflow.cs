@@ -49,6 +49,7 @@ public sealed class BookWorkflow(
             StoryKind = idea.Type switch
             {
                 BookType.StoryCollection => settings.KindFor(idea.StoryKind).Name,
+                BookType.PictureStory or BookType.Comic => settings.KindNamed(idea.StoryKind)?.Name,
                 BookType.Activity => BookStudio.Core.Activities.ActivityRules.Parse(idea.StoryKind)?.ToString(),
                 _ => null,
             },

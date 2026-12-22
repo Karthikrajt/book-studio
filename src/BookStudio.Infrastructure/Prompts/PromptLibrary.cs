@@ -27,7 +27,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "story.write", "story.chart", "story.picture", "story.auto-redraw", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -61,6 +61,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "colouring.vision-check" => "Picture check",
             "colouring.cover-art" => "Colour cover picture",
             "colouring.cover-check" => "Cover picture check",
+            "story.plan" => "Stories: the outline",
             "story.write" => "Picture story: the story",
             "story.chart" => "Picture story: story picture chart",
             "story.picture" => "Picture story: page picture",

@@ -706,11 +706,125 @@
     "samples": {}
   },
   {
+    "key": "story.plan",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Plans a story before it is written (picture stories, comics and each story of a collection): what the hero wants, the challenge, the turning point, the ending, and what every page is for. In English. The owner can read it at Gate 1; it is never printed.",
+    "text": "You are an experienced children's book author. Plan a {book} for children aged {ageRange}. Do not write the story itself. Idea: {idea}. Theme: {theme}. Kind of story: {kind}. Characters: {heroes}. Stories already in the book (do not repeat what happens in them): {earlier}. {style} {feelings} Choose the shape that suits the kind and the age: a calm bedtime story needs only a small wish or question and a slow, quiet close; an adventure needs a real challenge, tries that do not work at first and a clever turning point; a learning story is led by curiosity. The main character wants something specific, has a personality that shows in what they do, and solves things through their own choices, not luck or a grown-up. Avoid the first idea anyone would think of: include one surprising but sensible detail that matters later. Every event follows from the one before; no random events, no unexplained change of place or time, no repeated event. Use a lesson only if it grows out of the story, and never state it. Write goal (who the main character is, what they want and why), setting, challenge, turningPoint, ending (how the challenge is resolved and the last feeling), refrain (a short phrase to repeat on purpose, only if it suits the age; otherwise \"\") and pages: exactly {count} entries, one for each {unit}, in order. Each entry has purpose (what this {unit} does for the story), characters (names of those in it), place, action (what happens), mood, and link (what makes the reader go on; for the last one, how it closes). Keep each text to one short sentence. Never use known characters, brands, logos or real people. Nothing scary, violent, dangerous or romantic; no one gets hurt or lost alone. Write everything in English. Return JSON: {\"goal\": string, \"setting\": string, \"challenge\": string, \"turningPoint\": string, \"ending\": string, \"refrain\": string, \"pages\": [{\"purpose\": string, \"characters\": [string], \"place\": string, \"action\": string, \"mood\": string, \"link\": string}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "goal",
+        "ending",
+        "pages"
+      ],
+      "properties": {
+        "goal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "setting": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "challenge": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turningPoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ending": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refrain": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "purpose",
+              "action"
+            ],
+            "properties": {
+              "purpose": {
+                "type": "string",
+                "minLength": 1
+              },
+              "characters": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "place": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mood": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "link": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "book": "picture story book",
+      "ageRange": "5-7",
+      "idea": "Dishu and Ruva lose their kite on Pongal morning",
+      "theme": "Pongal",
+      "kind": "Everyday adventures: fun, curious and a little surprising",
+      "heroes": "Dishu, a careful older brother, and Ruva, his bold little brother",
+      "earlier": "none",
+      "style": "Writing style for ages 5-7: simple but imaginative, with natural dialogue.",
+      "feelings": "Nothing sad: a small worry is fine when it is quickly put right.",
+      "count": "12",
+      "unit": "page"
+    }
+  },
+  {
     "key": "story.write",
     "category": "Planning",
     "outputFormat": "json",
     "notes": "Writes a picture story book after the owner's idea: the title, a blurb, what it helps children with, 3 talk questions, and every page's words with a description of its picture (in English, for the picture model) and where the words sit. The words are printed by the app, never drawn.",
-    "text": "Write a picture story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear in the story and in most pictures, called by their names, and they stay kind, curious and brave. The story has exactly {count} pages: a clear beginning, a small problem the children can follow, the heroes solving it together, and a warm, happy ending. Each page has text: 1 to 3 short sentences, at most {maxWords} words, simple words a child of that age knows, read aloud easily, with a little repetition or rhythm where it fits. Each page also has scene: one English sentence describing the picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; and textPlacement: \"Top\" or \"Bottom\", the side of the picture kept calm (sky, wall, grass or floor) for the words. Vary the scenes and places, and keep the characters' looks the same. Also write the title (2 to 6 words) and subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title, subtitle, blurb, helps, talk and every page's text in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"pages\": [{\"text\": string, \"scene\": string, \"textPlacement\": \"Top\" or \"Bottom\"}]}.",
+    "text": "Write a picture story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear in the story and in most pictures, called by their names, and they stay kind, curious and brave. The story has exactly {count} pages. Follow the story plan and the writing style given at the end: every page does its job in the plan and leads on to the next, what happens on one page matters later, and the ending grows out of the story without preaching. Write like an experienced children's author: concrete details, natural dialogue and feelings shown through what the characters do and say, never empty phrases. Each page has text: at most {maxWords} words, in words a child of that age knows, easy to read aloud. Each page also has scene: one English sentence describing the picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; and textPlacement: \"Top\" or \"Bottom\", the side of the picture kept calm (sky, wall, grass or floor) for the words. Vary the scenes and places, and keep the characters' looks the same. Also write the title (2 to 6 words) and subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, dangerous or romantic; no one gets hurt or lost alone. {feelings} Write the title, subtitle, blurb, helps, talk and every page's text in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"pages\": [{\"text\": string, \"scene\": string, \"textPlacement\": \"Top\" or \"Bottom\"}]}.",
+    "replaces": ["Write a picture story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear in the story and in most pictures, called by their names, and they stay kind, curious and brave. The story has exactly {count} pages: a clear beginning, a small problem the children can follow, the heroes solving it together, and a warm, happy ending. Each page has text: 1 to 3 short sentences, at most {maxWords} words, simple words a child of that age knows, read aloud easily, with a little repetition or rhythm where it fits. Each page also has scene: one English sentence describing the picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; and textPlacement: \"Top\" or \"Bottom\", the side of the picture kept calm (sky, wall, grass or floor) for the words. Vary the scenes and places, and keep the characters' looks the same. Also write the title (2 to 6 words) and subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title, subtitle, blurb, helps, talk and every page's text in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"pages\": [{\"text\": string, \"scene\": string, \"textPlacement\": \"Top\" or \"Bottom\"}]}."],
     "schema": {
       "type": "object",
       "required": [
@@ -788,7 +902,7 @@
         }
       }
     },
-    "samples": {
+    "samples": { "feelings": "Nothing sad: a small worry is fine when it is quickly put right.",
       "ageRange": "3-6",
       "idea": "Dishu and Ruva lose their kite on Pongal morning",
       "theme": "Pongal",
@@ -938,7 +1052,8 @@
     "category": "Planning",
     "outputFormat": "json",
     "notes": "Writes one story of a story collection from the owner's concept, in the tone of the book's kind: its title, its paragraphs split into parts (one part per picture), and a picture description for each part. Short summaries of the stories already approved are sent so nothing repeats. The words are printed by the app, never drawn.",
-    "text": "Write story {number} of {total} for a book of {kind} stories for children aged {ageRange}. Tone and ending: {tone}. The owner's concept for this story: {concept}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear, called by their names, kind, curious and brave. Characters, places and things already fixed on the book's picture chart: {chart}. Stories already in the book (do not repeat them): {earlier}. The story is {minWords} to {maxWords} words: a clear beginning, a small problem a child can follow, the characters solving it together, and a warm ending. Short sentences and simple words a child of that age knows, easy to read aloud. Split the story into exactly {pictures} parts in order, each of 2 to 5 paragraphs; each part gets one picture. For each part write paragraphs (a list of strings) and scene: one English sentence describing that part's picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters. {note} Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title and paragraphs in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"parts\": [{\"paragraphs\": [string], \"scene\": string}]}.",
+    "text": "Write story {number} of {total} for a book of {kind} stories for children aged {ageRange}. Tone and ending: {tone}. The owner's concept for this story: {concept}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear, called by their names, kind, curious and brave. Characters, places and things already fixed on the book's picture chart: {chart}. Stories already in the book (do not repeat them): {earlier}. The story is {minWords} to {maxWords} words. Follow the story plan and the writing style given at the end: every part does its job in the plan and leads on to the next, and the ending grows out of the story without preaching. Write like an experienced children's author: concrete details, natural dialogue and feelings shown through what the characters do and say, never empty phrases. Use words a child of that age knows, easy to read aloud. Split the story into exactly {pictures} parts in order, each of 2 to 5 paragraphs; each part gets one picture. For each part write paragraphs (a list of strings) and scene: one English sentence describing that part's picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters. {note} Never use known characters, brands, logos or real people. Nothing scary, violent, dangerous or romantic; no one gets hurt or lost alone. {feelings} Write the title and paragraphs in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"parts\": [{\"paragraphs\": [string], \"scene\": string}]}.",
+    "replaces": ["Write story {number} of {total} for a book of {kind} stories for children aged {ageRange}. Tone and ending: {tone}. The owner's concept for this story: {concept}. Main characters: {heroes}. If main characters are described above, they are the brand's own heroes: both appear, called by their names, kind, curious and brave. Characters, places and things already fixed on the book's picture chart: {chart}. Stories already in the book (do not repeat them): {earlier}. The story is {minWords} to {maxWords} words: a clear beginning, a small problem a child can follow, the characters solving it together, and a warm ending. Short sentences and simple words a child of that age knows, easy to read aloud. Split the story into exactly {pictures} parts in order, each of 2 to 5 paragraphs; each part gets one picture. For each part write paragraphs (a list of strings) and scene: one English sentence describing that part's picture for an illustrator (who is in it, what they do, where, their faces), never mentioning words or letters. {note} Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title and paragraphs in {{Language}}; write every scene in English. Return JSON: {\"title\": string, \"parts\": [{\"paragraphs\": [string], \"scene\": string}]}."],
     "schema": {
       "type": "object",
       "required": [
@@ -977,7 +1092,7 @@
         }
       }
     },
-    "samples": {
+    "samples": { "feelings": "Nothing sad: a small worry is fine when it is quickly put right.",
       "number": "1",
       "total": "10",
       "kind": "Bedtime",
@@ -1092,7 +1207,8 @@
     "category": "Planning",
     "outputFormat": "json",
     "notes": "Writes a comic story book after the owner's idea: the title, blurb, what it helps children with, 3 talk questions, the cast with their looks, and every page split into panels with a scene (English, for the picture model), a narration box, speech bubbles (who says what, where they stand) and an optional sound word. All words are lettered by the app, never drawn.",
-    "text": "Write a comic story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. {castRule} The comic has exactly {count} pages. Each page has a layout and its panels in reading order: \"three-rows\" (3 wide panels), \"big-top\" (1 big panel then 2 small), \"big-bottom\" (2 small then 1 big), \"four\" (4 panels, 2 by 2), \"two-rows\" (2 wide panels) or \"splash\" (1 big panel for the biggest moment, at most twice in the book); use at most {maxPanels} panels a page and mostly three-rows and big-top. The story has a clear beginning, a small problem the reader can follow, the characters solving it together with kindness and cleverness, and a warm, happy ending. Each panel has scene: one English sentence for the illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; narration: an optional short caption (at most {maxNarration} words) or null; bubbles: at most {maxBubbles} speech bubbles in reading order, each with speaker (the character's name), words (at most {maxWords} simple words a child of that age knows), kind (\"Talk\", \"Think\" or \"Shout\") and side (\"left\", \"centre\" or \"right\": where that speaker stands in the scene; two speakers in one panel stand on different sides, the first speaker on the left); and sound: an optional short sound word such as \"SPLASH!\" or null, used only now and then. Also write cast: one short line per character naming them and their fixed look (age, hair, clothes and colours), the title (2 to 6 words), subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title, subtitle, blurb, helps, talk, narration, bubble words and sound words in {{Language}}; write cast, scenes and speaker names in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"cast\": string, \"pages\": [{\"layout\": string, \"panels\": [{\"scene\": string, \"narration\": string or null, \"bubbles\": [{\"speaker\": string, \"words\": string, \"kind\": string, \"side\": string}], \"sound\": string or null}]}]}.",
+    "text": "Write a comic story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. {castRule} The comic has exactly {count} pages. Each page has a layout and its panels in reading order: \"three-rows\" (3 wide panels), \"big-top\" (1 big panel then 2 small), \"big-bottom\" (2 small then 1 big), \"four\" (4 panels, 2 by 2), \"two-rows\" (2 wide panels) or \"splash\" (1 big panel for the biggest moment, at most twice in the book); use at most {maxPanels} panels a page and mostly three-rows and big-top. Follow the story plan and the writing style given at the end: every page does its job in the plan and leads on to the next, and the ending grows out of the story without preaching. The characters' own words and actions carry the story, each character speaks in their own way, and a page often ends with a reason to turn it. Each panel has scene: one English sentence for the illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; narration: an optional short caption (at most {maxNarration} words) or null; bubbles: at most {maxBubbles} speech bubbles in reading order, each with speaker (the character's name), words (at most {maxWords} simple words a child of that age knows), kind (\"Talk\", \"Think\" or \"Shout\") and side (\"left\", \"centre\" or \"right\": where that speaker stands in the scene; two speakers in one panel stand on different sides, the first speaker on the left); and sound: an optional short sound word such as \"SPLASH!\" or null, used only now and then. Also write cast: one short line per character naming them and their fixed look (age, hair, clothes and colours), the title (2 to 6 words), subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, dangerous or romantic; no one gets hurt or lost alone. {feelings} Write the title, subtitle, blurb, helps, talk, narration, bubble words and sound words in {{Language}}; write cast, scenes and speaker names in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"cast\": string, \"pages\": [{\"layout\": string, \"panels\": [{\"scene\": string, \"narration\": string or null, \"bubbles\": [{\"speaker\": string, \"words\": string, \"kind\": string, \"side\": string}], \"sound\": string or null}]}]}.",
+    "replaces": ["Write a comic story book for children aged {ageRange}. Owner's idea: {idea}. Theme: {theme}. {castRule} The comic has exactly {count} pages. Each page has a layout and its panels in reading order: \"three-rows\" (3 wide panels), \"big-top\" (1 big panel then 2 small), \"big-bottom\" (2 small then 1 big), \"four\" (4 panels, 2 by 2), \"two-rows\" (2 wide panels) or \"splash\" (1 big panel for the biggest moment, at most twice in the book); use at most {maxPanels} panels a page and mostly three-rows and big-top. The story has a clear beginning, a small problem the reader can follow, the characters solving it together with kindness and cleverness, and a warm, happy ending. Each panel has scene: one English sentence for the illustrator (who is in it, what they do, where, their faces), never mentioning words or letters; narration: an optional short caption (at most {maxNarration} words) or null; bubbles: at most {maxBubbles} speech bubbles in reading order, each with speaker (the character's name), words (at most {maxWords} simple words a child of that age knows), kind (\"Talk\", \"Think\" or \"Shout\") and side (\"left\", \"centre\" or \"right\": where that speaker stands in the scene; two speakers in one panel stand on different sides, the first speaker on the left); and sound: an optional short sound word such as \"SPLASH!\" or null, used only now and then. Also write cast: one short line per character naming them and their fixed look (age, hair, clothes and colours), the title (2 to 6 words), subtitle, a back-cover blurb of 2 or 3 warm sentences (40 to 70 words) for parents, helps: exactly 4 short lines (3 to 7 words each) on what the book helps children learn, and talk: exactly 3 short questions a grown-up can ask after reading. Never use known characters, brands, logos or real people. Nothing scary, violent, sad, dangerous or romantic; no one gets hurt or lost alone. Write the title, subtitle, blurb, helps, talk, narration, bubble words and sound words in {{Language}}; write cast, scenes and speaker names in English. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"talk\": [string], \"cast\": string, \"pages\": [{\"layout\": string, \"panels\": [{\"scene\": string, \"narration\": string or null, \"bubbles\": [{\"speaker\": string, \"words\": string, \"kind\": string, \"side\": string}], \"sound\": string or null}]}]}."],
     "schema": {
       "type": "object",
       "required": [
@@ -1228,7 +1344,7 @@
         }
       }
     },
-    "samples": {
+    "samples": { "feelings": "Nothing sad: a small worry is fine when it is quickly put right.",
       "ageRange": "5-8",
       "idea": "Dishu and Ruva find a lost puppy at the temple festival",
       "theme": "Festival",

@@ -19,14 +19,14 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
 
 ## PR 2 – Profiles and planning
 
-- [ ] T011 `AgeProfile` with overlap tests for every age choice, "Adults" and unreadable values
-- [ ] T012 Profiles in `BookDefaults` and Settings, with validation
-- [ ] T013 Story kinds for picture stories and comics; older books with no kind still work
-- [ ] T014 `StoryPlan`, its parser and tests
-- [ ] T015 `story.plan` and `StoryEditor.PlanAsync`; `FakeTextModel` answers it
-- [ ] T016 Send plan and profile to the three writers; update the writing prompts; test with an owner-edited prompt
-- [ ] T017 Save finished steps; test that a repeated job does not pay for them again
-- [ ] T018 Outline at Gate 1
+- [x] T011 `AgeProfile` with overlap tests for every age choice, "Adults" and unreadable values
+- [x] T012 Profiles in `BookDefaults` and Settings, with validation
+- [x] T013 Story kinds for picture stories and comics; older books with no kind still work
+- [x] T014 `StoryPlan`, its parser and tests
+- [x] T015 `story.plan` and `StoryEditor.PlanAsync`; `FakeTextModel` answers it
+- [x] T016 Send plan and profile to the three writers; update the writing prompts; test with an owner-edited prompt
+- [x] T017 Save finished steps; test that a repeated job does not pay for them again
+- [x] T018 Outline at Gate 1
 
 ## PR 3 – Free checks
 
@@ -75,3 +75,14 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
 - T009: one full-length answer's room is added to story estimates (about ₹5.4 at today's prices), instead of counting
   every text call at its maximum.
 - `StoryReviewJson` is not copied to the next version: it describes one version's words.
+
+## Build notes (PR 2)
+
+- Built before T010 on top of PR 1. **It still must not merge before T010 is done.**
+- T011: "6-10" uses the 7–9 style, but sad feelings stay banned there, because its youngest reader is 6. Only books
+  whose youngest reader is 7 or older may hold gentle sadness.
+- T015: one planning prompt serves picture stories, comics and each collection story. One outline call is included in
+  the Gate 1 estimate for each story now, not in PR 4.
+- T017: answers already paid for are kept in `books/<id>/story-steps.json` until the story is saved, keyed by the exact
+  question. A half-written book never shows as a version, and an earlier good story stays the current one.
+- T018: the outline also shows on the collection card for the current story.

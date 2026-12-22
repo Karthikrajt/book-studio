@@ -10,6 +10,9 @@ public static class BookFiles
     /// <summary>A comic page as lettered by the app, small, for the Gate 2 screens.</summary>
     public static string ComicPage(Guid bookId, int version, int page) => $"books/{bookId:N}/v{version}/comic/page-{page}.png";
 
+    /// <summary>Answers already paid for while a story is being written; deleted once the story is saved.</summary>
+    public static string StorySteps(Guid bookId) => $"books/{bookId:N}/story-steps.json";
+
     public static string Interior(Guid bookId, int version) => $"books/{bookId:N}/v{version}/interior.pdf";
     public static string Cover(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover.pdf";
     public static string CoverPreview(Guid bookId, int version) => $"books/{bookId:N}/v{version}/cover-full.png";

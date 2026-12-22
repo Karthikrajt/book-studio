@@ -72,6 +72,7 @@ else
                             <h2 id="list-heading">@(collection ? "The stories" : book.Type == BookType.Comic ? "The comic script" : story ? "The story" : "Page list")</h2>
                             <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(book.Type == BookType.Comic ? "comic pages" : story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
                         </div>
+                        <StoryOutlineView Outline="@(story && !collection ? version.StoryPlan?.OutlineFor(null) : null)" />
                         @if (collection)
                         {
                             <p class="small">@book.StoryKind stories. Each story is written from its idea, then drawn, and waits for your OK before the next one starts. You can still change a story's idea before it starts.</p>

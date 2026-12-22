@@ -32,6 +32,7 @@ public sealed class CollectionGenerator(
     AppSettings settings,
     StoryGenerator stories,
     ColouringGenerator colouring,
+    StoryEditor editor,
     TimeProvider clock,
     ILogger<CollectionGenerator> logger)
 {
@@ -260,12 +261,17 @@ public sealed class CollectionGenerator(
 
         var options = await defaults.GetAsync(cancellationToken);
         var kind = options.KindFor(book.StoryKind);
-        var written = await WriteAsync(book, version, part, kind, options.CollectionPicturesPerStory, note, cancellationToken);
+        var outline = await editor.PlanAsync(book, new StoryPlanRequest(
+            "short story in a collection",
+            part.Concept + (string.IsNullOrWhiteSpace(note) ? "" : $" The owner asks for: {note.Trim()}"),
+            string.IsNullOrWhiteSpace(version.Hero) ? "none" : version.Hero,
+            kind, StoryPartRules.ClampPictures(options.CollectionPicturesPerStory), "Part", part.Number, Earlier(version, part)), cancellationToken);
+        var written = await WriteAsync(book, version, part, kind, options.CollectionPicturesPerStory, note, outline.ForWriter, cancellationToken);
         var check = await KindCheckAsync(book, part, kind, written, cancellationToken);
         if (check is { Passed: false })
         {
             logger.LogInformation("Story {Story} of book {BookId} failed its kind check; writing it once more", part.Number, book.Id);
-            written = await WriteAsync(book, version, part, kind, options.CollectionPicturesPerStory, $"The last try did not fit the book: {check.Detail}. Fix that.", cancellationToken);
+            written = await WriteAsync(book, version, part, kind, options.CollectionPicturesPerStory, $"The last try did not fit the book: {check.Detail}. Fix that.", outline.ForWriter, cancellationToken);
             check = await KindCheckAsync(book, part, kind, written, cancellationToken);
         }
 
@@ -286,6 +292,8 @@ public sealed class CollectionGenerator(
         // Added on purpose: the pages carry their own ids, so EF would otherwise take them for existing rows.
         db.Pages.AddRange(pages);
         version.Pages.AddRange(pages);
+        version.RecordOutline(outline.Outline);
+        version.RecordPrompt(outline.Prompt);
         if (written.Prompt is { } prompt)
         {
             version.RecordPrompt(prompt);
@@ -312,14 +320,24 @@ public sealed class CollectionGenerator(
             Message = $"Story {part.Number} of \"{book.Title}\" is written. Read it and approve it (or ask for changes) before its pictures are drawn.",
         });
         await db.SaveChangesAsync(cancellationToken);
+        editor.Finish(book.Id);
     }
 
-    private async Task<WrittenCollectionStory> WriteAsync(Book book, BookVersion version, StoryPart part, StoryKind kind, int pictures, string? note, CancellationToken cancellationToken)
+    /// <summary>The approved stories before this one and what happened in them, so nothing repeats.</summary>
+    private static string Earlier(BookVersion version, StoryPart part)
+    {
+        var plan = version.StoryPlan;
+        var earlier = version.StoryParts.Where(p => p.Number < part.Number && p.State == StoryPartState.Approved).OrderBy(p => p.Number)
+            .Select(p => $"{p.Number}. {(p.Title.Length > 0 ? p.Title + ": " : "")}{p.Concept}"
+                + (plan?.OutlineFor(p.Number) is { } o ? $" (what happened: {o.Challenge} {o.Ending})" : ""))
+            .ToList();
+        return earlier.Count == 0 ? "none yet" : string.Join("; ", earlier);
+    }
+
+    private async Task<WrittenCollectionStory> WriteAsync(Book book, BookVersion version, StoryPart part, StoryKind kind, int pictures, string? note, string outline, CancellationToken cancellationToken)
     {
         var template = await prompts.GetAsync("collection.write-story", cancellationToken);
         var (min, max) = StoryPartRules.WordRange(book.AgeRange);
-        var earlier = version.StoryParts.Where(p => p.Number < part.Number && p.State == StoryPartState.Approved).OrderBy(p => p.Number)
-            .Select(p => $"{p.Number}. {(p.Title.Length > 0 ? p.Title + ": " : "")}{p.Concept}").ToList();
         var values = new Dictionary<string, string>
         {
             ["number"] = part.Number.ToString(CultureInfo.InvariantCulture),
@@ -330,15 +348,16 @@ public sealed class CollectionGenerator(
             ["concept"] = part.Concept,
             ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "none" : version.Hero,
             ["chart"] = string.Join(" ", version.StoryParts.OrderBy(p => p.Number).Select(p => p.Concept.TrimEnd('.') + ".")),
-            ["earlier"] = earlier.Count == 0 ? "none yet" : string.Join("; ", earlier),
+            ["earlier"] = Earlier(version, part),
             ["minWords"] = min.ToString(CultureInfo.InvariantCulture),
             ["maxWords"] = max.ToString(CultureInfo.InvariantCulture),
             ["pictures"] = StoryPartRules.ClampPictures(pictures).ToString(CultureInfo.InvariantCulture),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
+            ["feelings"] = AgeProfile.Feelings(book.AgeRange),
             ["Language"] = book.Language,
         };
-        var result = await ai.PromptJsonAsync(book.Id, $"story {part.Number} words", template, values,
-            check: answer => StoryAnswer.CollectionStory(answer, StoryPartRules.ClampPictures(pictures)), cancellationToken: cancellationToken);
+        var result = await editor.AskAsync(book, $"story {part.Number} words", template, values, outline,
+            answer => StoryAnswer.CollectionStory(answer, StoryPartRules.ClampPictures(pictures)), cancellationToken);
         return ParseStory(result.Text, StoryPartRules.ClampPictures(pictures)) with { Prompt = new StoryPromptUse(template.Key, template.Version, result.Model, part.Number) };
     }
 

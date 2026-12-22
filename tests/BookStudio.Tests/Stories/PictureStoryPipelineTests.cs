@@ -68,7 +68,7 @@ public sealed class PictureStoryPipelineTests : IAsyncLifetime
         Assert.Contains(version.Pages[0].Checks, c => c.Name == "Heroes in the story" && c.Passed);
         Assert.NotNull(version.VisualBible);
         Assert.False(string.IsNullOrWhiteSpace(book.Title));
-        Assert.Equal(["story", "visual bible"], await services.Db(scope).Costs.Where(c => c.BookId == bookId).OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => c.Purpose).ToListAsync());
+        Assert.Equal(["story plan", "story", "visual bible"], await services.Db(scope).Costs.Where(c => c.BookId == bookId).OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => c.Purpose).ToListAsync());
         Assert.Equal(0, await services.Db(scope).Assets.CountAsync(a => a.BookId == bookId));
     }
 

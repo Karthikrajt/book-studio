@@ -56,24 +56,28 @@ public sealed partial class StoryGenerator
         var ownCast = book.HeroPresence == HeroPresence.None || heroes.Length == 0;
         comicLimits = settings.ComicLimits;
         var limits = ComicRules.LimitsFor(book.AgeRange, comicLimits);
+        var idea = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}");
+        var castRule = ownCast
+            ? "The comic has its own original characters (for example a child, a grandparent and an animal friend, or the animals of a fable); old folk tales and fables that are free to retell are welcome, but never characters someone owns. Dishu and Ruva are not in this comic."
+            : $"The comic stars the brand's own heroes: {heroes} Both speak in the story and appear in most panels, called by their names, and they stay kind, curious and brave; other characters may join them.";
+        var outline = await editor.PlanAsync(book, new StoryPlanRequest("comic story book", idea, castRule, settings.KindNamed(book.StoryKind), count, "Page"), cancellationToken);
         var template = await prompts.GetAsync("comic.script", cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
-            ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
+            ["idea"] = idea,
             ["theme"] = book.Theme,
-            ["castRule"] = ownCast
-                ? "The comic has its own original characters (for example a child, a grandparent and an animal friend, or the animals of a fable); old folk tales and fables that are free to retell are welcome, but never characters someone owns. Dishu and Ruva are not in this comic."
-                : $"The comic stars the brand's own heroes: {heroes} Both speak in the story and appear in most panels, called by their names, and they stay kind, curious and brave; other characters may join them.",
+            ["castRule"] = castRule,
             ["count"] = count.ToString(CultureInfo.InvariantCulture),
             ["maxPanels"] = limits.Panels.ToString(CultureInfo.InvariantCulture),
             ["maxBubbles"] = limits.BubblesPerPanel.ToString(CultureInfo.InvariantCulture),
             ["maxWords"] = limits.WordsPerBubble.ToString(CultureInfo.InvariantCulture),
             ["maxNarration"] = limits.WordsPerNarration.ToString(CultureInfo.InvariantCulture),
             ["speakers"] = ownCast ? "" : string.Join(", ", StoryRules.HeroNames(heroes)),
+            ["feelings"] = AgeProfile.Feelings(book.AgeRange),
             ["Language"] = book.Language,
         };
-        var result = await ai.PromptJsonAsync(book.Id, "comic script", template, values, check: answer => StoryAnswer.Comic(answer, count, limits.Panels), cancellationToken: cancellationToken);
+        var result = await editor.AskAsync(book, "comic script", template, values, outline.ForWriter, answer => StoryAnswer.Comic(answer, count, limits.Panels), cancellationToken);
         var comic = ParseComic(result.Text, count, limits.Panels);
 
         if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(comic.Title))
@@ -111,12 +115,15 @@ public sealed partial class StoryGenerator
                 WithHeroes = !ownCast,
             }).ToList(),
         };
+        version.RecordOutline(outline.Outline);
+        version.RecordPrompt(outline.Prompt);
         version.RecordPrompt(new StoryPromptUse(template.Key, template.Version, result.Model));
         db.BookVersions.Add(version);
         book.Versions.Add(version);
         await ApplyWordChecksAsync(book, version, cancellationToken);
         book.StatusNote = null;
         await db.SaveChangesAsync(cancellationToken);
+        editor.Finish(book.Id);
     }
 
     /// <summary>The comic's word checks: every page's words for safety and the age, and on page 1 the cast check.</summary>

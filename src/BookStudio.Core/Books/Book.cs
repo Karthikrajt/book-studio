@@ -31,8 +31,9 @@ public sealed class Book
     /// <summary>Where the brand's heroes appear inside the book. The cover always has them.</summary>
     public HeroPresence HeroPresence { get; set; } = HeroPresence.EveryPage;
 
-    /// <summary>A story collection's kind (Bedtime, Festivals…), copied from Settings when the book is made. Null for
-    /// other books.</summary>
+    /// <summary>The kind of story (Bedtime, Festivals…), copied from Settings when the book is made: always set for a
+    /// story collection, optional for a picture story or comic. An activity book keeps its one activity here. Null
+    /// for other books.</summary>
     public string? StoryKind { get; set; }
 
     /// <summary>A story collection's concepts as the owner typed them, one per line (empty lines are filled with

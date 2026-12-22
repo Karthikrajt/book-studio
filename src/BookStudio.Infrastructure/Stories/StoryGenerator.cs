@@ -37,6 +37,7 @@ public sealed partial class StoryGenerator(
     CharacterReferences characters,
     AppSettings settings,
     ColouringGenerator colouring,
+    StoryEditor editor,
     TimeProvider clock,
     ILogger<StoryGenerator> logger)
 {
@@ -72,19 +73,24 @@ public sealed partial class StoryGenerator(
             }
 
             var count = StoryRules.ClampStoryPages(book.PageCount);
-            var heroes = (await defaults.GetAsync(cancellationToken)).Heroes.Trim();
+            var options = await defaults.GetAsync(cancellationToken);
+            var heroes = options.Heroes.Trim();
+            var idea = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}");
+            var outline = await editor.PlanAsync(book, new StoryPlanRequest("picture story book", idea, heroes.Length > 0 ? heroes : "none",
+                options.KindNamed(book.StoryKind), count, "Page"), cancellationToken);
             var template = await prompts.GetAsync("story.write", cancellationToken);
             var values = new Dictionary<string, string>
             {
                 ["ageRange"] = book.AgeRange,
-                ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
+                ["idea"] = idea,
                 ["theme"] = book.Theme,
                 ["heroes"] = heroes.Length > 0 ? heroes : "none",
                 ["count"] = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["maxWords"] = StoryRules.MaxWordsPerPage(book.AgeRange).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["feelings"] = AgeProfile.Feelings(book.AgeRange),
                 ["Language"] = book.Language,
             };
-            var result = await ai.PromptJsonAsync(book.Id, "story", template, values, check: answer => StoryAnswer.Story(answer, count), cancellationToken: cancellationToken);
+            var result = await editor.AskAsync(book, "story", template, values, outline.ForWriter, answer => StoryAnswer.Story(answer, count), cancellationToken);
             var story = ParseStory(result.Text, count);
 
             if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(story.Title))
@@ -119,12 +125,15 @@ public sealed partial class StoryGenerator(
                     TextPlacement = StoryRules.Placement(p.Placement),
                 }).ToList(),
             };
+            version.RecordOutline(outline.Outline);
+            version.RecordPrompt(outline.Prompt);
             version.RecordPrompt(new StoryPromptUse(template.Key, template.Version, result.Model));
             db.BookVersions.Add(version);
             book.Versions.Add(version);
             ApplyWordChecks(book, version);
             book.StatusNote = null;
             await db.SaveChangesAsync(cancellationToken);
+            editor.Finish(book.Id);
         }
         catch (SpendLimitException ex)
         {
