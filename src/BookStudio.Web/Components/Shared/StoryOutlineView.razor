@@ -10,11 +10,11 @@
             <p class="small"><strong>@label:</strong> @value</p>
         }
         <ol class="page-list">
-            @foreach (var page in Outline.Pages)
+            @foreach (var entry in Outline.Pages)
             {
                 <li>
-                    @page.Purpose
-                    <br /><small class="muted">@string.Join(" · ", new[] { page.Place, page.Mood }.Where(t => t.Length > 0))</small>
+                    @entry.Purpose
+                    <br /><small class="muted">@string.Join(" · ", new[] { entry.Place, entry.Mood }.Where(t => t.Length > 0))</small>
                 </li>
             }
         </ol>
