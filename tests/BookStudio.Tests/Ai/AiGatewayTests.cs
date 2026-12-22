@@ -181,6 +181,49 @@ public sealed class AiGatewayTests : IAsyncLifetime
         Assert.EndsWith(AiGateway.ReservedMark, cost.Purpose);
     }
 
+    /// <summary>A text model whose first tries got no answer in time; the last one answers, or fails too.</summary>
+    private sealed class SlowTextModel(int timedOut, bool answers) : ITextModel
+    {
+        public string Provider => "fake";
+
+        public string Model => "slow";
+
+        public decimal EstimateCostUsd(TextRequest request) => 1m;
+
+        public Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default) => answers
+            ? Task.FromResult(new TextResult("{}", Model, new AiUsage(10, 5, 0, 0.5m, timedOut)))
+            : throw new AiServiceException("No answer in time", transient: true) { TimedOutCalls = timedOut };
+    }
+
+    [Fact]
+    public async Task Tries_that_timed_out_stay_on_record_when_the_call_fails()
+    {
+        await using var services = new TestServices(database, configure: s => s.AddScoped<ITextModel>(_ => new SlowTextModel(2, answers: false)));
+        using var scope = services.Scope();
+
+        await Assert.ThrowsAsync<AiServiceException>(() => services.Get<AiGateway>(scope).TextAsync(null, "story", Request));
+
+        using var look = services.Scope();
+        var cost = await services.Db(look).Costs.SingleAsync();
+        Assert.Equal(180m, cost.AmountInr);                              // 2 tries at the $1 estimate
+        Assert.Equal("story" + AiGateway.TimedOutMark, cost.Purpose);
+    }
+
+    [Fact]
+    public async Task Tries_that_timed_out_are_a_line_of_their_own_when_a_later_try_answers()
+    {
+        await using var services = new TestServices(database, configure: s => s.AddScoped<ITextModel>(_ => new SlowTextModel(1, answers: true)));
+        using var scope = services.Scope();
+
+        await services.Get<AiGateway>(scope).TextAsync(null, "story", Request);
+
+        using var look = services.Scope();
+        var costs = await services.Db(look).Costs.ToListAsync();
+        Assert.Equal(2, costs.Count);
+        Assert.Equal(45m, costs.Single(c => c.Purpose == "story").AmountInr);
+        Assert.Equal(90m, costs.Single(c => c.Purpose == "story" + AiGateway.TimedOutMark).AmountInr);
+    }
+
     [Fact]
     public async Task A_failed_call_releases_its_reservation()
     {
