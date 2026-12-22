@@ -44,6 +44,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
 | 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 | 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
+| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **In progress** (PR 1 of 6: story defects and a fair baseline) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -344,6 +345,16 @@ production-readiness report.
 - **Database changes:** none planned (`HeroPresence.None` added). **AI cost:** about ₹7 a page; about ₹170 a
   16-page book with Dishu and Ruva, about ₹140 with own characters. Flow:
   [`architecture/comic-book-flow.png`](architecture/comic-book-flow.png).
+
+### Phase 23 – Story intelligence
+
+- **Status:** approved 2026-12-22; PR 1 of 6 (T001–T009). Next is T010: the owner saves five baseline stories. PR 2
+  must not merge before that.
+- **PR 1:** ages 5-7, 7-9 and 9-12; stories with missing or extra pages are refused; a retry tells the AI what was
+  wrong; accepted checks survive edits to other pages; heroes must be named in the words; story jobs can be stopped;
+  estimates leave room for the gateway's hold; each story records its prompts and model.
+- **Database changes:** `AddStoryPlanAndReview` adds nullable `StoryPlanJson` and `StoryReviewJson` to
+  `BookVersions`. **AI cost:** no new calls.
 
 ## Dependencies
 

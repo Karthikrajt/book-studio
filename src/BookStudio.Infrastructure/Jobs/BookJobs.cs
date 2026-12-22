@@ -32,85 +32,106 @@ public sealed class BookJobs(
 
     /// <summary>Runs one step for one book: only one long step works on a book at a time (other books run side by
     /// side), and every log line it writes carries the book's id and the job's name.</summary>
-    private async Task ForBookAsync(Guid bookId, string job, TimeSpan wait, Func<Task> step)
+    private async Task ForBookAsync(Guid bookId, string job, TimeSpan wait, Func<Task> step, CancellationToken cancellationToken = default)
     {
         using var scope = logger.BeginScope(new Dictionary<string, object> { ["BookId"] = bookId, ["Job"] = job });
-        await using var held = await locks.AcquireAsync(bookId, wait);
+        await using var held = await locks.AcquireAsync(bookId, wait, cancellationToken);
         await step();
     }
 
     [AutomaticRetry(Attempts = 2)]
-    public Task PrepareIdea(Guid bookId, string? note) =>
+    public Task PrepareIdea(Guid bookId, string? note, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(PrepareIdea), ShortJob, async () =>
         {
             if (await IsCollectionAsync(bookId))
             {
-                await collections.PrepareIdeaAsync(bookId, note);
+                await collections.PrepareIdeaAsync(bookId, note, cancellationToken);
             }
             else if (await IsStoryAsync(bookId))
             {
-                await stories.PrepareIdeaAsync(bookId, note);
+                await stories.PrepareIdeaAsync(bookId, note, cancellationToken);
             }
             else
             {
-                await colouring.PrepareIdeaAsync(bookId, note);
+                await colouring.PrepareIdeaAsync(bookId, note, cancellationToken);
             }
-        });
+        }, cancellationToken);
 
     [AutomaticRetry(Attempts = 1)]
     public Task RedoVisualBible(Guid bookId, string? note) =>
         ForBookAsync(bookId, nameof(RedoVisualBible), ShortJob, () => colouring.RedoVisualBibleAsync(bookId, note));
 
     [AutomaticRetry(Attempts = 2)]
-    public Task Generate(Guid bookId) =>
+    public Task Generate(Guid bookId, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(Generate), LongJob, async () =>
         {
             if (await IsEditionWaitingAsync(bookId))
             {
-                await editions.MakeAsync(bookId);
+                await editions.MakeAsync(bookId, cancellationToken);
             }
             else if (await IsCollectionAsync(bookId))
             {
-                await collections.GenerateAsync(bookId);
+                await collections.GenerateAsync(bookId, cancellationToken);
             }
             else if (await IsStoryAsync(bookId))
             {
-                await stories.GenerateAsync(bookId);
+                await stories.GenerateAsync(bookId, cancellationToken);
             }
             else
             {
-                await colouring.GenerateAsync(bookId);
+                await colouring.GenerateAsync(bookId, cancellationToken);
             }
-        });
+        }, cancellationToken);
 
     [AutomaticRetry(Attempts = 2)]
-    public Task RedoPages(Guid bookId) =>
+    public Task RedoPages(Guid bookId, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(RedoPages), LongJob, async () =>
         {
             if (await IsStoryAsync(bookId))
             {
-                await stories.RedoPagesAsync(bookId);
+                await stories.RedoPagesAsync(bookId, cancellationToken);
             }
             else
             {
-                await colouring.RedoPagesAsync(bookId);
+                await colouring.RedoPagesAsync(bookId, cancellationToken);
             }
-        });
+        }, cancellationToken);
 
     /// <summary>A picture story's chart, redrawn with the owner's note before any page is drawn.</summary>
     [AutomaticRetry(Attempts = 1)]
-    public Task RedrawStoryChart(Guid bookId, string? note) =>
-        ForBookAsync(bookId, nameof(RedrawStoryChart), ShortJob, () => stories.RedrawChartAsync(bookId, note));
+    public Task RedrawStoryChart(Guid bookId, string? note, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(RedrawStoryChart), ShortJob, () => stories.RedrawChartAsync(bookId, note, cancellationToken), cancellationToken);
 
     /// <summary>A story collection's current story, written again with the owner's note.</summary>
     [AutomaticRetry(Attempts = 1)]
-    public Task RewriteCollectionStory(Guid bookId, int number, string? note) =>
-        ForBookAsync(bookId, nameof(RewriteCollectionStory), ShortJob, () => collections.RewriteStoryAsync(bookId, number, note));
+    public Task RewriteCollectionStory(Guid bookId, int number, string? note, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(RewriteCollectionStory), ShortJob, () => collections.RewriteStoryAsync(bookId, number, note, cancellationToken), cancellationToken);
 
     /// <summary>One picture of a story collection's current story, redrawn with the owner's note.</summary>
     [AutomaticRetry(Attempts = 1)]
-    public Task RedrawCollectionPicture(Guid bookId, int pageNumber, string? note) =>
-        ForBookAsync(bookId, nameof(RedrawCollectionPicture), ShortJob, () => collections.RedrawPictureAsync(bookId, pageNumber, note));
+    public Task RedrawCollectionPicture(Guid bookId, int pageNumber, string? note, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(RedrawCollectionPicture), ShortJob, () => collections.RedrawPictureAsync(bookId, pageNumber, note, cancellationToken), cancellationToken);
+
+    // Jobs queued before Phase 23 have no cancellation token: Hangfire finds a queued job by its exact parameters, so
+    // these keep jobs that were waiting during that update working. New jobs use the methods above.
+
+    [AutomaticRetry(Attempts = 2)]
+    public Task PrepareIdea(Guid bookId, string? note) => PrepareIdea(bookId, note, CancellationToken.None);
+
+    [AutomaticRetry(Attempts = 2)]
+    public Task Generate(Guid bookId) => Generate(bookId, CancellationToken.None);
+
+    [AutomaticRetry(Attempts = 2)]
+    public Task RedoPages(Guid bookId) => RedoPages(bookId, CancellationToken.None);
+
+    [AutomaticRetry(Attempts = 1)]
+    public Task RedrawStoryChart(Guid bookId, string? note) => RedrawStoryChart(bookId, note, CancellationToken.None);
+
+    [AutomaticRetry(Attempts = 1)]
+    public Task RewriteCollectionStory(Guid bookId, int number, string? note) => RewriteCollectionStory(bookId, number, note, CancellationToken.None);
+
+    [AutomaticRetry(Attempts = 1)]
+    public Task RedrawCollectionPicture(Guid bookId, int pageNumber, string? note) => RedrawCollectionPicture(bookId, pageNumber, note, CancellationToken.None);
 
     /// <summary>Picture stories and story collections: both use the story pictures, checks and layout.</summary>
     private Task<bool> IsStoryAsync(Guid bookId) =>

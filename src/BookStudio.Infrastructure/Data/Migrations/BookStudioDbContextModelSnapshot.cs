@@ -311,6 +311,12 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("StoryChartAssetId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StoryPlanJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("StoryReviewJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("VisualBibleJson")
                         .HasMaxLength(8000)
                         .HasColumnType("character varying(8000)");

@@ -164,6 +164,24 @@ public sealed class AiGatewayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_call_stopped_half_way_keeps_its_reservation_because_it_may_still_be_charged()
+    {
+        var gate = new Gate();
+        await using var services = Gated(gate, "1000");
+        using var scope = services.Scope();
+        using var stop = new CancellationTokenSource();
+        var call = services.Get<AiGateway>(scope).TextAsync(null, "page list", Request, stop.Token);
+        await gate.Entered.WaitAsync();
+        await stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        using var look = services.Scope();
+        var cost = await services.Db(look).Costs.SingleAsync();
+        Assert.Equal(90m, cost.AmountInr);
+        Assert.EndsWith(AiGateway.ReservedMark, cost.Purpose);
+    }
+
+    [Fact]
     public async Task A_failed_call_releases_its_reservation()
     {
         var gate = new Gate { Fail = true };

@@ -45,12 +45,14 @@ public sealed class AiGateway(
 
     /// <summary>Sends a stored JSON prompt (with its system part and model settings) and checks the answer against
     /// the prompt's expected answer before it is used. An answer that doesn't fit is asked for once more (a normal,
-    /// guarded call); if that one doesn't fit either, an <see cref="AiServiceException"/> marked as a bad answer
+    /// guarded call) with what was wrong; if that one doesn't fit either, an <see cref="AiServiceException"/> marked as a bad answer
     /// says which part was wrong, and nothing is returned.</summary>
     /// <param name="extra">Text added after the filled-in prompt, such as the owner's note for a redo.</param>
+    /// <param name="check">The caller's own check of an answer that has the expected format, such as the number of
+    /// pages: problems in plain words, empty when the answer is fine.</param>
     public async Task<TextResult> PromptJsonAsync(
         Guid? bookId, string purpose, BookStudio.Core.Prompts.PromptTemplate template, IReadOnlyDictionary<string, string> values,
-        string? extra = null, CancellationToken cancellationToken = default)
+        string? extra = null, CancellationToken cancellationToken = default, Func<string, IReadOnlyList<string>>? check = null)
     {
         var prompt = template.Render(values) + (string.IsNullOrWhiteSpace(extra) ? "" : extra);
         var request = new TextRequest(template.Key, prompt, values,
@@ -61,11 +63,19 @@ public sealed class AiGateway(
 
         var result = await TextAsync(bookId, purpose, request, cancellationToken);
         result = result with { Text = JsonAnswer.Clean(result.Text) };
-        var problems = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, result.Text);
+        var problems = Problems(result.Text);
         if (problems.Count == 0)
         {
             return result;
         }
+
+        // The retry says what was wrong, so the same mistake isn't paid for twice.
+        request = request with
+        {
+            Prompt = prompt + (result.CutOff
+                ? "\n\nYour last answer stopped before it was finished. Send the whole answer again as complete JSON."
+                : $"\n\nYour last answer could not be used: {string.Join("; ", problems)}. Send the whole answer again as JSON, with these problems fixed."),
+        };
 
         // An answer cut off at the length limit is asked for again with twice the room.
         var firstCutOff = result.CutOff;
@@ -78,7 +88,7 @@ public sealed class AiGateway(
             template.Key, template.Version, string.Join("; ", problems), result.CutOff, result.Usage.OutputTokens);
         result = await TextAsync(bookId, purpose + " (retry)", request, cancellationToken);
         result = result with { Text = JsonAnswer.Clean(result.Text) };
-        problems = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, result.Text);
+        problems = Problems(result.Text);
         if (problems.Count == 0)
         {
             return result;
@@ -92,6 +102,12 @@ public sealed class AiGateway(
         }
 
         throw new AiServiceException($"The AI's answer didn't match the expected format, twice: {string.Join("; ", problems)}.", badAnswer: true);
+
+        IReadOnlyList<string> Problems(string answer)
+        {
+            var format = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, answer);
+            return format.Count > 0 || check is null ? format : check(answer);
+        }
     }
 
     /// <summary>The answer length for a JSON prompt that sets none. Models that think before they answer spend
@@ -106,7 +122,7 @@ public sealed class AiGateway(
 
     /// <summary>One paid call: check the spending guards and reserve the estimated cost in one locked step, make the
     /// call, then replace the reservation with the actual cost. A failed call (nothing charged) removes its
-    /// reservation. If the app stops during the call, the reservation stays, so the cost is never lost.</summary>
+    /// reservation. If the app or the job stops during the call, the reservation stays, so the cost is never lost.</summary>
     private async Task<T> CallAsync<T>(
         Guid? bookId, string service, string provider, string model, string purpose, decimal estimateUsd,
         Func<Task<T>> call, Func<T, (string Model, AiUsage Usage)> describe, CancellationToken cancellationToken)
@@ -116,6 +132,11 @@ public sealed class AiGateway(
         try
         {
             result = await call();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The job was stopped during the call, so the provider may still charge for it: the reservation stays.
+            throw;
         }
         catch
         {

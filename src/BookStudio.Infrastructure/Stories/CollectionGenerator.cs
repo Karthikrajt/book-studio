@@ -5,6 +5,7 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Data;
@@ -101,6 +102,7 @@ public sealed class CollectionGenerator(
                     Concept = ColouringGenerator.Truncate(c, StoryPart.MaxConceptLength),
                 }).ToList(),
             };
+            version.RecordPrompt(new StoryPromptUse(template.Key, template.Version, result.Model));
             db.BookVersions.Add(version);
             book.Versions.Add(version);
             book.StatusNote = null;
@@ -284,6 +286,11 @@ public sealed class CollectionGenerator(
         // Added on purpose: the pages carry their own ids, so EF would otherwise take them for existing rows.
         db.Pages.AddRange(pages);
         version.Pages.AddRange(pages);
+        if (written.Prompt is { } prompt)
+        {
+            version.RecordPrompt(prompt);
+        }
+
         if (written.Title is { Length: > 0 } title)
         {
             part.Title = ColouringGenerator.Truncate(title, StoryPart.MaxTitleLength);
@@ -330,8 +337,9 @@ public sealed class CollectionGenerator(
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
             ["Language"] = book.Language,
         };
-        var result = await ai.PromptJsonAsync(book.Id, $"story {part.Number} words", template, values, cancellationToken: cancellationToken);
-        return ParseStory(result.Text, StoryPartRules.ClampPictures(pictures));
+        var result = await ai.PromptJsonAsync(book.Id, $"story {part.Number} words", template, values,
+            check: answer => StoryAnswer.CollectionStory(answer, StoryPartRules.ClampPictures(pictures)), cancellationToken: cancellationToken);
+        return ParseStory(result.Text, StoryPartRules.ClampPictures(pictures)) with { Prompt = new StoryPromptUse(template.Key, template.Version, result.Model, part.Number) };
     }
 
     /// <summary>The kind's extra check on a story's words. Null when the kind has no extra check.</summary>
@@ -472,5 +480,9 @@ public sealed class CollectionGenerator(
 
     internal sealed record WrittenPart(List<string> Paragraphs, string Scene);
 
-    internal sealed record WrittenCollectionStory(string? Title, List<WrittenPart> Parts);
+    internal sealed record WrittenCollectionStory(string? Title, List<WrittenPart> Parts)
+    {
+        /// <summary>The stored prompt and model that wrote it.</summary>
+        public StoryPromptUse? Prompt { get; init; }
+    }
 }

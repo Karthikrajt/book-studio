@@ -22,7 +22,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
             "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
-            "comic.script" => Comic(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var comicPages) ? comicPages : 16, Get(v, "speakers", "")),
+            "comic.script" => Comic(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var comicPages) ? comicPages : 16, Get(v, "speakers", ""), int.TryParse(Get(v, "maxPanels", "4"), out var maxPanels) ? maxPanels : 4),
             "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
             "collection.write-story" => CollectionStory(Get(v, "concept", "a happy day"), Get(v, "heroes", "none"), int.TryParse(Get(v, "pictures", "2"), out var parts) ? parts : 2, int.TryParse(Get(v, "minWords", "200"), out var min) ? min : 200),
             "collection.story-check" => new { passed = true, notes = "Fits the kind" },
@@ -39,11 +39,17 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
 
     /// <summary>A stand-in comic script: pages of three or four panels, each with a scene, bubbles for the two
     /// speakers (the heroes' names, or the comic's own characters) and now and then a narration box or sound word.</summary>
-    private static object Comic(string theme, int count, string speakers)
+    private static object Comic(string theme, int count, string speakers, int maxPanels)
     {
         var names = speakers.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var (a, b) = names.Length >= 2 ? (names[0], names[1]) : ("Mira", "Goldie");
-        string[] layouts = ["three-rows", "big-top", "four", "big-bottom"];
+        string[] layouts = maxPanels switch
+        {
+            <= 1 => ["splash"],
+            2 => ["two-rows", "splash"],
+            3 => ["three-rows", "big-top", "big-bottom"],
+            _ => ["three-rows", "big-top", "four", "big-bottom"],
+        };
         return new
         {
             title = $"The {theme} Adventure",
@@ -55,7 +61,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             pages = Enumerable.Range(1, count).Select(i =>
             {
                 var layout = layouts[(i - 1) % layouts.Length];
-                var panels = layout == "four" ? 4 : 3;
+                var panels = layout switch { "four" => 4, "two-rows" => 2, "splash" => 1, _ => 3 };
                 return new
                 {
                     layout,

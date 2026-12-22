@@ -4,6 +4,7 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Books;
 using BookStudio.Infrastructure.Characters;
@@ -83,7 +84,7 @@ public sealed partial class StoryGenerator(
                 ["maxWords"] = StoryRules.MaxWordsPerPage(book.AgeRange).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["Language"] = book.Language,
             };
-            var result = await ai.PromptJsonAsync(book.Id, "story", template, values, cancellationToken: cancellationToken);
+            var result = await ai.PromptJsonAsync(book.Id, "story", template, values, check: answer => StoryAnswer.Story(answer, count), cancellationToken: cancellationToken);
             var story = ParseStory(result.Text, count);
 
             if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(story.Title))
@@ -118,6 +119,7 @@ public sealed partial class StoryGenerator(
                     TextPlacement = StoryRules.Placement(p.Placement),
                 }).ToList(),
             };
+            version.RecordPrompt(new StoryPromptUse(template.Key, template.Version, result.Model));
             db.BookVersions.Add(version);
             book.Versions.Add(version);
             ApplyWordChecks(book, version);
@@ -489,23 +491,24 @@ public sealed partial class StoryGenerator(
     internal static List<string> Paragraphs(string text) =>
         [.. System.Text.RegularExpressions.Regex.Split(text.Replace("\r", "", StringComparison.Ordinal), @"\n\s*\n").Select(p => p.Trim()).Where(p => p.Length > 0)];
 
-    /// <summary>The story's words and pictures are checked again after the owner edits a page's words.</summary>
-    internal void ApplyWordChecks(Book book, BookVersion version)
+    /// <summary>The story's words and pictures are checked again after the owner edits a page's words. A failed check
+    /// the owner accepted stays accepted when the finding is the same, except on <paramref name="changedPage"/>,
+    /// whose words are new.</summary>
+    internal void ApplyWordChecks(Book book, BookVersion version, int? changedPage = null)
     {
         if (book.Type == BookType.Comic)
         {
-            ApplyComicWordChecks(book, version, brandHeroNames);
+            ApplyComicWordChecks(book, version, brandHeroNames, changedPage);
             return;
         }
 
         if (book.Type == BookType.StoryCollection)
         {
-            ApplyCollectionWordChecks(book, version);
+            ApplyCollectionWordChecks(book, version, changedPage);
             return;
         }
 
         var heroNames = StoryRules.HeroNames(version.Hero);
-        var missing = StoryRules.MissingHeroes(version.Pages.Select(p => $"{p.Text} {p.Subject}"), heroNames);
         foreach (var page in version.Pages.OrderBy(p => p.Number))
         {
             var others = page.Checks.Where(c => !WordChecks.Contains(c.Name));
@@ -516,28 +519,22 @@ public sealed partial class StoryGenerator(
             };
             if (page.Number == 1 && heroNames.Count > 0)
             {
-                checks.Add(new PageCheck
-                {
-                    Name = "Heroes in the story",
-                    Passed = missing.Count == 0,
-                    Detail = missing.Count == 0 ? $"{string.Join(" and ", heroNames)} are in the story" : $"Missing from the story: {string.Join(", ", missing)}",
-                });
+                checks.Add(StoryRules.CheckHeroes(version.Pages, heroNames, book.Language));
             }
 
-            page.Checks = [.. checks, .. others];
+            page.Checks = [.. KeepAccepted(page, checks, page.Number == changedPage), .. others];
         }
     }
 
     /// <summary>A story collection's word checks, story by story: every page is checked for safety; each story's first
     /// page carries its length and heroes checks, and keeps its kind check.</summary>
-    private void ApplyCollectionWordChecks(Book book, BookVersion version)
+    private void ApplyCollectionWordChecks(Book book, BookVersion version, int? changedPage)
     {
         var heroNames = StoryRules.HeroNames(version.Hero);
         foreach (var story in version.Pages.Where(p => p.StoryNumber is not null).GroupBy(p => p.StoryNumber!.Value))
         {
             var pages = story.OrderBy(p => p.Number).ToList();
             var text = string.Join("\n\n", pages.Select(p => p.Text));
-            var missing = StoryRules.MissingHeroes(pages.Select(p => $"{p.Text} {p.Subject}"), heroNames);
             foreach (var page in pages)
             {
                 var kind = page.Checks.Where(c => c.Name == KindCheck);
@@ -551,20 +548,25 @@ public sealed partial class StoryGenerator(
                         : page.Checks.Where(c => c.Name == StoryPartRules.LengthCheck));
                     if (heroNames.Count > 0)
                     {
-                        checks.Add(new PageCheck
-                        {
-                            Name = "Heroes in the story",
-                            Passed = missing.Count == 0,
-                            Detail = missing.Count == 0 ? $"{string.Join(" and ", heroNames)} are in the story" : $"Missing from the story: {string.Join(", ", missing)}",
-                        });
+                        checks.Add(StoryRules.CheckHeroes(pages, heroNames, book.Language));
                     }
 
                     checks.AddRange(kind);
                 }
 
-                page.Checks = [.. checks, .. others];
+                page.Checks = [.. KeepAccepted(page, checks, page.Number == changedPage), .. others];
             }
         }
+    }
+
+    /// <summary>Fresh check results that keep the owner's "accept anyway" on a page whose words did not change: only
+    /// for the same check with the same finding, and never for a safety check.</summary>
+    private static IEnumerable<PageCheck> KeepAccepted(Page page, IEnumerable<PageCheck> fresh, bool changed)
+    {
+        var accepted = changed ? [] : page.Checks.Where(c => c.Overridden).ToList();
+        return fresh.Select(c => c.CanOverride && accepted.FirstOrDefault(a => a.Name == c.Name && a.Detail == c.Detail) is { } before
+            ? c with { Overridden = true, OverrideNote = before.OverrideNote }
+            : c with { Overridden = false, OverrideNote = null }).ToList();
     }
 
     internal async Task DrawChartAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)

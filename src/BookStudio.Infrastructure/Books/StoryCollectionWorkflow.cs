@@ -30,7 +30,7 @@ public sealed class StoryCollectionWorkflow(
         book.StatusNote = $"Drawing story {number}'s pictures";
         Record(book, version, null, $"Story {number} words", "", "Approved", by, 0);
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
     }
 
     /// <summary>Asks for the current story's words again, with the owner's note. At most the redo limit (3).</summary>
@@ -47,7 +47,7 @@ public sealed class StoryCollectionWorkflow(
         StoryPartRules.MoveTo(part, StoryPartState.WritingWords);
         book.StatusNote = $"Writing story {number} again";
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.RewriteCollectionStory(book.Id, number, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+        jobs.Enqueue<BookJobs>(j => j.RewriteCollectionStory(book.Id, number, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), CancellationToken.None));
     }
 
     /// <summary>The owner's own words for one page of the story that waits for them. Free; a new version and a
@@ -78,7 +78,7 @@ public sealed class StoryCollectionWorkflow(
         var edited = next.Pages.First(p => p.Number == pageNumber);
         Record(book, next, edited, $"Story {page.StoryNumber} words (page {pageNumber})", edited.Text, text, by, seconds);
         edited.Text = text;
-        stories.ApplyWordChecks(book, next);
+        stories.ApplyWordChecks(book, next, pageNumber);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -126,7 +126,7 @@ public sealed class StoryCollectionWorkflow(
         book.StatusNote = last ? "Every story approved: painting the cover and laying out the book" : $"Writing story {number + 1} of {version.StoryParts.Count}";
         Record(book, version, null, $"Story {number} pictures", "", "Approved", by, 0);
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id));
+        jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
     }
 
     /// <summary>At Gate 2, sends one story of a finished collection back for another look (the owner's Gate 2 redo,
@@ -183,7 +183,7 @@ public sealed class StoryCollectionWorkflow(
         book.StatusNote = $"Redrawing a picture of story {part.Number}";
         Record(book, current, page, $"Story {part.Number} picture (page {pageNumber}) redraw", "", string.IsNullOrWhiteSpace(note) ? "(no note)" : note.Trim(), by, 0);
         await db.SaveChangesAsync(cancellationToken);
-        jobs.Enqueue<BookJobs>(j => j.RedrawCollectionPicture(book.Id, pageNumber, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
+        jobs.Enqueue<BookJobs>(j => j.RedrawCollectionPicture(book.Id, pageNumber, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), CancellationToken.None));
     }
 
     private async Task<(Book Book, BookVersion Version, StoryPart Part)> CurrentAsync(Guid bookId, int number, StoryPartState state, CancellationToken cancellationToken)

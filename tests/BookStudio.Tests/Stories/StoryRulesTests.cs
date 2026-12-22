@@ -46,6 +46,20 @@ public sealed class StoryRulesTests
     }
 
     [Fact]
+    public void A_hero_named_only_in_a_picture_description_is_missing_from_the_story()
+    {
+        Page[] pages = [new() { Number = 1, Text = "Dishu finds the kite.", Subject = "Dishu and Ruva hold a kite." }];
+        var check = StoryRules.CheckHeroes(pages, ["Dishu", "Ruva"], "English");
+        Assert.False(check.Passed);
+        Assert.Contains("Ruva", check.Detail);
+        Assert.DoesNotContain("Dishu", check.Detail);
+
+        // Tamil words may write the names in Tamil script, so the English scenes still count there.
+        Assert.True(StoryRules.CheckHeroes(pages, ["Dishu", "Ruva"], "Tamil").Passed);
+        Assert.False(StoryRules.CheckHeroes(pages, ["Dishu", "Mira"], "Tamil").Passed);
+    }
+
+    [Fact]
     public void Words_go_at_the_bottom_unless_top_is_asked()
     {
         Assert.Equal(StoryRules.Top, StoryRules.Placement("top"));
