@@ -23,6 +23,9 @@ public sealed class PromptJsonTests : IAsyncLifetime
     public Task DisposeAsync() => database.DisposeAsync();
 
     /// <summary>Gives the scripted answers for the page list first, then behaves like the normal fake.</summary>
+    private const string Cut = "(cut off)";
+    private const string Fenced = "(fenced)";
+
     private sealed class ScriptedTextModel(Queue<string> pageListAnswers) : ITextModel
     {
         private readonly FakeTextModel fake = new(0.001m);
@@ -35,12 +38,23 @@ public sealed class PromptJsonTests : IAsyncLifetime
 
         public decimal EstimateCostUsd(TextRequest request) => 0.001m;
 
-        public Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
+        public async Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            return request.PromptKey == "colouring.page-list" && pageListAnswers.Count > 0
-                ? Task.FromResult(new TextResult(pageListAnswers.Dequeue(), Model, new AiUsage(10, 10, 0, 0.001m)))
-                : fake.CompleteAsync(request, cancellationToken);
+            if (request.PromptKey != "colouring.page-list" || pageListAnswers.Count == 0)
+            {
+                return await fake.CompleteAsync(request, cancellationToken);
+            }
+
+            var answer = pageListAnswers.Dequeue();
+            return answer switch
+            {
+                // Cut off at the length limit, as a thinking model does when the limit is too small.
+                Cut => new TextResult("""{"title": "Kites", "pages": [{"subj""", Model, new AiUsage(10, request.MaxOutputTokens, 0, 0.001m), CutOff: true),
+                // A good answer wrapped in a Markdown code fence with a sentence before it.
+                Fenced => new TextResult("Here is the plan:\n```json\n" + (await fake.CompleteAsync(request, cancellationToken)).Text + "\n```", Model, new AiUsage(10, 10, 0, 0.001m)),
+                _ => new TextResult(answer, Model, new AiUsage(10, 10, 0, 0.001m)),
+            };
         }
     }
 
@@ -95,6 +109,32 @@ public sealed class PromptJsonTests : IAsyncLifetime
         Assert.Contains("didn't match the expected format", book.StatusNote);
         Assert.Contains("the answer is not JSON", book.StatusNote);
         Assert.Contains("Both answers were charged", book.StatusNote);
+    }
+
+    [Fact]
+    public async Task A_json_answer_in_a_code_fence_is_used_with_one_call()
+    {
+        var (book, purposes, _) = await PrepareAsync(Fenced);
+        Assert.Equal(10, book.CurrentVersion!.Pages.Count);
+        Assert.Equal(["page list", "visual bible"], purposes);
+    }
+
+    [Fact]
+    public async Task A_cut_off_answer_is_asked_for_again_with_twice_the_room()
+    {
+        var (book, purposes, model) = await PrepareAsync(Cut);
+        Assert.Equal(10, book.CurrentVersion!.Pages.Count);
+        Assert.Equal(["page list", "page list (retry)", "visual bible"], purposes);
+        var sizes = model.Requests.Where(r => r.PromptKey == "colouring.page-list").Select(r => r.MaxOutputTokens).ToList();
+        Assert.Equal([Infrastructure.Ai.AiGateway.DefaultJsonTokens, Infrastructure.Ai.AiGateway.DefaultJsonTokens * 2], sizes);
+    }
+
+    [Fact]
+    public async Task Two_cut_off_answers_say_so_in_plain_words()
+    {
+        var (book, _, _) = await PrepareAsync(Cut, Cut);
+        Assert.Empty(book.Versions);
+        Assert.Contains("cut off before it finished", book.StatusNote);
     }
 
     [Fact]

@@ -115,7 +115,7 @@ public sealed class PromptTrial(AiGateway ai, BookStudioDbContext db, IFileStore
     private static TextRequest TextRequestFor(PromptTemplate template, Dictionary<string, string> values) =>
         new(template.Key, template.Render(values), values,
             Json: template.OutputFormat == PromptOutputFormats.Json,
-            MaxOutputTokens: template.MaxOutputTokens ?? (template.OutputFormat == PromptOutputFormats.Json ? 4000 : 200),
+            MaxOutputTokens: template.MaxOutputTokens ?? (template.OutputFormat == PromptOutputFormats.Json ? BookStudio.Infrastructure.Ai.AiGateway.DefaultJsonTokens : 200),
             System: template.RenderSystem(values),
             Temperature: template.Temperature);
 

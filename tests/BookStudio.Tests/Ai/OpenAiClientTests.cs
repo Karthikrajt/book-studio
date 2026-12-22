@@ -42,6 +42,17 @@ public sealed class OpenAiClientTests
     }
 
     [Fact]
+    public async Task An_answer_stopped_at_the_length_limit_is_marked_cut_off()
+    {
+        var handler = new Handler("""{"choices":[{"message":{"content":""},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":16000}}""");
+        var result = await Client(handler).CompleteAsync(new TextRequest("k", "Hello", new Dictionary<string, string>()));
+        Assert.True(result.CutOff);
+
+        var done = new Handler("""{"choices":[{"message":{"content":"{}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""");
+        Assert.False((await Client(done).CompleteAsync(new TextRequest("k", "Hello", new Dictionary<string, string>()))).CutOff);
+    }
+
+    [Fact]
     public async Task System_part_and_temperature_are_sent_only_when_the_prompt_has_them()
     {
         const string answer = """{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""";

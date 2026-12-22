@@ -20,7 +20,9 @@ public sealed record TextRequest(
     string? System = null,
     decimal? Temperature = null);
 
-public sealed record TextResult(string Text, string Model, AiUsage Usage);
+/// <param name="CutOff">The answer stopped because it reached <see cref="TextRequest.MaxOutputTokens"/> (some models
+/// spend part of that limit thinking before they write), so it is unfinished.</param>
+public sealed record TextResult(string Text, string Model, AiUsage Usage, bool CutOff = false);
 
 public enum ImageQuality
 {

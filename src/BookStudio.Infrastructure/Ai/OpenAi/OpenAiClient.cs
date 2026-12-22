@@ -56,8 +56,10 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         }
 
         var json = await PostAsync("chat/completions", body, cancellationToken);
-        var text = json["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "";
-        return new TextResult(text, Settings.TextModel, ChatUsage(json));
+        var choice = json["choices"]?[0];
+        var text = choice?["message"]?["content"]?.GetValue<string>() ?? "";
+        var cutOff = choice?["finish_reason"]?.GetValue<string>() == "length";
+        return new TextResult(text, Settings.TextModel, ChatUsage(json), cutOff);
     }
 
     public async Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
