@@ -201,6 +201,82 @@ public sealed class ComicPipelineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Changing_a_page_layout_keeps_the_pictures_for_free_or_redraws_the_page()
+    {
+        await using var services = new TestServices(database);
+        var id = await ComicAtGate2Async(services, pages: 12);
+        var start = await BookAsync(services, id);
+        var page = start.CurrentVersion!.Pages.OrderBy(p => p.Number).First(p => ComicPageSpec.Parse(p.Text)!.Panels.Count == 3);
+        var spec = ComicPageSpec.Parse(page.Text)!;
+        var target = ComicLayouts.Matching(3).First(l => l.Name != ComicLayouts.For(spec.Layout, 3).Name).Name;
+
+        int costs = 0;
+        await Step(services, async sp =>
+        {
+            costs = await sp.GetRequiredService<Infrastructure.Data.BookStudioDbContext>().Costs.CountAsync(c => c.BookId == id);
+            await sp.GetRequiredService<DraftEditor>().ChangeComicLayoutAsync(id, page.Number, target, redraw: false, null, now: false, "owner", 5);
+        });
+
+        var free = await BookAsync(services, id);
+        var freePage = free.CurrentVersion!.Pages.Single(p => p.Number == page.Number);
+        var freeSpec = ComicPageSpec.Parse(freePage.Text)!;
+        Assert.Equal(target, freeSpec.Layout);
+        Assert.Equal(start.CurrentVersion.Number + 1, free.CurrentVersion.Number);
+        Assert.Equal(page.ImageAssetId, freePage.ImageAssetId);
+        Assert.All(freeSpec.Panels, p => Assert.NotNull(p.PictureAssetId));
+        Assert.Equal(spec.Panels.Select(p => p.Scene), freeSpec.Panels.Select(p => p.Scene));
+        Assert.Equal(0, freePage.RedoCount);
+        using (var scope = services.Scope())
+        {
+            var db = services.Db(scope);
+            Assert.Equal(costs, await db.Costs.CountAsync(c => c.BookId == id));
+            Assert.Equal(3, await db.Assets.CountAsync(a => a.BookId == id && a.Origin == AssetOrigins.Cut && a.Kind == AssetKind.ComicPanel));
+            Assert.Equal(1, await db.HumanEdits.CountAsync(e => e.BookId == id && e.Field == $"Page {page.Number} layout"));
+        }
+
+        // A layout with another number of panels is refused.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Step(services, sp => sp.GetRequiredService<DraftEditor>().ChangeComicLayoutAsync(id, page.Number, ComicLayouts.Four, false, null, false, "owner", 1)));
+
+        // Redrawing in a layout draws the whole page again and drops the cut panels.
+        var back = ComicLayouts.For(spec.Layout, 3).Name;
+        await Step(services, sp => sp.GetRequiredService<DraftEditor>().ChangeComicLayoutAsync(id, page.Number, back, redraw: true, "bigger puppy", now: true, "owner", 5));
+        Assert.Contains("RedoPages", services.Jobs.Names);
+        await Step(services, sp => sp.GetRequiredService<StoryGenerator>().RedoPagesAsync(id));
+        var redrawn = await BookAsync(services, id);
+        var redrawnPage = redrawn.CurrentVersion!.Pages.Single(p => p.Number == page.Number);
+        var redrawnSpec = ComicPageSpec.Parse(redrawnPage.Text)!;
+        Assert.Equal(BookStatus.DraftReady, redrawn.Status);
+        Assert.Equal(back, redrawnSpec.Layout);
+        Assert.All(redrawnSpec.Panels, p => Assert.Null(p.PictureAssetId));
+        Assert.NotEqual(page.ImageAssetId, redrawnPage.ImageAssetId);
+        Assert.Equal(1, redrawnPage.RedoCount);
+        using (var scope = services.Scope())
+        {
+            var asset = await services.Db(scope).Assets.SingleAsync(a => a.Id == redrawnPage.ImageAssetId);
+            Assert.Contains("New layout", asset.Prompt);
+        }
+    }
+
+    [Fact]
+    public async Task The_owners_comic_word_limits_from_settings_are_used_for_the_script_and_the_check()
+    {
+        await using var services = new TestServices(database);
+        await Step(services, async sp =>
+        {
+            var store = sp.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>();
+            var settings = await store.GetAsync();
+            settings.ComicLimits.UpToEight = new ComicRules.Limits(4, 2, 3, 3);
+            Assert.Null(await store.SaveAsync(settings));
+        });
+
+        var id = await ComicAtGate2Async(services, pages: 12);
+        var book = await BookAsync(services, id);
+        var check = book.CurrentVersion!.Pages.OrderBy(p => p.Number).First().Checks.Single(c => c.Name == "Words fit the age");
+        Assert.False(check.Passed);
+        Assert.Contains("up to 3", check.Detail);
+    }
+
+    [Fact]
     public async Task A_tamil_edition_reuses_the_pictures_and_letters_the_translated_bubbles()
     {
         await using var services = new TestServices(database);

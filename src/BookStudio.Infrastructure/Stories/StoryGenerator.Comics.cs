@@ -31,12 +31,17 @@ public sealed partial class StoryGenerator
     /// <summary>The brand heroes' names (Settings), for a comic's cast check; null until read.</summary>
     private IReadOnlyList<string>? brandHeroNames;
 
+    /// <summary>The owner's comic word limits (Settings); null uses the starting ones.</summary>
+    private ComicRules.LimitTable? comicLimits;
+
     /// <summary>The word checks, after reading the brand heroes' names from Settings (comics need them).</summary>
     internal async Task ApplyWordChecksAsync(Book book, BookVersion version, CancellationToken cancellationToken)
     {
         if (book.Type == BookType.Comic)
         {
-            brandHeroNames = StoryRules.HeroNames((await defaults.GetAsync(cancellationToken)).Heroes);
+            var settings = await defaults.GetAsync(cancellationToken);
+            brandHeroNames = StoryRules.HeroNames(settings.Heroes);
+            comicLimits = settings.ComicLimits;
         }
 
         ApplyWordChecks(book, version);
@@ -48,7 +53,8 @@ public sealed partial class StoryGenerator
         var settings = await defaults.GetAsync(cancellationToken);
         var heroes = settings.HeroesFor(book).Trim();
         var ownCast = book.HeroPresence == HeroPresence.None || heroes.Length == 0;
-        var limits = ComicRules.LimitsFor(book.AgeRange);
+        comicLimits = settings.ComicLimits;
+        var limits = ComicRules.LimitsFor(book.AgeRange, comicLimits);
         var template = await prompts.GetAsync("comic.script", cancellationToken);
         var values = new Dictionary<string, string>
         {
@@ -128,7 +134,7 @@ public sealed partial class StoryGenerator
                 spec is null
                     ? new PageCheck { Name = "Words fit the age", Passed = false, Detail = "The page has no comic panels" }
                     // An edition keeps the original's word counts: they differ between languages.
-                    : book.EditionOfId is null ? ComicRules.CheckWords(spec, book.AgeRange) : new PageCheck { Name = "Words fit the age", Passed = true, Detail = "Translated from the approved comic" },
+                    : book.EditionOfId is null ? ComicRules.CheckWords(spec, book.AgeRange, comicLimits) : new PageCheck { Name = "Words fit the age", Passed = true, Detail = "Translated from the approved comic" },
             };
             if (page.Number == 1)
             {

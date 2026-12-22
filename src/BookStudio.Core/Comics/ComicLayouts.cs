@@ -87,4 +87,8 @@ public static class ComicLayouts
     /// <summary>The layout named in a picture prompt ("Layout: big-top"), for the stand-in picture model.</summary>
     public static ComicLayout? Named(string prompt) =>
         All.OrderByDescending(l => l.Name.Length).FirstOrDefault(l => prompt.Contains($"Layout: {l.Name}", StringComparison.Ordinal));
+
+    /// <summary>The layouts a page with <paramref name="panels"/> panels can switch to (same number of panels).</summary>
+    public static IReadOnlyList<ComicLayout> Matching(int panels) =>
+        All.Where(l => l.PanelCount == Math.Max(1, panels)).ToList();
 }

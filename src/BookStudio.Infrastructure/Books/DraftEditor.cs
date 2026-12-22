@@ -653,6 +653,90 @@ public sealed class DraftEditor(
         await RedrawPageAsync(bookId, pageNumber, null, panel is null ? note : $"Panel {panel}: {note}", now, by, seconds, cancellationToken);
     }
 
+    /// <summary>Comics: changes a page's panel layout to another with the same number of panels. With
+    /// <paramref name="redraw"/>, the whole page is drawn again in the new layout (one AI picture, counts towards the
+    /// page's redraws). Without it, the app cuts the current picture into its panels and fits each into its new
+    /// frame: free, but a panel may be cropped differently.</summary>
+    public async Task ChangeComicLayoutAsync(Guid bookId, int pageNumber, string layoutName, bool redraw, string? note, bool now, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        var currentPage = PageOf(current, pageNumber);
+        if (book.Type != BookType.Comic || ComicPageSpec.Parse(currentPage.Text) is not { } spec)
+        {
+            throw new InvalidOperationException("Only comic pages have panel layouts.");
+        }
+
+        var old = ComicLayouts.For(spec.Layout, spec.Panels.Count);
+        var layout = ComicLayouts.Matching(spec.Panels.Count).FirstOrDefault(l => l.Name == layoutName?.Trim())
+            ?? throw new InvalidOperationException($"That layout doesn't fit a page with {spec.Panels.Count} panels.");
+        if (layout.Name == old.Name)
+        {
+            return;
+        }
+
+        if (currentPage.Locked)
+        {
+            throw new InvalidOperationException("This page is locked. Unlock it to change its layout.");
+        }
+
+        if (redraw)
+        {
+            currentPage.Text = (spec with { Layout = layout.Name, RedoPanel = null }).ToJson();
+            var why = $"New layout: {layout.Label}." + (string.IsNullOrWhiteSpace(note) ? "" : " " + note.Trim());
+            await RedrawPageAsync(bookId, pageNumber, null, why, now, by, seconds, cancellationToken);
+            return;
+        }
+
+        var asset = currentPage.Image ?? (currentPage.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
+        if (asset is null || !files.Exists(asset.FilePath))
+        {
+            throw new InvalidOperationException("This page has no picture yet. Choose \"Redraw\" to draw it in the new layout.");
+        }
+
+        // Each panel keeps its own picture: a panel drawn alone stays, the others are cut from the page picture
+        // along the old layout and saved, so the new frames crop them instead of cutting the page in new places.
+        var cut = BookStudio.Infrastructure.Imaging.PanelCutter.Panels(await files.ReadAsync(asset.FilePath, cancellationToken), old).Panels;
+        var panels = new List<ComicPanel>();
+        for (var i = 0; i < spec.Panels.Count; i++)
+        {
+            var panel = spec.Panels[i];
+            if (panel.PictureAssetId is null && i < cut.Count)
+            {
+                var (width, height) = ColourPicture.Size(cut[i].Png);
+                var piece = new Asset
+                {
+                    BookId = book.Id,
+                    Kind = AssetKind.ComicPanel,
+                    Prompt = $"Panel {i + 1} cut from the page picture for the layout \"{layout.Label}\"",
+                    PromptKey = asset.PromptKey,
+                    PromptVersion = asset.PromptVersion,
+                    Model = asset.Model,
+                    Seed = asset.Seed,
+                    Width = width,
+                    Height = height,
+                    Dpi = asset.Dpi,
+                    ReferenceCharacterIds = asset.ReferenceCharacterIds,
+                    Origin = AssetOrigins.Cut,
+                    CreatedAt = clock.GetUtcNow(),
+                };
+                piece.FilePath = BookFiles.Page(book.Id, piece.Id);
+                await files.SaveAsync(piece.FilePath, cut[i].Png, cancellationToken);
+                db.Assets.Add(piece);
+                panel = panel with { PictureAssetId = piece.Id };
+            }
+
+            panels.Add(panel);
+        }
+
+        var version = NextVersion(book, current, $"Page {pageNumber}: layout changed to {layout.Label}");
+        var page = PageOf(version, pageNumber);
+        Edit(book, version, page, $"Page {page.Number} layout", old.Label, layout.Label, by, seconds);
+        page.Text = (spec with { Layout = layout.Name, Panels = panels, RedoPanel = null }).ToJson();
+        await stories.ApplyWordChecksAsync(book, version, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+    }
+
     /// <summary>Picture stories: moves a page's words to the top or the bottom of its picture. Free.</summary>
     public async Task MoveStoryTextAsync(Guid bookId, int pageNumber, string placement, string by, CancellationToken cancellationToken = default)
     {

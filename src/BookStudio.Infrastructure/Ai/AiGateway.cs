@@ -55,27 +55,51 @@ public sealed class AiGateway(
         var prompt = template.Render(values) + (string.IsNullOrWhiteSpace(extra) ? "" : extra);
         var request = new TextRequest(template.Key, prompt, values,
             Json: true,
-            MaxOutputTokens: template.MaxOutputTokens ?? 4000,
+            MaxOutputTokens: template.MaxOutputTokens ?? DefaultJsonTokens,
             System: template.RenderSystem(values),
             Temperature: template.Temperature);
 
         var result = await TextAsync(bookId, purpose, request, cancellationToken);
+        result = result with { Text = JsonAnswer.Clean(result.Text) };
         var problems = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, result.Text);
         if (problems.Count == 0)
         {
             return result;
         }
 
-        logger.LogWarning("Answer to prompt {PromptKey} v{Version} didn't fit ({Problems}); asking once more", template.Key, template.Version, string.Join("; ", problems));
+        // An answer cut off at the length limit is asked for again with twice the room.
+        var firstCutOff = result.CutOff;
+        if (firstCutOff)
+        {
+            request = request with { MaxOutputTokens = Math.Min(request.MaxOutputTokens * 2, MaxJsonTokens) };
+        }
+
+        logger.LogWarning("Answer to prompt {PromptKey} v{Version} didn't fit ({Problems}; cut off: {CutOff}, {Output} answer tokens); asking once more",
+            template.Key, template.Version, string.Join("; ", problems), result.CutOff, result.Usage.OutputTokens);
         result = await TextAsync(bookId, purpose + " (retry)", request, cancellationToken);
+        result = result with { Text = JsonAnswer.Clean(result.Text) };
         problems = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, result.Text);
         if (problems.Count == 0)
         {
             return result;
         }
 
+        if (result.CutOff)
+        {
+            throw new AiServiceException(
+                $"The AI's answer was cut off before it finished, twice (the limit was {request.MaxOutputTokens:N0} answer tokens). A long book needs a long answer: try fewer pages, or raise this prompt's answer length in Settings → AI prompts.",
+                badAnswer: true);
+        }
+
         throw new AiServiceException($"The AI's answer didn't match the expected format, twice: {string.Join("; ", problems)}.", badAnswer: true);
     }
+
+    /// <summary>The answer length for a JSON prompt that sets none. Models that think before they answer spend
+    /// part of it thinking, so a 30-page plan needs far more than the answer itself (4,000 was too little).</summary>
+    public const int DefaultJsonTokens = 16000;
+
+    /// <summary>The most a retry after a cut-off answer may ask for.</summary>
+    public const int MaxJsonTokens = 32000;
 
     /// <summary>Marks a cost row whose call is still running (or whose app stopped during the call).</summary>
     public const string ReservedMark = " (reserved)";

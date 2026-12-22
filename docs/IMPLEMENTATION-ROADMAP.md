@@ -335,8 +335,8 @@ production-readiness report.
 
 ### Phase 22 – Comic story books
 
-- **Status:** done (PR #52, 2026-12-21). Layout switching at Gate 2 and Settings for comic word limits are not
-  built (constants for now).
+- **Status:** done (PR #52, 2026-12-21). Follow-up PR (2026-12-22): layout switching at Gate 2 (free re-fit or
+  redraw) and comic word limits in Settings.
 - A new book type `Comic`: the owner approves the whole comic script (pages, panels, bubbles) at Gate 1, then the
   story picture chart; one AI picture per page is cut by the app into 3 or 4 panels in rounded frames; every
   bubble, narration box and sound word is lettered by the app (English or Tamil). Cast per book: Dishu and Ruva
