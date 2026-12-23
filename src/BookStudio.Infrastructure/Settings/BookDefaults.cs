@@ -1,4 +1,5 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Stories;
 using System.Text.Json;
 using BookStudio.Core.Publishing;
 using BookStudio.Infrastructure.Books;
@@ -152,7 +153,7 @@ public sealed record BookDefaults
     /// <summary>The fixed wording printed in picture story books.</summary>
     public StoryTexts Story { get; set; } = new();
 
-    /// <summary>The kinds of story collection the owner can pick on New book (Phase 15). A kind only sets the tone,
+    /// <summary>The kinds of story the owner can pick on New book (Phase 15; picture stories and comics since 23). A kind only sets the tone,
     /// the closing line and an extra check; the flow is the same for every kind. Editable in Settings.</summary>
     public List<StoryKind> StoryKinds { get; set; } = StoryKind.Defaults();
 
@@ -162,6 +163,13 @@ public sealed record BookDefaults
     /// <summary>Comic story books: the most panels, bubbles and words for each age band (Settings → Book
     /// defaults). The script prompt asks for them and the word check flags anything longer.</summary>
     public BookStudio.Core.Comics.ComicRules.LimitTable ComicLimits { get; set; } = new();
+
+    /// <summary>How stories are written for each age group (Phase 23). Editable in Settings.</summary>
+    public List<AgeProfile> AgeProfiles { get; set; } = AgeProfile.Defaults();
+
+    /// <summary>The kind named <paramref name="name"/>, or null when there is none: the AI then chooses the shape.</summary>
+    public StoryKind? KindNamed(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : (StoryKinds ?? []).FirstOrDefault(k => string.Equals(k.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The kind named <paramref name="name"/>, or the first kind (or a plain one) when it is gone.</summary>
     public StoryKind KindFor(string? name) =>
@@ -218,6 +226,11 @@ public sealed record BookDefaults
         if (StoryKind.ListProblem(StoryKinds) is { } kindProblem)
         {
             return kindProblem;
+        }
+
+        if (AgeProfile.ListProblem(AgeProfiles) is { } ageProblem)
+        {
+            return ageProblem;
         }
 
         if ((ComicLimits ?? new()).Problem() is { } comicProblem)

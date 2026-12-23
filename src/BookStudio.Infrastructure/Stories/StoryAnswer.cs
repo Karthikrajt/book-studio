@@ -10,6 +10,14 @@ internal static class StoryAnswer
 {
     private const int MaxProblems = 5;
 
+    /// <summary>An outline (<c>story.plan</c>): every page has a purpose and something happens on it.</summary>
+    public static IReadOnlyList<string> Plan(string json, int count) =>
+        Items(json, "pages", "page", count, (page, name, problems) =>
+        {
+            Need(page["purpose"], $"{name} has no purpose", problems);
+            Need(page["action"], $"{name} has no action", problems);
+        });
+
     /// <summary>A picture story (<c>story.write</c>).</summary>
     public static IReadOnlyList<string> Story(string json, int count) =>
         Items(json, "pages", "page", count, (page, name, problems) =>

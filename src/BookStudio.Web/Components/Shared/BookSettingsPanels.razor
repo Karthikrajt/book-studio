@@ -79,9 +79,14 @@
             <span class="field-hint">For picture stories and story collections. One per line, up to 12.</span>
         </label>
         <label class="field">
-            <span>Kinds of story collection</span>
+            <span>Kinds of story</span>
             <textarea rows="6" @bind="storyKinds"></textarea>
             <span class="field-hint">One kind per line: Name | tone and ending | extra check | closing line. For example: Bedtime | calm and gentle; ends with everyone asleep | nothing exciting or loud | Goodnight. A new line here is a new kind on New book.</span>
+        </label>
+        <label class="field">
+            <span>Writing style for each age</span>
+            <textarea rows="8" @bind="ageProfiles"></textarea>
+            <span class="field-hint">One age group per line: Ages | most words in a sentence | writing style. A book uses the line its ages overlap most. The next story you make uses your changes.</span>
         </label>
         <label class="field">
             <span>Pictures in each story of a collection</span>
@@ -264,6 +269,7 @@
     private string storyQuickPrompts = "";
     private string backBullets = "";
     private string storyKinds = "";
+    private string ageProfiles = "";
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -277,6 +283,7 @@
         storyQuickPrompts = string.Join("\n", form.StoryQuickPrompts);
         backBullets = string.Join("\n", form.BackBullets);
         storyKinds = StoryKind.Format(form.StoryKinds);
+        ageProfiles = BookStudio.Core.Stories.AgeProfile.Format(form.AgeProfiles);
     }
 
     private RenderFragment UseSelect(AiUse value, Action<AiUse> set) => __builder =>
@@ -295,6 +302,7 @@
         form.StoryQuickPrompts = storyQuickPrompts.Split('\n').ToList();
         form.BackBullets = backBullets.Split('\n').ToList();
         form.StoryKinds = StoryKind.Parse(storyKinds);
+        form.AgeProfiles = BookStudio.Core.Stories.AgeProfile.Parse(ageProfiles);
         string? problem = null;
         await ActAsync(async sp => problem = await sp.GetRequiredService<BookDefaultsStore>().SaveAsync(form));
         Error = problem;

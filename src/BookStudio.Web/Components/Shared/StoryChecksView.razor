@@ -1,0 +1,26 @@
+@using BookStudio.Core.Stories
+@* The free checks of a story (Phase 23). They are advice: the owner decides, and nothing is blocked. *@
+@if (Findings.Count > 0)
+{
+    var warnings = Findings.Where(f => f.Warning).ToList();
+    <details class="quality-report" open="@(warnings.Count > 0)">
+        <summary>
+            <span>Story checks</span>
+            <span class="chip @(warnings.Count == 0 ? "chip-live" : "chip-review")">@(warnings.Count switch { 0 => "Nothing found", 1 => "1 thing to look at", _ => $"{warnings.Count} things to look at" })</span>
+        </summary>
+        <ul class="check-list">
+            @foreach (var finding in Findings.OrderByDescending(f => f.Warning).ThenBy(f => f.Page))
+            {
+                <li class="@(finding.Warning ? "check-bad" : "check-ok")">
+                    <strong>@finding.Name</strong>@(finding.Page is { } n ? $" · page {n}" : "")
+                    <span class="muted small"> · @finding.Detail</span>
+                </li>
+            }
+        </ul>
+        <p class="muted small">Free checks by the app, without AI. They can be wrong, so you decide.</p>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<StoryFinding> Findings { get; set; } = [];
+}

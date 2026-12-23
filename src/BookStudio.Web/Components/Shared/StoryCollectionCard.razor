@@ -24,6 +24,8 @@
 
                 @if (current.State == StoryPartState.WordsReady)
                 {
+                    <StoryOutlineView Outline="@version.StoryPlan?.OutlineFor(current.Number)" />
+                    <StoryChecksView Findings="@findings.Where(f => f.StoryNumber == current.Number).ToList()" />
                     @foreach (var check in pages.SelectMany(p => p.Checks).Where(c => c.Name is "Story length" or "Fits the kind" or "Heroes in the story" || (c.Name == "Safe subject" && c.Failed)))
                     {
                         <p class="small @(check.Passed ? "muted" : "form-error")">@(check.Passed ? "•" : "!") @check.Name: @check.Detail</p>
@@ -50,7 +52,7 @@
                     <label class="field">
                         <span>Or ask for it to be written again</span>
                         <textarea rows="2" maxlength="300" @bind="note" @bind:event="oninput" placeholder="For example: make Ruva braver and the ending calmer"></textarea>
-                        <span class="field-hint">About ₹2. Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
+                        <span class="field-hint">About ₹4 (a new outline and the words). Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
                     </label>
                     <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note) || current.WordsRedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Write it again with my note</button>
                 }
@@ -131,11 +133,12 @@
     private StoryPart? current;
     private string? shownVersion;
     private string note = "";
+    private IReadOnlyList<BookStudio.Core.Stories.StoryFinding> findings = [];
     private Dictionary<int, string> words = [];
     private Dictionary<int, string> redrawNotes = [];
     private Dictionary<int, string> concepts = [];
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         version = Book.CurrentVersion;
         current = version is null ? null : StoryPartRules.Current(version.StoryParts);
@@ -151,6 +154,13 @@
         foreach (var page in version?.Pages ?? [])
         {
             redrawNotes.TryAdd(page.Number, "");
+        }
+
+        if (version is not null && current?.State == StoryPartState.WordsReady)
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var options = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
+            findings = BookStudio.Core.Stories.StoryChecks.For(Book, version, options.AgeProfiles);
         }
     }
 

@@ -21,6 +21,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
+            "story.plan" => Outline(Get(v, "idea", "a happy day"), int.TryParse(Get(v, "count", "16"), out var planned) ? planned : 16),
             "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
             "comic.script" => Comic(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var comicPages) ? comicPages : 16, Get(v, "speakers", ""), int.TryParse(Get(v, "maxPanels", "4"), out var maxPanels) ? maxPanels : 4),
             "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
@@ -173,6 +174,25 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
 
     /// <summary>A stand-in picture story: short pages that name the brand heroes when they are set, so the story
     /// checks pass.</summary>
+    private static object Outline(string idea, int count) => new
+    {
+        goal = $"Stand-in goal: {idea}",
+        setting = "A sunny village",
+        challenge = "A small thing goes missing",
+        turningPoint = "The friends look together",
+        ending = "They find it and laugh",
+        refrain = "",
+        pages = Enumerable.Range(1, Math.Clamp(count, 1, 40)).Select(i => new
+        {
+            purpose = $"Stand-in purpose {i}",
+            characters = new[] { "The friends" },
+            place = Places[i % Places.Length],
+            action = $"They try something new ({i})",
+            mood = "happy",
+            link = "They walk on",
+        }).ToArray(),
+    };
+
     private static object Story(string theme, int count, string heroes)
     {
         var names = BookStudio.Core.Books.StoryRules.HeroNames(heroes);

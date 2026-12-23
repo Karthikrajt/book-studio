@@ -1,0 +1,30 @@
+@using BookStudio.Core.Stories
+@* The outline a story was written from, closed until the owner opens it. It is never printed in the book. *@
+@if (Outline is not null)
+{
+    <details>
+        <summary>Story outline</summary>
+        <p class="small muted">The plan the AI followed. It is not printed in the book.</p>
+        @foreach (var (label, value) in Lines(Outline))
+        {
+            <p class="small"><strong>@label:</strong> @value</p>
+        }
+        <ol class="page-list">
+            @foreach (var entry in Outline.Pages)
+            {
+                <li>
+                    @entry.Purpose
+                    <br /><small class="muted">@string.Join(" · ", new[] { entry.Place, entry.Mood }.Where(t => t.Length > 0))</small>
+                </li>
+            }
+        </ol>
+    </details>
+}
+
+@code {
+    [Parameter] public StoryOutline? Outline { get; set; }
+
+    private static IEnumerable<(string Label, string Value)> Lines(StoryOutline o) =>
+        new[] { ("Goal", o.Goal), ("Setting", o.Setting), ("Challenge", o.Challenge), ("Turning point", o.TurningPoint), ("Ending", o.Ending), ("Refrain", o.Refrain) }
+            .Where(l => l.Item2.Length > 0);
+}

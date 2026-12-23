@@ -44,7 +44,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
 | 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 | 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
-| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **In progress** (PR 1 of 6: story defects and a fair baseline) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
+| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **In progress** (PR 2 of 6: writing styles by age and story outlines) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -353,8 +353,11 @@ production-readiness report.
 - **PR 1:** ages 5-7, 7-9 and 9-12; stories with missing or extra pages are refused; a retry tells the AI what was
   wrong; accepted checks survive edits to other pages; heroes must be named in the words; story jobs can be stopped;
   estimates leave room for the gateway's hold; each story records its prompts and model.
+- **PR 2 (T011–T018):** editable writing styles for four age groups; story kinds for picture stories and comics; an
+  outline is planned before the words and shown at Gate 1; a stopped job does not pay for the same answer twice. One
+  more text call for each story (about ₹2).
 - **Database changes:** `AddStoryPlanAndReview` adds nullable `StoryPlanJson` and `StoryReviewJson` to
-  `BookVersions`. **AI cost:** no new calls.
+  `BookVersions`. **AI cost of PR 1:** no new calls.
 
 ## Dependencies
 
