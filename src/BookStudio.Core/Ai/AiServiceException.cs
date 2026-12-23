@@ -2,7 +2,8 @@ namespace BookStudio.Core.Ai;
 
 /// <summary>The AI service could not do a call: it refused it (for example a wrong model name, a key without
 /// access to a model, or an organisation that isn't verified), timed out, or couldn't be reached. The message
-/// is the provider's own explanation in plain words, and never contains the key. Nothing was charged.</summary>
+/// is the provider's own explanation in plain words, and never contains the key. Nothing was charged,
+/// except for a <paramref name="badAnswer"/> and perhaps for <see cref="TimedOutCalls"/>.</summary>
 /// <param name="transient">True when the error is short-lived (the service was busy, answered with a server error,
 /// timed out or couldn't be reached), so the same call may work if tried again a little later.</param>
 /// <param name="badAnswer">True when the service answered (and charged) but the answer didn't have the expected
@@ -15,4 +16,7 @@ public sealed class AiServiceException(string message, Exception? inner = null, 
 
     /// <summary>True when the calls were made and charged, but their answers couldn't be used.</summary>
     public bool BadAnswer { get; } = badAnswer;
+
+    /// <summary>How many tries got no answer in time. The provider may have finished them and charged for them.</summary>
+    public int TimedOutCalls { get; init; }
 }

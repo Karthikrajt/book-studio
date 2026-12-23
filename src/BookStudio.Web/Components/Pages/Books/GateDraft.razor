@@ -286,7 +286,7 @@ else
         }
 
         await using var scope = ScopeFactory.CreateAsyncScope();
-        quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type);
+        quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type, book: book);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
         var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
         pagePrice = book.Type == BookType.Comic ? estimator.EstimateComicRedrawInr(1, references.PerPage)

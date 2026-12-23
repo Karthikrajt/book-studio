@@ -237,6 +237,22 @@ public sealed class OpenAiClientTests
         Assert.Equal(3, handler.Calls);
     }
 
+    [Fact]
+    public async Task Time_outs_are_counted_because_they_may_be_charged()
+    {
+        var timeOut = Throws(new TaskCanceledException("timed out"));
+        var result = await Ask(Retrying(new Sequence(timeOut, Answer(HttpStatusCode.ServiceUnavailable), Ok)));
+        Assert.Equal(1, result.Usage.TimedOutCalls);
+
+        var failed = await Assert.ThrowsAsync<AiServiceException>(() => Ask(Retrying(new Sequence(timeOut), retries: 1)));
+        Assert.Equal(2, failed.TimedOutCalls);
+        Assert.True(failed.Transient);
+
+        var refused = await Assert.ThrowsAsync<AiServiceException>(() => Ask(Retrying(new Sequence(timeOut, Answer(HttpStatusCode.Unauthorized)))));
+        Assert.Equal(1, refused.TimedOutCalls);
+        Assert.False(refused.Transient);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, """{"error":{"message":"Incorrect API key"}}""")]
     [InlineData(HttpStatusCode.NotFound, """{"error":{"message":"The model does not exist"}}""")]

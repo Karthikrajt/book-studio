@@ -168,6 +168,19 @@ A collection story is optional: it needs one paid chart picture (about ₹6) bef
 
 These are not measured costs. The benchmark records the real ones. The ₹300 story limit does not change.
 
+## Additions approved by the owner (22 December 2026)
+
+From the second analysis. None needs a database change.
+
+- **FR-011 (T043)** An AI call that timed out stays in the cost record at the most it could have cost, marked "timed
+  out, may have been charged". Can merge before T010.
+- **FR-012 (T044)** Gate 1 shows how often a story was rewritten and about what the next rewrite costs. No new limit.
+  Can merge before T010.
+- **FR-013 (T045)** Ages 9-12 get their own, longer page and story word limits, after checking that the words still fit
+  over the pictures. Only after T010.
+- **FR-014 (T046)** `OpenAiClient` sends the prompt's stored answer format to services that support it; others keep
+  today's behaviour. Only after T010.
+
 ## Out of scope
 
 Superhero stories and comics, new book types, new AI providers, changes to picture drawing, and Phase 24.

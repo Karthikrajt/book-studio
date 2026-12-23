@@ -120,9 +120,12 @@ public sealed class AiGateway(
     /// <summary>Marks a cost row whose call is still running (or whose app stopped during the call).</summary>
     public const string ReservedMark = " (reserved)";
 
+    /// <summary>Marks a cost row for tries that got no answer in time. It holds the most they could have cost.</summary>
+    public const string TimedOutMark = " (timed out, may have been charged)";
+
     /// <summary>One paid call: check the spending guards and reserve the estimated cost in one locked step, make the
     /// call, then replace the reservation with the actual cost. A failed call (nothing charged) removes its
-    /// reservation. If the app or the job stops during the call, the reservation stays, so the cost is never lost.</summary>
+    /// reservation; a call that timed out keeps it. If the app or the job stops during the call, the reservation stays, so the cost is never lost.</summary>
     private async Task<T> CallAsync<T>(
         Guid? bookId, string service, string provider, string model, string purpose, decimal estimateUsd,
         Func<Task<T>> call, Func<T, (string Model, AiUsage Usage)> describe, CancellationToken cancellationToken)
@@ -136,6 +139,13 @@ public sealed class AiGateway(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The job was stopped during the call, so the provider may still charge for it: the reservation stays.
+            throw;
+        }
+        catch (AiServiceException ex) when (ex.TimedOutCalls > 0)
+        {
+            // No answer came in time, but the provider may have finished the work and charged for it.
+            SetTimedOut(cost, purpose, estimateUsd, ex.TimedOutCalls);
+            await db.SaveChangesAsync(CancellationToken.None);
             throw;
         }
         catch
@@ -153,8 +163,25 @@ public sealed class AiGateway(
         cost.Images = usage.Images;
         cost.AmountUsd = usage.CostUsd;
         cost.AmountInr = ToInr(usage.CostUsd);
+        if (usage.TimedOutCalls > 0)
+        {
+            // Earlier tries got no answer in time; they are a line of their own, so this call's cost stays exact.
+            var lost = new Cost { BookId = bookId, Service = service, Provider = provider, Model = usedModel, At = cost.At };
+            SetTimedOut(lost, purpose, estimateUsd, usage.TimedOutCalls);
+            db.Costs.Add(lost);
+        }
+
         await db.SaveChangesAsync(CancellationToken.None);
         return result;
+    }
+
+    /// <summary>Records <paramref name="calls"/> tries without an answer at the most they could have cost.</summary>
+    private void SetTimedOut(Cost cost, string purpose, decimal estimateUsd, int calls)
+    {
+        cost.Purpose = Purpose(purpose, TimedOutMark);
+        cost.AmountUsd = estimateUsd * calls;
+        cost.EstimateUsd = cost.AmountUsd;
+        cost.AmountInr = ToInr(cost.AmountUsd);
     }
 
     /// <summary>The most a call could cost, in rupees, from list prices: shown before the owner confirms a paid try.</summary>
