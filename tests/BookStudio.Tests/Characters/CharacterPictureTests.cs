@@ -111,6 +111,43 @@ public sealed class CharacterPictureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_owner_can_accept_a_picture_that_failed_its_check()
+    {
+        await using var services = new TestServices(database, configure: s => s.AddScoped<IVisionModel>(_ => new FailingFirstVision(1)));
+        var dishu = await DraftAsync(services);
+
+        using var scope = services.Scope();
+        var studio = services.Get<CharacterStudio>(scope);
+        await studio.MakePicturesAsync(dishu.Id);
+        var failed = (await studio.PicturesAsync(dishu.Id)).Single(p => p.Value.CheckPassed == false);
+        var reason = failed.Value.CheckNotes!;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => studio.AcceptPictureAsync(dishu.Id, "side", "owner"));
+
+        await studio.AcceptPictureAsync(dishu.Id, failed.Key, "owner");
+        var accepted = (await studio.PicturesAsync(dishu.Id))[failed.Key];
+        Assert.Equal((failed.Value.Id, true), (accepted.Id, accepted.CheckPassed));
+        Assert.StartsWith("Accepted by owner", accepted.CheckNotes);
+        Assert.Contains(reason, accepted.CheckNotes);
+        await studio.ApproveAsync(dishu.Id, "owner");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => studio.AcceptPictureAsync(dishu.Id, failed.Key, "owner"));
+    }
+
+    [Fact]
+    public async Task A_redraw_after_a_failed_check_says_what_was_wrong()
+    {
+        await using var services = new TestServices(database, configure: s => s.AddScoped<IVisionModel>(_ => new FailingFirstVision(1)));
+        var dishu = await DraftAsync(services);
+
+        using var scope = services.Scope();
+        var studio = services.Get<CharacterStudio>(scope);
+        await studio.MakePicturesAsync(dishu.Id);
+        var failed = (await studio.PicturesAsync(dishu.Id)).Single(p => p.Value.CheckPassed == false);
+        await studio.RedrawAsync(dishu.Id, failed.Key, "bigger smile");
+        var redrawn = (await studio.PicturesAsync(dishu.Id))[failed.Key];
+        Assert.EndsWith($"Change from the last try: bigger smile. The last try was wrong: {failed.Value.CheckNotes}", redrawn.Prompt);
+    }
+
+    [Fact]
     public async Task A_failed_check_blocks_approval_until_the_view_is_redrawn()
     {
         await using var services = new TestServices(database, configure: s => s.AddScoped<IVisionModel>(_ => new FailingFirstVision(1)));
