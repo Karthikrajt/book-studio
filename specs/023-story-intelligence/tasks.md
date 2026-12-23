@@ -57,13 +57,13 @@ before-and-after set: T036 to T038 can judge the new stories, but must not claim
 
 ## PR 6 – Proof and finish
 
-- [ ] T036 **Owner:** make the same five stories with the new flow, and run the same review on both sets
-- [ ] T037 **Owner:** read the five pairs blind and choose the better story in each
-- [ ] T038 Benchmark report: checks, scores, choices, real cost and failures, even if stories did not improve
-- [ ] T039 Decide whether checks use a smaller model; if yes, add the optional model choice and its prices
-- [ ] T040 Regression through all three gates: picture story, collection, comic, how-to-draw, activity, colouring and superhero colouring; editions and publishing pack
-- [ ] T041 Update the roadmap, `CLAUDE.md`, `docs/AI-AND-STORES.md` and phone testing steps
-- [ ] T042 Final delivery report with the brief's 15 items
+- [ ] T036 **Owner:** make the same five stories with the new flow, and run the same review on both sets **Open:** the owner makes new stories with the real AI (see `quickstart.md`). There is no "before" set.
+- [ ] T037 **Owner:** read the five pairs blind and choose the better story in each **Not possible** without the baseline stories (T010 was skipped).
+- [ ] T038 Benchmark report: checks, scores, choices, real cost and failures, even if stories did not improve **Not possible** as a before-and-after report, for the same reason. Nothing here shows that stories improved.
+- [x] T039 Decide whether checks use a smaller model; if yes, add the optional model choice and its prices
+- [x] T040 Regression through all three gates: picture story, collection, comic, how-to-draw, activity, colouring and superhero colouring; editions and publishing pack
+- [x] T041 Update the roadmap, `CLAUDE.md`, `docs/AI-AND-STORES.md` and phone testing steps
+- [x] T042 Final delivery report with the brief's 15 items
 
 **Stop here. Do not start Phase 24.**
 
@@ -124,3 +124,25 @@ before-and-after set: T036 to T038 can judge the new stories, but must not claim
 - T029: the estimate counts one check for each story and half of one improvement: about ₹4 to ₹5 a story from listed
   prices. The real cost is not measured yet.
 - `story.improve` was planned for PR 5; its first use is the automatic repair.
+
+## Build notes (PR 5)
+
+- T030: the prompt `story.improve` is unchanged; each kind of request is one line in its list of changes.
+- T031: the new words get the AI safety check, then `story.page-check` compares them with the scene and the pages next
+  to them. Unsafe words are never saved. What doesn't fit is a warning on the page.
+- T031: at Gate 2 the draft stays `DraftReady` with a note while words are improved, and it can't be approved or changed
+  until the files are laid out again.
+- T032: the count of AI rewrites is kept in `StoryPlanJson`, so there is no database change. A call that failed does not
+  count. An answer that was paid for is kept, so the same request later does not pay for it again.
+- T032: an approved collection story must be opened again before its words can be improved.
+- T035: "Use the earlier words" lists only words from the same story, never from a story that was written anew.
+
+## Build notes (PR 6)
+
+- T039: checks keep using the same model as writing. A smaller one could save at most about ₹2–3 a story, and without a
+  benchmark nobody can say whether it would miss problems. Decide again after some real stories.
+- T040: `EveryBookTypeTests` runs the queued jobs of all seven kinds of book from idea to KDP package with the stand-in
+  AI. Editions in another language keep their own tests.
+- Estimates at listed prices, before and after Phase 23: picture story of 16 pages ₹170 → ₹182; comic of 16 pages
+  ₹170 → ₹182; collection of 10 stories ₹246 → ₹321. The last one is above the ₹300 story limit, so the owner must
+  OK the extra spend, make fewer stories, or raise the limit in Settings.

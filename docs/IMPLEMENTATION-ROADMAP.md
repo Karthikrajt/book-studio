@@ -44,7 +44,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
 | 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 | 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
-| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **In progress** (PR 4 of 6: safety check, review and scores) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
+| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **Built** (2026-12-23, PRs #54–#60 and the last one after them; no before-and-after proof, the owner skipped the baseline) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -348,16 +348,24 @@ production-readiness report.
 
 ### Phase 23 – Story intelligence
 
-- **Status:** approved 2026-12-22; PR 1 of 6 (T001–T009). Next is T010: the owner saves five baseline stories. PR 2
-  must not merge before that.
+- **Status:** built 2026-12-23. The owner chose to go live without the five baseline stories, so nothing here claims
+  that stories improved. Not measured with the real AI yet.
 - **PR 1:** ages 5-7, 7-9 and 9-12; stories with missing or extra pages are refused; a retry tells the AI what was
   wrong; accepted checks survive edits to other pages; heroes must be named in the words; story jobs can be stopped;
   estimates leave room for the gateway's hold; each story records its prompts and model.
 - **PR 2 (T011–T018):** editable writing styles for four age groups; story kinds for picture stories and comics; an
   outline is planned before the words and shown at Gate 1; a stopped job does not pay for the same answer twice. One
   more text call for each story (about ₹2).
-- **Database changes:** `AddStoryPlanAndReview` adds nullable `StoryPlanJson` and `StoryReviewJson` to
-  `BookVersions`. **AI cost of PR 1:** no new calls.
+- **PR 3 (T019–T022):** free checks for repeats, page order, names, places, sentence length and reading level.
+- **Additions (T043–T046):** timed-out calls stay in the costs; Gate 1 shows the rewrites and their price; longer pages
+  and stories for ages 9-12; the exact answer format is sent to the AI service.
+- **PR 4 (T023–T029):** AI safety check that can hold a story, a review in eight parts with a score and reasons, and one
+  automatic improvement of weak pages.
+- **PR 5 (T030–T035):** improve one page's words, before and after, and earlier words back for free.
+- **PR 6 (T039–T042):** every kind of book tested from idea to KDP package; documents.
+- **Database changes:** `AddStoryPlanAndReview` adds nullable `StoryPlanJson` and `StoryReviewJson` to `BookVersions`.
+- **AI cost (estimates):** about ₹12 more for a picture story or comic and ₹75 more for ten collection stories; about
+  ₹3 for one improved page.
 
 ## Dependencies
 
