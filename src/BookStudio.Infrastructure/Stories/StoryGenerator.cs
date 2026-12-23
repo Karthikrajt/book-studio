@@ -38,6 +38,7 @@ public sealed partial class StoryGenerator(
     AppSettings settings,
     ColouringGenerator colouring,
     StoryEditor editor,
+    StoryReviewer reviewer,
     TimeProvider clock,
     ILogger<StoryGenerator> logger)
 {
@@ -61,6 +62,13 @@ public sealed partial class StoryGenerator(
         var book = await LoadAsync(bookId, cancellationToken);
         if (book.Status != BookStatus.Idea)
         {
+            return;
+        }
+
+        if (StoryReviewer.IsChecking(book) && book.CurrentVersion is { } written)
+        {
+            // The job stopped after the story was saved: only the check is left.
+            await CheckDraftAsync(book, written, cancellationToken);
             return;
         }
 
@@ -131,9 +139,9 @@ public sealed partial class StoryGenerator(
             db.BookVersions.Add(version);
             book.Versions.Add(version);
             ApplyWordChecks(book, version);
-            book.StatusNote = null;
+            book.StatusNote = StoryReviewer.CheckingNote;
             await db.SaveChangesAsync(cancellationToken);
-            editor.Finish(book.Id);
+            await CheckDraftAsync(book, version, cancellationToken);
         }
         catch (SpendLimitException ex)
         {
@@ -143,6 +151,26 @@ public sealed partial class StoryGenerator(
         {
             await colouring.StopAsync(book, ex, cancellationToken);
         }
+    }
+
+    /// <summary>The checks of a new draft, after it is saved and before the owner decides at Gate 1.</summary>
+    private async Task CheckDraftAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    {
+        await reviewer.CheckAsync(book, version, storyNumber: null, next => ApplyWordChecksAsync(book, next, cancellationToken), cancellationToken);
+        await reviewer.FinishAsync(book, note: null, cancellationToken);
+    }
+
+    /// <summary>The owner asked for a check of the story that waits for them. Its words are not changed.</summary>
+    public async Task CheckStoryAsync(Guid bookId, int? storyNumber, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (!StoryReviewer.IsChecking(book) || book.CurrentVersion is not { } version)
+        {
+            return;
+        }
+
+        await reviewer.CheckAsync(book, version, storyNumber, wordChecks: null, cancellationToken);
+        await reviewer.FinishAsync(book, version.StoryParts.FirstOrDefault(p => p.Number == storyNumber) is { } part ? StoryPartRules.WaitingNote(part) : null, cancellationToken);
     }
 
     /// <summary>After Gate 1. First the story picture chart is drawn and the book waits for the owner to approve it.

@@ -44,7 +44,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 20 | Uptime check and browser walk-through | **Built** (2026-12-21) | [`specs/020-uptime-check`](../specs/020-uptime-check/spec.md) | S |
 | 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 | 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
-| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **In progress** (PRs 1 to 3 of 6 are live; next: safety check, review and scores) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
+| 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **In progress** (PR 4 of 6: safety check, review and scores) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 

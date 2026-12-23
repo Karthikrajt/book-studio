@@ -1,0 +1,92 @@
+@using BookStudio.Core.Stories
+@* The AI's safety check and review of a story with its score (Phase 23). Only a safety failure holds the story; the rest
+   is advice. *@
+@if (Report is { } report)
+{
+    <details class="quality-report" open="@(report.Result != StoryResult.Passed)">
+        <summary>
+            <span>Story review</span>
+            <span class="chip @ChipClass(report)">@ResultText(report)@(report.Score is { } score && !report.OutOfDate ? $" · {score} of 100" : "")</span>
+        </summary>
+        @if (report.OutOfDate)
+        {
+            <p class="form-error">Out of date: the words changed after this review.</p>
+        }
+        @if (report.SafetyFailed)
+        {
+            <p class="form-error">The children's safety check found a problem, so this story can't be approved yet.</p>
+        }
+        @if (report.Review is null)
+        {
+            <p class="small">This story hasn't been reviewed yet.</p>
+        }
+        else
+        {
+            @if (report.Review.NotDone is { } reason)
+            {
+                <p class="form-error">The check did not finish, so please read this story carefully yourself. @reason</p>
+            }
+            @if (report.Review.ImprovedPages.Count > 0)
+            {
+                <p class="small">The app improved page @string.Join(", ", report.Review.ImprovedPages) once by itself. The first words are kept in the version before.</p>
+            }
+            <ul class="check-list">
+                @if (report.Review.Safe is { } safe)
+                {
+                    <li class="@(safe ? "check-ok" : "check-bad")"><strong>Children's safety</strong><span class="muted small"> · @(safe ? "Nothing found" : string.Join("; ", report.Review.SafetyIssues.DefaultIfEmpty("Not safe for children")))@(!safe && report.Review.UnsafePages.Count > 0 ? $" (page {string.Join(", ", report.Review.UnsafePages)})" : "")</span></li>
+                }
+                @if (report.Review.Spelling.Count > 0)
+                {
+                    <li class="check-bad"><strong>Spelling</strong><span class="muted small"> · @string.Join("; ", report.Review.Spelling)</span></li>
+                }
+                @foreach (var part in report.Review.Scores)
+                {
+                    <li class="@(part.Score >= Scoring.PassFrom ? "check-ok" : "check-bad")">
+                        <strong>@part.Part</strong> · @part.Score
+                        <span class="muted small"> · @part.Reason</span>
+                        @if (part.Issue.Length > 0)
+                        {
+                            <br /><span class="small">Weak: @part.Issue@(part.Pages is { Count: > 0 } pages ? $" (page {string.Join(", ", pages)})" : "")</span>
+                        }
+                        @if (part.Suggestion.Length > 0)
+                        {
+                            <br /><span class="small">Try: @part.Suggestion</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (report.CanCheck)
+        {
+            <button type="button" class="button button-secondary" @onclick="Check" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Check this story (about @Ui.Rupees(CheckPrice))</button>
+        }
+        <p class="muted small">An AI's opinion, not proof of quality. Except for safety, you decide.</p>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public StoryReport? Report { get; set; }
+
+    [Parameter, EditorRequired] public ReviewScoring Scoring { get; set; } = new();
+
+    [Parameter] public decimal CheckPrice { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback Check { get; set; }
+
+    private static string ResultText(StoryReport report) => report.Result switch
+    {
+        StoryResult.Passed => "Passed",
+        StoryResult.PassedWithWarnings => "Passed with warnings",
+        StoryResult.Failed => "Failed",
+        _ => report.Review is null ? "Not reviewed" : "Needs your review",
+    };
+
+    private static string ChipClass(StoryReport report) => report.Result switch
+    {
+        StoryResult.Passed => "chip-live",
+        StoryResult.Failed => "chip-rejected",
+        _ => "chip-review",
+    };
+}

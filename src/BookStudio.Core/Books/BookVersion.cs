@@ -71,9 +71,18 @@ public sealed class BookVersion
 
     public StoryPlan? StoryPlan => StoryPlan.Parse(StoryPlanJson);
 
-    /// <summary>The story review as JSON (Phase 23). Null until the story is reviewed. It is not copied to the next
-    /// version, because it describes this version's words.</summary>
+    /// <summary>The story review as JSON (Phase 23). Null until the story is reviewed. The next version keeps it: it says
+    /// which words it read, so it is out of date as soon as those change, and a safety failure is never lost.</summary>
     public string? StoryReviewJson { get; set; }
+
+    public StoryReviews StoryReviews => StoryReviews.Parse(StoryReviewJson);
+
+    /// <summary>One story's pages in order (null: the book's only story).</summary>
+    public List<Page> StoryPages(int? storyNumber) => [.. Pages.Where(p => p.StoryNumber == storyNumber).OrderBy(p => p.Number)];
+
+    /// <summary>True when a story can't be approved: the AI safety check or the app's own word list found something.</summary>
+    public bool StorySafetyFailed(int? storyNumber) =>
+        StoryReviews.For(storyNumber)?.Safe == false || StoryPages(storyNumber).Any(p => p.SafetyFailed);
 
     /// <summary>Records which stored prompt and model wrote the words (or one story's words).</summary>
     public void RecordPrompt(StoryPromptUse use) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(use).ToJson();
@@ -104,6 +113,7 @@ public sealed class BookVersion
         StoryChartAssetId = StoryChartAssetId,
         StoryChartApprovedAt = StoryChartApprovedAt,
         StoryPlanJson = StoryPlanJson,
+        StoryReviewJson = StoryReviewJson,
         Pages = Pages.OrderBy(p => p.Number).Select(p => p.Copy()).ToList(),
         StoryParts = StoryParts.OrderBy(s => s.Number).Select(s => s.Copy()).ToList(),
     };

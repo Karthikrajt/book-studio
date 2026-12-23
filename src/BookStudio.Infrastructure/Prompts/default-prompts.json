@@ -613,8 +613,8 @@
     "key": "check.text-safety",
     "category": "Checks",
     "outputFormat": "json",
-    "notes": "Checks titles and page text for children's safety and trademarks.",
-    "text": "Check this text from a children's book for ages {ageRange}. Flag anything violent, scary, romantic or unsafe, any known character, brand, logo or real person, and any spelling mistakes. Return JSON: {\"safe\": boolean, \"issues\": [string]}. Text: {text}",
+    "notes": "Checks a story's words and picture descriptions for children's safety and trademarks before the owner reads it. Spelling is reported apart, so a typing mistake is never a safety failure.",
+    "text": "Check this text from a children's book for ages {ageRange}. It can be in any language. It is safe unless it has something violent, scary, romantic, dangerous to copy or unkind that is not put right, or a known character, brand, logo or real person. Ordinary small worries, funny mishaps and made-up names are fine. Set safe to false only for a real problem; then list each problem in issues, in English, and the page numbers in pages. List clear spelling mistakes in spelling, never in issues: they do not make the text unsafe. Return JSON: {\"safe\": boolean, \"issues\": [string], \"pages\": [number], \"spelling\": [string]}. Text: {text}",
     "schema": {
       "type": "object",
       "required": [
@@ -632,12 +632,161 @@
           "items": {
             "type": "string"
           }
+        },
+        "pages": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          }
+        },
+        "spelling": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
     "samples": {
       "ageRange": "3-6",
       "text": "The little cow says moo and runs to the barn."
+    },
+    "replaces": [
+      "Check this text from a children's book for ages {ageRange}. Flag anything violent, scary, romantic or unsafe, any known character, brand, logo or real person, and any spelling mistakes. Return JSON: {\"safe\": boolean, \"issues\": [string]}. Text: {text}"
+    ]
+  },
+  {
+    "key": "story.review",
+    "category": "Checks",
+    "outputFormat": "json",
+    "notes": "Reads a finished story and scores eight parts, each with a reason, what is weak, how to improve it and on which pages. The shares of the parts are in Settings. In English, whatever the story's language.",
+    "text": "You are a strict, fair children's book editor. Review this story for children aged {ageRange}, written in {{Language}}. Kind of story: {kind}. {style} {feelings} The plan it was written from: {outline}\n\nThe story, page by page:\n{story}\n\nScore eight parts from 0 to 100: Story coherence, Creativity, Age appropriateness, Character development, Emotional engagement, Page continuity, Dialogue and vocabulary, Ending quality. Use the whole range: 90 or more is as good as a well-loved published book, 75 is good, 60 is ordinary, below 50 must be written again. Judge what is on the page, not the plan. Look for contradictions, unexplained jumps in time or place, characters who change without a reason, events that lead nowhere, empty phrases, stiff dialogue and an ending that comes too suddenly or preaches. Short simple text is right for young children and must not lower a score. For each part give part (its exact name as above), score, reason (one or two sentences that point to something in this story), issue (what is weak, or \"\"), suggestion (one concrete way to improve it, or \"\") and pages (the numbers of the pages to improve, or an empty list). Write in English. Return JSON: {\"scores\": [{\"part\": string, \"score\": number, \"reason\": string, \"issue\": string, \"suggestion\": string, \"pages\": [number]}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "scores"
+      ],
+      "properties": {
+        "scores": {
+          "type": "array",
+          "minItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "part",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "part": {
+                "type": "string",
+                "enum": [
+                  "Story coherence",
+                  "Creativity",
+                  "Age appropriateness",
+                  "Character development",
+                  "Emotional engagement",
+                  "Page continuity",
+                  "Dialogue and vocabulary",
+                  "Ending quality"
+                ]
+              },
+              "score": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "issue": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "suggestion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pages": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "5-7",
+      "Language": "English",
+      "kind": "any",
+      "style": "Simple but imaginative.",
+      "feelings": "",
+      "outline": "none",
+      "story": "Page 1:\n  1. Mira finds a small blue kite in the mango tree.\nPage 2:\n  1. \"Whose are you?\" she asks, and the kite shakes its tail."
+    }
+  },
+  {
+    "key": "story.improve",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Rewrites only the weak pages of a story, once, before the owner reads it. Everything else in the story stays as it is.",
+    "text": "You are an experienced children's book author improving a few pages of a finished story for children aged {ageRange}. {style} {feelings} The plan of the story: {outline}\n\nThe whole story, page by page, with its lines numbered:\n{story}\n\nRewrite only these pages, and put right what is said about each:\n{changes}\n\nKeep the same events, characters, names and place on each page, so that it still fits its picture and the pages before and after it. Keep the same number of lines on each page and the same order: every line replaces the line with its number. Write {limit}. Do not repeat a sentence from another page. Never use known characters, brands, logos or real people. Nothing scary, violent, dangerous or romantic; no one gets hurt or lost alone. Write in {{Language}}. Return JSON with only the pages listed above: {\"pages\": [{\"number\": number, \"lines\": [string]}]}, without line numbers in the text.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "pages"
+      ],
+      "properties": {
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "lines"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "5-7",
+      "Language": "English",
+      "style": "Simple but imaginative.",
+      "feelings": "",
+      "outline": "none",
+      "story": "Page 1:\n  1. Mira finds a small blue kite in the mango tree.\nPage 2:\n  1. \"Whose are you?\" she asks, and the kite shakes its tail.",
+      "changes": "Page 2: Dialogue and vocabulary: the kite's answer is dull.",
+      "limit": "at most 40 words on a page"
     }
   },
   {

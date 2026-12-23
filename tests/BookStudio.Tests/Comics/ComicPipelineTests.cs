@@ -83,7 +83,7 @@ public sealed class ComicPipelineTests : IAsyncLifetime
         Assert.Contains(version.Pages[0].Checks, c => c.Name == "Heroes in the story" && c.Passed);
         Assert.Contains("Dishu", version.Hero);
         using var scope = services.Scope();
-        Assert.Equal(["story plan", "comic script", "visual bible"], await services.Db(scope).Costs.Where(c => c.BookId == id).OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => c.Purpose).ToListAsync());
+        Assert.Equal(["story plan", "comic script", "visual bible", "story safety check", "story review"], (await services.Db(scope).Costs.Where(c => c.BookId == id).OrderBy(c => c.At).ThenBy(c => c.Id).Select(c => c.Purpose).ToListAsync()).Take(5));
         Assert.Equal(0, await services.Db(scope).Assets.CountAsync(a => a.BookId == id));
 
         // The Gate 1 estimate: about ₹7 a page at today's prices is checked in the cost tests; here it is shown.

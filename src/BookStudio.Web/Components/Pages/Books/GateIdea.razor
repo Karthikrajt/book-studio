@@ -43,6 +43,10 @@ else
         }
         else
         {
+            @if (Checking)
+            {
+                <BookActivityCard Book="book" Changed="LoadAsync" />
+            }
             <div class="two-col two-col-wide">
                 <div class="stack">
                     <section class="card" aria-labelledby="info-heading">
@@ -73,6 +77,7 @@ else
                             <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(book.Type == BookType.Comic ? "comic pages" : story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
                         </div>
                         <StoryOutlineView Outline="@(story && !collection ? version.StoryPlan?.OutlineFor(null) : null)" />
+                        <StoryReportView Report="@(Checking ? null : report)" Scoring="scoring" CheckPrice="checkPrice" Busy="@Busy" Check="CheckStoryAsync" />
                         <StoryChecksView Findings="findings" />
                         @if (collection)
                         {
@@ -269,7 +274,7 @@ else
             </div>
 
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready)" aria-busy="@(Busy ? "true" : null)">@(Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Checking || Held)" aria-busy="@(Busy ? "true" : null)">@(Checking ? "Checking the story…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
             </div>
         }
     </div>
@@ -300,6 +305,15 @@ else
     private int rewrites;
     private IReadOnlyList<BookStudio.Core.Stories.StoryFinding> findings = [];
     private decimal rewriteCost;
+    private BookStudio.Core.Stories.StoryReport? report;
+    private BookStudio.Core.Stories.ReviewScoring scoring = new();
+    private decimal checkPrice;
+
+    /// <summary>The story is written, and its checks are still running.</summary>
+    private bool Checking => book is not null && BookStudio.Infrastructure.Stories.StoryReviewer.IsChecking(book);
+
+    /// <summary>A safety check failed, so the story can't be approved.</summary>
+    private bool Held => story && !collection && version?.StorySafetyFailed(null) == true;
     private string title = "";
     private string subtitle = "";
     private string? note;
@@ -307,7 +321,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Idea && !Ready, LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Checking), LoadAsync);
     }
 
     private async Task LoadAsync()
@@ -341,7 +355,13 @@ else
             : estimator.EstimateBookInr(book, references.PerPage, references.Cover);
         if (story)
         {
-            findings = version is null ? [] : BookStudio.Core.Stories.StoryChecks.For(book, version, (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).AgeProfiles);
+            var options = await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
+            findings = version is null ? [] : BookStudio.Core.Stories.StoryChecks.For(book, version, options.AgeProfiles);
+            scoring = options.StoryScoring;
+            checkPrice = estimator.EstimateStoryCheckInr();
+            // A collection has only story ideas at Gate 1; each story is reviewed when it is written.
+            report = version is null || collection ? null : scoring.Report(version.StoryReviews.For(null),
+                version.StoryPages(null).Select(BookStudio.Core.Stories.PageText.Of).ToList(), findings, version.StoryPages(null).Any(p => p.SafetyFailed));
             rewrites = await QueryAsync(db => db.Approvals.CountAsync(a => a.BookId == Id && a.Gate == 1 && a.Decision == ApprovalDecision.Redo));
             rewriteCost = estimator.EstimateStoryRewriteInr(book.Type);
         }
@@ -417,7 +437,14 @@ else
         note = null;
         await LoadAsync();
         var current = version?.Number;
-        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready || Checking), LoadAsync);
+    }
+
+    private async Task CheckStoryAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().CheckStoryAsync(Id, null), "Checking the story.");
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Idea && Checking, LoadAsync);
     }
 
     private bool WritingBible => book?.StatusNote == "Writing a new look of the book";

@@ -89,6 +89,20 @@
             <span class="field-hint">One age group per line: Ages | most words in a sentence | writing style. A book uses the line its ages overlap most. The next story you make uses your changes.</span>
         </label>
         <label class="field">
+            <span>What counts in a story's score</span>
+            <textarea rows="8" @bind="scoreWeights"></textarea>
+            <span class="field-hint">One part per line: name | share. The shares add up to 100.</span>
+        </label>
+        <label class="field">
+            <span>A story passes from this score</span>
+            <input type="number" min="1" max="100" @bind="form.StoryScoring.PassFrom" />
+        </label>
+        <label class="field">
+            <span>A story fails below this score</span>
+            <input type="number" min="0" max="99" @bind="form.StoryScoring.FailBelow" />
+            <span class="field-hint">Scores are advice. Only a failed safety check stops you from approving a story.</span>
+        </label>
+        <label class="field">
             <span>Pictures in each story of a collection</span>
             <input type="number" min="@StoryPartRules.MinPicturesPerStory" max="@StoryPartRules.MaxPicturesPerStory" @bind="form.CollectionPicturesPerStory" />
             <span class="field-hint">@StoryPartRules.MinPicturesPerStory to @StoryPartRules.MaxPicturesPerStory. Each picture costs about ₹7.</span>
@@ -270,6 +284,7 @@
     private string backBullets = "";
     private string storyKinds = "";
     private string ageProfiles = "";
+    private string scoreWeights = "";
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -284,6 +299,7 @@
         backBullets = string.Join("\n", form.BackBullets);
         storyKinds = StoryKind.Format(form.StoryKinds);
         ageProfiles = BookStudio.Core.Stories.AgeProfile.Format(form.AgeProfiles);
+        scoreWeights = form.StoryScoring.FormatWeights();
     }
 
     private RenderFragment UseSelect(AiUse value, Action<AiUse> set) => __builder =>
@@ -303,6 +319,7 @@
         form.BackBullets = backBullets.Split('\n').ToList();
         form.StoryKinds = StoryKind.Parse(storyKinds);
         form.AgeProfiles = BookStudio.Core.Stories.AgeProfile.Parse(ageProfiles);
+        form.StoryScoring.Weights = BookStudio.Core.Stories.ReviewScoring.ParseWeights(scoreWeights);
         string? problem = null;
         await ActAsync(async sp => problem = await sp.GetRequiredService<BookDefaultsStore>().SaveAsync(form));
         Error = problem;

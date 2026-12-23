@@ -66,6 +66,9 @@ public sealed class Page
     /// (the Settings value, which is capped at <see cref="MaxRedos"/>).</summary>
     public bool CanRedo(int maxRedos) => !Locked && RedoCount < Math.Clamp(maxRedos, 0, MaxRedos);
 
+    /// <summary>The app's own children's-safety check found something on this page.</summary>
+    public bool SafetyFailed => Checks.Any(c => c is { Name: "Safe subject", Failed: true });
+
     public Page Copy() => new()
     {
         Number = Number,

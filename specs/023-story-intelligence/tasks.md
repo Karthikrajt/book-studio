@@ -38,13 +38,13 @@ before-and-after set: T036 to T038 can judge the new stories, but must not claim
 
 ## PR 4 – Safety, review and scoring
 
-- [ ] T023 Use `check.text-safety` for every new or changed story; spelling is reported separately
-- [ ] T024 `StoryReview`, weights and the four results; test that a high score cannot hide a safety failure
-- [ ] T025 `story.review` and `StoryEditor.ReviewAsync`; test bad answers, time-outs and spending stops
-- [ ] T026 One automatic repair of weak pages; test that a second never runs
-- [ ] T027 Report at Gate 1 and on the collection card; "Out of date" and "Check this story"
-- [ ] T028 Hold Gate 1 approval while a safety check fails, in both `BookWorkflow` and the screen
-- [ ] T029 New steps in the Gate 1 estimate; weights and limits in Settings
+- [x] T023 Use `check.text-safety` for every new or changed story; spelling is reported separately
+- [x] T024 `StoryReview`, weights and the four results; test that a high score cannot hide a safety failure
+- [x] T025 `story.review` and `StoryEditor.ReviewAsync`; test bad answers, time-outs and spending stops
+- [x] T026 One automatic repair of weak pages; test that a second never runs
+- [x] T027 Report at Gate 1 and on the collection card; "Out of date" and "Check this story"
+- [x] T028 Hold Gate 1 approval while a safety check fails, in both `BookWorkflow` and the screen
+- [x] T029 New steps in the Gate 1 estimate; weights and limits in Settings
 
 ## PR 5 – Improve words
 
@@ -107,3 +107,20 @@ before-and-after set: T036 to T038 can judge the new stories, but must not claim
   because not every service accepts them; the app still checks them. A service that refuses the format is asked for
   plain JSON again, as before, and that is remembered until the app restarts.
 - T046 has not been tried with the real AI service: tests never call it.
+
+## Build notes (PR 4)
+
+- The story is saved first, then checked. A job that stops during the check carries on with the check only.
+- T023: `check.text-safety` gets a new built-in wording; a version the owner edited stays as it is. It reads the title,
+  back-cover text, words and picture descriptions. Hand edits by the owner still use the app's own word list only.
+  Translated editions are not sent through the AI safety check yet.
+- T024: a review names the words it read. Every next version keeps it, so changing the look of the book can't clear a
+  safety failure; changed words make it "Out of date".
+- T026: unsafe pages come first, then pages that fail a word check, repeat a paragraph, or are named by a part of the
+  review below the pass limit; at most half of the pages, plus every unsafe page. The new words are used only when
+  their own check finished and nothing got worse. They are a new version, so the first words stay on file.
+- T027: "Check this story" shows only when there is no full, up-to-date review. It never changes the words.
+- T028: the same hold covers "Approve the words" for a collection story.
+- T029: the estimate counts one check for each story and half of one improvement: about ₹4 to ₹5 a story from listed
+  prices. The real cost is not measured yet.
+- `story.improve` was planned for PR 5; its first use is the automatic repair.

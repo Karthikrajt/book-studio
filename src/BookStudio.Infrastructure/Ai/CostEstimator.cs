@@ -52,7 +52,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), []));
         var chart = image.EstimateCostUsd(new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + check;
         var cover = image.EstimateCostUsd(new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + check;
-        var story = OutlineUsd() + text.EstimateCostUsd(new TextRequest("story.write", new string('x', 3000), none));
+        var story = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("story.write", new string('x', 3000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
         var usd = pages * (picture + check) * 1.3m + chart + cover + story + listing + bible + AnswerRoom();
@@ -70,7 +70,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var check = vision.EstimateCostUsd(new VisionRequest("comic.vision-check", new string('x', 800), []));
         var chart = image.EstimateCostUsd(new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + check;
         var cover = image.EstimateCostUsd(new ImageRequest("comic.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + check;
-        var script = OutlineUsd() + text.EstimateCostUsd(new TextRequest("comic.script", new string('x', 6000), none));
+        var script = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("comic.script", new string('x', 6000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
         var usd = pages * (picture + check) * 1.3m + chart + cover + script + listing + bible + AnswerRoom();
@@ -99,7 +99,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var chart = image.EstimateCostUsd(new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + check;
         var cover = image.EstimateCostUsd(new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + check;
         var plan = text.EstimateCostUsd(new TextRequest("collection.plan", new string('x', 2500), none));
-        var words = OutlineUsd() + text.EstimateCostUsd(new TextRequest("collection.write-story", new string('x', 5000), none))
+        var words = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("collection.write-story", new string('x', 5000), none))
             + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
@@ -142,6 +142,28 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     /// <summary>One story outline (<c>story.plan</c>): one for each story.</summary>
     private decimal OutlineUsd() => text.EstimateCostUsd(new TextRequest("story.plan", new string('x', 4000), new Dictionary<string, string>()));
 
+    /// <summary>The checks of one new story: safety and review, and a half share of the one automatic improvement with
+    /// its second check, because not every story needs it.</summary>
+    private decimal CheckUsd() => OneCheckUsd() + 0.5m * (OneCheckUsd() + text.EstimateCostUsd(new TextRequest("story.improve", new string('x', 7000), new Dictionary<string, string>())));
+
+    private decimal OneCheckUsd()
+    {
+        var none = new Dictionary<string, string>();
+        return text.EstimateCostUsd(new TextRequest("check.text-safety", new string('x', 5000), none, MaxOutputTokens: 1000))
+            + text.EstimateCostUsd(new TextRequest("story.review", new string('x', 8000), none));
+    }
+
+    /// <summary>What "Check this story" costs: the safety check and the review, without any rewrite.</summary>
+    public decimal EstimateStoryCheckInr() => gateway.ToInr(OneCheckUsd());
+
+    /// <summary>What writing one collection story again costs: the outline, the words, the kind check and the story checks.</summary>
+    public decimal EstimateCollectionStoryInr()
+    {
+        var none = new Dictionary<string, string>();
+        return gateway.ToInr(OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("collection.write-story", new string('x', 5000), none))
+            + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none)));
+    }
+
     /// <summary>What writing a story again at Gate 1 costs: the outline and the story or script (for a collection,
     /// the plan of its stories) and the look of the book. A usual answer is counted, like the other estimates.</summary>
     public decimal EstimateStoryRewriteInr(BookType type)
@@ -153,7 +175,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
             BookType.StoryCollection => new TextRequest("collection.plan", new string('x', 2500), none),
             _ => new TextRequest("story.write", new string('x', 3000), none),
         };
-        var outline = type == BookType.StoryCollection ? 0m : OutlineUsd();
+        var outline = type == BookType.StoryCollection ? 0m : OutlineUsd() + CheckUsd();
         return gateway.ToInr(outline + text.EstimateCostUsd(words) + text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none)));
     }
 
