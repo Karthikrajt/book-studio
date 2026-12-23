@@ -45,6 +45,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 21 | Activity books (mazes, dot-to-dot, spot the difference, word search…; most puzzles made free by the app) | **Built** (2026-12-21, PR #49) | [`specs/021-activity-books`](../specs/021-activity-books/spec.md) | M |
 | 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
 | 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **Built** (2026-12-23, PRs #54–#60 and the last one after them; no before-and-after proof, the owner skipped the baseline) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
+| 24 | Superhero stories and comics (Super Dishu and Captain Ruva in picture stories, comics and collections) | **Built** (2026-12-23) | [`specs/024-superhero-stories`](../specs/024-superhero-stories/spec.md) | S |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -366,6 +367,18 @@ production-readiness report.
 - **Database changes:** `AddStoryPlanAndReview` adds nullable `StoryPlanJson` and `StoryReviewJson` to `BookVersions`.
 - **AI cost (estimates):** about ₹12 more for a picture story or comic and ₹75 more for ten collection stories; about
   ₹3 for one improved page.
+
+### Phase 24 – Superhero stories and comics
+
+- **Status:** built 2026-12-23 (the owner chose it on a decision card). The superhero choice of Phase 17 now works for
+  picture stories, story collections and comics that star Dishu and Ruva. The outfits are on the chart, every page and
+  the cover; the checks fail look-alikes; the planner and writers get the superhero rules and new story rules
+  (Settings → Book defaults).
+- **Also changed:** outfit pictures are used in any series; without them the everyday pictures give only faces and hair.
+  A colour story no longer copies the look of a black-and-white book in its series.
+- **Fixed on the way:** with locked characters, story pages were asked for as line art; they are now asked for in colour.
+- **Database changes:** `WidenHero`: `BookVersions.Hero` up to 2000 characters. **AI cost:** no extra call for a page.
+- **Known issues:** not tried with the real AI; the chart shows the outfits before any page is paid for.
 
 ## Dependencies
 

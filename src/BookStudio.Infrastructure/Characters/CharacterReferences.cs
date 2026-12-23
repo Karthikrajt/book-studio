@@ -76,7 +76,7 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             }
         }
 
-        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, forCover));
+        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type)) + EverydayClothes(book, characters));
     }
 
     /// <summary>How many reference pictures a drawing of this book would carry, for the Gate 1 cost estimate.
@@ -117,17 +117,39 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         // A comic with its own characters has no Dishu and Ruva at all, not even on the cover.
         var brand = settings.Heroes.Trim().Length > 0 && book.HeroPresence != HeroPresence.None;
         var seriesId = book.SeriesId;
+        var superheroes = brand && book.Superheroes;
         var locked = await db.Characters.AsNoTracking()
-            .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)))
+            .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)
+                || (superheroes && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == Superheroes.SeriesName))))
             .ToListAsync(cancellationToken);
 
-        // A superhero book is drawn from the outfit pictures of its series (Super Dishu and Captain Ruva) when they
-        // are locked, not from the everyday brand pictures: the two would disagree about the clothes.
-        if (book.Superheroes && locked.Any(c => !c.IsBrand))
+        // A superhero book is drawn from a hero's locked outfit pictures ("Super Dishu"), whatever its series, and then
+        // not from the everyday pictures of the same hero ("Dishu"): the two would disagree about the clothes.
+        if (superheroes)
         {
-            locked = locked.Where(c => !c.IsBrand).ToList();
+            locked = locked.Where(c => !c.IsBrand || !locked.Any(o => !o.IsBrand && o.Name.Contains(c.Name, StringComparison.OrdinalIgnoreCase))).ToList();
         }
         return Ordered(locked.GroupBy(c => c.LineageId).Select(g => g.OrderByDescending(c => c.Version).First()));
+    }
+
+    /// <summary>True when this superhero book has no locked outfit pictures yet for one of its heroes, so the everyday
+    /// ones are used for faces and hair (or none at all). Gate 1 tells the owner.</summary>
+    public async Task<bool> OutfitsMissingAsync(Book book, CancellationToken cancellationToken = default)
+    {
+        if (!book.Superheroes)
+        {
+            return false;
+        }
+
+        var characters = await CharactersForAsync(book, await defaults.GetAsync(cancellationToken), cancellationToken);
+        return characters.Count == 0 || characters.Any(c => c.IsBrand);
+    }
+
+    /// <summary>In a superhero book, a hero's everyday pictures are for the face, hair and size only.</summary>
+    private static string EverydayClothes(Book book, IReadOnlyList<Character> characters)
+    {
+        var everyday = book.Superheroes ? characters.Where(c => c.IsBrand).Select(c => c.Name).ToList() : [];
+        return everyday.Count == 0 ? "" : $" The pictures of {string.Join(" and ", everyday)} show everyday clothes: copy only the face, hair and size from them, and dress them in the superhero outfits described here.";
     }
 
     private static List<Character> Ordered(IEnumerable<Character> characters) =>
@@ -140,7 +162,8 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         _ => ["full-body", "front"],
     };
 
-    private static string WhoIsWho(List<string> names, bool forCover) => forCover
+    /// <summary>Covers and story pictures are painted in colour; every other page is line art.</summary>
+    private static string WhoIsWho(List<string> names, bool inColour) => inColour
         ? $"The reference pictures show the book's characters: {string.Join("; ", names)}. When a character is in the picture, paint them exactly as they look there (face, hair, clothes and colours), in full colour."
         : $"The reference pictures show the book's characters: {string.Join("; ", names)}. When a character is in the scene, draw them exactly as they look there (face, hair and clothes), but as black and white line art like the rest of the page: ignore the colours in the reference pictures and copy nothing else from them.";
 }

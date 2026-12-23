@@ -268,7 +268,7 @@ public sealed partial class StoryGenerator
             ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "no fixed description" : version.Hero,
             ["panels"] = layout.PanelCount.ToString(CultureInfo.InvariantCulture),
         };
-        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.Render(values), picture), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.Render(values) + Superheroes.CheckLine(book), picture), cancellationToken);
         page.Checks =
         [
             .. words,

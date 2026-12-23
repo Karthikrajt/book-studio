@@ -216,12 +216,15 @@
                         </label>
                     </fieldset>
                 }
-                @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                @if (CanBeSuperheroes)
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.Superheroes" @bind:after="SuperheroesChanged" />
                         <span><strong>Superhero book: Super Dishu and Captain Ruva</strong><br /><span class="muted small">The boys wear their own superhero outfits (Settings → Book defaults) and only help and are kind: no fighting, no villains. Known superheroes are never drawn. Books join the "@Superheroes.SeriesName" series.</span></span>
                     </label>
+                }
+                @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
                         <InputSelect @bind-Value="form.HeroPresence" @bind-Value:after="() => heroesChosen = true" aria-describedby="heroes-hint">
@@ -262,6 +265,10 @@
                     @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
+                    }
+                    @if (BookTypes.IsStory(form.Type) && CanBeSuperheroes && form.Superheroes)
+                    {
+                        <dt>Superheroes</dt><dd>Super Dishu and Captain Ruva, in their outfits on every page</dd>
                     }
                     @if (!string.IsNullOrWhiteSpace(form.Series))
                     {
@@ -326,6 +333,9 @@
     private bool hasHeroes;
     private bool heroesChosen;
     private bool superheroesChosen;
+
+    /// <summary>The book has Dishu and Ruva in it and can dress them as superheroes.</summary>
+    private bool CanBeSuperheroes => hasHeroes && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private void SuperheroesChanged()
     {
@@ -402,7 +412,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, hasHeroes && form.Superheroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic), form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
             id = book.Id;
         });
         if (ok)

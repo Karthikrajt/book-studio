@@ -55,7 +55,7 @@ public sealed class SuperheroBookTests : IAsyncLifetime
         Assert.Equal("", new BookDefaults { Heroes = "" }.HeroesFor(new Book { Superheroes = true }));
     }
 
-    private sealed class Recording : IImageModel, IVisionModel, ITextModel
+    internal sealed class Recording : IImageModel, IVisionModel, ITextModel
     {
         private readonly FakeImageModel images = new();
         private readonly FakeVisionModel vision = new();

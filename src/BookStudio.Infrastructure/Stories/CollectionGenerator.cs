@@ -51,7 +51,7 @@ public sealed class CollectionGenerator(
         {
             var options = await defaults.GetAsync(cancellationToken);
             var kind = options.KindFor(book.StoryKind);
-            var heroes = options.Heroes.Trim();
+            var heroes = options.HeroesFor(book);
             var owner = StoryPartRules.SplitConcepts(book.StoryConcepts, book.PageCount);
             var template = await prompts.GetAsync("collection.plan", cancellationToken);
             var values = new Dictionary<string, string>
@@ -66,7 +66,7 @@ public sealed class CollectionGenerator(
                 ["concepts"] = string.Join("\n", owner.Select((c, i) => $"{i + 1}. {(c.Length > 0 ? c : "EMPTY")}")),
                 ["Language"] = book.Language,
             };
-            var result = await ai.PromptJsonAsync(book.Id, "story collection plan", template, values, cancellationToken: cancellationToken);
+            var result = await ai.PromptJsonAsync(book.Id, "story collection plan", template, values, options.SuperheroTextFor(book), cancellationToken);
             var plan = ParsePlan(result.Text);
             var concepts = owner.Select((c, i) => c.Length > 0 ? c : i < plan.Concepts.Count ? plan.Concepts[i] : "").ToList();
             if (concepts.Any(c => c.Length == 0))

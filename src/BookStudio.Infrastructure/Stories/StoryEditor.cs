@@ -23,6 +23,7 @@ public sealed class StoryEditor(AiGateway ai, PromptLibrary prompts, BookDefault
     {
         var options = await defaults.GetAsync(cancellationToken);
         var profile = AgeProfile.For(book.AgeRange, options.AgeProfiles);
+        var superheroes = options.SuperheroTextFor(book);
         var template = await prompts.GetAsync("story.plan", cancellationToken);
         var values = new Dictionary<string, string>
         {
@@ -38,13 +39,13 @@ public sealed class StoryEditor(AiGateway ai, PromptLibrary prompts, BookDefault
             ["count"] = request.Count.ToString(CultureInfo.InvariantCulture),
             ["unit"] = request.Unit.ToLowerInvariant(),
         };
-        var answer = await AskAsync(book, request.StoryNumber is { } n ? $"story {n} plan" : "story plan", template, values, extra: null,
+        var answer = await AskAsync(book, request.StoryNumber is { } n ? $"story {n} plan" : "story plan", template, values, extra: superheroes,
             json => StoryAnswer.Plan(json, request.Count), cancellationToken);
         var outline = StoryOutline.FromAnswer(answer.Text, request.StoryNumber);
         return new PlannedStory(
             outline,
             new StoryPromptUse(template.Key, template.Version, answer.Model, request.StoryNumber),
-            $"\n\n{profile.ForWriter()}\n\n{outline.ForWriter(request.Unit)}");
+            $"{superheroes}\n\n{profile.ForWriter()}\n\n{outline.ForWriter(request.Unit)}");
     }
 
     /// <summary>One JSON prompt. The same question for the same book, asked again before <see cref="Finish"/>, gets the
@@ -103,7 +104,7 @@ public sealed class StoryEditor(AiGateway ai, PromptLibrary prompts, BookDefault
 /// <param name="Unit">What one planned entry is: "Page" or "Part".</param>
 public sealed record StoryPlanRequest(string Book, string Idea, string Heroes, StoryKind? Kind, int Count, string Unit, int? StoryNumber = null, string Earlier = "none");
 
-/// <param name="ForWriter">The writing style and the outline, added after the writing prompt. Sent as extra text, so
+/// <param name="ForWriter">The superhero rules (if any), the writing style and the outline, added after the writing prompt. Sent as extra text, so
 /// prompts the owner edited get them too.</param>
 public sealed record PlannedStory(StoryOutline Outline, StoryPromptUse Prompt, string ForWriter);
 

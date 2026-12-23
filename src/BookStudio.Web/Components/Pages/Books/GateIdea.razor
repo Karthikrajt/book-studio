@@ -89,6 +89,13 @@ else
                                 }
                             </ol>
                         }
+                        @if (book.Superheroes)
+                        {
+                            <p class="small"><strong>Superhero book:</strong> Super Dishu and Captain Ruva wear their outfits in every picture they are in.@(outfitsMissing ? " Their outfit pictures are not locked yet, so the AI works from the written outfits and may draw them a little differently from book to book. " : "")@if (outfitsMissing)
+                            {
+                                <text><a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
+                            }</p>
+                        }
                         @if (!story && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
@@ -301,6 +308,9 @@ else
     private const string EyebrowText = "Gate 1 of 3 · plan the book";
     private string HeaderTitle => string.IsNullOrWhiteSpace(book?.Title) ? "New idea" : book.Title;
     private decimal estimate;
+
+    /// <summary>A superhero book whose outfit pictures are not locked yet.</summary>
+    private bool outfitsMissing;
     private decimal bookLimit;
 
     /// <summary>How often the owner asked for the story again at Gate 1, and about what one more time costs.</summary>
@@ -348,7 +358,9 @@ else
         subtitle = book.Subtitle ?? "";
         await using var scope = ScopeFactory.CreateAsyncScope();
         // Character reference pictures sent with each drawing add a little to every page and the cover.
-        var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
+        var characters = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>();
+        var references = await characters.CountAsync(book);
+        outfitsMissing = await characters.OutfitsMissingAsync(book);
         collection = book.Type == BookType.StoryCollection;
         story = BookTypes.IsStory(book.Type);
         var estimator = scope.ServiceProvider.GetRequiredService<CostEstimator>();

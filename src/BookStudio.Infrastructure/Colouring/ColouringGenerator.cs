@@ -216,9 +216,17 @@ public sealed partial class ColouringGenerator(
             return null;
         }
 
+        // Only from books with the same kind of pictures: the look of a black-and-white colouring book would spoil a
+        // colour story in the same series, and a comic is not painted like a picture story.
+        BookType[] alike = book.Type switch
+        {
+            BookType.PictureStory or BookType.StoryCollection => [BookType.PictureStory, BookType.StoryCollection],
+            BookType.Comic => [BookType.Comic],
+            _ => [BookType.Colouring, BookType.HowToDraw, BookType.Activity],
+        };
         var approved = await db.Approvals.AsNoTracking()
             .Where(a => a.Gate == 1 && a.Decision == ApprovalDecision.Approved && a.BookId != book.Id)
-            .Join(db.Books.Where(b => b.SeriesId == seriesId), a => a.BookId, b => b.Id, (a, b) => a)
+            .Join(db.Books.Where(b => b.SeriesId == seriesId && alike.Contains(b.Type)), a => a.BookId, b => b.Id, (a, b) => a)
             .OrderByDescending(a => a.At)
             .Select(a => new { a.BookId, a.VersionNumber })
             .Take(10)

@@ -46,7 +46,7 @@ public sealed class BookWorkflow(
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
-            Superheroes = idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic),
+            Superheroes = idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
             {
@@ -60,7 +60,7 @@ public sealed class BookWorkflow(
             CreatedAt = clock.GetUtcNow(),
         };
         // Superhero books join their own series, so they share a look and the outfit reference pictures.
-        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && idea.Superheroes && idea.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic) ? Superheroes.SeriesName : idea.SeriesName;
+        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && book.Superheroes ? Superheroes.SeriesName : idea.SeriesName;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
             var name = seriesName.Trim();
@@ -131,6 +131,7 @@ public sealed class BookWorkflow(
             PenName = source.PenName,
             PageCount = source.PageCount,
             HeroPresence = source.HeroPresence,
+            Superheroes = source.Superheroes,
             StoryKind = source.StoryKind,
             StoryConcepts = source.StoryConcepts,
             EditionOfId = source.Id,

@@ -82,7 +82,7 @@ public sealed partial class StoryGenerator(
 
             var count = StoryRules.ClampStoryPages(book.PageCount);
             var options = await defaults.GetAsync(cancellationToken);
-            var heroes = options.Heroes.Trim();
+            var heroes = options.HeroesFor(book);
             var idea = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}");
             var outline = await editor.PlanAsync(book, new StoryPlanRequest("picture story book", idea, heroes.Length > 0 ? heroes : "none",
                 options.KindNamed(book.StoryKind), count, "Page"), cancellationToken);
@@ -655,7 +655,7 @@ public sealed partial class StoryGenerator(
         db.Assets.Add(asset);
 
         var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
-        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme, ["TextRule"] = "no text or letters" };
+        var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme, ["TextRule"] = "no text or letters", ["CostumeRule"] = ColouringGenerator.CostumeRule(book) };
         var vision = await ai.VisionAsync(book.Id, "story chart check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
         asset.CheckPassed = vision.Passed;
         asset.CheckNotes = ColouringGenerator.Truncate(vision.Notes, 300);
@@ -759,7 +759,7 @@ public sealed partial class StoryGenerator(
                 ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "no fixed description" : version.Hero,
                 ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
             };
-            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.Render(values), await files.ReadAsync(asset.FilePath, cancellationToken)), cancellationToken);
+            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.Render(values) + Superheroes.CheckLine(book), await files.ReadAsync(asset.FilePath, cancellationToken)), cancellationToken);
             page.Checks = [.. words, new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) }];
         }
 
