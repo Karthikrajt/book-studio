@@ -531,7 +531,7 @@ public sealed partial class ColouringGenerator(
         return ColourPicture.Enlarge(cut, CoverRules.FullPictureUpscaleFactor(w, h), CoverRules.PrintDpi);
     }
 
-    private async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
+    internal async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
     {
         var activity = book.Type == BookType.Activity ? ActivitySpec.Parse(page.Text) ?? new ActivitySpec { Seed = page.Number } : null;
         if (activity is not null && !ActivityRules.NeedsPicture(activity.Kind))
@@ -811,7 +811,7 @@ public sealed partial class ColouringGenerator(
         ? ""
         : $"Whenever the book's main characters are in the scene, draw them exactly like this, the same on every page of the book: {hero.Trim().TrimEnd('.')}. Keep each one's hairstyle, face, height and clothes exactly as described, and never give one of them the other's hair.";
 
-    private async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    internal async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
     {
         ApplySubjectChecks(version);
         foreach (var page in version.Pages.Where(p => p.ImageAssetId is not null))

@@ -110,6 +110,7 @@ public static class DependencyInjection
         services.AddScoped<DatabaseBackup>();
         services.AddScoped<FilesBackup>();
         services.AddScoped<BookJobLock>();
+        services.AddScoped<PictureTest>();
         services.AddScoped<BookJobs>();
         services.AddScoped<SalesJobs>();
         services.AddHttpClient<EtsyConnection>();
