@@ -14,7 +14,7 @@
 else
 {
     var pages = version.Pages.OrderBy(p => p.Number).ToList();
-    var canEdit = book.Status == BookStatus.DraftReady;
+    var canEdit = book.Status == BookStatus.DraftReady && !BookStudio.Core.Stories.WordImprovement.IsWorking(book);
     var previous = pages.LastOrDefault(p => p.Number < current.Number);
     var next = pages.FirstOrDefault(p => p.Number > current.Number);
     var picture = PictureStates.Of(book, current);
@@ -133,7 +133,7 @@ else
                 @if (!canEdit)
                 {
                     <section class="card card-soft">
-                        <p>@(making ? "This page is being drawn. You can change it again as soon as the new drawing is here." : Working(book) ? $"The book is busy: {StageText(book).ToLowerInvariant()}. You can change pages again when the draft is back for review." : "Pages can be changed while the draft is waiting for your review at Gate 2.")</p>
+                        <p>@(making ? "This page is being drawn. You can change it again as soon as the new drawing is here." : Working(book) ? $"The book is busy: {StageText(book).ToLowerInvariant()}. You can change pages again when the draft is back for review." : Waiting(book) ? "Some words are being improved. You can change this page again in a minute or two." : "Pages can be changed while the draft is waiting for your review at Gate 2.")</p>
                     </section>
                 }
 
@@ -402,6 +402,14 @@ else
                 </section>
                 }
 
+                @if (BookTypes.IsStory(book.Type) && book.Status == BookStatus.DraftReady)
+                {
+                    <section class="card" aria-labelledby="improve-heading">
+                        <h2 id="improve-heading">Better words</h2>
+                        <ImproveWords Book="book" PageNumber="current.Number" Disabled="@(comic is null && storyText.Trim() != current.Text)" Changed="ReloadAndWatchAsync" />
+                    </section>
+                }
+
                 <section class="card">
                     <label class="checkbox">
                         <input type="checkbox" checked="@current.Locked" @onchange="e => SetLockAsync((bool)e.Value!)" disabled="@(!canEdit)" />
@@ -465,6 +473,9 @@ else
 
     private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed;
 
+    /// <summary>Something runs that this page waits for: the drawings, or better words.</summary>
+    private static bool Waiting(Book? b) => Working(b) || (b is not null && BookStudio.Core.Stories.WordImprovement.IsWorking(b));
+
     private static string StageText(Book b) => BookActivity.For(b)?.Current is { } stage
         ? stage.Name + (stage.Total > 1 ? $" ({stage.Done} of {stage.Total})" : "")
         : "Starting";
@@ -472,7 +483,7 @@ else
     private async Task ReloadAndWatchAsync()
     {
         await LoadAsync();
-        PollWhile(() => Working(book), LoadAsync, 4);
+        PollWhile(() => Waiting(book), LoadAsync, 4);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -495,16 +506,23 @@ else
             PromptIdeas = defaults.QuickPromptsFor(book?.Type ?? BookType.Colouring);
             Words = defaults.Texts;
             maxRedos = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).RedosPerPage;
-            PollWhile(() => Working(book), LoadAsync, 4);
+            PollWhile(() => Waiting(book), LoadAsync, 4);
         }
     }
 
     private async Task LoadAsync()
     {
+        var shown = current?.Text;
         book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
         version = book?.CurrentVersion;
         current = version?.Pages.FirstOrDefault(p => p.Number == Number);
+
+        // Words that changed elsewhere (the AI, or earlier words) replace the ones in the box.
+        if (current is not null && shown is not null && shown != current.Text)
+        {
+            storyText = current.Text;
+        }
 
         // Say so when the drawing this page was waiting for has arrived.
         var makingNow = book is not null && current is not null && PictureStates.Of(book, current) is PictureState.Drawing or PictureState.Redrawing or PictureState.RedrawQueued;

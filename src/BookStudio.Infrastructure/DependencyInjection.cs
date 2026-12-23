@@ -101,6 +101,7 @@ public static class DependencyInjection
         services.AddScoped<BookStudio.Infrastructure.Stories.StoryReviewer>();
         services.AddScoped<BookStudio.Infrastructure.Stories.StoryGenerator>();
         services.AddScoped<BookStudio.Infrastructure.Stories.CollectionGenerator>();
+        services.AddScoped<BookStudio.Infrastructure.Stories.StoryImprover>();
         services.AddScoped<BookStudio.Infrastructure.Stories.EditionMaker>();
         services.AddScoped<BookStudio.Infrastructure.Books.StoryCollectionWorkflow>();
         services.AddScoped<ListingBuilder>();

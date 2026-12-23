@@ -29,7 +29,7 @@
                     {
                         <p class="small" role="status"><span class="spinner" aria-hidden="true"></span> Checking this story. It takes a minute or two.</p>
                     }
-                    <StoryReportView Report="report" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || checking)" Check="CheckStoryAsync" />
+                    <StoryReportView Report="report" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || checking || improving)" Check="CheckStoryAsync" />
                     <StoryChecksView Findings="@findings.Where(f => f.StoryNumber == current.Number).ToList()" />
                     @foreach (var check in pages.SelectMany(p => p.Checks).Where(c => c.Name is "Story length" or "Fits the kind" or "Heroes in the story" || (c.Name == "Safe subject" && c.Failed)))
                     {
@@ -40,8 +40,9 @@
                         var number = pg.Number;
                         <label class="field">
                             <span>Part @(pages.IndexOf(pg) + 1) (picture: @pg.Subject)</span>
-                            <textarea rows="10" maxlength="@StoryCollectionWorkflow.MaxPageTextLength" @bind="words[number]" @bind:event="oninput"></textarea>
+                            <textarea rows="10" maxlength="@StoryCollectionWorkflow.MaxPageTextLength" @bind="words[number]" @bind:event="oninput" disabled="@improving"></textarea>
                         </label>
+                        <ImproveWords Book="Book" PageNumber="number" Disabled="@pages.Any(p => words.GetValueOrDefault(p.Number, p.Text) != p.Text)" Changed="Changed" />
                     }
                     <p class="small">@StoryRules.WordCount(string.Join(" ", pages.Select(p => words.GetValueOrDefault(p.Number, p.Text)))) words. Leave a blank line between paragraphs. Your changes cost nothing.</p>
                     <div class="row">
@@ -51,7 +52,7 @@
                         }
                         else
                         {
-                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@(Busy || checking || version.StorySafetyFailed(current.Number))" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
+                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@(Busy || checking || improving || version.StorySafetyFailed(current.Number))" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
                         }
                     </div>
                     <label class="field">
@@ -59,7 +60,7 @@
                         <textarea rows="2" maxlength="300" @bind="note" @bind:event="oninput" placeholder="For example: make Ruva braver and the ending calmer"></textarea>
                         <span class="field-hint">About @Ui.Rupees(rewritePrice) (a new outline, the words and their checks). Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
                     </label>
-                    <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note) || current.WordsRedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Write it again with my note</button>
+                    <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@(Busy || checking || improving || string.IsNullOrWhiteSpace(note) || current.WordsRedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Write it again with my note</button>
                 }
                 else if (current.State == StoryPartState.PicturesReady)
                 {
@@ -144,6 +145,7 @@
     private decimal checkPrice;
     private decimal rewritePrice;
     private bool checking;
+    private bool improving;
     private Dictionary<int, string> words = [];
     private Dictionary<int, string> redrawNotes = [];
     private Dictionary<int, string> concepts = [];
@@ -175,6 +177,7 @@
             checkPrice = estimator.EstimateStoryCheckInr();
             rewritePrice = estimator.EstimateCollectionStoryInr();
             scoring = options.StoryScoring;
+            improving = BookStudio.Core.Stories.WordImprovement.IsWorking(Book);
             checking = BookStudio.Infrastructure.Stories.StoryReviewer.IsChecking(Book);
             var pages = version.StoryPages(current.Number);
             report = checking ? null : scoring.Report(version.StoryReviews.For(current.Number), pages.Select(BookStudio.Core.Stories.PageText.Of).ToList(),

@@ -48,12 +48,12 @@ before-and-after set: T036 to T038 can judge the new stories, but must not claim
 
 ## PR 5 – Improve words
 
-- [ ] T030 `story.improve`: page, paragraph, dialogue, ending, simpler, more creative, more feeling, continuity
-- [ ] T031 New job at Gate 1, Gate 2 and collection `WordsReady`; new version; neighbours checked
-- [ ] T032 Tests: locked pages, approved stories, page order, other pages unchanged, three-rewrite limit
-- [ ] T033 Warn when words and a drawn scene disagree; keep the scene
-- [ ] T034 Comic captions and bubbles only; scenes, layouts and speaker sides unchanged
-- [ ] T035 Before and after view, estimated cost, and "Use earlier words"
+- [x] T030 `story.improve`: page, paragraph, dialogue, ending, simpler, more creative, more feeling, continuity
+- [x] T031 New job at Gate 1, Gate 2 and collection `WordsReady`; new version; neighbours checked
+- [x] T032 Tests: locked pages, approved stories, page order, other pages unchanged, three-rewrite limit
+- [x] T033 Warn when words and a drawn scene disagree; keep the scene
+- [x] T034 Comic captions and bubbles only; scenes, layouts and speaker sides unchanged
+- [x] T035 Before and after view, estimated cost, and "Use earlier words"
 
 ## PR 6 – Proof and finish
 

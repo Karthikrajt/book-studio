@@ -744,7 +744,7 @@
     "key": "story.improve",
     "category": "Planning",
     "outputFormat": "json",
-    "notes": "Rewrites only the weak pages of a story, once, before the owner reads it. Everything else in the story stays as it is.",
+    "notes": "Rewrites only chosen pages of a story: the weak pages, once, before the owner reads it, or one page the way the owner asks. Everything else in the story stays as it is.",
     "text": "You are an experienced children's book author improving a few pages of a finished story for children aged {ageRange}. {style} {feelings} The plan of the story: {outline}\n\nThe whole story, page by page, with its lines numbered:\n{story}\n\nRewrite only these pages, and put right what is said about each:\n{changes}\n\nKeep the same events, characters, names and place on each page, so that it still fits its picture and the pages before and after it. Keep the same number of lines on each page and the same order: every line replaces the line with its number. Write {limit}. Do not repeat a sentence from another page. Never use known characters, brands, logos or real people. Nothing scary, violent, dangerous or romantic; no one gets hurt or lost alone. Write in {{Language}}. Return JSON with only the pages listed above: {\"pages\": [{\"number\": number, \"lines\": [string]}]}, without line numbers in the text.",
     "schema": {
       "type": "object",
@@ -787,6 +787,47 @@
       "story": "Page 1:\n  1. Mira finds a small blue kite in the mango tree.\nPage 2:\n  1. \"Whose are you?\" she asks, and the kite shakes its tail.",
       "changes": "Page 2: Dialogue and vocabulary: the kite's answer is dull.",
       "limit": "at most 40 words on a page"
+    }
+  },
+  {
+    "key": "story.page-check",
+    "category": "Checks",
+    "outputFormat": "json",
+    "notes": "After one page's words were improved: do they still match the page's picture, and do they fit the page before and after? What doesn't fit is shown to the owner as a warning.",
+    "text": "One page of a children's book for ages {ageRange} has new words. Check two things.\n\nThe page's picture shows: {scene}\n\nThe new words:\n{words}\n\nThe page before:\n{before}\n\nThe page after:\n{after}\n\n1. matchesPicture: false only when the words say something the picture clearly contradicts, such as another place, another animal or a different action. Words that add thoughts, sounds or feelings are fine.\n2. fitsAround: false only when the new words contradict the page before or after, repeat them, or leave a jump a child could not follow.\n\nFor each false, say why in one short, plain English sentence in pictureProblem or fitProblem; otherwise use \"\". Return JSON: {\"matchesPicture\": boolean, \"pictureProblem\": string, \"fitsAround\": boolean, \"fitProblem\": string}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "matchesPicture",
+        "fitsAround"
+      ],
+      "properties": {
+        "matchesPicture": {
+          "type": "boolean"
+        },
+        "pictureProblem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fitsAround": {
+          "type": "boolean"
+        },
+        "fitProblem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "5-7",
+      "scene": "Mira holds a small blue kite under a mango tree.",
+      "words": "Page 2:\n  1. \"Whose are you?\" she asks, and the kite shakes its tail.",
+      "before": "Page 1:\n  1. Mira finds a small blue kite in the mango tree.",
+      "after": "Page 3:\n  1. Mira walks from house to house with the kite."
     }
   },
   {

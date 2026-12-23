@@ -50,7 +50,7 @@ public sealed partial class StoryGenerator(
     public const int ChartHeight = 1024;
 
     /// <summary>The checks made on the words, kept when the picture checks run again.</summary>
-    internal static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story", "Story length", KindCheck, BubblesCheck];
+    internal static readonly string[] WordChecks = ["Safe subject", "Words fit the age", "Heroes in the story", "Story length", KindCheck, BubblesCheck, WordImprovement.PictureCheck, WordImprovement.LinkCheck];
 
     /// <summary>A story collection's check that a story fits its kind (from <c>collection.story-check</c>).</summary>
     internal const string KindCheck = "Fits the kind";
@@ -559,9 +559,13 @@ public sealed partial class StoryGenerator(
                 checks.Add(StoryRules.CheckHeroes(version.Pages, heroNames, book.Language));
             }
 
-            page.Checks = [.. KeepAccepted(page, checks, page.Number == changedPage), .. others];
+            page.Checks = [.. KeepAccepted(page, checks, page.Number == changedPage), .. ImprovementChecks(page, changedPage), .. others];
         }
     }
+
+    /// <summary>What the AI said about improved words stays with them, until the words change again.</summary>
+    private static List<PageCheck> ImprovementChecks(Page page, int? changedPage) =>
+        page.Number == changedPage ? [] : [.. page.Checks.Where(c => c.Name is WordImprovement.PictureCheck or WordImprovement.LinkCheck)];
 
     /// <summary>A story collection's word checks, story by story: every page is checked for safety; each story's first
     /// page carries its length and heroes checks, and keeps its kind check.</summary>
@@ -591,7 +595,7 @@ public sealed partial class StoryGenerator(
                     checks.AddRange(kind);
                 }
 
-                page.Checks = [.. KeepAccepted(page, checks, page.Number == changedPage), .. others];
+                page.Checks = [.. KeepAccepted(page, checks, page.Number == changedPage), .. ImprovementChecks(page, changedPage), .. others];
             }
         }
     }
@@ -724,7 +728,7 @@ public sealed partial class StoryGenerator(
         db.Assets.Add(asset);
         page.Image = asset;
         page.ImageAssetId = asset.Id;
-        page.Checks = [.. page.Checks.Where(c => WordChecks.Contains(c.Name))];
+        page.Checks = [.. page.Checks.Where(c => WordChecks.Contains(c.Name) && c.Name != WordImprovement.PictureCheck)];
         logger.LogInformation("Drew story page {Page} of book {BookId}", page.Number, book.Id);
     }
 

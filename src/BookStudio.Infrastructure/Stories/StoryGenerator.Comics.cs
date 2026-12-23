@@ -151,7 +151,7 @@ public sealed partial class StoryGenerator
                 checks.AddRange(cast is not null ? [cast] : page.Checks.Where(c => c.Name == "Heroes in the story"));
             }
 
-            page.Checks = [.. KeepAccepted(page, [.. checks, .. bubbles], page.Number == changedPage), .. others.Where(c => c.Name != BubblesCheck)];
+            page.Checks = [.. KeepAccepted(page, [.. checks, .. bubbles], page.Number == changedPage), .. ImprovementChecks(page, changedPage), .. others.Where(c => c.Name != BubblesCheck)];
         }
     }
 
@@ -229,7 +229,7 @@ public sealed partial class StoryGenerator
             page.Text = (spec with { Panels = spec.Panels.Select(p => p with { PictureAssetId = null }).ToList(), RedoPanel = null }).ToJson();
         }
 
-        page.Checks = [.. page.Checks.Where(c => WordChecks.Contains(c.Name))];
+        page.Checks = [.. page.Checks.Where(c => WordChecks.Contains(c.Name) && c.Name != WordImprovement.PictureCheck)];
         logger.LogInformation("Drew comic page {Page} of book {BookId}", page.Number, book.Id);
     }
 

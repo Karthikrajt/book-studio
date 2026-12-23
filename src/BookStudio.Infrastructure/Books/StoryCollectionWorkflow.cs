@@ -102,6 +102,7 @@ public sealed class StoryCollectionWorkflow(
         }
 
         var book = await LoadAsync(bookId, cancellationToken);
+        StoryReviewer.EnsureNotBusy(book);
         var current = book.CurrentVersion ?? throw new InvalidOperationException("The book has no stories.");
         if (book.Type != BookType.StoryCollection || book.Status != BookStatus.Generating
             || current.StoryParts.FirstOrDefault(p => p.Number == number) is not { State: StoryPartState.Waiting } part)
@@ -200,11 +201,7 @@ public sealed class StoryCollectionWorkflow(
     /// <summary>The story that waits for the owner, when it is story <paramref name="number"/> in <paramref name="state"/>.</summary>
     private static StoryPart Current(Book book, int number, StoryPartState state)
     {
-        if (StoryReviewer.IsChecking(book))
-        {
-            throw new InvalidOperationException("The story is still being checked. Wait a moment, then try again.");
-        }
-
+        StoryReviewer.EnsureNotBusy(book);
         if (book.Type != BookType.StoryCollection || book.Status != BookStatus.Generating || book.CurrentVersion is not { } version
             || version.StoryChartApprovedAt is null || StoryPartRules.Current(version.StoryParts) is not { } part || part.Number != number || part.State != state)
         {

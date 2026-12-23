@@ -77,7 +77,7 @@ else
                             <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(book.Type == BookType.Comic ? "comic pages" : story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
                         </div>
                         <StoryOutlineView Outline="@(story && !collection ? version.StoryPlan?.OutlineFor(null) : null)" />
-                        <StoryReportView Report="@(Checking ? null : report)" Scoring="scoring" CheckPrice="checkPrice" Busy="@Busy" Check="CheckStoryAsync" />
+                        <StoryReportView Report="@(Checking ? null : report)" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || Improving)" Check="CheckStoryAsync" />
                         <StoryChecksView Findings="findings" />
                         @if (collection)
                         {
@@ -129,19 +129,21 @@ else
                                                 </li>
                                             }
                                         </ol>
-                                        @foreach (var check in item.Checks.Where(c => !c.Passed))
+                                        @foreach (var check in item.Checks.Where(c => !c.Passed && !Improved(c)))
                                         {
                                             <small>@check.Detail</small><br />
                                         }
+                                        <ImproveWords Book="book" PageNumber="item.Number" Changed="WatchStoryAsync" />
                                     }
                                     else if (story)
                                     {
                                         <span class="story-words">@item.Text</span>
                                         <br /><small class="muted">Picture: @item.Subject · words at the @(StoryRules.Placement(item.TextPlacement).ToLowerInvariant())</small>
-                                        @foreach (var check in item.Checks.Where(c => !c.Passed))
+                                        @foreach (var check in item.Checks.Where(c => !c.Passed && !Improved(c)))
                                         {
                                             <br /><small>@check.Detail</small>
                                         }
+                                        <ImproveWords Book="book" PageNumber="item.Number" Changed="WatchStoryAsync" />
                                     }
                                     else if (BookStudio.Core.Activities.ActivitySpec.Parse(item.Text) is { } activity)
                                     {
@@ -274,7 +276,7 @@ else
             </div>
 
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Checking || Held)" aria-busy="@(Busy ? "true" : null)">@(Checking ? "Checking the story…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Checking || Improving || Held)" aria-busy="@(Busy ? "true" : null)">@(Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
             </div>
         }
     </div>
@@ -312,6 +314,12 @@ else
     /// <summary>The story is written, and its checks are still running.</summary>
     private bool Checking => book is not null && BookStudio.Infrastructure.Stories.StoryReviewer.IsChecking(book);
 
+    /// <summary>One page's words are being improved.</summary>
+    private bool Improving => book is not null && BookStudio.Core.Stories.WordImprovement.IsWorking(book);
+
+    /// <summary>These two are explained beside the words they are about.</summary>
+    private static bool Improved(PageCheck check) => check.Name is BookStudio.Core.Stories.WordImprovement.PictureCheck or BookStudio.Core.Stories.WordImprovement.LinkCheck;
+
     /// <summary>A safety check failed, so the story can't be approved.</summary>
     private bool Held => story && !collection && version?.StorySafetyFailed(null) == true;
     private string title = "";
@@ -321,7 +329,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Checking), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Checking || Improving), LoadAsync);
     }
 
     private async Task LoadAsync()
@@ -443,11 +451,17 @@ else
     private async Task CheckStoryAsync()
     {
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().CheckStoryAsync(Id, null), "Checking the story.");
-        await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Idea && Checking, LoadAsync);
+        await WatchStoryAsync();
     }
 
-    private bool WritingBible => book?.StatusNote == "Writing a new look of the book";
+    /// <summary>Reloads, and keeps reloading while the story is checked or improved.</summary>
+    private async Task WatchStoryAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Idea && (Checking || Improving), LoadAsync);
+    }
+
+    private bool WritingBible => book?.StatusNote == BookWorkflow.NewLookNote;
 
     private async Task AfterBibleChangeAsync()
     {

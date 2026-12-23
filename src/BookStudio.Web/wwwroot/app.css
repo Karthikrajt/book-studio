@@ -3347,3 +3347,15 @@ a.journey-link:hover {
         align-items: end;
     }
 }
+
+/* Better words for one story page: the form and the before-and-after view. */
+.improve-words {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin-top: var(--space-2);
+}
+
+.improve-words details > * + * {
+    margin-top: var(--space-3);
+}

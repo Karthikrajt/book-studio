@@ -408,7 +408,7 @@ public sealed class DraftEditor(
         page.RedoRequested = false;
         page.RedoSubject = null;
         page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"),
-            .. chosen.Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat")).Select(c => c with { })];
+            .. chosen.Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat" or BookStudio.Core.Stories.WordImprovement.PictureCheck or BookStudio.Core.Stories.WordImprovement.LinkCheck)).Select(c => c with { })];
         Edit(book, version, page, $"Page {page.Number} drawing", before, $"Earlier drawing {asset.Id}", by, seconds);
         await db.SaveChangesAsync(cancellationToken);
         await LayoutAsync(book, version, cancellationToken);
@@ -855,6 +855,7 @@ public sealed class DraftEditor(
             throw new InvalidOperationException("Pages can be changed while the draft is waiting for your review at Gate 2.");
         }
 
+        BookStudio.Infrastructure.Stories.StoryReviewer.EnsureNotBusy(book);
         return (book, book.CurrentVersion ?? throw new InvalidOperationException("The book has no pages yet."));
     }
 
