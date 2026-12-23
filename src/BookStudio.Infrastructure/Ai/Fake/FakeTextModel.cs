@@ -279,6 +279,10 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
     private static object VisualBible(string theme, string heroes) => new
     {
         style = $"Stand-in style: cute rounded cartoon about {theme}, chunky simple shapes, big friendly eyes.",
+        shapes = "Heads a little big for the body, round hands, smooth surfaces.",
+        world = "The same red-roofed house with a round window.",
+        composition = "Seen at a child's eye level, closer in quiet moments.",
+        colourUse = "Sky blue leads, with yellow accents near the main character.",
         lineRules = "Thick even black outlines, every shape closed, little detail, lots of white space.",
         backgrounds = "Simple backgrounds with two or three big shapes, such as a hill, a tree or the sun.",
         palette = new[]

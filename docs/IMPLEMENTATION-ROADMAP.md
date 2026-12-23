@@ -46,7 +46,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 22 | Comic story books (3–4 panels a page, bubbles lettered by the app; Dishu and Ruva or own characters) | **Done** (PR #52) | [`specs/022-comic-story-books`](../specs/022-comic-story-books/spec.md) | M |
 | 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **Built** (2026-12-23, PRs #54–#60 and the last one after them; no before-and-after proof, the owner skipped the baseline) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
 | 24 | Superhero stories and comics (Super Dishu and Captain Ruva in picture stories, comics and collections) | **Built** (2026-12-23) | [`specs/024-superhero-stories`](../specs/024-superhero-stories/spec.md) | S |
-| 25 | Illustration intelligence (same characters on every page, planned scenes, better checks and redraws; the owner's brief calls it Phase 24) | **In progress** (approved 2026-12-23; steps 1 and 2 of 8: the picture test, real picture costs) | [`specs/025-illustration-intelligence`](../specs/025-illustration-intelligence/spec.md) | L |
+| 25 | Illustration intelligence (same characters on every page, planned scenes, better checks and redraws; the owner's brief calls it Phase 24) | **In progress** (approved 2026-12-23; steps 1 to 3 of 8: the picture test, real picture costs, the look of the book) | [`specs/025-illustration-intelligence`](../specs/025-illustration-intelligence/spec.md) | L |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 

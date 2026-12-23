@@ -321,8 +321,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasColumnType("jsonb");
 
                     b.Property<string>("VisualBibleJson")
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)");
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)");
 
                     b.HasKey("Id");
 
