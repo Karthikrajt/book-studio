@@ -93,7 +93,7 @@ else
                         {
                             <p class="small"><strong>Superhero book:</strong> Super Dishu and Captain Ruva wear their outfits in every picture they are in.@(outfitsMissing ? " Their outfit pictures are not locked yet, so the AI works from the written outfits and may draw them a little differently from book to book. " : "")@if (outfitsMissing)
                             {
-                                <a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.
+                                <text><a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
                         @if (!story && !string.IsNullOrWhiteSpace(version.Hero))
