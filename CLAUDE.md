@@ -45,6 +45,7 @@ deploy/                        VPS setup script, systemd units, nginx config
   - Rejection: the owner can reject at `Idea`, `DraftReady` or `ListingReady`, and a store can reject at `InStoreReview`. Each of these moves the book to `Rejected`, which can only move on to `Retired`.
   - Nothing reaches `Queued` without passing all three approvals.
 - **BookVersion**: every regeneration or edit creates a new version. Old versions are never overwritten.
+  A story's version also keeps its outline and AI rewrite counts (`StoryPlanJson`) and its review (`StoryReviewJson`).
 - **Page**: number, text, image asset, a Locked flag and check results.
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
@@ -60,11 +61,11 @@ deploy/                        VPS setup script, systemd units, nginx config
 2. **Spending guards** are checked before every paid AI call:
    - Monthly AI limit (default ₹9,500): paid generation stops at the limit and alerts the owner.
    - Limit per book (default ₹150 for colouring, ₹300 for story): above it, the book waits for the owner's OK.
-   - At most 3 redos per page.
+   - At most 3 redos per page, and at most 3 AI rewrites of a page's words.
    - Every paid call writes a **Cost** row before the result is used.
 3. **Store rules are configuration, not code.** For example, the KDP cap of 2 new titles per format per week resets Sunday 00:00 UTC. The scheduler must never exceed a cap.
 4. **AI disclosure** answers are stored for each book and format, and are always included in the listing and the KDP pack.
-5. **Children's content safety**: no violence, scary or romantic content; no known characters, brands, logos or real people. Text and images are checked before Gate 2.
+5. **Children's content safety**: no violence, scary or romantic content; no known characters, brands, logos or real people. Text and images are checked before Gate 2. A story that fails its safety check can't be approved, whatever its score.
 6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The one exception is the AI service key, which the owner may also enter in Settings: it is stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.

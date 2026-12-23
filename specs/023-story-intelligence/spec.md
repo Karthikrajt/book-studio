@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-22
 
-**Status**: Approved by the owner on 2026-12-22. PR 1 of 6 is built.
+**Status**: Approved by the owner on 2026-12-22. Built on 2026-12-23, except US6: the owner skipped the baseline
+stories, so there is no proof that stories improved.
 
 **Input**: The owner's Phase 23 brief (2026-12-22) and the repository analysis at commit `31b422a`. The owner
 accepted the analysis's seven recommendations on 2026-12-22.
@@ -162,7 +163,7 @@ A collection story is optional: it needs one paid chart picture (about ₹6) bef
 | Item | Added cost |
 | --- | --- |
 | Picture story or comic: plan, safety check, review | about ₹4–8 |
-| Ten-story collection | about ₹30–60 |
+| Ten-story collection | about ₹75 (estimate after building) |
 | Improving one page and checking it | about ₹2–4 |
 | Free checks, comparing, bringing words back | free |
 

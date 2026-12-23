@@ -75,6 +75,21 @@ and a new cover picture (about ₹6) only when the cover has its words painted i
 Each story is about ₹2 of words plus 2 pictures at about ₹7 each; a 10-story book is about ₹225 at Gate 1 (likely
 nearer ₹182 with no redraws). Nothing is spent while a story waits for the owner.
 
+Since Phase 23 every story is also planned before it is written, and checked before you read it: an AI safety check,
+a review in eight parts, and at most one automatic improvement of weak pages. Estimates from the listed prices, with
+Dishu and Ruva's pictures sent along:
+
+| Book | Before Phase 23 | Now |
+| --- | --- | --- |
+| Picture story, 16 pages | ₹170 | ₹182 |
+| Comic, 16 pages | ₹170 | ₹182 |
+| Collection, 10 stories | ₹246 | ₹321 |
+
+A collection of about 10 stories or more is now estimated above the ₹300 story limit. The estimate counts 30% redraws
+and long answers, so the real cost is likely lower, but such a book may stop and wait for your OK. "Check this story"
+costs about ₹3, and "Improve these words" about ₹3 a page, at most 3 times a page. Free: the app's own story checks,
+comparing words, bringing earlier words back and editing by hand. The checks use the same text model as the writing.
+
 ## Changing, trying and comparing prompts
 
 Settings → AI prompts holds every prompt the app sends, grouped by step (Ideas, Planning, Drawing, Covers, Checks,
