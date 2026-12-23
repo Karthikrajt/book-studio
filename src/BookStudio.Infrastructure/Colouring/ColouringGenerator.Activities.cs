@@ -222,6 +222,7 @@ public sealed partial class ColouringGenerator
                 View = heroes ? HeroStickersView : null,
                 ReferenceCharacterIds = references.CharacterIds,
                 Origin = attempt == 0 ? AssetOrigins.First : AssetOrigins.Automatic,
+                GenerationJson = PictureRecord.From(request, result).ToJson(),
                 CreatedAt = clock.GetUtcNow(),
             };
             await files.SaveAsync(BookFiles.Raw(book.Id, sheet.Id), result.Png, cancellationToken);
@@ -315,6 +316,7 @@ public sealed partial class ColouringGenerator
             Height = ActivitySvg.Height,
             Dpi = PrintSpec.Dpi,
             ReferenceCharacterIds = drawn?.Asset.ReferenceCharacterIds,
+            GenerationJson = drawn?.Asset.GenerationJson,
             Origin = origin,
             CreatedAt = clock.GetUtcNow(),
         };

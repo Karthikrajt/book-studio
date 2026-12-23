@@ -247,7 +247,10 @@ public sealed partial class StoryGenerator(
                 foreach (var page in failed)
                 {
                     page.RedoCount++;
+                    var before = ReplacedPicture.Of(page);
                     await DrawPageAsync(book, version, page, chart, autoNote, AssetOrigins.Automatic, cancellationToken);
+                    ReplacedPicture.Remember(page, before);
+                    await db.SaveChangesAsync(cancellationToken);
                 }
 
                 await CheckAllAsync(book, version, cancellationToken);
@@ -600,15 +603,9 @@ public sealed partial class StoryGenerator(
         }
     }
 
-    /// <summary>Fresh check results that keep the owner's "accept anyway" on a page whose words did not change: only
-    /// for the same check with the same finding, and never for a safety check.</summary>
-    private static IEnumerable<PageCheck> KeepAccepted(Page page, IEnumerable<PageCheck> fresh, bool changed)
-    {
-        var accepted = changed ? [] : page.Checks.Where(c => c.Overridden).ToList();
-        return fresh.Select(c => c.CanOverride && accepted.FirstOrDefault(a => a.Name == c.Name && a.Detail == c.Detail) is { } before
-            ? c with { Overridden = true, OverrideNote = before.OverrideNote }
-            : c with { Overridden = false, OverrideNote = null }).ToList();
-    }
+    /// <summary>Fresh word checks that keep the owner's "accept anyway" on a page whose words did not change.</summary>
+    private static List<PageCheck> KeepAccepted(Page page, IEnumerable<PageCheck> fresh, bool changed) =>
+        PageCheck.KeepAccepted(changed ? [] : page.Checks, fresh);
 
     internal async Task DrawChartAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken)
     {
@@ -648,6 +645,7 @@ public sealed partial class StoryGenerator(
             Dpi = CoverRules.PrintDpi,
             ReferenceCharacterIds = references.CharacterIds,
             Origin = string.IsNullOrWhiteSpace(note) ? AssetOrigins.First : AssetOrigins.Owner,
+            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.StoryChart(book.Id, asset.Id);
@@ -721,6 +719,7 @@ public sealed partial class StoryGenerator(
             Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / StoryRules.PageWidthWithBleed),
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
+            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);
@@ -732,6 +731,8 @@ public sealed partial class StoryGenerator(
         logger.LogInformation("Drew story page {Page} of book {BookId}", page.Number, book.Id);
     }
 
+    /// <summary>Checks the words of every page, and the pictures the AI has not judged yet. Each paid answer is saved
+    /// at once, so a stop never pays for it twice.</summary>
     internal async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken, int? storyNumber = null)
     {
         await ApplyWordChecksAsync(book, version, cancellationToken);
@@ -746,9 +747,15 @@ public sealed partial class StoryGenerator(
                 continue;
             }
 
+            if (page.PictureChecked)
+            {
+                continue;
+            }
+
             if (book.Type == BookType.Comic)
             {
                 await CheckComicPageAsync(book, version, page, await files.ReadAsync(asset.FilePath, cancellationToken), cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
                 continue;
             }
 
@@ -760,7 +767,8 @@ public sealed partial class StoryGenerator(
                 ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
             };
             var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.Render(values) + Superheroes.CheckLine(book), await files.ReadAsync(asset.FilePath, cancellationToken)), cancellationToken);
-            page.Checks = [.. words, new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) }];
+            page.Checks = [.. words, new PageCheck { Name = PageCheck.Vision, Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) }];
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText} {version.HelpsKids}");

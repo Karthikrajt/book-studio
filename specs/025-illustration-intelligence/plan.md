@@ -25,6 +25,18 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
 - Pictures are first tries: the checks run once and are shown, nothing is redrawn.
 - The time of each picture and the drawing model are written in the version's notes.
 
+## Step 2 design
+
+- `ImageModelFacts` (configuration, with defaults read from OpenAI's pages on 2026-12-23): what a drawing model can do
+  and its token prices. `ImageCapabilities` in Core is what the rest of the app sees. A model without reference
+  pictures refuses such a drawing with a clear reason, instead of drawing without them.
+- The recorded cost of a picture comes from the token counts the service returns. The estimate before the call stays
+  on the high side and grows with the picture's size.
+- `Asset.GenerationJson` (`PictureRecord`): size, quality, number of references, cost, seconds, reason, and the picture
+  an automatic redraw replaced. One additive column.
+- A picture that already has its AI check is not checked again, so a redo of one page pays for one check, and
+  "accept anyway" stays. Each check and each automatic redraw is saved at once.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

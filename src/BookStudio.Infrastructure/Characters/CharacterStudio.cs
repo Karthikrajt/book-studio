@@ -283,6 +283,7 @@ public sealed class CharacterStudio(
                 Seed = result.Seed,
                 Width = PictureSize,
                 Height = PictureSize,
+                GenerationJson = PictureRecord.From(request, result, note).ToJson(),
                 CreatedAt = clock.GetUtcNow(),
             };
             // Kept before the check, so a paid picture is never lost if the check call fails.

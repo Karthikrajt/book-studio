@@ -11,9 +11,9 @@
 
 ## Step 2 – Costs, capabilities, fixes (no drawing change)
 
-- [ ] T010 Picture cost from size, quality and the provider's own usage figures; time taken
-- [ ] T011 What the provider supports, as data
-- [ ] T012 Check only changed pages; keep "accept anyway"; keep the picture that an automatic redraw replaces
+- [x] T010 Picture cost from size, quality and the provider's own usage figures; time taken
+- [x] T011 What the provider supports, as data
+- [x] T012 Check only changed pages; keep "accept anyway"; keep the picture that an automatic redraw replaces
 
 ## Step 3 – Visual bible (after T006)
 

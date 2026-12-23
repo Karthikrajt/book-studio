@@ -42,6 +42,14 @@ public sealed class OpenAiOptions
     /// about 1,024 image input tokens at $8 per million (Dec 2026), so about $0.008; rounded up.</summary>
     public decimal ImageReferenceUsd { get; set; } = 0.009m;
 
+    /// <summary>What the drawing models can do and their token prices. Empty means <see cref="ImageModelFacts.Defaults"/>.</summary>
+    public List<ImageModelFacts> ImageModels { get; set; } = [];
+
+    /// <summary>The facts for the drawing model in use, or null for a model the app doesn't know.</summary>
+    public ImageModelFacts? ImageFacts => (ImageModels.Count > 0 ? ImageModels : ImageModelFacts.Defaults)
+        .Where(f => f.Prefix.Length > 0 && ImageModel.StartsWith(f.Prefix, StringComparison.OrdinalIgnoreCase))
+        .MaxBy(f => f.Prefix.Length);
+
     public int TimeoutSeconds { get; set; } = 180;
 
     /// <summary>How many more times a call is tried after a short-lived error (busy, server error, time-out).

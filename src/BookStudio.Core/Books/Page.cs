@@ -69,6 +69,10 @@ public sealed class Page
     /// <summary>The app's own children's-safety check found something on this page.</summary>
     public bool SafetyFailed => Checks.Any(c => c is { Name: "Safe subject", Failed: true });
 
+    /// <summary>The AI has judged the picture that is on the page now. Checking it again would cost money and could
+    /// undo the owner's "accept anyway", so only a new picture is checked.</summary>
+    public bool PictureChecked => ImageAssetId is not null && Checks.Any(c => c.Name == PageCheck.Vision);
+
     public Page Copy() => new()
     {
         Number = Number,
@@ -107,4 +111,17 @@ public sealed record PageCheck
 
     /// <summary>Failed and not accepted by the owner.</summary>
     public bool Failed => !Passed && !Overridden;
+
+    /// <summary>The name of the AI's check of a picture. A new picture starts without it.</summary>
+    public const string Vision = "Vision check";
+
+    /// <summary>Fresh results that keep the owner's "accept anyway": only for the same check with the same finding,
+    /// and never for a safety check.</summary>
+    public static List<PageCheck> KeepAccepted(IEnumerable<PageCheck> before, IEnumerable<PageCheck> fresh)
+    {
+        var accepted = before.Where(c => c.Overridden).ToList();
+        return [.. fresh.Select(c => c.CanOverride && accepted.FirstOrDefault(a => a.Name == c.Name && a.Detail == c.Detail) is { } old
+            ? c with { Overridden = true, OverrideNote = old.OverrideNote }
+            : c with { Overridden = false, OverrideNote = null })];
+    }
 }

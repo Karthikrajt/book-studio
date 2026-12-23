@@ -51,7 +51,11 @@ public sealed record ImageRequest(
 }
 
 /// <summary>A generated image as PNG bytes.</summary>
-public sealed record ImageResult(byte[] Png, string Model, long? Seed, AiUsage Usage);
+public sealed record ImageResult(byte[] Png, string Model, long? Seed, AiUsage Usage)
+{
+    /// <summary>How long the drawing took, waits and retries included. Filled in by the gateway.</summary>
+    public double Seconds { get; init; }
+}
 
 /// <summary>A question about an image, such as "Is this pure black line art for young children?".</summary>
 public sealed record VisionRequest(string PromptKey, string Question, byte[] Png);
@@ -76,6 +80,9 @@ public interface IImageModel
 {
     string Provider { get; }
     string Model { get; }
+
+    /// <summary>What the model in use can do.</summary>
+    ImageCapabilities Capabilities => ImageCapabilities.Unknown;
 
     decimal EstimateCostUsd(ImageRequest request);
 

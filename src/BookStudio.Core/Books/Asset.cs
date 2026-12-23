@@ -56,6 +56,11 @@ public sealed class Asset
     /// Phase 5; they are labelled from their model instead.</summary>
     public string? Origin { get; set; }
 
+    /// <summary>How the picture was made (<see cref="PictureRecord"/> as JSON). Null for pictures made before Phase 25.</summary>
+    public string? GenerationJson { get; set; }
+
+    public PictureRecord? Generation => PictureRecord.Parse(GenerationJson);
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

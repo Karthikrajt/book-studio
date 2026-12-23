@@ -312,7 +312,10 @@ public sealed partial class ColouringGenerator(
                 foreach (var page in failed)
                 {
                     page.RedoCount += RedoCost(book, page);
+                    var before = ReplacedPicture.Of(page);
                     await DrawPageAsync(book, page, autoNote, cancellationToken, AssetOrigins.Automatic);
+                    ReplacedPicture.Remember(page, before);
+                    await db.SaveChangesAsync(cancellationToken);
                 }
 
                 await CheckAllAsync(book, version, cancellationToken);
@@ -577,6 +580,7 @@ public sealed partial class ColouringGenerator(
             Dpi = PrintSpec.Dpi,
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
+            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), result.Png, cancellationToken);
@@ -724,6 +728,7 @@ public sealed partial class ColouringGenerator(
             Height = size.Height,
             Dpi = CoverRules.EffectiveDpi(size.Width, size.Height),
             ReferenceCharacterIds = references.CharacterIds,
+            GenerationJson = PictureRecord.From(request, result).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.CoverArt(book.Id, asset.Id);
@@ -811,13 +816,22 @@ public sealed partial class ColouringGenerator(
         ? ""
         : $"Whenever the book's main characters are in the scene, draw them exactly like this, the same on every page of the book: {hero.Trim().TrimEnd('.')}. Keep each one's hairstyle, face, height and clothes exactly as described, and never give one of them the other's hair.";
 
+    /// <summary>Checks the words of every page, and the pictures the AI has not judged yet. Each paid answer is saved
+    /// at once, so a stop never pays for it twice.</summary>
     internal async Task CheckAllAsync(Book book, BookVersion version, CancellationToken cancellationToken)
     {
         ApplySubjectChecks(version);
         foreach (var page in version.Pages.Where(p => p.ImageAssetId is not null))
         {
+            var asset = page.Image ?? await db.Assets.FindAsync([page.ImageAssetId!.Value], cancellationToken);
+            if (page.PictureChecked && asset is not null && files.Exists(asset.FilePath))
+            {
+                continue;
+            }
+
             var subjectChecks = page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat").ToList();
-            page.Checks = [.. subjectChecks, .. await CheckImageAsync(book, page, cancellationToken)];
+            page.Checks = [.. subjectChecks, .. PageCheck.KeepAccepted(page.Checks, await CheckImageAsync(book, page, cancellationToken))];
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         // Book-level text: the title and subtitle must be safe too.
@@ -872,8 +886,11 @@ public sealed partial class ColouringGenerator(
             var others = pages[i].Checks.Where(c => c.Name is not ("Safe subject" or "Not a repeat"));
             pages[i].Checks =
             [
-                PageChecker.CheckSubject(safety, PageWords(pages[i])),
-                new PageCheck { Name = "Not a repeat", Passed = !duplicates.Contains(i), Detail = duplicates.Contains(i) ? "Same subject as an earlier page" : "Different from other pages" },
+                .. PageCheck.KeepAccepted(pages[i].Checks,
+                [
+                    PageChecker.CheckSubject(safety, PageWords(pages[i])),
+                    new PageCheck { Name = "Not a repeat", Passed = !duplicates.Contains(i), Detail = duplicates.Contains(i) ? "Same subject as an earlier page" : "Different from other pages" },
+                ]),
                 .. others,
             ];
         }
