@@ -21,9 +21,24 @@ public static class Superheroes
         "rescuing a kitten from a tree, fixing a bridge, carrying shopping for a grandmother, cleaning a park, finding a lost toy, sharing and cheering friends up. " +
         "No fighting, no villains, no monsters, no weapons, no punching, no explosions and nothing scary; problems are solved by helping and being kind.";
 
+    /// <summary>Starting extra rules for superhero stories and comics (Phase 24): still a real story, and always in
+    /// their outfits, because every picture shows them.</summary>
+    public const string DefaultStoryRules =
+        "Call the brothers Super Dishu and Captain Ruva, or just Dishu and Ruva. They wear their superhero outfits from the first page to the last. " +
+        "A power never solves the problem alone: it goes a little wrong or is not enough, and a kind, clever idea, teamwork or listening to a friend puts things right. " +
+        "Nobody is a bad person; someone who causes trouble has a reason and becomes a friend.";
+
+    /// <summary>Which books can be superhero books: any with Dishu and Ruva in it, except a "how to draw" book (it
+    /// teaches one simple thing a page) and a comic with its own characters.</summary>
+    public static bool CanBe(BookType type, HeroPresence? presence) =>
+        type != BookType.HowToDraw && presence != HeroPresence.None;
+
     /// <summary>For the picture checks of a superhero book.</summary>
     public const string CheckRule =
         "no costume or symbol that looks like a known superhero's (no spider-web pattern, bat symbol, letter-S shield, star shield, lightning bolt or metal armour)";
+
+    /// <summary>Added after a story picture's check question: empty in other books.</summary>
+    public static string CheckLine(Book book) => book.Superheroes ? $" It must also pass this: {CheckRule}." : "";
 
     /// <summary>The two outfit characters added to Settings → Characters on the owner's tap, as drafts in
     /// <see cref="SeriesName"/>: their reference pictures are made only when the owner asks.</summary>

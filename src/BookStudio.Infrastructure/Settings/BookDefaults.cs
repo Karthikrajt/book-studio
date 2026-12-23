@@ -48,11 +48,22 @@ public sealed record BookDefaults
     /// <summary>What superhero books may show, for the page planner: kind help only, never fighting.</summary>
     public string SuperheroRules { get; set; } = Superheroes.DefaultRules;
 
+    /// <summary>More rules for superhero stories and comics, for the planner and the writer (Phase 24).</summary>
+    public string SuperheroStoryRules { get; set; } = Superheroes.DefaultStoryRules;
+
+    /// <summary>What the planner and writer of a superhero story are told, added after their prompt (so prompts the
+    /// owner edited get it too). Empty in other books.</summary>
+    public string SuperheroTextFor(Book book)
+    {
+        var rules = $"{SuperheroRules.Trim()} {SuperheroStoryRules.Trim()}".Trim();
+        return book.Superheroes && HeroesFor(book).Length > 0 && rules.Length > 0 ? $"\n\n{rules}" : "";
+    }
+
     /// <summary>The heroes' looks for one book: with their superhero outfits in a superhero book.</summary>
     public string HeroesFor(Book book)
     {
         var heroes = book.HeroPresence == HeroPresence.None ? "" : Heroes.Trim();
-        return heroes.Length > 0 && book.Superheroes && SuperheroLook.Trim().Length > 0 ? $"{heroes} {SuperheroLook.Trim()}" : heroes;
+        return heroes.Length > 0 && book.Superheroes && SuperheroLook.Trim().Length > 0 ? $"{heroes} In this book they wear superhero outfits instead of the clothes above. {SuperheroLook.Trim()}" : heroes;
     }
 
     /// <summary>"Author: …" on the front cover. Empty prints nothing.</summary>
@@ -196,9 +207,9 @@ public sealed record BookDefaults
             return $"Character pictures per drawing must be 0 to {MaxCharacterPicturesPerPage}.";
         }
 
-        if ((SuperheroLook ?? "").Length > 600 || (SuperheroRules ?? "").Length > 800)
+        if ((SuperheroLook ?? "").Length > 600 || (SuperheroRules ?? "").Length > 800 || (SuperheroStoryRules ?? "").Length > 800)
         {
-            return "The superhero outfits can be up to 600 characters and the superhero rules up to 800.";
+            return "The superhero outfits can be up to 600 characters and each set of superhero rules up to 800.";
         }
 
         if (string.IsNullOrWhiteSpace(PenName) || PenName.Length > 100)
@@ -556,6 +567,7 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
             Heroes = value.Heroes.Trim(),
             SuperheroLook = (value.SuperheroLook ?? "").Trim(),
             SuperheroRules = (value.SuperheroRules ?? "").Trim(),
+            SuperheroStoryRules = (value.SuperheroStoryRules ?? "").Trim(),
             AuthorName = value.AuthorName.Trim(),
             FollowHandle = value.FollowHandle.Trim(),
             FollowLink = value.FollowLink.Trim(),

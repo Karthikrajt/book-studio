@@ -287,8 +287,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(600)");
 
                     b.Property<string>("Hero")
-                        .HasMaxLength(1200)
-                        .HasColumnType("character varying(1200)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<string>("InteriorPdfPath")
                         .HasColumnType("text");

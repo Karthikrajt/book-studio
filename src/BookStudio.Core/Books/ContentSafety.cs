@@ -10,6 +10,7 @@ public sealed class ContentSafety
     public static readonly string[] DefaultBlockedNames =
     [
         "disney", "mickey", "minnie", "frozen", "elsa", "pixar", "marvel", "spider-man", "spiderman", "batman", "superman",
+        "spider man", "iron man", "ironman", "captain america", "wonder woman", "avengers", "justice league", "hulk", "krrish", "shaktimaan",
         "dc comics", "peppa", "paw patrol", "pokemon", "pokémon", "pikachu", "barbie", "lego", "hello kitty", "bluey",
         "cocomelon", "chhota bheem", "motu patlu", "doraemon", "shinchan", "minecraft", "roblox", "sonic", "mario",
         "nintendo", "harry potter", "star wars", "dora", "thomas the tank", "sesame street", "nike", "adidas",

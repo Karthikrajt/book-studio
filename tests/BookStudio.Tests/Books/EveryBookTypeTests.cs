@@ -65,6 +65,9 @@ public sealed class EveryBookTypeTests : IAsyncLifetime
     [InlineData(BookType.PictureStory, 12, false)]
     [InlineData(BookType.Comic, 12, false)]
     [InlineData(BookType.StoryCollection, 3, false)]
+    [InlineData(BookType.PictureStory, 12, true)]
+    [InlineData(BookType.Comic, 12, true)]
+    [InlineData(BookType.StoryCollection, 3, true)]
     public async Task A_book_goes_from_idea_to_package(BookType type, int size, bool superheroes)
     {
         await using var services = new TestServices(database);
@@ -125,5 +128,10 @@ public sealed class EveryBookTypeTests : IAsyncLifetime
             using var archive = new ZipArchive(new MemoryStream(zip));
             Assert.All(new[] { "-interior.pdf", "-cover.pdf" }, end => Assert.True(archive.Entries.Single(e => e.Name.EndsWith(end, StringComparison.Ordinal)).Length > 10_000));
         });
+
+        if (type == BookType.PictureStory)
+        {
+            await Gate(services, async w => Assert.Equal(superheroes, (await w.MakeEditionAsync(id, "Tamil", "owner")).Superheroes));
+        }
     }
 }
