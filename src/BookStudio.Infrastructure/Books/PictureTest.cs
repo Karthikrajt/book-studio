@@ -41,6 +41,13 @@ public sealed class PictureTest(
     /// <summary>The set drawn before any drawing code changes.</summary>
     public const string Before = "A";
 
+    /// <summary>A set drawn with the changed drawing code.</summary>
+    public const string After = "B";
+
+    /// <summary>The "before" set can't be started or continued any more: this version of the app draws differently,
+    /// so its pictures would not show how the app drew before.</summary>
+    public const string TooLateForBefore = "The \"before\" set can only be drawn by the app as it was before the drawing changes, so it can't be made any more.";
+
     /// <summary>The most all test pictures may cost together, as the owner approved on 2026-12-23.</summary>
     public const decimal CapInr = 600m;
 
@@ -109,6 +116,11 @@ public sealed class PictureTest(
     /// half way it only queues the unfinished books again; pictures already made are kept.</summary>
     public async Task StartAsync(string set, CancellationToken cancellationToken = default)
     {
+        if (set == Before)
+        {
+            throw new InvalidOperationException(TooLateForBefore);
+        }
+
         await using var held = await locks.AcquireAsync(StartLock, TimeSpan.FromSeconds(20), cancellationToken);
         var made = await BooksAsync(set, cancellationToken);
         if (made.Count > 0)
@@ -155,7 +167,8 @@ public sealed class PictureTest(
     public async Task DrawAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await stories.LoadAsync(bookId, cancellationToken);
-        if (!book.CreatedBy.StartsWith(Marker, StringComparison.Ordinal) || book.Status != BookStatus.Retired || IsDone(book))
+        if (!book.CreatedBy.StartsWith(Marker, StringComparison.Ordinal) || book.Status != BookStatus.Retired || IsDone(book)
+            || book.CreatedBy.StartsWith($"{Marker}{Before}:", StringComparison.Ordinal))
         {
             return;
         }
@@ -252,7 +265,7 @@ public sealed class PictureTest(
             CreatedAt = clock.GetUtcNow(),
             Notes = $"Drawn with {ai.ImageModel}, {settings.CharacterPicturesPerPage} picture(s) per character",
             Hero = hero.Length == 0 ? null : ColouringGenerator.Truncate(hero, BookVersion.MaxHeroLength),
-            VisualBibleJson = (script.Look with { Characters = [.. script.Cast] }).WithBrandHeroes(hero).ToJson(),
+            VisualBibleJson = ((script.Look with { Characters = [.. script.Cast] }).WithBrandHeroes(hero) with { PageColours = story }).ToJson(),
             Pages = [.. script.Pages.Select((p, i) => new Page
             {
                 Number = i + 1,
