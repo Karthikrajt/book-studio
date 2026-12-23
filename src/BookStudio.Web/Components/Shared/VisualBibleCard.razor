@@ -22,7 +22,7 @@
         <p>@bible.Style</p>
         @if (bible.Palette.Count > 0)
         {
-            <ul class="swatches" aria-label="Cover colours">
+            <ul class="swatches" aria-label="@ColoursLabel">
                 @foreach (var colour in bible.Palette)
                 {
                     <li>
@@ -36,9 +36,16 @@
             </ul>
         }
         <dl class="bible-list">
+            <dt>Shapes</dt><dd>@Or(bible.Shapes)</dd>
             <dt>Lines</dt><dd>@Or(bible.LineRules)</dd>
             <dt>Backgrounds</dt><dd>@Or(bible.Backgrounds)</dd>
-            <dt>Cover light</dt><dd>@Or(bible.Lighting)</dd>
+            <dt>Places that come back</dt><dd>@Or(bible.World)</dd>
+            @if (bible.PageColours)
+            {
+                <dt>Framing</dt><dd>@Or(bible.Composition)</dd>
+            }
+            <dt>Use of colour</dt><dd>@Or(bible.ColourUse)</dd>
+            <dt>@LightLabel</dt><dd>@Or(bible.Lighting)</dd>
             <dt>Characters</dt>
             <dd>
                 @if (bible.Characters.Count == 0)
@@ -72,14 +79,21 @@
     {
         <div class="form">
             <label class="field"><span>Style</span><textarea rows="2" @bind="form.Style"></textarea></label>
+            <label class="field"><span>Shapes</span><textarea rows="2" @bind="form.Shapes"></textarea><span class="field-hint">Head, eyes and hands, round or angular, smooth or textured.</span></label>
             <label class="field"><span>Lines</span><textarea rows="2" @bind="form.LineRules"></textarea></label>
             <label class="field"><span>Backgrounds</span><textarea rows="2" @bind="form.Backgrounds"></textarea></label>
             <label class="field">
-                <span>Cover colours</span>
+                <span>@ColoursLabel</span>
                 <textarea rows="4" @bind="form.Palette"></textarea>
                 <span class="field-hint">One per line: a name, then a hex value if you like, such as "Sunshine #FFC845".</span>
             </label>
-            <label class="field"><span>Cover light</span><input @bind="form.Lighting" /></label>
+            <label class="field"><span>Use of colour</span><textarea rows="2" @bind="form.ColourUse"></textarea></label>
+            <label class="field"><span>@LightLabel</span><input @bind="form.Lighting" /></label>
+            <label class="field"><span>Places that come back</span><textarea rows="2" @bind="form.World"></textarea><span class="field-hint">Places and things that must look the same each time.</span></label>
+            @if (bible!.PageColours)
+            {
+                <label class="field"><span>Framing</span><textarea rows="2" @bind="form.Composition"></textarea></label>
+            }
             <label class="field">
                 <span>Characters</span>
                 <textarea rows="3" @bind="form.Characters"></textarea>
@@ -110,6 +124,8 @@
 
     private VisualBible? bible;
     private bool editing;
+    private string ColoursLabel => bible?.PageColours == true ? "Colours" : "Cover colours";
+    private string LightLabel => bible?.PageColours == true ? "Light" : "Cover light";
     private DateTimeOffset editStarted;
     private string? redoNote;
     private BibleForm form = new();
@@ -129,7 +145,7 @@
     {
         var by = await UserNameAsync();
         var seconds = (int)Math.Min(int.MaxValue, (DateTimeOffset.UtcNow - editStarted).TotalSeconds);
-        var edited = form.ToBible();
+        var edited = form.ToBible() with { PageColours = bible!.PageColours };
         if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SaveVisualBibleAsync(BookId, edited, by, seconds), "Look saved as a new version."))
         {
             editing = false;
@@ -151,6 +167,10 @@
     private sealed class BibleForm
     {
         public string Style { get; set; } = "";
+        public string Shapes { get; set; } = "";
+        public string World { get; set; } = "";
+        public string Composition { get; set; } = "";
+        public string ColourUse { get; set; } = "";
         public string LineRules { get; set; } = "";
         public string Backgrounds { get; set; } = "";
         public string Palette { get; set; } = "";
@@ -162,6 +182,10 @@
         public static BibleForm From(VisualBible b) => new()
         {
             Style = b.Style,
+            Shapes = b.Shapes,
+            World = b.World,
+            Composition = b.Composition,
+            ColourUse = b.ColourUse,
             LineRules = b.LineRules,
             Backgrounds = b.Backgrounds,
             Palette = string.Join('\n', b.Palette.Select(c => (c.Name + " " + c.Hex).Trim())),
@@ -174,6 +198,10 @@
         public VisualBible ToBible() => new()
         {
             Style = Style,
+            Shapes = Shapes,
+            World = World,
+            Composition = Composition,
+            ColourUse = ColourUse,
             LineRules = LineRules,
             Backgrounds = Backgrounds,
             Lighting = Lighting,
