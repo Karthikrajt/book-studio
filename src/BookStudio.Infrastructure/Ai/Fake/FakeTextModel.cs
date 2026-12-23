@@ -29,13 +29,37 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "collection.story-check" => new { passed = true, notes = "Fits the kind" },
             "story.translate" => Translate(Get(v, "language", "Tamil"), Get(v, "source", "{}")),
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
-            "check.text-safety" => new { safe = true, issues = Array.Empty<string>() },
+            "check.text-safety" => new { safe = true, issues = Array.Empty<string>(), pages = Array.Empty<int>(), spelling = Array.Empty<string>() },
+            "story.improve" => ImprovedPages(Get(v, "story", ""), Get(v, "changes", "")),
+            "story.review" => new { scores = BookStudio.Core.Stories.ReviewScoring.Parts.Select(p => new { part = p, score = 80, reason = "A stand-in score: the real AI explains it here.", issue = "", suggestion = "", pages = Array.Empty<int>() }) },
             _ => new { text = "This is placeholder text from the fake AI model." },
         };
 
         var json = JsonSerializer.Serialize(answer, JsonOptions);
         var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
         return Task.FromResult(new TextResult(json, Model, usage));
+    }
+
+    /// <summary>The asked-for pages with the same lines, slightly changed, so the improvement step can run.</summary>
+    private static object ImprovedPages(string story, string changes)
+    {
+        static int? PageOf(string line) => System.Text.RegularExpressions.Regex.Match(line, @"^Page (\d+):") is { Success: true } m ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+        var asked = changes.Split('\n').Select(PageOf).OfType<int>().ToHashSet();
+        var pages = new SortedDictionary<int, List<string>>();
+        var page = 0;
+        foreach (var line in story.Split('\n'))
+        {
+            if (PageOf(line) is { } number)
+            {
+                page = number;
+            }
+            else if (asked.Contains(page) && System.Text.RegularExpressions.Regex.Match(line, @"^  \d+\. (?:\(panel [^)]*\) )?(.+)$") is { Success: true } m)
+            {
+                (pages.TryGetValue(page, out var lines) ? lines : pages[page] = []).Add($"{m.Groups[1].Value} (better)");
+            }
+        }
+
+        return new { pages = pages.Select(p => new { number = p.Key, lines = p.Value }) };
     }
 
     /// <summary>A stand-in comic script: pages of three or four panels, each with a scene, bubbles for the two

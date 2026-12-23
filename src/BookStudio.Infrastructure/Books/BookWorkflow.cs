@@ -1,7 +1,9 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Publishing;
+using BookStudio.Infrastructure.Stories;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -151,6 +153,16 @@ public sealed class BookWorkflow(
         if (book.CurrentVersion is null)
         {
             throw new InvalidOperationException("Wait for the page list before approving.");
+        }
+
+        if (StoryReviewer.IsChecking(book))
+        {
+            throw new InvalidOperationException("The story is still being checked. Wait a moment, then approve it.");
+        }
+
+        if (BookTypes.IsStory(book.Type) && book.Type != BookType.StoryCollection && book.CurrentVersion.StorySafetyFailed(null))
+        {
+            throw new InvalidOperationException("The story failed its children's safety check, so it can't be approved. Ask for a new story with a note, or reject the idea.");
         }
 
         Log(book, 1, ApprovalDecision.Approved, by, note);
@@ -310,8 +322,33 @@ public sealed class BookWorkflow(
             ? current
             : throw new InvalidOperationException("There is no story picture chart waiting for you.");
 
+    /// <summary>The owner's "Check this story" on a story without a full, up-to-date check: the picture story or comic at
+    /// Gate 1, or the collection story whose words wait. Paid, and guarded like every AI call.</summary>
+    public async Task CheckStoryAsync(Guid bookId, int? storyNumber, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var waits = book.CurrentVersion is { } version && !StoryReviewer.IsChecking(book) && (book.Type == BookType.StoryCollection
+            ? book.Status == BookStatus.Generating && StoryPartRules.Current(version.StoryParts) is { State: StoryPartState.WordsReady } part && part.Number == storyNumber
+            : BookTypes.IsStory(book.Type) && book.Status == BookStatus.Idea && storyNumber is null);
+        if (!waits)
+        {
+            throw new InvalidOperationException("Only a story that waits for you can be checked.");
+        }
+
+        var pages = book.CurrentVersion!.StoryPages(storyNumber).Select(PageText.Of).ToList();
+        if (!new ReviewScoring().Report(book.CurrentVersion.StoryReviews.For(storyNumber), pages, []).CanCheck)
+        {
+            throw new InvalidOperationException("This story was already checked, and its words haven't changed since.");
+        }
+
+        book.StatusNote = StoryReviewer.CheckingNote;
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.CheckStory(book.Id, storyNumber, CancellationToken.None));
+    }
+
     private static BookVersion AtGateOne(Book book) =>
-        book.Status == BookStatus.Idea && book.CurrentVersion is { } current
+        StoryReviewer.IsChecking(book) ? throw new InvalidOperationException("The story is still being checked. Wait a moment, then try again.")
+        : book.Status == BookStatus.Idea && book.CurrentVersion is { } current
             ? current
             : throw new InvalidOperationException("The look of the book can only be changed while the idea waits at Gate 1.");
 

@@ -25,6 +25,11 @@
                 @if (current.State == StoryPartState.WordsReady)
                 {
                     <StoryOutlineView Outline="@version.StoryPlan?.OutlineFor(current.Number)" />
+                    @if (checking)
+                    {
+                        <p class="small" role="status"><span class="spinner" aria-hidden="true"></span> Checking this story. It takes a minute or two.</p>
+                    }
+                    <StoryReportView Report="report" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || checking)" Check="CheckStoryAsync" />
                     <StoryChecksView Findings="@findings.Where(f => f.StoryNumber == current.Number).ToList()" />
                     @foreach (var check in pages.SelectMany(p => p.Checks).Where(c => c.Name is "Story length" or "Fits the kind" or "Heroes in the story" || (c.Name == "Safe subject" && c.Failed)))
                     {
@@ -46,13 +51,13 @@
                         }
                         else
                         {
-                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
+                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@(Busy || checking || version.StorySafetyFailed(current.Number))" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
                         }
                     </div>
                     <label class="field">
                         <span>Or ask for it to be written again</span>
                         <textarea rows="2" maxlength="300" @bind="note" @bind:event="oninput" placeholder="For example: make Ruva braver and the ending calmer"></textarea>
-                        <span class="field-hint">About ₹4 (a new outline and the words). Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
+                        <span class="field-hint">About @Ui.Rupees(rewritePrice) (a new outline, the words and their checks). Written again @current.WordsRedoCount of @Page.MaxRedos times.</span>
                     </label>
                     <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note) || current.WordsRedoCount >= Page.MaxRedos)"><Icon Name="refresh" Class="icon-sm" />Write it again with my note</button>
                 }
@@ -134,6 +139,11 @@
     private string? shownVersion;
     private string note = "";
     private IReadOnlyList<BookStudio.Core.Stories.StoryFinding> findings = [];
+    private BookStudio.Core.Stories.StoryReport? report;
+    private BookStudio.Core.Stories.ReviewScoring scoring = new();
+    private decimal checkPrice;
+    private decimal rewritePrice;
+    private bool checking;
     private Dictionary<int, string> words = [];
     private Dictionary<int, string> redrawNotes = [];
     private Dictionary<int, string> concepts = [];
@@ -161,6 +171,14 @@
             await using var scope = ScopeFactory.CreateAsyncScope();
             var options = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
             findings = BookStudio.Core.Stories.StoryChecks.For(Book, version, options.AgeProfiles);
+            var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
+            checkPrice = estimator.EstimateStoryCheckInr();
+            rewritePrice = estimator.EstimateCollectionStoryInr();
+            scoring = options.StoryScoring;
+            checking = BookStudio.Infrastructure.Stories.StoryReviewer.IsChecking(Book);
+            var pages = version.StoryPages(current.Number);
+            report = checking ? null : scoring.Report(version.StoryReviews.For(current.Number), pages.Select(BookStudio.Core.Stories.PageText.Of).ToList(),
+                findings.Where(f => f.StoryNumber == current.Number).ToList(), pages.Any(p => p.SafetyFailed));
         }
     }
 
@@ -176,6 +194,12 @@
     {
         var (id, number) = (Book.Id, current!.Number);
         return RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().ApproveWordsAsync(id, number, by), $"Story {number}'s words approved. Its pictures are being drawn.");
+    }
+
+    private Task CheckStoryAsync()
+    {
+        var (id, number) = (Book.Id, current!.Number);
+        return RunAsync((sp, _) => sp.GetRequiredService<BookWorkflow>().CheckStoryAsync(id, number), $"Checking story {number}.");
     }
 
     private async Task SaveWordsAsync()

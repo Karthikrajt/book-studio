@@ -167,6 +167,9 @@ public sealed record BookDefaults
     /// <summary>How stories are written for each age group (Phase 23). Editable in Settings.</summary>
     public List<AgeProfile> AgeProfiles { get; set; } = AgeProfile.Defaults();
 
+    /// <summary>How a story review becomes a score and a result (Phase 23). Editable in Settings.</summary>
+    public ReviewScoring StoryScoring { get; set; } = new();
+
     /// <summary>The kind named <paramref name="name"/>, or null when there is none: the AI then chooses the shape.</summary>
     public StoryKind? KindNamed(string? name) =>
         string.IsNullOrWhiteSpace(name) ? null : (StoryKinds ?? []).FirstOrDefault(k => string.Equals(k.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -231,6 +234,11 @@ public sealed record BookDefaults
         if (AgeProfile.ListProblem(AgeProfiles) is { } ageProblem)
         {
             return ageProblem;
+        }
+
+        if ((StoryScoring ?? new()).Problem() is { } scoringProblem)
+        {
+            return scoringProblem;
         }
 
         if ((ComicLimits ?? new()).Problem() is { } comicProblem)

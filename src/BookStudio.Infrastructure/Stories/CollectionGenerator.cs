@@ -33,6 +33,7 @@ public sealed class CollectionGenerator(
     StoryGenerator stories,
     ColouringGenerator colouring,
     StoryEditor editor,
+    StoryReviewer reviewer,
     TimeProvider clock,
     ILogger<CollectionGenerator> logger)
 {
@@ -309,6 +310,12 @@ public sealed class CollectionGenerator(
         {
             pages[0].Checks.Add(check);
         }
+
+        // Saved before the check, which can take a while or be stopped by a spending limit.
+        book.StatusNote = StoryReviewer.CheckingNote;
+        await db.SaveChangesAsync(cancellationToken);
+        version = await reviewer.CheckAsync(book, version, part.Number, next => stories.ApplyWordChecksAsync(book, next, cancellationToken), cancellationToken);
+        part = version.StoryParts.First(p => p.Number == part.Number);
 
         StoryPartRules.MoveTo(part, StoryPartState.WordsReady);
         book.StatusNote = StoryPartRules.WaitingNote(part);

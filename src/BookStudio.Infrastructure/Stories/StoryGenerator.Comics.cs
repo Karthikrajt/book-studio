@@ -121,9 +121,9 @@ public sealed partial class StoryGenerator
         db.BookVersions.Add(version);
         book.Versions.Add(version);
         await ApplyWordChecksAsync(book, version, cancellationToken);
-        book.StatusNote = null;
+        book.StatusNote = StoryReviewer.CheckingNote;
         await db.SaveChangesAsync(cancellationToken);
-        editor.Finish(book.Id);
+        await CheckDraftAsync(book, version, cancellationToken);
     }
 
     /// <summary>The comic's word checks: every page's words for safety and the age, and on page 1 the cast check.</summary>

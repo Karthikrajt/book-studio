@@ -26,6 +26,11 @@ public sealed class StoryCollectionWorkflow(
     public async Task ApproveWordsAsync(Guid bookId, int number, string by, CancellationToken cancellationToken = default)
     {
         var (book, version, part) = await CurrentAsync(bookId, number, StoryPartState.WordsReady, cancellationToken);
+        if (version.StorySafetyFailed(number))
+        {
+            throw new InvalidOperationException($"Story {number} failed its children's safety check. Change its words and check it again, or ask for it to be written again.");
+        }
+
         StoryPartRules.MoveTo(part, StoryPartState.DrawingPictures);
         book.StatusNote = $"Drawing story {number}'s pictures";
         Record(book, version, null, $"Story {number} words", "", "Approved", by, 0);
@@ -195,6 +200,11 @@ public sealed class StoryCollectionWorkflow(
     /// <summary>The story that waits for the owner, when it is story <paramref name="number"/> in <paramref name="state"/>.</summary>
     private static StoryPart Current(Book book, int number, StoryPartState state)
     {
+        if (StoryReviewer.IsChecking(book))
+        {
+            throw new InvalidOperationException("The story is still being checked. Wait a moment, then try again.");
+        }
+
         if (book.Type != BookType.StoryCollection || book.Status != BookStatus.Generating || book.CurrentVersion is not { } version
             || version.StoryChartApprovedAt is null || StoryPartRules.Current(version.StoryParts) is not { } part || part.Number != number || part.State != state)
         {

@@ -107,6 +107,11 @@ public sealed class BookJobs(
     public Task RewriteCollectionStory(Guid bookId, int number, string? note, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(RewriteCollectionStory), ShortJob, () => collections.RewriteStoryAsync(bookId, number, note, cancellationToken), cancellationToken);
 
+    /// <summary>The AI check of a story, asked for by the owner. The words are not changed.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task CheckStory(Guid bookId, int? storyNumber, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(CheckStory), ShortJob, () => stories.CheckStoryAsync(bookId, storyNumber, cancellationToken), cancellationToken);
+
     /// <summary>One picture of a story collection's current story, redrawn with the owner's note.</summary>
     [AutomaticRetry(Attempts = 1)]
     public Task RedrawCollectionPicture(Guid bookId, int pageNumber, string? note, CancellationToken cancellationToken) =>

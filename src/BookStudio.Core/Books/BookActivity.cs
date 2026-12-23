@@ -74,6 +74,16 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
     {
         var sample = version?.Pages.OrderBy(p => p.Number).FirstOrDefault();
         var samplePending = expectSample && version is not null && sample?.ImageAssetId is null;
+        if (version is not null && book.StatusNote == Stories.StoryReview.CheckingNote)
+        {
+            return
+            [
+                new("Story written", StepState.Done, $"{version.Pages.Count} pages"),
+                new("Checking safety and quality", StepState.Working),
+                new("Ready for your decision at Gate 1", StepState.Pending),
+            ];
+        }
+
         if (version is not null && !samplePending)
         {
             return null; // Waiting for the owner, nothing running.

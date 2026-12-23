@@ -107,7 +107,7 @@ public sealed class StoryDefectTests : IAsyncLifetime
         var book = await BookAsync(services, await StoryAsync(services));
 
         Assert.Equal([new StoryPromptUse("story.plan", 1, "fake-text"), new StoryPromptUse("story.write", 1, "short")], book.CurrentVersion!.StoryPlan!.Prompts);
-        Assert.Null(book.CurrentVersion.StoryReviewJson);
+        Assert.True(book.CurrentVersion.StoryReviews.For(null)!.Complete);
         Assert.Equal(book.CurrentVersion.StoryPlan.Prompts, book.CurrentVersion.CopyAsNext("next").StoryPlan!.Prompts);
     }
 
@@ -169,8 +169,9 @@ public sealed class StoryDefectTests : IAsyncLifetime
         using var scope = services.Scope();
         var estimate = services.Get<CostEstimator>(scope).EstimateStoryBookInr(new Book { Type = BookType.PictureStory, PageCount = 12 });
 
-        // Four usual answers (outline, story, listing, look of the book: 4,000 tokens each) and the rest of one 16,000 hold.
-        var expected = services.Get<AiGateway>(scope).ToInr((4 * 4000 + (AiGateway.DefaultJsonTokens - 4000)) * 5m / 1_000_000m);
+        // Four usual answers (outline, story, listing, look of the book: 4,000 tokens each), the story's checks (safety
+        // 1,000 and review 4,000, and half of one improvement with a second check) and the rest of one 16,000 hold.
+        var expected = services.Get<AiGateway>(scope).ToInr((4 * 4000 + 5000 + (4000 + 5000) / 2 + (AiGateway.DefaultJsonTokens - 4000)) * 5m / 1_000_000m);
         Assert.Equal(expected, estimate);
     }
 }
