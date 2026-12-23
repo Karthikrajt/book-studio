@@ -85,44 +85,6 @@ public sealed class VisualBibleTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Colour_pages_get_the_colours_the_light_and_the_framing()
-    {
-        var bible = VisualBible.Parse(Sample)! with { PageColours = true, Shapes = "Round heads", World = "The red kite", Composition = "Child's eye level", ColourUse = "Blue leads" };
-
-        var page = bible.PromptText(forCover: false);
-        foreach (var part in new[] { "Shapes: Round heads.", "World: The red kite.", "Composition: Child's eye level.", "Colours: Sunshine (#FFC845), Sky, Grass.", "Use of colour: Blue leads.", "Light: Morning light." })
-        {
-            Assert.Contains(part, page);
-        }
-
-        Assert.DoesNotContain("Composition", bible.PromptText(forCover: true));
-        var lineArt = (bible with { PageColours = false }).PromptText(forCover: false);
-        Assert.Contains("Round heads", lineArt);
-        Assert.DoesNotContain("The red kite", lineArt);
-        Assert.DoesNotContain("Blue leads", lineArt);
-        Assert.Contains("Blue leads", bible.AllText());
-        Assert.True(VisualBible.Parse(bible.ToJson())!.PageColours);
-        Assert.False(VisualBible.Parse(Sample)!.PageColours);
-    }
-
-    [Theory]
-    [InlineData(BookType.PictureStory, true, "full-colour illustrations")]
-    [InlineData(BookType.Comic, true, "full-colour comic page")]
-    [InlineData(BookType.Colouring, false, "black outlines on white")]
-    public async Task Only_colour_books_send_their_colours_to_the_pages(BookType type, bool colours, string pictures)
-    {
-        var (services, model) = await StartAsync("", Sample);
-        await using var _ = services;
-        using var scope = services.Scope();
-        var id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(new NewIdea(type, "Kites", "", "kites", "4-8", 12, null, null), "owner")).Id;
-        await (type == BookType.Colouring ? services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null) : services.Get<BookStudio.Infrastructure.Stories.StoryGenerator>(scope).PrepareIdeaAsync(id, null));
-
-        var book = await TestBooks.LoadAsync(services, scope, id);
-        Assert.Equal(colours, book.CurrentVersion!.VisualBible!.PageColours);
-        Assert.Contains(pictures, model.Requests.Single(r => r.PromptKey == "book.visual-bible").Prompt);
-    }
-
-    [Fact]
     public void A_new_version_keeps_the_bible()
     {
         var version = new BookVersion { Number = 1, VisualBibleJson = Sample };

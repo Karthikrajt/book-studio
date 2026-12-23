@@ -153,14 +153,13 @@ public sealed partial class ColouringGenerator(
     {
         if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
-            return copied.WithBrandHeroes(brandHeroes) with { PageColours = BookTypes.IsStory(book.Type) };
+            return copied.WithBrandHeroes(brandHeroes);
         }
 
         var template = await prompts.GetAsync("book.visual-bible", cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["type"] = book.TypeLabel.ToLowerInvariant(),
-            ["pictures"] = book.Type == BookType.Comic ? ComicPictures : BookTypes.IsStory(book.Type) ? StoryPictures : LineArtPictures,
             ["ageRange"] = book.AgeRange,
             ["theme"] = book.Theme,
             ["idea"] = book.Idea,
@@ -172,13 +171,8 @@ public sealed partial class ColouringGenerator(
         var result = await ai.PromptJsonAsync(book.Id, "visual bible", template, values, cancellationToken: cancellationToken);
         var bible = VisualBible.Parse(result.Text)
             ?? throw new AiServiceException("The AI's look of the book couldn't be read.", badAnswer: true);
-        return bible.WithBrandHeroes(brandHeroes) with { PageColours = BookTypes.IsStory(book.Type) };
+        return bible.WithBrandHeroes(brandHeroes);
     }
-
-    /// <summary>What the pages of each kind of book look like, for the visual bible's prompt.</summary>
-    private const string StoryPictures = "every page and the cover are full-colour illustrations, one scene each, with a calm area for the printed words";
-    private const string ComicPictures = "every page is a full-colour comic page of a few panels, and the cover is in full colour";
-    private const string LineArtPictures = "the pages are black outlines on white with no colour or shading; only the cover is in colour";
 
     /// <summary>Gate 1 "New look": writes only a new visual bible (one guarded text call) into a new version. The
     /// page list, the sample page and everything else stay as they are.</summary>

@@ -17,7 +17,7 @@
 
 ## Step 3 – Visual bible (after T006)
 
-- [x] T020 New fields; colours and light on story pages
+- [ ] T020 New fields; colours and light on story pages
 
 ## Step 4 – Characters
 

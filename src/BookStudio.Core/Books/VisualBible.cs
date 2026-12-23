@@ -8,7 +8,7 @@ namespace BookStudio.Core.Books;
 /// stay alike. Stored as JSON on <see cref="BookVersion.VisualBibleJson"/>, so it is versioned with the book.</summary>
 public sealed record VisualBible
 {
-    public const int MaxJsonLength = 16000;
+    public const int MaxJsonLength = 8000;
 
     /// <summary>The drawing style in a sentence or two, such as "cute rounded cartoon, chunky shapes".</summary>
     public string Style { get; init; } = "";
@@ -19,27 +19,10 @@ public sealed record VisualBible
     /// <summary>How busy the backgrounds are and what kind of places they show.</summary>
     public string Backgrounds { get; init; } = "";
 
-    /// <summary>Shapes and proportions: head to body, eyes, hands, how round or angular things are, the texture.</summary>
-    public string Shapes { get; init; } = "";
-
-    /// <summary>The places and things that come back through the book and must look the same each time.</summary>
-    public string World { get; init; } = "";
-
-    /// <summary>How pictures are framed: eye level, how close, how much room, what leads the eye.</summary>
-    public string Composition { get; init; } = "";
-
-    /// <summary>How the colours are used: the main colour, the accents, what stands out from the background.</summary>
-    public string ColourUse { get; init; } = "";
-
-    /// <summary>True for a book whose pages are printed in colour (stories and comics): its pages then get the
-    /// colours and the light, not only its cover. False for looks written before Phase 25, whose books keep being
-    /// drawn as they were.</summary>
-    public bool PageColours { get; init; }
-
-    /// <summary>The book's colours. Black-and-white pages never get these, only their cover does.</summary>
+    /// <summary>The cover's colours. Colouring pages stay black and white, so pages never get these.</summary>
     public List<BibleColour> Palette { get; init; } = [];
 
-    /// <summary>The light, such as "warm morning light".</summary>
+    /// <summary>The cover's light, such as "warm morning light".</summary>
     public string Lighting { get; init; } = "";
 
     public List<BibleCharacter> Characters { get; init; } = [];
@@ -82,30 +65,21 @@ public sealed record VisualBible
     /// <summary>The bible without its characters, for a page that shows only the theme.</summary>
     public VisualBible WithoutCharacters() => this with { Characters = [] };
 
-    /// <summary>The words added to a picture prompt. Black-and-white pages get no colours or light; the cover and the
-    /// pages of a colour book (<see cref="PageColours"/>) get both.</summary>
+    /// <summary>The words added to a picture prompt. Pages get no palette or lighting (they are black and white
+    /// line art); the cover gets both.</summary>
     public string PromptText(bool forCover)
     {
         var text = new StringBuilder("Visual bible for this book. ");
         Add(text, "Style", Style);
-        Add(text, "Shapes", Shapes);
         if (!forCover)
         {
             Add(text, "Lines", LineRules);
         }
 
         Add(text, "Backgrounds", Backgrounds);
-        if (!forCover && PageColours)
+        if (forCover)
         {
-            // Not for covers, which have their own layout, nor for line art, whose prompts fix the framing.
-            Add(text, "Composition", Composition);
-        }
-
-        if (forCover || PageColours)
-        {
-            Add(text, "World", World);
             Add(text, "Colours", string.Join(", ", Palette.Select(c => string.IsNullOrWhiteSpace(c.Hex) ? c.Name : $"{c.Name} ({c.Hex})")));
-            Add(text, "Use of colour", ColourUse);
             Add(text, "Light", Lighting);
         }
 
@@ -117,7 +91,7 @@ public sealed record VisualBible
 
     /// <summary>Every word in the bible, for the safety word list.</summary>
     public string AllText() => string.Join(" ",
-        new[] { Style, Shapes, LineRules, Backgrounds, World, Composition, ColourUse, Lighting }
+        new[] { Style, LineRules, Backgrounds, Lighting }
             .Concat(Palette.Select(c => c.Name))
             .Concat(Characters.SelectMany(c => new[] { c.Name, c.Look }))
             .Concat(Rules)
@@ -142,10 +116,6 @@ public sealed record VisualBible
     private VisualBible Tidy() => this with
     {
         Style = Clip(Style, 400),
-        Shapes = Clip(Shapes, 300),
-        World = Clip(World, 400),
-        Composition = Clip(Composition, 300),
-        ColourUse = Clip(ColourUse, 300),
         LineRules = Clip(LineRules, 400),
         Backgrounds = Clip(Backgrounds, 400),
         Lighting = Clip(Lighting, 200),

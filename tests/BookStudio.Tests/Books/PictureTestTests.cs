@@ -73,7 +73,7 @@ public sealed class PictureTestTests : IAsyncLifetime
         await action(scope.ServiceProvider);
     }
 
-    private static Task StartAsync(TestServices services) => Step(services, sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.After));
+    private static Task StartAsync(TestServices services) => Step(services, sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.Before));
 
     private static async Task RunJobsAsync(TestServices services)
     {
@@ -89,7 +89,7 @@ public sealed class PictureTestTests : IAsyncLifetime
     private static async Task<List<Book>> BooksAsync(TestServices services)
     {
         using var scope = services.Scope();
-        return await services.Get<PictureTest>(scope).BooksAsync(PictureTest.After);
+        return await services.Get<PictureTest>(scope).BooksAsync(PictureTest.Before);
     }
 
     [Fact]
@@ -149,34 +149,9 @@ public sealed class PictureTestTests : IAsyncLifetime
         Assert.All(images.Requests.Where(r => r.PromptKey == "story.picture"), r => Assert.Equal(3, r.ReferenceCount));
         Assert.All(images.Requests.Where(r => r.PromptKey == "comic.page-picture"), r => Assert.Equal(1, r.ReferenceCount));
 
-        // The colours and the light of the book reach its colour pages, and never its line art.
-        var animal = PictureTestScripts.All.Single(p => p.Key == "animal").Look;
-        Assert.Contains(images.Requests, r => r.PromptKey == "story.picture" && r.Prompt.Contains($"Light: {animal.Lighting}") && r.Prompt.Contains(animal.Palette[0].Hex));
-        Assert.DoesNotContain(images.Requests, r => r.PromptKey == "howtodraw.steps" && r.Prompt.Contains("Light: "));
-
         // Nothing asks the owner to approve a test chart.
         using var scope = services.Scope();
         Assert.Empty(await services.Db(scope).Alerts.ToListAsync());
-    }
-
-    [Fact]
-    public async Task The_before_set_cannot_be_drawn_with_the_changed_drawing_code()
-    {
-        var images = new CountingImageModel();
-        await using var services = await ServicesAsync(images);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Step(services, sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.Before)));
-
-        // One that was started earlier is not finished with other drawing code either.
-        await StartAsync(services);
-        var id = (await BooksAsync(services))[0].Id;
-        await Step(services, async sp =>
-        {
-            var db = sp.GetRequiredService<BookStudio.Infrastructure.Data.BookStudioDbContext>();
-            (await db.Books.SingleAsync(b => b.Id == id)).CreatedBy = PictureTest.MarkerFor(PictureTest.Before, "animal");
-            await db.SaveChangesAsync();
-        });
-        await Step(services, sp => sp.GetRequiredService<PictureTest>().DrawAsync(id));
-        Assert.Empty(images.Requests);
     }
 
     [Fact]

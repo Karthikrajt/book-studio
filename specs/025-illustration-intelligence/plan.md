@@ -37,16 +37,6 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
 - A picture that already has its AI check is not checked again, so a redo of one page pays for one check, and
   "accept anyway" stays. Each check and each automatic redraw is saved at once.
 
-## Step 3 design
-
-- `VisualBible` gets `Shapes`, `World`, `Composition`, `ColourUse` and `PageColours`. All are optional, so older looks
-  still read. `PageColours` is set by the app for stories and comics, never by the AI; a look without it is used as before.
-- Colour pages get palette, use of colour, light, world and framing. Line-art pages get only the shapes on top of what
-  they had. The cover gets no framing, because it has its own layout.
-- `book.visual-bible` gets new wording and says how the book is printed. A prompt the owner edited is not replaced.
-- The "before" set can't be started or continued by this version, so the two sets can't be mixed up. **This step must
-  not be merged before set A is finished.**
-
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the
