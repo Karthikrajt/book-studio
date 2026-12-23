@@ -13,6 +13,7 @@ public sealed record AiUsage(int InputTokens = 0, int OutputTokens = 0, int Imag
 /// <param name="MaxOutputTokens">Upper limit on the answer's length.</param>
 /// <param name="System">Standing instructions sent as a separate system message. Null sends none.</param>
 /// <param name="Temperature">How free the model is. Null leaves the provider's default.</param>
+/// <param name="JsonSchema">The prompt's stored answer format, sent along when the service can follow it exactly.</param>
 public sealed record TextRequest(
     string PromptKey,
     string Prompt,
@@ -20,7 +21,8 @@ public sealed record TextRequest(
     bool Json = true,
     int MaxOutputTokens = 4000,
     string? System = null,
-    decimal? Temperature = null);
+    decimal? Temperature = null,
+    string? JsonSchema = null);
 
 /// <param name="CutOff">The answer stopped because it reached <see cref="TextRequest.MaxOutputTokens"/> (some models
 /// spend part of that limit thinking before they write), so it is unfinished.</param>

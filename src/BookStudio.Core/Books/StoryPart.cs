@@ -120,6 +120,11 @@ public static class StoryPartRules
     /// <summary>The words a story should have for the age range: a short read for the youngest children.</summary>
     public static (int Min, int Max) WordRange(string? ageRange)
     {
+        if (StoryRules.IsOlderReaders(ageRange))
+        {
+            return (700, 1400);
+        }
+
         var top = System.Text.RegularExpressions.Regex.Matches(ageRange ?? "", @"\d+")
             .Select(m => int.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))
             .DefaultIfEmpty(8)

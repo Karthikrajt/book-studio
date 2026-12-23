@@ -177,9 +177,9 @@ From the second analysis. None needs a database change.
 - **FR-012 (T044)** Gate 1 shows how often a story was rewritten and about what the next rewrite costs. No new limit.
   Can merge before T010.
 - **FR-013 (T045)** Ages 9-12 get their own, longer page and story word limits, after checking that the words still fit
-  over the pictures. Only after T010.
+  over the pictures.
 - **FR-014 (T046)** `OpenAiClient` sends the prompt's stored answer format to services that support it; others keep
-  today's behaviour. Only after T010.
+  today's behaviour.
 
 ## Out of scope
 
@@ -187,7 +187,8 @@ Superhero stories and comics, new book types, new AI providers, changes to pictu
 
 ## Success criteria
 
-- **SC-001** The owner prefers the new story in at least 4 of the 5 blind pairs.
+- **SC-001** The owner prefers the new story in at least 4 of the 5 blind pairs. (Can't be measured: the owner skipped
+  the baseline stories on 2026-12-23.)
 - **SC-002** No new story has missing pages, a safety failure or an unplanned repeated paragraph.
 - **SC-003** The average review score rises. If it does not, the result is reported as it is.
 - **SC-004** The benchmark costs no more than ₹150.
