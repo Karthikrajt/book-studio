@@ -747,6 +747,21 @@ fieldset.form {
     margin: 0;
 }
 
+/* One character's profile in the look of the book. */
+fieldset.character-fields {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+fieldset.character-fields legend {
+    padding: 0 6px;
+    font-weight: 600;
+}
+
 /* File picker that looks like a drop zone. */
 .upload {
     position: relative;

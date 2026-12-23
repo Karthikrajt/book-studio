@@ -11,6 +11,9 @@ public sealed record PictureRecord
     public string Size { get; init; } = "";
     public string Quality { get; init; } = "";
     public int References { get; init; }
+
+    /// <summary>What each reference picture showed, in the order sent, such as "Dishu (full body)".</summary>
+    public List<string>? Shown { get; init; }
     public decimal CostUsd { get; init; }
     public double Seconds { get; init; }
 
@@ -22,11 +25,12 @@ public sealed record PictureRecord
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    public static PictureRecord From(ImageRequest request, ImageResult result, string? reason = null) => new()
+    public static PictureRecord From(ImageRequest request, ImageResult result, string? reason = null, IReadOnlyList<string>? shown = null) => new()
     {
         Size = $"{request.Width}x{request.Height}",
         Quality = request.Quality.ToString().ToLowerInvariant(),
         References = request.ReferenceCount,
+        Shown = shown is { Count: > 0 } ? [.. shown] : null,
         CostUsd = result.Usage.CostUsd,
         Seconds = Math.Round(result.Seconds, 1),
         Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),

@@ -265,7 +265,7 @@ public sealed class PictureTest(
             CreatedAt = clock.GetUtcNow(),
             Notes = $"Drawn with {ai.ImageModel}, {settings.CharacterPicturesPerPage} picture(s) per character",
             Hero = hero.Length == 0 ? null : ColouringGenerator.Truncate(hero, BookVersion.MaxHeroLength),
-            VisualBibleJson = ((script.Look with { Characters = [.. script.Cast] }).WithBrandHeroes(hero) with { PageColours = story }).ToJson(),
+            VisualBibleJson = ((script.Look with { Characters = [] }).WithCast(script.OwnCast ? "" : hero, script.Cast) with { PageColours = story }).ToJson(),
             Pages = [.. script.Pages.Select((p, i) => new Page
             {
                 Number = i + 1,

@@ -7,6 +7,7 @@ using BookStudio.Infrastructure.Characters;
 using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Settings;
+using BookStudio.Infrastructure.Stories;
 using BookStudio.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,7 +49,7 @@ public sealed class CharacterReferenceDrawingTests : IAsyncLifetime
     }
 
     private static TestServices Services(TestDatabase database, RecordingImageModel images) =>
-        new(database, new() { ["Spending:ColouringBookLimitInr"] = "1000" }, s => s.AddScoped<IImageModel>(_ => images));
+        new(database, new() { ["Spending:ColouringBookLimitInr"] = "1000", ["Spending:StoryBookLimitInr"] = "1000" }, s => s.AddScoped<IImageModel>(_ => images));
 
     private static async Task SeedAsync(TestServices services)
     {
@@ -286,5 +287,82 @@ public sealed class CharacterReferenceDrawingTests : IAsyncLifetime
             new NewIdea(BookType.Colouring, "Kites", "", "kites", "4-8", 4, null, null, HeroPresence: HeroPresence.EveryPage), "owner")).Id;
         var book = await services.Db(scope).Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image).AsSplitQuery().FirstAsync(b => b.Id == id);
         Assert.Equal((3, 3), await services.Get<CharacterReferences>(scope).CountAsync(book));
+    }
+
+    [Fact]
+    public async Task A_story_page_is_drawn_from_the_pictures_of_who_is_on_it()
+    {
+        var images = new RecordingImageModel();
+        await using var services = Services(database, images);
+        await SeedAsync(services);
+        var dishu = await LockedAsync(services, "Dishu", isBrand: true);
+        var ruva = await LockedAsync(services, "Ruva", isBrand: true);
+
+        async Task<Guid> IdeaAsync()
+        {
+            using var scope = services.Scope();
+            var book = await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+                new NewIdea(BookType.PictureStory, "Dishu and Ruva lose their kite", "", "Kites", "3-6", 12, null, null), "owner");
+            await services.Get<StoryGenerator>(scope).PrepareIdeaAsync(book.Id, null);
+            return book.Id;
+        }
+
+        var id = await IdeaAsync();
+        using (var scope = services.Scope())
+        {
+            var version = (await TestBooks.LoadAsync(services, scope, id)).CurrentVersion!;
+            Assert.Equal("Mittu", Assert.Single(version.VisualBible!.OwnCast).Name); // from the story plan
+            version.Pages.Single(p => p.Number == 1).Subject = "Ruva hugs Mittu on the step";
+            version.Pages.Single(p => p.Number == 2).Subject = "Dishu and Ruva wave from the gate";
+            await services.Db(scope).SaveChangesAsync();
+            await services.Get<BookWorkflow>(scope).ApproveIdeaAsync(id, "owner", null);
+        }
+
+        foreach (var approve in new[] { false, true })
+        {
+            using var scope = services.Scope();
+            if (approve)
+            {
+                await services.Get<BookWorkflow>(scope).ApproveStoryChartAsync(id, "owner");
+            }
+
+            await services.Get<StoryGenerator>(scope).GenerateAsync(id);
+        }
+
+        var chart = Assert.Single(images.Requests, r => r.PromptKey == "story.chart");
+        Assert.Contains("Mittu: a small friendly parrot", chart.Prompt);
+        var alone = Assert.Single(images.Requests, r => r.PromptKey == "story.picture" && r.Prompt.Contains("Ruva hugs Mittu"));
+        Assert.Contains("picture 1 is Ruva (full body); picture 2 is Ruva (front)", alone.Prompt);
+        Assert.Contains("Picture 3 is the story chart", alone.Prompt);
+        Assert.Contains("this picture shows Ruva and Mittu, each once", alone.Prompt);
+        Assert.Equal(3, alone.ReferenceCount);
+        var both = Assert.Single(images.Requests, r => r.PromptKey == "story.picture" && r.Prompt.Contains("wave from the gate"));
+        Assert.Contains("picture 1 is Dishu (full body); picture 2 is Ruva (full body)", both.Prompt);
+        Assert.Equal(3, both.ReferenceCount); // the same number, so the same cost
+
+        using (var scope = services.Scope())
+        {
+            var page = (await TestBooks.LoadAsync(services, scope, id)).CurrentVersion!.Pages.Single(p => p.Number == 1);
+            Assert.Equal(["Ruva (full body)", "Ruva (front)", "story picture chart"], page.Image!.Generation!.Shown);
+            // The whole cast stays recorded, so later pages keep the same character versions.
+            Assert.Equal($"{dishu.Id},{ruva.Id}", page.Image.ReferenceCharacterIds);
+        }
+    }
+
+    [Fact]
+    public async Task A_new_look_keeps_the_storys_own_characters()
+    {
+        await using var services = Services(database, new RecordingImageModel());
+        await SeedAsync(services);
+        using var scope = services.Scope();
+        var id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+            new NewIdea(BookType.PictureStory, "Dishu and Ruva lose their kite", "", "Kites", "3-6", 12, null, null), "owner")).Id;
+        await services.Get<StoryGenerator>(scope).PrepareIdeaAsync(id, null);
+        await services.Get<ColouringGenerator>(scope).RedoVisualBibleAsync(id, "softer");
+
+        using var after = services.Scope();
+        var version = (await TestBooks.LoadAsync(services, after, id)).CurrentVersion!;
+        Assert.Contains("softer", version.Notes);
+        Assert.Equal([VisualBible.BrandHeroesName, "Mittu"], version.VisualBible!.Characters.Select(c => c.Name));
     }
 }

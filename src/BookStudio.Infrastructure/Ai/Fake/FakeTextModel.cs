@@ -207,6 +207,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         turningPoint = "The friends look together",
         ending = "They find it and laugh",
         refrain = "",
+        cast = new[] { new { name = "Mittu", look = "a small friendly parrot", face = "round black eyes, red beak", clothes = "a tiny blue scarf", size = "as big as a child's hand", always = "green feathers and the blue scarf" } },
         pages = Enumerable.Range(1, Math.Clamp(count, 1, 40)).Select(i => new
         {
             purpose = $"Stand-in purpose {i}",

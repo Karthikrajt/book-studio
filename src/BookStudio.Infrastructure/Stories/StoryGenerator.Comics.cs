@@ -91,10 +91,20 @@ public sealed partial class StoryGenerator
         }
 
         // The cast line goes into every picture prompt: the brand heroes, or the comic's own characters.
-        var cast = ownCast ? comic.Cast ?? "" : heroes + (string.IsNullOrWhiteSpace(comic.Cast) ? "" : $" Also: {comic.Cast}");
+        // The plan's profiles come first; a plan without them (an edited prompt) leaves the script's own cast line.
+        var profiles = SafeCast(outline.Outline);
+        var named = StoryRules.HeroNames(heroes).Concat(profiles.Select(c => c.Name)).ToList();
+        if (profiles.Count > 0 && !string.IsNullOrWhiteSpace(comic.Cast) && comic.Pages.SelectMany(p => p.Panels).SelectMany(p => p.Bubbles).Any(b => !named.Any(n => PageCast.Mentions(b.Speaker, n))))
+        {
+            // Somebody who speaks has no profile: the script's cast line says how they look.
+            profiles.Add(new BibleCharacter { Name = "Also in the comic", Look = comic.Cast.Trim() });
+        }
+
+        var others = profiles.Count > 0 ? string.Join(" ", profiles.Select(c => c.Describe())) : comic.Cast ?? "";
+        var cast = ownCast ? others : heroes + (string.IsNullOrWhiteSpace(others) ? "" : $" Also: {others}");
         var plan = new ColouringGenerator.PlannedBook(book.Title, book.Subtitle, cast, comic.Blurb,
             comic.Pages.Select(p => new ColouringGenerator.PlannedPage(p.Scenes(), null, null)).ToList());
-        var bible = await colouring.VisualBibleForAsync(book, plan, cast, note, cancellationToken);
+        var bible = await colouring.VisualBibleForAsync(book, plan, profiles.Count == 0 ? cast : ownCast ? "" : heroes, note, cancellationToken, cast: profiles);
 
         var version = new BookVersion
         {
@@ -169,11 +179,14 @@ public sealed partial class StoryGenerator
             ["layout"] = layout.Name,
             ["scenes"] = onePanel is { } single ? PanelScene(spec.Panels[single - 1], null) : string.Join(" ", spec.Panels.Select((p, i) => PanelScene(p, i + 1))),
             ["scene"] = onePanel is { } one ? PanelScene(spec.Panels[one - 1], null) : "",
-            ["character"] = string.IsNullOrWhiteSpace(version.Hero) ? "" : version.Hero.Trim(),
+            ["character"] = Characters(version),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
         };
-        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        // One panel is drawn from the characters in that panel; the whole page from everyone on it.
+        var drawn = onePanel is { } chosen ? [spec.Panels[chosen - 1]] : spec.Panels;
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken,
+            string.Join(" ", drawn.Select(p => PanelScene(p, null)).Append(note ?? "")), onePanel is null ? Planned(version, page) : null);
         var pictures = references.Pictures.ToList();
         var whoIsWho = references.WhoIsWho;
         if (chart is not null)
@@ -210,7 +223,7 @@ public sealed partial class StoryGenerator
             Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / ComicRules.PageWidthWithBleed),
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
-            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
+            GenerationJson = PictureRecord.From(request, result, note, Shown(references, chart)).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);

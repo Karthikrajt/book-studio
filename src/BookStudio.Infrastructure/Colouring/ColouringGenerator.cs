@@ -149,11 +149,11 @@ public sealed partial class ColouringGenerator(
     /// <summary>The book's visual bible: a series book starts from the bible of the series' latest book approved at
     /// Gate 1 (no AI call); any other book gets one from <c>book.visual-bible</c>. The brand's heroes always replace
     /// the characters, word for word.</summary>
-    internal async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false)
+    internal async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false, IReadOnlyList<BibleCharacter>? cast = null)
     {
         if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
-            return copied.WithBrandHeroes(brandHeroes) with { PageColours = BookTypes.IsStory(book.Type) };
+            return copied.WithCast(brandHeroes, cast) with { PageColours = BookTypes.IsStory(book.Type) };
         }
 
         var template = await prompts.GetAsync("book.visual-bible", cancellationToken);
@@ -165,14 +165,20 @@ public sealed partial class ColouringGenerator(
             ["theme"] = book.Theme,
             ["idea"] = book.Idea,
             ["title"] = string.IsNullOrWhiteSpace(book.Title) ? plan.Title ?? "" : book.Title,
-            ["heroes"] = brandHeroes.Length > 0 ? brandHeroes : string.IsNullOrWhiteSpace(plan.Hero) ? "none" : plan.Hero,
+            ["heroes"] = MainCharacters(brandHeroes, plan.Hero, cast),
             ["subjects"] = string.Join("; ", plan.Pages.Take(12).Select(p => p.Subject)),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Owner's note for this try: {note}",
         };
         var result = await ai.PromptJsonAsync(book.Id, "visual bible", template, values, cancellationToken: cancellationToken);
         var bible = VisualBible.Parse(result.Text)
             ?? throw new AiServiceException("The AI's look of the book couldn't be read.", badAnswer: true);
-        return bible.WithBrandHeroes(brandHeroes) with { PageColours = BookTypes.IsStory(book.Type) };
+        return bible.WithCast(brandHeroes, cast) with { PageColours = BookTypes.IsStory(book.Type) };
+    }
+
+    private static string MainCharacters(string brandHeroes, string? planned, IReadOnlyList<BibleCharacter>? cast)
+    {
+        var text = $"{brandHeroes} {string.Join(" ", (cast ?? []).Select(c => c.Describe()))}".Trim();
+        return text.Length > 0 ? text : string.IsNullOrWhiteSpace(planned) ? "none" : planned;
     }
 
     /// <summary>What the pages of each kind of book look like, for the visual bible's prompt.</summary>
@@ -195,7 +201,8 @@ public sealed partial class ColouringGenerator(
             var brandHeroes = (await defaults.GetAsync(cancellationToken)).HeroesFor(book);
             var plan = new PlannedBook(book.Title, book.Subtitle, current.Hero, null,
                 current.Pages.OrderBy(p => p.Number).Select(p => new PlannedPage(p.Subject, p.Name, p.Fact, p.WithHeroes)).ToList());
-            var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, alwaysNew: true);
+            var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, alwaysNew: true,
+                cast: BookTypes.IsStory(book.Type) ? current.VisualBible?.OwnCast : null);
             var next = current.CopyAsNext(string.IsNullOrWhiteSpace(note) ? "New look of the book" : $"New look of the book: {Truncate(note.Trim(), 300)}");
             next.VisualBibleJson = bible.ToJson();
             db.BookVersions.Add(next);

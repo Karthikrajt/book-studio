@@ -113,7 +113,7 @@ public sealed partial class StoryGenerator(
 
             var plan = new ColouringGenerator.PlannedBook(book.Title, book.Subtitle, heroes, story.Blurb,
                 story.Pages.Select(p => new ColouringGenerator.PlannedPage(p.Scene, null, null)).ToList());
-            var bible = await colouring.VisualBibleForAsync(book, plan, heroes, note, cancellationToken);
+            var bible = await colouring.VisualBibleForAsync(book, plan, heroes, note, cancellationToken, cast: SafeCast(outline.Outline));
 
             var version = new BookVersion
             {
@@ -619,7 +619,7 @@ public sealed partial class StoryGenerator(
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
-            ["characters"] = string.IsNullOrWhiteSpace(version.Hero) ? "the story's main characters" : version.Hero.Trim().TrimEnd('.') + ", and every other person or animal in the story",
+            ["characters"] = Characters(version) is { Length: > 0 } cast ? cast.TrimEnd('.') + ", and every other person or animal in the story" : "the story's main characters",
             ["places"] = "the main places in the story",
             ["things"] = "the key things in the story. The story's scenes: " + ColouringGenerator.Truncate(scenes, 1500),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
@@ -645,7 +645,7 @@ public sealed partial class StoryGenerator(
             Dpi = CoverRules.PrintDpi,
             ReferenceCharacterIds = references.CharacterIds,
             Origin = string.IsNullOrWhiteSpace(note) ? AssetOrigins.First : AssetOrigins.Owner,
-            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
+            GenerationJson = PictureRecord.From(request, result, note, references.Shown).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.StoryChart(book.Id, asset.Id);
@@ -672,6 +672,36 @@ public sealed partial class StoryGenerator(
         logger.LogInformation("Drew the story chart of book {BookId}", book.Id);
     }
 
+    /// <summary>The story's own characters from its plan. One whose words fail the safety word list is left out.</summary>
+    internal List<BibleCharacter> SafeCast(StoryOutline outline) => [.. outline.Cast.Where(c => safety.Check(c.Describe()).Count == 0)];
+
+    /// <summary>Every character's look, for the chart and for comic pages. The look of the book has them (and the owner's
+    /// edits of them); the stories of a collection keep theirs in their plans, because they are written after it.</summary>
+    private string Characters(BookVersion version)
+    {
+        var bible = version.VisualBible;
+        var text = bible?.OwnCast.Count > 0 ? bible.CastText() : version.Hero?.Trim() ?? "";
+        var planned = version.StoryParts.Count == 0 ? []
+            : (version.StoryPlan?.Outlines ?? []).OrderBy(o => o.StoryNumber).SelectMany(SafeCast).DistinctBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Take(VisualBible.MaxCharacters);
+        return string.Join(" ", planned.Select(c => c.Describe()).Prepend(text)).Trim();
+    }
+
+    /// <summary>Who is in the picture, by name, and in a collection how this story's own characters look.</summary>
+    private string OnThisPage(BookVersion version, Page page, string scene)
+    {
+        var own = page.StoryNumber is { } story && version.StoryPlan?.OutlineFor(story) is { } outline ? SafeCast(outline) : version.VisualBible?.OwnCast ?? [];
+        var names = StoryRules.HeroNames(version.Hero).Concat(own.Select(c => c.Name)).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var looks = page.StoryNumber is null ? "" : string.Join(" ", own.Where(c => PageCast.Mentions(scene, c.Name)).Select(c => c.Describe()));
+        var here = PageCast.On(names, scene) is { Count: > 0 } found ? $"Of the book's characters, this picture shows {string.Join(" and ", found)}, each once; leave out the others." : "";
+        return $"{looks} {here}".Trim();
+    }
+
+    /// <summary>Who the plan puts on this page. A collection's plan has parts, which are not pages.</summary>
+    private static IReadOnlyList<string>? Planned(BookVersion version, Page page) =>
+        page.StoryNumber is null && version.StoryPlan?.OutlineFor(null) is { } outline && page.Number >= 1 && page.Number <= outline.Pages.Count ? outline.Pages[page.Number - 1].Characters : null;
+
+    private static List<string> Shown(BookReferences references, byte[]? chart) => chart is null ? [.. references.Shown] : [.. references.Shown, "story picture chart"];
+
     internal async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
     {
         if (book.Type == BookType.Comic)
@@ -686,12 +716,12 @@ public sealed partial class StoryGenerator(
         {
             ["ageRange"] = book.AgeRange,
             ["scene"] = page.Subject,
-            ["character"] = ColouringGenerator.HeroLine(version.Hero),
+            ["character"] = $"{ColouringGenerator.HeroLine(version.Hero)} {OnThisPage(version, page, $"{page.Subject} {note}")}".Trim(),
             ["placement"] = placement.ToLowerInvariant(),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
         };
-        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken, $"{page.Subject} {note}", Planned(version, page));
         var pictures = references.Pictures.ToList();
         var whoIsWho = references.WhoIsWho;
         if (chart is not null)
@@ -719,7 +749,7 @@ public sealed partial class StoryGenerator(
             Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / StoryRules.PageWidthWithBleed),
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
-            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
+            GenerationJson = PictureRecord.From(request, result, note, Shown(references, chart)).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);
