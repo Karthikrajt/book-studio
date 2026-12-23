@@ -46,6 +46,21 @@ public sealed partial class PromptTemplate
     /// as they are.</summary>
     public string Render(IReadOnlyDictionary<string, string> values) => Fill(Text, values);
 
+    /// <summary>Renders a prompt written in sections, one per line. A line whose placeholders are all empty is left out
+    /// with its label, so the model never reads "Feeling:" followed by nothing.</summary>
+    public string RenderSections(IReadOnlyDictionary<string, string> values)
+    {
+        var filled = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in values)
+        {
+            filled.TryAdd(name, value);
+        }
+
+        var lines = Text.ReplaceLineEndings("\n").Split('\n')
+            .Where(line => Placeholders(line) is not { Count: > 0 } names || names.Any(n => !filled.TryGetValue(n, out var value) || !string.IsNullOrWhiteSpace(value)));
+        return Fill(string.Join('\n', lines), values).Trim();
+    }
+
     /// <summary>The system part with its placeholders filled in, or null when there is none.</summary>
     public string? RenderSystem(IReadOnlyDictionary<string, string> values) =>
         string.IsNullOrWhiteSpace(SystemText) ? null : Fill(SystemText, values);

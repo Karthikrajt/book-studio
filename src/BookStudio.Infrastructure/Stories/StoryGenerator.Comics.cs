@@ -172,13 +172,19 @@ public sealed partial class StoryGenerator
         var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
         var onePanel = spec.RedoPanel is { } n && n >= 1 && n <= spec.Panels.Count && page.ImageAssetId is not null ? n : (int?)null;
         var template = await prompts.GetAsync(onePanel is null ? "comic.page-picture" : "comic.panel-picture", cancellationToken);
+        var plan = Scene(version, page);
+        var views = ScenePlan.For([.. spec.Panels.Select(p => p.Scene)]);
+        string Seen(int panel, bool numbered) => $"{PanelScene(spec.Panels[panel], numbered ? panel + 1 : null)} Drawn as {views[panel].View}.";
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
             ["layoutText"] = layout.Describe(),
             ["layout"] = layout.Name,
-            ["scenes"] = onePanel is { } single ? PanelScene(spec.Panels[single - 1], null) : string.Join(" ", spec.Panels.Select((p, i) => PanelScene(p, i + 1))),
-            ["scene"] = onePanel is { } one ? PanelScene(spec.Panels[one - 1], null) : "",
+            ["scenes"] = onePanel is { } single ? Seen(single - 1, numbered: false) : string.Join(" ", spec.Panels.Select((_, i) => Seen(i, numbered: true))),
+            ["scene"] = onePanel is { } one ? Seen(one - 1, numbered: false) : "",
+            ["mood"] = plan.Mood,
+            ["place"] = plan.Place,
+            ["time"] = plan.Time,
             ["character"] = Characters(version),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
@@ -204,7 +210,7 @@ public sealed partial class StoryGenerator
             (width, height) = frame.Width / frame.Height > 1.3 ? (1536, 1024) : (1024, 1024);
         }
 
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.RenderSections(values), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var purpose = onePanel is null ? $"comic page {page.Number}" : $"comic page {page.Number} panel {onePanel}";
         var result = await ai.ImageAsync(book.Id, purpose + CostReport.RedrawMark(origin), request, cancellationToken);
 

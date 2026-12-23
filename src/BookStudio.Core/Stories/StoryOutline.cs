@@ -60,6 +60,8 @@ public sealed record StoryOutline
                 Place = Text(p["place"]),
                 Action = Text(p["action"]),
                 Mood = Text(p["mood"]),
+                Time = Text(p["time"], 80),
+                Shot = Text(p["shot"], 20),
                 Link = Text(p["link"]),
             }).ToList(),
         };
@@ -86,6 +88,8 @@ public sealed record StoryOutline
                 page.Place.Length == 0 ? null : "place: " + page.Place,
                 page.Action,
                 page.Mood.Length == 0 ? null : "mood: " + page.Mood,
+                page.Time.Length == 0 ? null : "time: " + page.Time,
+                page.Shot.Length == 0 ? null : "picture: " + page.Shot + " view",
                 page.Link.Length == 0 ? null : "leads on: " + page.Link,
             ];
             Line(text, $"{unit} {(i + 1).ToString(CultureInfo.InvariantCulture)}", string.Join("; ", parts.Where(p => !string.IsNullOrEmpty(p))));
@@ -121,6 +125,12 @@ public sealed record OutlinePage
     public string Place { get; init; } = "";
     public string Action { get; init; } = "";
     public string Mood { get; init; } = "";
+
+    /// <summary>The time of day, such as "early morning". Empty in older plans.</summary>
+    public string Time { get; init; } = "";
+
+    /// <summary>From where we look: one of <see cref="ScenePlan.Shots"/>. Empty in older plans.</summary>
+    public string Shot { get; init; } = "";
 
     /// <summary>How it leads on to the next page.</summary>
     public string Link { get; init; } = "";

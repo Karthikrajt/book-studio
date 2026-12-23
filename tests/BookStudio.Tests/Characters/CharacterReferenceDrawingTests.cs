@@ -336,6 +336,10 @@ public sealed class CharacterReferenceDrawingTests : IAsyncLifetime
         Assert.Contains("Picture 3 is the story chart", alone.Prompt);
         Assert.Contains("this picture shows Ruva and Mittu, each once", alone.Prompt);
         Assert.Equal(3, alone.ReferenceCount);
+        Assert.Contains("\nFeeling: happy.", alone.Prompt);
+        Assert.Contains("\nTime of day: early morning.", alone.Prompt);
+        Assert.Contains("\nView: a wide view", alone.Prompt);
+        Assert.DoesNotContain("{", alone.Prompt);
         var both = Assert.Single(images.Requests, r => r.PromptKey == "story.picture" && r.Prompt.Contains("wave from the gate"));
         Assert.Contains("picture 1 is Dishu (full body); picture 2 is Ruva (full body)", both.Prompt);
         Assert.Equal(3, both.ReferenceCount); // the same number, so the same cost

@@ -25,7 +25,7 @@
 
 ## Step 5 – Scenes and prompts
 
-- [ ] T040 Scene plan from the outline, variety checks; sectioned, versioned prompts
+- [x] T040 Scene plan from the outline, variety checks; sectioned, versioned prompts
 
 ## Step 6 – Checks
 

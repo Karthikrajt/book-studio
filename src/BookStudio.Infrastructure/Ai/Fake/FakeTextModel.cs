@@ -215,6 +215,8 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             place = Places[i % Places.Length],
             action = $"They try something new ({i})",
             mood = "happy",
+            time = "early morning",
+            shot = i % 3 == 0 ? "close" : "wide",
             link = "They walk on",
         }).ToArray(),
     };
