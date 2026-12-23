@@ -75,9 +75,31 @@ public sealed record VisualBible
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    /// <summary>The same bible with the brand's own heroes as its only characters, word for word.</summary>
-    public VisualBible WithBrandHeroes(string heroes) =>
-        string.IsNullOrWhiteSpace(heroes) ? this : this with { Characters = [new BibleCharacter { Name = "The brand's heroes", Look = heroes.Trim() }] };
+    /// <summary>The name of the one entry that holds the brand's own heroes, in the words from Settings.</summary>
+    public const string BrandHeroesName = "The brand's heroes";
+
+    /// <summary>The most characters a book keeps: the heroes and the story's own.</summary>
+    public const int MaxCharacters = 9;
+
+    /// <summary>The same bible with the brand's own heroes, word for word, and then the story's own characters. With
+    /// neither, the characters stay as they are.</summary>
+    public VisualBible WithCast(string heroes, IReadOnlyList<BibleCharacter>? cast = null)
+    {
+        List<BibleCharacter> all = [.. cast ?? []];
+        if (!string.IsNullOrWhiteSpace(heroes))
+        {
+            all.Insert(0, new BibleCharacter { Name = BrandHeroesName, Look = heroes.Trim() });
+        }
+
+        return all.Count == 0 ? this : this with { Characters = [.. all.Take(MaxCharacters)] };
+    }
+
+    /// <summary>The story's own characters, without the entry for the brand's heroes.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<BibleCharacter> OwnCast => [.. Characters.Where(c => c.Name != BrandHeroesName)];
+
+    /// <summary>Every character's name and look in one text.</summary>
+    public string CastText() => string.Join(" ", Characters.Select(c => c.Name == BrandHeroesName ? c.Look : c.Describe()));
 
     /// <summary>The bible without its characters, for a page that shows only the theme.</summary>
     public VisualBible WithoutCharacters() => this with { Characters = [] };
@@ -109,7 +131,7 @@ public sealed record VisualBible
             Add(text, "Light", Lighting);
         }
 
-        Add(text, "Characters", string.Join(" ", Characters.Select(c => string.IsNullOrWhiteSpace(c.Name) ? c.Look : $"{c.Name}: {c.Look}")));
+        Add(text, "Characters", string.Join(" ", Characters.Select(c => c.Describe())));
         Add(text, "Rules", string.Join("; ", Rules));
         Add(text, "Never show", string.Join("; ", Avoid));
         return text.ToString().Trim();
@@ -119,7 +141,7 @@ public sealed record VisualBible
     public string AllText() => string.Join(" ",
         new[] { Style, Shapes, LineRules, Backgrounds, World, Composition, ColourUse, Lighting }
             .Concat(Palette.Select(c => c.Name))
-            .Concat(Characters.SelectMany(c => new[] { c.Name, c.Look }))
+            .Concat(Characters.Select(c => c.Describe()))
             .Concat(Rules)
             .Where(t => !string.IsNullOrWhiteSpace(t)));
 
@@ -151,8 +173,16 @@ public sealed record VisualBible
         Lighting = Clip(Lighting, 200),
         Palette = (Palette ?? []).Where(c => !string.IsNullOrWhiteSpace(c?.Name)).Take(8)
             .Select(c => new BibleColour { Name = Clip(c.Name, 40), Hex = HexOrEmpty(c.Hex) }).ToList(),
-        Characters = (Characters ?? []).Where(c => !string.IsNullOrWhiteSpace(c?.Look)).Take(4)
-            .Select(c => new BibleCharacter { Name = Clip(c.Name, 60), Look = Clip(c.Look, BookVersion.MaxHeroLength) }).ToList(),
+        Characters = (Characters ?? []).Where(c => !string.IsNullOrWhiteSpace(c?.Look)).Take(MaxCharacters)
+            .Select(c => new BibleCharacter
+            {
+                Name = Clip(c.Name, 60),
+                Look = Clip(c.Look, BookVersion.MaxHeroLength),
+                Face = Clip(c.Face, 200),
+                Clothes = Clip(c.Clothes, 200),
+                Size = Clip(c.Size, 200),
+                Always = Clip(c.Always, 200),
+            }).ToList(),
         Rules = Lines(Rules),
         Avoid = Lines(Avoid),
     };
@@ -181,8 +211,32 @@ public sealed record BibleColour
     public string Hex { get; init; } = "";
 }
 
+/// <summary>One character's profile. Only the look is always there; looks written before Phase 25 have nothing else.</summary>
 public sealed record BibleCharacter
 {
     public string Name { get; init; } = "";
+
+    /// <summary>Who or what it is: kind, age and build, or the whole look in one sentence.</summary>
     public string Look { get; init; } = "";
+
+    /// <summary>Face and hair, or fur, feathers and eyes for an animal.</summary>
+    public string Face { get; init; } = "";
+    public string Clothes { get; init; } = "";
+
+    /// <summary>How big it is next to the main characters.</summary>
+    public string Size { get; init; } = "";
+
+    /// <summary>What must be the same in every picture.</summary>
+    public string Always { get; init; } = "";
+
+    /// <summary>The profile as one sentence for a prompt.</summary>
+    public string Describe()
+    {
+        var parts = new[] { ("", Look), ("face and hair: ", Face), ("clothes: ", Clothes), ("size: ", Size), ("always the same: ", Always) }
+            .Where(p => !string.IsNullOrWhiteSpace(p.Item2))
+            .Select(p => p.Item1 + p.Item2.Trim().TrimEnd('.', ';'))
+            .ToList();
+        var text = parts.Count == 1 ? Look.Trim() : string.Join("; ", parts) + ".";
+        return string.IsNullOrWhiteSpace(Name) ? text : $"{Name}: {text}";
+    }
 }

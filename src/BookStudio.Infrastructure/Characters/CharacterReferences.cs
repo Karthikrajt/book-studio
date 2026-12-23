@@ -1,5 +1,6 @@
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,9 @@ namespace BookStudio.Infrastructure.Characters;
 /// ids, recorded on the drawing) and the "who is who" line added to the prompt.</summary>
 public sealed record BookReferences(string? CharacterIds, IReadOnlyList<byte[]> Pictures, string WhoIsWho)
 {
+    /// <summary>What each picture shows, for the record kept on the drawing.</summary>
+    public IReadOnlyList<string> Shown { get; init; } = [];
+
     public static readonly BookReferences None = new(null, [], "");
 
     /// <summary>For <see cref="Core.Ai.ImageRequest.References"/>: null when there are none, so the request is as before.</summary>
@@ -30,7 +34,10 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
 
     /// <summary>The references for one page drawing (<paramref name="forCover"/> false) or one cover picture.
     /// Pages get the Settings count per character (0, 1 or 2); the cover always gets at least one.</summary>
-    public async Task<BookReferences> ForBookAsync(Book book, bool forCover, CancellationToken cancellationToken = default)
+    /// <param name="scene">The page's picture description. With it, only the characters on the page are sent, and one
+    /// alone gets more of its own views. The number of pictures never goes above what the whole cast would take.</param>
+    /// <param name="planned">Who the story plan puts on the page.</param>
+    public async Task<BookReferences> ForBookAsync(Book book, bool forCover, CancellationToken cancellationToken = default, string? scene = null, IEnumerable<string>? planned = null)
     {
         var settings = await defaults.GetAsync(cancellationToken);
         var characters = await CharactersForAsync(book, settings, cancellationToken);
@@ -46,6 +53,19 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             perCharacter = Math.Max(1, perCharacter);
         }
 
+        // The recorded ids stay the whole cast: they fix the versions the book is drawn with.
+        var most = Math.Min(MaxPictures, characters.Count * perCharacter);
+        if (scene is not null && PageCast.On(characters.Select(c => c.Name), scene, planned) is { } onPage)
+        {
+            characters = characters.Where(c => onPage.Contains(c.Name)).ToList();
+            if (characters.Count == 0)
+            {
+                return new BookReferences(ids, [], "");
+            }
+
+            perCharacter = most / characters.Count;
+        }
+
         var views = ViewsFor(perCharacter);
         if (views.Count == 0)
         {
@@ -59,24 +79,26 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
 
         var pictures = new List<byte[]>();
         var names = new List<string>();
+        var shown = new List<string>();
         foreach (var character in characters)
         {
             foreach (var view in views)
             {
                 var asset = assets.Where(a => a.CharacterId == character.Id && a.View == view)
                     .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).FirstOrDefault();
-                if (asset is null || pictures.Count >= MaxPictures)
+                if (asset is null || pictures.Count >= most)
                 {
                     continue;
                 }
 
                 pictures.Add(await files.ReadAsync(asset.FilePath, cancellationToken));
                 var label = CharacterStudio.Views.Single(v => v.Key == view).Label.ToLowerInvariant();
+                shown.Add($"{character.Name} ({label})");
                 names.Add($"picture {pictures.Count} is {character.Name} ({label})");
             }
         }
 
-        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type)) + EverydayClothes(book, characters));
+        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type)) + EverydayClothes(book, characters)) { Shown = shown };
     }
 
     /// <summary>How many reference pictures a drawing of this book would carry, for the Gate 1 cost estimate.

@@ -47,6 +47,20 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
 - The "before" set can't be started or continued by this version, so the two sets can't be mixed up. **This step must
   not be merged before set A is finished.**
 
+## Step 4 design
+
+- `story.plan` also returns `cast`: up to five profiles (look, face, clothes, size, what never changes) of the story's
+  own characters. It is the same paid call as before. An owner-edited prompt without `cast` works as it did.
+- Picture stories and comics keep these profiles in the look of the book, after the brand's heroes, where the owner can
+  edit them at Gate 1. A collection keeps them in each story's plan, because its stories are written after Gate 1.
+  "New look" keeps them. The story chart draws them by name.
+- `PageCast` reads who is on a page from its picture description and the story plan. Only those characters' approved
+  pictures are sent; one alone gets a second view. The number of pictures, and so the cost, never goes up. When the
+  scene speaks of "the brothers" or names nobody, everyone's pictures are sent, as before.
+- `Asset.ReferenceCharacterIds` still records the whole cast, so a book keeps its character versions.
+  `PictureRecord.Shown` records which pictures were sent. No database change.
+- Colouring, how-to-draw and activity pages are unchanged here; step 8 covers every book type.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

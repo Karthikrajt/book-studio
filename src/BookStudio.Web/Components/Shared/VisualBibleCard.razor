@@ -54,7 +54,7 @@
                 }
                 @foreach (var c in bible.Characters)
                 {
-                    <div>@(string.IsNullOrWhiteSpace(c.Name) ? "" : c.Name + ": ")@c.Look</div>
+                    <div>@c.Describe()</div>
                 }
             </dd>
             <dt>Rules</dt><dd>@Or(string.Join("; ", bible.Rules))</dd>
@@ -94,11 +94,30 @@
             {
                 <label class="field"><span>Framing</span><textarea rows="2" @bind="form.Composition"></textarea></label>
             }
-            <label class="field">
-                <span>Characters</span>
-                <textarea rows="3" @bind="form.Characters"></textarea>
-                <span class="field-hint">One per line: "Name: how they look". Brand heroes come from Settings.</span>
-            </label>
+            @foreach (var person in form.People)
+            {
+                <fieldset class="character-fields" @key="person">
+                    <legend>@(string.IsNullOrWhiteSpace(person.Name) ? "New character" : person.Name)</legend>
+                    @if (person.IsBrand)
+                    {
+                        <p class="small muted">Their look comes from Settings and their approved pictures.</p>
+                    }
+                    else
+                    {
+                        <label class="field"><span>Name</span><input @bind="person.Name" maxlength="60" /><span class="field-hint">The name used in the story.</span></label>
+                        <label class="field"><span>Who they are</span><textarea rows="2" @bind="person.Look"></textarea></label>
+                        <label class="field"><span>Face and hair</span><input @bind="person.Face" maxlength="200" /></label>
+                        <label class="field"><span>Clothes</span><input @bind="person.Clothes" maxlength="200" /></label>
+                        <label class="field"><span>Size</span><input @bind="person.Size" maxlength="200" /></label>
+                        <label class="field"><span>Must never change</span><input @bind="person.Always" maxlength="200" /></label>
+                        <button type="button" class="button button-secondary button-small" @onclick="() => form.People.Remove(person)" disabled="@Busy">Take out this character</button>
+                    }
+                </fieldset>
+            }
+            @if (form.People.Count < VisualBible.MaxCharacters)
+            {
+                <button type="button" class="button button-secondary" @onclick="() => form.People.Add(new PersonForm())" disabled="@Busy">Add a character</button>
+            }
             <label class="field"><span>Rules</span><textarea rows="4" @bind="form.Rules"></textarea><span class="field-hint">One per line, up to 8.</span></label>
             <label class="field"><span>Never show</span><textarea rows="4" @bind="form.Avoid"></textarea><span class="field-hint">One per line, up to 8.</span></label>
             <div class="row">
@@ -164,6 +183,20 @@
         }
     }
 
+    /// <summary>One character's profile being edited.</summary>
+    private sealed class PersonForm
+    {
+        public string Name { get; set; } = "";
+        public string Look { get; set; } = "";
+        public string Face { get; set; } = "";
+        public string Clothes { get; set; } = "";
+        public string Size { get; set; } = "";
+        public string Always { get; set; } = "";
+
+        /// <summary>The entry for the brand's own heroes, which is changed in Settings only.</summary>
+        public bool IsBrand { get; init; }
+    }
+
     private sealed class BibleForm
     {
         public string Style { get; set; } = "";
@@ -175,7 +208,7 @@
         public string Backgrounds { get; set; } = "";
         public string Palette { get; set; } = "";
         public string Lighting { get; set; } = "";
-        public string Characters { get; set; } = "";
+        public List<PersonForm> People { get; private init; } = [];
         public string Rules { get; set; } = "";
         public string Avoid { get; set; } = "";
 
@@ -190,7 +223,7 @@
             Backgrounds = b.Backgrounds,
             Palette = string.Join('\n', b.Palette.Select(c => (c.Name + " " + c.Hex).Trim())),
             Lighting = b.Lighting,
-            Characters = string.Join('\n', b.Characters.Select(c => string.IsNullOrWhiteSpace(c.Name) ? c.Look : $"{c.Name}: {c.Look}")),
+            People = [.. b.Characters.Select(c => new PersonForm { Name = c.Name, Look = c.Look, Face = c.Face, Clothes = c.Clothes, Size = c.Size, Always = c.Always, IsBrand = c.Name == VisualBible.BrandHeroesName })],
             Rules = string.Join('\n', b.Rules),
             Avoid = string.Join('\n', b.Avoid),
         };
@@ -212,13 +245,7 @@
                 var name = hex.Length > 0 ? string.Join(' ', parts[..^1]) : line;
                 return new BibleColour { Name = name, Hex = hex };
             }).ToList(),
-            Characters = Lines(Characters).Select(line =>
-            {
-                var colon = line.IndexOf(':');
-                return colon > 0 && colon < 60
-                    ? new BibleCharacter { Name = line[..colon].Trim(), Look = line[(colon + 1)..].Trim() }
-                    : new BibleCharacter { Look = line };
-            }).ToList(),
+            Characters = People.Select(p => new BibleCharacter { Name = p.Name, Look = p.Look, Face = p.Face, Clothes = p.Clothes, Size = p.Size, Always = p.Always }).ToList(),
             Rules = Lines(Rules),
             Avoid = Lines(Avoid),
         };

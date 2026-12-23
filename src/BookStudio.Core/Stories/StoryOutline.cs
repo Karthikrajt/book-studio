@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BookStudio.Core.Books;
 
 namespace BookStudio.Core.Stories;
 
@@ -21,7 +22,14 @@ public sealed record StoryOutline
     /// <summary>A phrase repeated on purpose, or empty.</summary>
     public string Refrain { get; init; } = "";
 
+    /// <summary>The story's own characters beside the brand's heroes, with the look they keep in every picture
+    /// (Phase 25). Empty in older plans.</summary>
+    public List<BibleCharacter> Cast { get; init; } = [];
+
     public List<OutlinePage> Pages { get; init; } = [];
+
+    /// <summary>The most characters a plan describes.</summary>
+    public const int MaxCast = 5;
 
     /// <summary>Reads the AI's answer. Long texts are clipped.</summary>
     public static StoryOutline FromAnswer(string json, int? storyNumber)
@@ -36,10 +44,19 @@ public sealed record StoryOutline
             TurningPoint = Text(node["turningPoint"]),
             Ending = Text(node["ending"]),
             Refrain = Text(node["refrain"]),
+            Cast = (node["cast"] as JsonArray ?? []).OfType<JsonObject>().Select(c => new BibleCharacter
+            {
+                Name = Text(c["name"], 60),
+                Look = Text(c["look"], 300),
+                Face = Text(c["face"], 160),
+                Clothes = Text(c["clothes"], 160),
+                Size = Text(c["size"], 160),
+                Always = Text(c["always"], 160),
+            }).Where(c => c.Name.Length > 0 && c.Look.Length > 0).Take(MaxCast).ToList(),
             Pages = (node["pages"] as JsonArray ?? []).OfType<JsonObject>().Select(p => new OutlinePage
             {
                 Purpose = Text(p["purpose"]),
-                Characters = (p["characters"] as JsonArray ?? []).Select(Text).Where(c => c.Length > 0).Take(8).ToList(),
+                Characters = (p["characters"] as JsonArray ?? []).Select(c => Text(c)).Where(c => c.Length > 0).Take(8).ToList(),
                 Place = Text(p["place"]),
                 Action = Text(p["action"]),
                 Mood = Text(p["mood"]),
@@ -58,6 +75,7 @@ public sealed record StoryOutline
         Line(text, "Turning point", TurningPoint);
         Line(text, "Ending", Ending);
         Line(text, "Refrain, repeated on purpose", Refrain);
+        Line(text, "Other characters, who always look like this", string.Join(" ", Cast.Select(c => c.Describe())));
         for (var i = 0; i < Pages.Count; i++)
         {
             var page = Pages[i];
@@ -84,10 +102,12 @@ public sealed record StoryOutline
         }
     }
 
-    private static string Text(JsonNode? node)
+    private static string Text(JsonNode? node) => Text(node, MaxTextLength);
+
+    private static string Text(JsonNode? node, int max)
     {
         var text = node is JsonValue value && value.TryGetValue<string>(out var s) ? s.ReplaceLineEndings(" ").Trim() : "";
-        return text.Length <= MaxTextLength ? text : text[..MaxTextLength].TrimEnd();
+        return text.Length <= max ? text : text[..max].TrimEnd();
     }
 
     private const int MaxTextLength = 400;

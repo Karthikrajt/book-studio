@@ -25,6 +25,6 @@
     [Parameter] public StoryOutline? Outline { get; set; }
 
     private static IEnumerable<(string Label, string Value)> Lines(StoryOutline o) =>
-        new[] { ("Goal", o.Goal), ("Setting", o.Setting), ("Challenge", o.Challenge), ("Turning point", o.TurningPoint), ("Ending", o.Ending), ("Refrain", o.Refrain) }
+        new[] { ("Goal", o.Goal), ("Setting", o.Setting), ("Challenge", o.Challenge), ("Turning point", o.TurningPoint), ("Ending", o.Ending), ("Refrain", o.Refrain), ("Other characters", string.Join(" ", o.Cast.Select(c => c.Describe()))) }
             .Where(l => l.Item2.Length > 0);
 }

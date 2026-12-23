@@ -7,7 +7,7 @@
 - [x] T003 Job `BookJobs.DrawPictureTest`
 - [x] T004 Settings → Picture test panel; test books left out of Books
 - [x] T005 Tests (`PictureTestTests`)
-- [ ] T006 **Owner:** lock Dishu, Ruva and the superhero outfits, then make set A in the live app
+- [x] T006 **Owner:** lock Dishu, Ruva and the superhero outfits, then make set A in the live app
 
 ## Step 2 – Costs, capabilities, fixes (no drawing change)
 
@@ -21,7 +21,7 @@
 
 ## Step 4 – Characters
 
-- [ ] T030 Profiles; supporting cast kept in the bible; references chosen per page
+- [x] T030 Profiles; supporting cast kept in the bible; references chosen per page
 
 ## Step 5 – Scenes and prompts
 
