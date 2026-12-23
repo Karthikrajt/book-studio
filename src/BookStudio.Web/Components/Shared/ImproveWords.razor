@@ -1,0 +1,231 @@
+@using BookStudio.Core.Books
+@using BookStudio.Core.Stories
+@using BookStudio.Infrastructure.Prompts
+@using BookStudio.Infrastructure.Stories
+@inherits StudioPage
+@* Improves one page's words with the AI, compares them with the words before, and brings earlier words back (Phase 23).
+   The page that shows this reloads the book while StoryReviewer.IsBusy. *@
+@if (version is not null && current is not null)
+{
+    <div class="improve-words">
+        <Notice Error="@Error" Message="@(working ? null : Message)" />
+        @if (working)
+        {
+            <p class="small" role="status"><span class="spinner" aria-hidden="true"></span> Improving the words of page @current.Number, then checking them. It takes a minute or two.</p>
+        }
+        else if (problem is not null)
+        {
+            <p class="small form-error">The words stayed as they are: @problem</p>
+        }
+        @foreach (var check in current.Checks.Where(c => c.Failed && c.Name is WordImprovement.PictureCheck or WordImprovement.LinkCheck))
+        {
+            <p class="small form-error"><strong>@check.Name?</strong> @check.Detail@(check.Name == WordImprovement.PictureCheck ? (current.ImageAssetId is null ? " The picture will be drawn as planned." : " The picture was kept. Change the words, or redraw it (a separate paid step).") : "")</p>
+        }
+        <details class="quality-report" open="@open">
+            <summary @onclick="ToggleAsync" @onclick:preventDefault="true">
+                <span>Improve these words with AI</span>
+                @if (used > 0)
+                {
+                    <span class="chip chip-idle">Used @used of @max</span>
+                }
+            </summary>
+            @if (notAllowed is not null)
+            {
+                <p class="small">@notAllowed</p>
+            }
+            else if (used >= max)
+            {
+                <p class="small">The AI already rewrote this page @used times, the most allowed. You can still change the words yourself, free.</p>
+            }
+            else
+            {
+                <label class="field">
+                    <span>What should change?</span>
+                    <select @bind="kind" disabled="@Off">
+                        @foreach (var choice in WordImprovement.KindsFor(version, current))
+                        {
+                            <option value="@choice">@WordImprovement.Label(choice)</option>
+                        }
+                    </select>
+                </label>
+                @if (kind == ImproveKind.Paragraph)
+                {
+                    <label class="field">
+                        <span>Which part?</span>
+                        <select @bind="line" disabled="@Off">
+                            @foreach (var (words, i) in StoryWords.Lines(current).Select((l, i) => (l, i + 1)))
+                            {
+                                <option value="@i">@i. @(words.Length > 60 ? words[..60] + "…" : words)</option>
+                            }
+                        </select>
+                    </label>
+                }
+                <label class="field">
+                    <span>Your wish (optional)</span>
+                    <textarea rows="2" maxlength="@WordImprovement.MaxNoteLength" @bind="note" @bind:event="oninput" placeholder="For example: let Ruva say it in her own words" disabled="@Off"></textarea>
+                </label>
+                <button type="button" class="button button-secondary" @onclick="ImproveAsync" disabled="@Off" aria-busy="@(Busy ? "true" : null)"><Icon Name="wand" Class="icon-sm" />Improve the words@(price > 0 ? $" (about {Ui.Rupees(price)})" : "")</button>
+                <p class="small muted">@(Disabled ? "Save your own changes first." : $"Only this page changes, and its picture stays. At most {max} times for each page; you can always go back.")</p>
+            }
+        </details>
+        @if (earlier.Count > 0)
+        {
+            var chosen = earlier.FirstOrDefault(e => e.Version == compare) ?? earlier[0];
+            var diff = WordDiff.Compare(chosen.Words, StoryWords.Plain(current));
+            <details class="quality-report" open="@showEarlier">
+                <summary>
+                    <span>Before and after</span>
+                    <span class="chip chip-idle">@(earlier.Count == 1 ? "1 earlier text" : $"{earlier.Count} earlier texts")</span>
+                </summary>
+                @if (earlier.Count > 1)
+                {
+                    <label class="field">
+                        <span>Compare with</span>
+                        <select @bind="compare">
+                            @foreach (var e in earlier)
+                            {
+                                <option value="@e.Version">Version @e.Version</option>
+                            }
+                        </select>
+                    </label>
+                }
+                <div class="diff-columns">
+                    <div>
+                        <h4 class="small">Before (version @chosen.Version)</h4>
+                        <p class="diff">
+                            @foreach (var (change, word) in diff.Where(d => d.Change != WordChange.Added))
+                            {
+                                @if (change == WordChange.Removed)
+                                {
+                                    <del>@word</del>
+                                }
+                                else
+                                {
+                                    <span>@word</span>
+                                }
+                                @(" ")
+                            }
+                        </p>
+                    </div>
+                    <div>
+                        <h4 class="small">Now</h4>
+                        <p class="diff">
+                            @foreach (var (change, word) in diff.Where(d => d.Change != WordChange.Removed))
+                            {
+                                @if (change == WordChange.Added)
+                                {
+                                    <ins>@word</ins>
+                                }
+                                else
+                                {
+                                    <span>@word</span>
+                                }
+                                @(" ")
+                            }
+                        </p>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(chosen.ReplacedBy))
+                {
+                    <p class="small muted">Then: @chosen.ReplacedBy</p>
+                }
+                <button type="button" class="button button-secondary" @onclick="() => UseEarlierAsync(chosen.Version)" disabled="@(Off || notAllowed is not null)"><Icon Name="refresh" Class="icon-sm" />Use the earlier words (free)</button>
+            </details>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The story book, loaded with its versions, pages and story parts.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    [Parameter, EditorRequired] public int PageNumber { get; set; }
+
+    /// <summary>The owner has typed changes that are not saved yet.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Called after every action, so the page reloads.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private BookVersion? version;
+    private Page? current;
+    private string? notAllowed;
+    private string? problem;
+    private bool working;
+    private bool open;
+    private bool showEarlier;
+    private int used;
+    private int max = WordImprovement.MaxRewrites;
+    private decimal price;
+    private ImproveKind kind;
+    private int line = 1;
+    private string note = "";
+    private int compare;
+    private IReadOnlyList<EarlierWords> earlier = [];
+
+    private bool Off => Busy || Disabled || StoryReviewer.IsBusy(Book);
+
+    protected override void OnParametersSet()
+    {
+        var before = (current?.Number, current?.Text);
+        version = Book.CurrentVersion;
+        current = version?.Pages.FirstOrDefault(p => p.Number == PageNumber);
+        if (version is null || current is null)
+        {
+            return;
+        }
+
+        var finished = working && !WordImprovement.IsWorkingOn(Book, PageNumber);
+        working = WordImprovement.IsWorkingOn(Book, PageNumber);
+        notAllowed = WordImprovement.NotAllowed(Book, version, current);
+        var rewrite = version.StoryPlan?.RewriteOf(PageNumber) ?? new WordRewrite(PageNumber, 0);
+        (used, problem) = (rewrite.Count, rewrite.Problem);
+        if (before != (current.Number, current.Text))
+        {
+            earlier = WordImprovement.Earlier(Book, PageNumber);
+            compare = earlier.Count > 0 ? earlier[0].Version : 0;
+            line = Math.Min(line, StoryWords.Lines(current).Count);
+        }
+
+        if (finished && problem is null)
+        {
+            Message = $"Page {PageNumber} has its new words. Compare them below.";
+            showEarlier = true;
+        }
+
+        if (!WordImprovement.KindsFor(version, current).Contains(kind))
+        {
+            kind = ImproveKind.Page;
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        open = !open;
+        if (open && price == 0)
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            price = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateWordImprovementInr();
+            max = await scope.ServiceProvider.GetRequiredService<StoryImprover>().MaxRewritesAsync();
+        }
+    }
+
+    private async Task ImproveAsync()
+    {
+        var (id, request) = (Book.Id, new ImproveRequest(PageNumber, kind, kind == ImproveKind.Paragraph ? line : null, note));
+        if (await ActAsync(sp => sp.GetRequiredService<StoryImprover>().RequestAsync(id, request)))
+        {
+            note = "";
+            open = false;
+        }
+
+        await Changed.InvokeAsync();
+    }
+
+    private async Task UseEarlierAsync(int number)
+    {
+        var (id, by) = (Book.Id, await UserNameAsync());
+        await ActAsync(sp => sp.GetRequiredService<StoryImprover>().UseEarlierAsync(id, PageNumber, number, by), "The earlier words are back on the page. Nothing was charged.");
+        await Changed.InvokeAsync();
+    }
+}

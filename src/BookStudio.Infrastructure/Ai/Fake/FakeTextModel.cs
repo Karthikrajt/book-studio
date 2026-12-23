@@ -31,6 +31,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>(), pages = Array.Empty<int>(), spelling = Array.Empty<string>() },
             "story.improve" => ImprovedPages(Get(v, "story", ""), Get(v, "changes", "")),
+            "story.page-check" => new { matchesPicture = true, pictureProblem = "", fitsAround = true, fitProblem = "" },
             "story.review" => new { scores = BookStudio.Core.Stories.ReviewScoring.Parts.Select(p => new { part = p, score = 80, reason = "A stand-in score: the real AI explains it here.", issue = "", suggestion = "", pages = Array.Empty<int>() }) },
             _ => new { text = "This is placeholder text from the fake AI model." },
         };

@@ -20,6 +20,44 @@ public static class StoryWords
             : [.. page.Text.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     }
 
+    /// <summary>Which of the <see cref="Lines"/> are a comic's captions, from 0. Empty for other pages.</summary>
+    public static HashSet<int> Captions(Page page)
+    {
+        var captions = new HashSet<int>();
+        var line = 0;
+        foreach (var panel in ComicPageSpec.Parse(page.Text)?.Panels ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(panel.Narration))
+            {
+                captions.Add(line++);
+            }
+
+            line += panel.Bubbles.Count;
+        }
+
+        return captions;
+    }
+
+    /// <summary>The page's words as the owner reads them.</summary>
+    public static string Plain(Page page) => ComicPageSpec.Parse(page.Text)?.PlainText() ?? page.Text;
+
+    /// <summary>The page's text with the words of <paramref name="earlier"/>, an earlier text of the same page. A comic
+    /// keeps its scenes, layout and pictures and gets the captions, bubbles and sound words back. Null when they don't
+    /// fit the page as it is now.</summary>
+    public static string? WithWordsOf(Page page, string earlier)
+    {
+        var (now, before) = (ComicPageSpec.Parse(page.Text), ComicPageSpec.Parse(earlier));
+        if (now is null || before is null)
+        {
+            return now is null && before is null ? earlier : null;
+        }
+
+        return now.Panels.Count != before.Panels.Count ? null : (now with
+        {
+            Panels = now.Panels.Select((p, i) => p with { Narration = before.Panels[i].Narration, Bubbles = before.Panels[i].Bubbles, Sound = before.Panels[i].Sound }).ToList(),
+        }).ToJson();
+    }
+
     /// <summary>The page as shown to the AI: its lines numbered, with who speaks in a comic.</summary>
     public static string Describe(Page page)
     {

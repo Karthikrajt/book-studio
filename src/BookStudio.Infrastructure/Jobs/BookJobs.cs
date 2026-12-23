@@ -1,4 +1,5 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Stories;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
 using BookStudio.Infrastructure.Backup;
@@ -18,6 +19,7 @@ public sealed class BookJobs(
     BookStudio.Infrastructure.Stories.StoryGenerator stories,
     BookStudio.Infrastructure.Stories.CollectionGenerator collections,
     BookStudio.Infrastructure.Stories.EditionMaker editions,
+    BookStudio.Infrastructure.Stories.StoryImprover improver,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -111,6 +113,11 @@ public sealed class BookJobs(
     [AutomaticRetry(Attempts = 1)]
     public Task CheckStory(Guid bookId, int? storyNumber, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(CheckStory), ShortJob, () => stories.CheckStoryAsync(bookId, storyNumber, cancellationToken), cancellationToken);
+
+    /// <summary>One page's words, improved the way the owner asked.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task ImproveWords(Guid bookId, int pageNumber, ImproveKind kind, int? line, string? note, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(ImproveWords), ShortJob, () => improver.ImproveAsync(bookId, new ImproveRequest(pageNumber, kind, line, note), cancellationToken), cancellationToken);
 
     /// <summary>One picture of a story collection's current story, redrawn with the owner's note.</summary>
     [AutomaticRetry(Attempts = 1)]

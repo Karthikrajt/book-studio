@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Money;
+using BookStudio.Core.Prompts;
 using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Prompts;
@@ -27,6 +28,20 @@ public sealed class StoryReviewer(
     public const string CheckingNote = StoryReview.CheckingNote;
 
     public static bool IsChecking(Book book) => book.StatusNote == CheckingNote;
+
+    /// <summary>The story is being checked, or a page's words improved: nothing about it can be decided or changed.</summary>
+    public static bool IsBusy(Book book) => IsChecking(book) || WordImprovement.IsWorking(book);
+
+    /// <summary>Stops a change while <see cref="IsBusy"/>.</summary>
+    public static void EnsureNotBusy(Book book)
+    {
+        if (IsBusy(book))
+        {
+            throw new InvalidOperationException(IsChecking(book)
+                ? "The story is still being checked. Wait a moment, then try again."
+                : "A page's words are still being improved. Wait a moment, then try again.");
+        }
+    }
 
     /// <summary>Checks one story and saves the review with <paramref name="version"/>. Returns the version to go on
     /// with: the same one, or a new one when weak pages were improved.</summary>
@@ -180,23 +195,8 @@ public sealed class StoryReviewer(
     {
         var pages = version.StoryPages(storyNumber);
         var asked = pages.Where(p => weak.ContainsKey(p.Number)).ToList();
-        var template = await prompts.GetAsync("story.improve", cancellationToken);
-        var answer = await editor.AskAsync(book, storyNumber is { } n ? $"story {n} weak pages" : "story weak pages", template, new Dictionary<string, string>
-        {
-            ["ageRange"] = book.AgeRange,
-            ["style"] = AgeProfile.For(book.AgeRange, options.AgeProfiles).ForWriter(),
-            ["feelings"] = AgeProfile.Feelings(book.AgeRange),
-            ["outline"] = version.StoryPlan?.OutlineFor(storyNumber)?.ForWriter("Page") ?? "none",
-            ["story"] = string.Join("\n", pages.Select(StoryWords.Describe)),
-            ["changes"] = string.Join("\n", asked.Select(p => $"Page {p.Number}: {weak[p.Number]}")),
-            ["limit"] = book.Type switch
-            {
-                BookType.Comic => $"at most {BookStudio.Core.Comics.ComicRules.LimitsFor(book.AgeRange, options.ComicLimits).WordsPerBubble} words in a bubble",
-                BookType.StoryCollection => "about as many words as now",
-                _ => $"at most {StoryRules.MaxWordsPerPage(book.AgeRange)} words on a page",
-            },
-            ["Language"] = book.Language,
-        }, extra: null, json => Problems(json, asked), cancellationToken);
+        var (template, answer) = await AskForWordsAsync(book, version, storyNumber, storyNumber is { } n ? $"story {n} weak pages" : "story weak pages",
+            string.Join("\n", asked.Select(p => $"Page {p.Number}: {weak[p.Number]}")), options, json => Problems(json, asked), cancellationToken);
 
         var lines = Lines(answer.Text);
         var next = version.CopyAsNext("Weak pages improved automatically: " + string.Join(", ", asked.Select(p => p.Number.ToString(CultureInfo.InvariantCulture))));
@@ -207,6 +207,40 @@ public sealed class StoryReviewer(
 
         next.RecordPrompt(new StoryPromptUse(template.Key, template.Version, answer.Model, storyNumber));
         return next;
+    }
+
+    /// <summary>New lines for one page, as the owner asked. An answer that changes nothing or doesn't fit the page is
+    /// asked for once more.</summary>
+    internal async Task<(PromptTemplate Template, string Model, List<string> Lines)> RewriteAsync(Book book, BookVersion version, Page page, ImproveRequest request, CancellationToken cancellationToken)
+    {
+        var options = await defaults.GetAsync(cancellationToken);
+        var (template, answer) = await AskForWordsAsync(book, version, page.StoryNumber, $"page {page.Number} words", WordImprovement.Instruction(request), options,
+            json => Problems(json, [page]) is { Count: > 0 } problems ? problems
+                : WordImprovement.Problem(page, request, Lines(json)[page.Number], book.AgeRange) is { } problem ? [problem] : [], cancellationToken);
+        return (template, answer.Model, Lines(answer.Text)[page.Number]);
+    }
+
+    private async Task<(PromptTemplate Template, StoryStep Answer)> AskForWordsAsync(Book book, BookVersion version, int? storyNumber, string purpose, string changes,
+        BookDefaults options, Func<string, IReadOnlyList<string>> check, CancellationToken cancellationToken)
+    {
+        var template = await prompts.GetAsync("story.improve", cancellationToken);
+        var answer = await editor.AskAsync(book, purpose, template, new Dictionary<string, string>
+        {
+            ["ageRange"] = book.AgeRange,
+            ["style"] = AgeProfile.For(book.AgeRange, options.AgeProfiles).ForWriter(),
+            ["feelings"] = AgeProfile.Feelings(book.AgeRange),
+            ["outline"] = version.StoryPlan?.OutlineFor(storyNumber)?.ForWriter("Page") ?? "none",
+            ["story"] = string.Join("\n", version.StoryPages(storyNumber).Select(StoryWords.Describe)),
+            ["changes"] = changes,
+            ["limit"] = book.Type switch
+            {
+                BookType.Comic => $"at most {BookStudio.Core.Comics.ComicRules.LimitsFor(book.AgeRange, options.ComicLimits).WordsPerBubble} words in a bubble",
+                BookType.StoryCollection => "about as many words as now",
+                _ => $"at most {StoryRules.MaxWordsPerPage(book.AgeRange)} words on a page",
+            },
+            ["Language"] = book.Language,
+        }, extra: null, check, cancellationToken);
+        return (template, answer);
     }
 
     internal static IReadOnlyList<string> Problems(string json, IReadOnlyList<Page> asked)

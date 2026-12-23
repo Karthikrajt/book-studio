@@ -90,6 +90,9 @@ public sealed class BookVersion
     /// <summary>Keeps the outline the words (or one story's words) were written from.</summary>
     public void RecordOutline(StoryOutline outline) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(outline).ToJson();
 
+    /// <summary>Records an AI rewrite of one page's words that the owner asked for, or why it was not used.</summary>
+    public void RecordRewrite(WordRewrite rewrite) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(rewrite).ToJson();
+
     public List<Page> Pages { get; set; } = [];
 
     /// <summary>A story collection's stories, in order. Empty for other books.</summary>

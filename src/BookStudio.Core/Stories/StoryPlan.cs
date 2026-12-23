@@ -12,6 +12,18 @@ public sealed record StoryPlan
     /// <summary>The outlines the words were written from: one, or one per story in a collection.</summary>
     public List<StoryOutline> Outlines { get; init; } = [];
 
+    /// <summary>The AI rewrites of single pages that the owner asked for.</summary>
+    public List<WordRewrite> Rewrites { get; init; } = [];
+
+    /// <summary>How often the AI rewrote this page's words, with the last problem.</summary>
+    public WordRewrite RewriteOf(int page) => Rewrites.FirstOrDefault(r => r.Page == page) ?? new WordRewrite(page, 0);
+
+    /// <summary>The plan with this page's rewrites, replacing the earlier count.</summary>
+    public StoryPlan With(WordRewrite rewrite) => this with
+    {
+        Rewrites = [.. Rewrites.Where(r => r.Page != rewrite.Page), rewrite],
+    };
+
     /// <summary>The outline of a story (null: the book's only story), or null when it was written without one.</summary>
     public StoryOutline? OutlineFor(int? storyNumber) => Outlines.FirstOrDefault(o => o.StoryNumber == storyNumber);
 
@@ -40,7 +52,7 @@ public sealed record StoryPlan
         try
         {
             var plan = JsonSerializer.Deserialize<StoryPlan>(json, JsonOptions);
-            return plan is null ? null : plan with { Prompts = (plan.Prompts ?? []).Where(p => !string.IsNullOrWhiteSpace(p?.Key)).ToList(), Outlines = (plan.Outlines ?? []).Where(o => o?.Pages is not null).ToList() };
+            return plan is null ? null : plan with { Prompts = (plan.Prompts ?? []).Where(p => !string.IsNullOrWhiteSpace(p?.Key)).ToList(), Outlines = (plan.Outlines ?? []).Where(o => o?.Pages is not null).ToList(), Rewrites = (plan.Rewrites ?? []).Where(r => r is not null).ToList() };
         }
         catch (JsonException)
         {

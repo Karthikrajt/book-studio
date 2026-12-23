@@ -61,6 +61,7 @@ public sealed class EditionMaker(
             version.BookId = book.Id;
             version.Number = 1;
             version.InteriorPdfPath = null;
+            version.StoryPlanJson = version.StoryPlan is { } plan ? (plan with { Rewrites = [] }).ToJson() : null;
             version.CoverPdfPath = null;
             version.PrintablePdfPath = null;
             foreach (var page in version.Pages)

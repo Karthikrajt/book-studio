@@ -153,6 +153,16 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
             + text.EstimateCostUsd(new TextRequest("story.review", new string('x', 8000), none));
     }
 
+    /// <summary>What improving one page's words costs: the new words, their safety check and the check that they fit
+    /// the picture and the pages around them.</summary>
+    public decimal EstimateWordImprovementInr()
+    {
+        var none = new Dictionary<string, string>();
+        return gateway.ToInr(text.EstimateCostUsd(new TextRequest("story.improve", new string('x', 7000), none))
+            + text.EstimateCostUsd(new TextRequest("check.text-safety", new string('x', 1500), none, MaxOutputTokens: 1000))
+            + text.EstimateCostUsd(new TextRequest("story.page-check", new string('x', 2500), none, MaxOutputTokens: 1000)));
+    }
+
     /// <summary>What "Check this story" costs: the safety check and the review, without any rewrite.</summary>
     public decimal EstimateStoryCheckInr() => gateway.ToInr(OneCheckUsd());
 

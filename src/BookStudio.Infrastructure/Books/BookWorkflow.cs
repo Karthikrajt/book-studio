@@ -147,6 +147,10 @@ public sealed class BookWorkflow(
 
     // ---- Gate 1: idea ----
 
+    /// <summary>The notes on a book while the AI writes at Gate 1.</summary>
+    public const string NewStoryNote = "Making a new page list";
+    public const string NewLookNote = "Writing a new look of the book";
+
     public async Task ApproveIdeaAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)
     {
         var book = await LoadAsync(bookId, cancellationToken);
@@ -155,14 +159,11 @@ public sealed class BookWorkflow(
             throw new InvalidOperationException("Wait for the page list before approving.");
         }
 
-        if (StoryReviewer.IsChecking(book))
-        {
-            throw new InvalidOperationException("The story is still being checked. Wait a moment, then approve it.");
-        }
+        StoryReviewer.EnsureNotBusy(book);
 
         if (BookTypes.IsStory(book.Type) && book.Type != BookType.StoryCollection && book.CurrentVersion.StorySafetyFailed(null))
         {
-            throw new InvalidOperationException("The story failed its children's safety check, so it can't be approved. Ask for a new story with a note, or reject the idea.");
+            throw new InvalidOperationException("The story failed its children's safety check, so it can't be approved. Improve the page it names and check the story again, ask for a new story with a note, or reject the idea.");
         }
 
         Log(book, 1, ApprovalDecision.Approved, by, note);
@@ -176,7 +177,7 @@ public sealed class BookWorkflow(
         var book = await LoadAsync(bookId, cancellationToken);
         BookStatusRules.EnsureCanMove(book.Status, BookStatus.IdeaApproved);
         Log(book, 1, ApprovalDecision.Redo, by, note);
-        book.StatusNote = "Making a new page list";
+        book.StatusNote = NewStoryNote;
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note, CancellationToken.None));
     }
@@ -278,7 +279,7 @@ public sealed class BookWorkflow(
     {
         var book = await LoadAsync(bookId, cancellationToken);
         AtGateOne(book);
-        book.StatusNote = "Writing a new look of the book";
+        book.StatusNote = NewLookNote;
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.RedoVisualBible(book.Id, string.IsNullOrWhiteSpace(note) ? null : note.Trim()));
     }
@@ -327,7 +328,7 @@ public sealed class BookWorkflow(
     public async Task CheckStoryAsync(Guid bookId, int? storyNumber, CancellationToken cancellationToken = default)
     {
         var book = await LoadAsync(bookId, cancellationToken);
-        var waits = book.CurrentVersion is { } version && !StoryReviewer.IsChecking(book) && (book.Type == BookType.StoryCollection
+        var waits = book.CurrentVersion is { } version && !StoryReviewer.IsBusy(book) && (book.Type == BookType.StoryCollection
             ? book.Status == BookStatus.Generating && StoryPartRules.Current(version.StoryParts) is { State: StoryPartState.WordsReady } part && part.Number == storyNumber
             : BookTypes.IsStory(book.Type) && book.Status == BookStatus.Idea && storyNumber is null);
         if (!waits)
@@ -346,17 +347,20 @@ public sealed class BookWorkflow(
         jobs.Enqueue<BookJobs>(j => j.CheckStory(book.Id, storyNumber, CancellationToken.None));
     }
 
-    private static BookVersion AtGateOne(Book book) =>
-        StoryReviewer.IsChecking(book) ? throw new InvalidOperationException("The story is still being checked. Wait a moment, then try again.")
-        : book.Status == BookStatus.Idea && book.CurrentVersion is { } current
+    private static BookVersion AtGateOne(Book book)
+    {
+        StoryReviewer.EnsureNotBusy(book);
+        return book.Status == BookStatus.Idea && book.CurrentVersion is { } current
             ? current
             : throw new InvalidOperationException("The look of the book can only be changed while the idea waits at Gate 1.");
+    }
 
     // ---- Gate 2: draft ----
 
     public async Task ApproveDraftAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)
     {
         var book = await LoadAsync(bookId, cancellationToken);
+        StoryReviewer.EnsureNotBusy(book);
         Log(book, 2, ApprovalDecision.Approved, by, note);
         book.MoveTo(BookStatus.DraftApproved, "Writing the listing");
         await db.SaveChangesAsync(cancellationToken);
@@ -367,6 +371,7 @@ public sealed class BookWorkflow(
     public async Task RedoDraftAsync(Guid bookId, string by, CancellationToken cancellationToken = default)
     {
         var book = await LoadAsync(bookId, cancellationToken);
+        StoryReviewer.EnsureNotBusy(book);
         var requested = book.CurrentVersion?.Pages.Where(p => p.RedoRequested).OrderBy(p => p.Number).ToList() ?? [];
         if (requested.Count == 0)
         {
