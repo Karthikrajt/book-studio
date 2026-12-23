@@ -39,11 +39,24 @@
                                         <strong>@view.Label</strong>
                                         @if (picture is not null)
                                         {
-                                            <br /><small class="@(picture.CheckPassed == true ? "muted" : "form-error")">@(picture.CheckPassed == true ? "Check passed" : "Check failed: " + picture.CheckNotes)</small>
+                                            <p class="small @(picture.CheckPassed == true ? "muted" : "form-error")">@(picture.CheckPassed != true ? "Check failed: " + picture.CheckNotes : picture.CheckNotes?.StartsWith(CharacterStudio.AcceptedStart, StringComparison.Ordinal) == true ? picture.CheckNotes : "Check passed")</p>
                                             @if (c.CanChange)
                                             {
                                                 <input aria-label="What to change in the @view.Label.ToLowerInvariant() view" placeholder="what to change" @bind="redrawNotes[view.Key]" />
                                                 <button type="button" class="button button-secondary button-small" @onclick="() => RedrawAsync(c, view.Key)" disabled="@Busy">Redraw (@picture.RedoCount/@maxRedos)</button>
+                                                @if (picture.CheckPassed == false)
+                                                {
+                                                    @if (accepting == picture.Id)
+                                                    {
+                                                        <p class="small">Keep it only if the picture looks right to you and is safe for children.</p>
+                                                        <button type="button" class="button button-small" @onclick="() => AcceptAsync(c, view.Key)" disabled="@Busy">Yes, keep it</button>
+                                                        <button type="button" class="button button-secondary button-small" @onclick="() => accepting = null" disabled="@Busy">Cancel</button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="button" class="button button-secondary button-small" @onclick="() => accepting = picture.Id" disabled="@Busy">Accept anyway</button>
+                                                    }
+                                                }
                                             }
                                         }
                                     </figcaption>
@@ -155,6 +168,7 @@
     private Dictionary<string, Asset> pictures = [];
     private Dictionary<string, string?> redrawNotes = CharacterStudio.Views.ToDictionary(v => v.Key, string? (_) => null);
     private decimal? estimate;
+    private Guid? accepting;
     private int maxRedos = Page.MaxRedos;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
@@ -208,6 +222,14 @@
             redrawNotes[view] = null;
         }
 
+        await LoadPicturesAsync(c);
+    }
+
+    private async Task AcceptAsync(Character c, string view)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AcceptPictureAsync(c.Id, view, by), "Accepted. It costs nothing.");
+        accepting = null;
         await LoadPicturesAsync(c);
     }
 

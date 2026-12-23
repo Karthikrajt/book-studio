@@ -24,7 +24,7 @@ public sealed class CharacterStudio(
     public static readonly IReadOnlyList<(string Key, string Label, string Shows)> Views =
     [
         ("front", "Front", "a head-and-shoulders portrait facing the viewer, smiling"),
-        ("side", "Side", "the whole character seen from the side (profile), standing"),
+        ("side", "Side", "the whole character in an exact side profile, standing: face, body and feet all turned to the left edge of the picture, the nose pointing left, only one eye visible; not a three-quarter view"),
         ("full-body", "Full body", "the whole character standing, facing the viewer, arms relaxed, feet visible"),
         ("expressions", "Expressions", "four head shots of the same character in a 2 by 2 grid: happy, surprised, thinking and sleepy"),
     ];
@@ -215,10 +215,32 @@ public sealed class CharacterStudio(
         var limit = Math.Clamp((await settings.GetSpendLimitsAsync(cancellationToken)).MaxRedosPerPage, 0, Page.MaxRedos);
         if (current is not null && count > limit)
         {
-            throw new InvalidOperationException($"This view has been redrawn {limit} times, the most allowed. Change the words and start again, or keep it.");
+            throw new InvalidOperationException($"This view has been redrawn {limit} times, the most allowed. Keep it, or change the words and start a new character.");
         }
 
-        await DrawAsync(character, view, note, count, cancellationToken);
+        // What the check found wrong goes with the redraw, so the same mistake isn't paid for twice.
+        var wrong = current is { CheckPassed: false } && !string.IsNullOrWhiteSpace(current.CheckNotes) ? $"The last try was wrong: {current.CheckNotes.Trim()}" : "";
+        await DrawAsync(character, view, string.Join(". ", new[] { note?.Trim().TrimEnd('.') ?? "", wrong }.Where(t => t.Length > 0)), count, cancellationToken);
+    }
+
+    /// <summary>The start of the notes on a picture whose failed check the owner accepted.</summary>
+    public const string AcceptedStart = "Accepted by ";
+
+    /// <summary>The owner looked at a picture that failed its check and keeps it. Who accepted it, and what the check
+    /// said, stay on the picture. A picture that was never checked can't be accepted.</summary>
+    public async Task AcceptPictureAsync(Guid characterId, string view, string by, CancellationToken cancellationToken = default)
+    {
+        await FindDraftAsync(characterId, cancellationToken);
+        var shown = (await PicturesAsync(characterId, cancellationToken)).GetValueOrDefault(view);
+        if (shown is not { CheckPassed: false })
+        {
+            throw new InvalidOperationException("Only a picture that failed its check can be accepted.");
+        }
+
+        var asset = await db.Assets.FirstAsync(a => a.Id == shown.Id, cancellationToken);
+        asset.CheckPassed = true;
+        asset.CheckNotes = $"{AcceptedStart}{by}. The check said: {asset.CheckNotes}";
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Locks a draft once all four views exist and passed their check. A locked version never changes.</summary>
@@ -235,7 +257,7 @@ public sealed class CharacterStudio(
         var failed = Views.Where(v => made[v.Key].CheckPassed != true).Select(v => v.Label).ToList();
         if (failed.Count > 0)
         {
-            throw new InvalidOperationException($"Redraw the pictures that didn't pass their check first: {string.Join(", ", failed)}.");
+            throw new InvalidOperationException($"Redraw or accept the pictures that didn't pass their check first: {string.Join(", ", failed)}.");
         }
 
         character.State = CharacterState.Locked;
