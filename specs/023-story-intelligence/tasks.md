@@ -13,9 +13,10 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
 - [x] T007 Hero check reads the printed words, not the picture descriptions
 - [x] T008 Pass cancellation tokens through the story jobs
 - [x] T009 Match `CostEstimator` answer-token limits to `AiGateway`
-- [ ] T010 **Owner, after deploy:** make the five baseline stories at Gate 1. Do not approve them, so no picture is paid for. Record cost and prompt versions
+- [ ] T010 **Skipped by the owner on 2026-12-23.** Was: **Owner, after deploy:** make the five baseline stories at Gate 1. Do not approve them, so no picture is paid for. Record cost and prompt versions
 
-**Stop: PR 2 must not merge before T010 is done.**
+The owner chose to go live without the baseline stories, so PR 2 no longer waits for T010. There is no fair
+before-and-after set: T036 to T038 can judge the new stories, but must not claim that stories improved.
 
 ## PR 2 – Profiles and planning
 
@@ -78,7 +79,7 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
 
 ## Build notes (PR 2)
 
-- Built before T010 on top of PR 1. **It still must not merge before T010 is done.**
+- Built before T010 on top of PR 1. Merged on 2026-12-23, after the owner chose to skip T010.
 - T011: "6-10" uses the 7–9 style, but sad feelings stay banned there, because its youngest reader is 6. Only books
   whose youngest reader is 7 or older may hold gentle sadness.
 - T015: one planning prompt serves picture stories, comics and each collection story. One outline call is included in
@@ -95,3 +96,14 @@ Approved by the owner on 2026-12-22. Tests come first for every rule. All automa
   sentence length are checked in every language; a translated edition skips sentence length.
 - The reading level is the Flesch-Kincaid school grade, with the profile's oldest age minus 3 as the limit.
 - Contradictory actions and time jumps need the AI review (PR 4).
+
+## Build notes (T045 and T046)
+
+- T045: books for ages 9-12, 8-12 and adults may have 90 words on a page (was 60) and 700 to 1,400 words in a
+  collection story (was 500 to 1,000). "6-12" keeps the shorter limits, because its youngest readers are 6. Pages above
+  60 words print at 14 pt. On home paper, pages above 45 words shrink the picture, so both stay on one sheet; a test
+  checks this in English and Tamil.
+- T046: every field is sent as required, and a field that was optional may be empty. Lengths and counts are left out,
+  because not every service accepts them; the app still checks them. A service that refuses the format is asked for
+  plain JSON again, as before, and that is remembered until the app restarts.
+- T046 has not been tried with the real AI service: tests never call it.

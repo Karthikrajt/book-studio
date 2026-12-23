@@ -59,7 +59,8 @@ public sealed class AiGateway(
             Json: true,
             MaxOutputTokens: template.MaxOutputTokens ?? DefaultJsonTokens,
             System: template.RenderSystem(values),
-            Temperature: template.Temperature);
+            Temperature: template.Temperature,
+            JsonSchema: template.JsonSchema);
 
         var result = await TextAsync(bookId, purpose, request, cancellationToken);
         result = result with { Text = JsonAnswer.Clean(result.Text) };

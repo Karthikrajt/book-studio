@@ -21,7 +21,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     string IVisionModel.Model => Settings.VisionModel;
 
     public decimal EstimateCostUsd(TextRequest request) =>
-        TokenCost(request.Prompt.Length / 3 + 50, request.MaxOutputTokens);
+        TokenCost((request.Prompt.Length + (request.JsonSchema?.Length ?? 0)) / 3 + 50, request.MaxOutputTokens);
 
     public decimal EstimateCostUsd(ImageRequest request) => request.Quality switch
     {
@@ -50,17 +50,41 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             body["temperature"] = temperature;
         }
 
+        // The prompt's own answer format is sent when the service can follow it exactly; otherwise only "JSON" is asked
+        // for, as before. Either way the answer is checked again before it is used.
+        var serviceAndModel = $"{Settings.BaseUrl}|{Settings.TextModel}";
+        var exact = request.Json && !service.NoExactFormat.ContainsKey(serviceAndModel) ? StrictSchema.From(request.JsonSchema) : null;
         if (request.Json)
         {
-            body["response_format"] = new JsonObject { ["type"] = "json_object" };
+            body["response_format"] = exact is null ? AnyJson() : new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject { ["name"] = "answer", ["strict"] = true, ["schema"] = exact },
+            };
         }
 
-        var (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
+        JsonNode json;
+        int timedOut;
+        try
+        {
+            (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
+        }
+        catch (AiServiceException ex) when (exact is not null && ex.FormatRefused)
+        {
+            // Refused before any work was done, so nothing was charged for it.
+            service.NoExactFormat[serviceAndModel] = true;
+            body["response_format"] = AnyJson();
+            (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
+            timedOut += ex.TimedOutCalls;
+        }
+
         var choice = json["choices"]?[0];
         var text = choice?["message"]?["content"]?.GetValue<string>() ?? "";
         var cutOff = choice?["finish_reason"]?.GetValue<string>() == "length";
         return new TextResult(text, Settings.TextModel, ChatUsage(json, timedOut), cutOff);
     }
+
+    private static JsonObject AnyJson() => new() { ["type"] = "json_object" };
 
     public async Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
     {
@@ -198,7 +222,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             timedOut += error!.TimedOutCalls;
             if (!error.Transient)
             {
-                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut };
+                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut, FormatRefused = error.FormatRefused };
             }
 
             if (attempt >= retries)
@@ -242,7 +266,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
                 // The body holds the provider's error message; it never contains our key.
                 var error = new AiServiceException(
                     $"The AI service answered {(int)response.StatusCode} for {path}: {ErrorMessage(text)}",
-                    transient: IsTransient((int)response.StatusCode, text));
+                    transient: IsTransient((int)response.StatusCode, text)) { FormatRefused = RefusesFormat((int)response.StatusCode, text) };
                 return (null, error, RetryAfter(response));
             }
 
@@ -265,6 +289,10 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         408 or 500 or 502 or 503 or 504 => true,
         _ => false,
     };
+
+    /// <summary>True when the service says it can't use the exact answer format that was sent.</summary>
+    internal static bool RefusesFormat(int status, string body) => status is 400 or 404 or 422 or 501
+        && (body.Contains("response_format", StringComparison.OrdinalIgnoreCase) || body.Contains("json_schema", StringComparison.OrdinalIgnoreCase));
 
     private static TimeSpan? RetryAfter(HttpResponseMessage response)
     {

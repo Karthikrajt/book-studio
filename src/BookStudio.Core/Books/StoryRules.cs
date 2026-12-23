@@ -48,14 +48,23 @@ public static class StoryRules
     /// <summary>The most words a page may have for the age range: short for the youngest readers.</summary>
     public static int MaxWordsPerPage(string? ageRange)
     {
-        var top = AgeTop(ageRange);
-        return top switch
+        if (IsOlderReaders(ageRange))
+        {
+            return 90;
+        }
+
+        return AgeTop(ageRange) switch
         {
             <= 5 => 25,
             <= 8 => 40,
             _ => 60,
         };
     }
+
+    /// <summary>True for books written for ages 9-12 or adults, which get longer pages and stories (Phase 23, T045).
+    /// A wider range such as "6-12" keeps the shorter limits, because its youngest readers are 6.</summary>
+    public static bool IsOlderReaders(string? ageRange) =>
+        AgeTop(ageRange) >= 11 && AgeBottom(ageRange) >= 8;
 
     public static int WordCount(string? text) =>
         string.IsNullOrWhiteSpace(text) ? 0 : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
@@ -116,6 +125,18 @@ public static class StoryRules
     /// <summary>"Top" or "Bottom"; anything else becomes "Bottom".</summary>
     public static string Placement(string? value) =>
         string.Equals(value?.Trim(), Top, StringComparison.OrdinalIgnoreCase) ? Top : Bottom;
+
+    /// <summary>The bottom of an age range such as "5-8" (8 when none is given, 99 for "Adults").</summary>
+    private static int AgeBottom(string? ageRange)
+    {
+        if (string.IsNullOrWhiteSpace(ageRange))
+        {
+            return 8;
+        }
+
+        var numbers = System.Text.RegularExpressions.Regex.Matches(ageRange, @"\d+").Select(m => int.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        return numbers.Count == 0 ? 99 : numbers.Min();
+    }
 
     /// <summary>The top of an age range such as "5-8" (8 when none is given).</summary>
     public static int AgeTop(string? ageRange)

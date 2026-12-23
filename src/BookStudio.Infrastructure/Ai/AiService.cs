@@ -92,6 +92,10 @@ public sealed class AiServiceCache(IOptions<AiOptions> options)
 {
     private AiOptions? current;
 
+    /// <summary>Services and models that refused an exact answer format, so it isn't tried on every call.
+    /// Forgotten when the app restarts.</summary>
+    internal System.Collections.Concurrent.ConcurrentDictionary<string, bool> NoExactFormat { get; } = new();
+
     public AiOptions Current => current ?? options.Value;
 
     public AiOptions ServerFile => options.Value;

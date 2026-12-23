@@ -19,4 +19,7 @@ public sealed class AiServiceException(string message, Exception? inner = null, 
 
     /// <summary>How many tries got no answer in time. The provider may have finished them and charged for them.</summary>
     public int TimedOutCalls { get; init; }
+
+    /// <summary>True when the service can't follow the exact answer format that was sent with the call.</summary>
+    public bool FormatRefused { get; init; }
 }

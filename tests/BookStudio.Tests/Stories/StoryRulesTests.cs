@@ -25,7 +25,12 @@ public sealed class StoryRulesTests
     [InlineData("3-5", 25)]
     [InlineData("3-6", 40)]
     [InlineData("6-8", 40)]
-    [InlineData("9-12", 60)]
+    [InlineData("7-9", 60)]
+    [InlineData("6-12", 60)]
+    [InlineData("8-12", 90)]
+    [InlineData("9-12", 90)]
+    [InlineData("Adults", 90)]
+    [InlineData("", 40)]
     public void Fewer_words_per_page_for_younger_readers(string ages, int max) =>
         Assert.Equal(max, StoryRules.MaxWordsPerPage(ages));
 
@@ -74,4 +79,12 @@ public sealed class StoryRulesTests
         Assert.Equal(0.125 + 8.5 + 24 * 0.002347 + 8.5 + 0.125, width, 6);
         Assert.Equal(8.75, height, 6);
     }
+
+    [Theory]
+    [InlineData("3-5", 200, 500)]
+    [InlineData("7-9", 500, 1000)]
+    [InlineData("6-12", 500, 1000)]
+    [InlineData("9-12", 700, 1400)]
+    public void Collection_stories_are_longer_for_ages_9_to_12(string ages, int min, int max) =>
+        Assert.Equal((min, max), StoryPartRules.WordRange(ages));
 }

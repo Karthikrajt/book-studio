@@ -117,11 +117,30 @@ public static class StoryBookLayout
                     {
                         // Home paper isn't square: the picture fills the width and the words sit above or below it.
                         p.Margin(PrinterMargin, Unit.Inch);
+                        void Words(IContainer c) => c.Background(Soft).CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
+                            .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
+                        if (StoryRules.WordCount(page.Text) > LongPageWords)
+                        {
+                            // Long words take the room they need and the picture shrinks into the rest, so both stay on one sheet.
+                            p.Content().Decoration(sheet =>
+                            {
+                                if (page.Placement == StoryRules.Top)
+                                {
+                                    sheet.Before().PaddingBottom(14).Element(Words);
+                                }
+                                else
+                                {
+                                    sheet.After().PaddingTop(14).Element(Words);
+                                }
+
+                                sheet.Content().AlignCenter().AlignMiddle().Image(page.Picture).FitArea();
+                            });
+                            return;
+                        }
+
                         p.Content().AlignMiddle().Column(col =>
                         {
                             col.Spacing(14);
-                            void Words(IContainer c) => c.Background(Soft).CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
-                                .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
                             if (page.Placement == StoryRules.Top)
                             {
                                 col.Item().Element(Words);
@@ -358,12 +377,17 @@ public static class StoryBookLayout
             p.Footer().AlignCenter().Text(t => t.CurrentPageNumber().FontSize(10).FontColor(Ink));
         });
 
+    /// <summary>Above this many words a home printable shrinks the picture to make room (Letter paper has little to
+    /// spare under a full-width square picture).</summary>
+    private const int LongPageWords = 45;
+
     /// <summary>Longer pages get slightly smaller words so they fit the panel.</summary>
     internal static float TextSize(string text) => StoryRules.WordCount(text) switch
     {
         <= 20 => 22,
         <= 35 => 19,
-        _ => 16,
+        <= 60 => 16,
+        _ => 14,
     };
 
     private static void Page(IDocumentContainer doc, StoryLayoutBook book, string background, Action<IContainer> content) =>
