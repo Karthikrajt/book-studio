@@ -123,6 +123,13 @@ the AI again with your note (one call). After Gate 1 the look can't change. Ever
 the colours (pages are black and white); the cover gets the colours and light too. Books made before the look
 existed are drawn exactly as before.
 
+## Picture test
+
+Settings → Picture test draws five fixed short books with the app's normal drawing code: the "before" set now, later
+sets after the drawing code changes. It shows the estimate first, counts towards the monthly limit, and all sets
+together stop at ₹600. The test books are retired from the start, so they can't be published. If a set stops, "Continue
+where it stopped" draws only the missing pictures. It needs the real AI and locked pictures of Dishu and Ruva.
+
 ## Characters and their reference pictures
 
 Settings → Characters lists the brand's and each series' characters. A draft can be changed; **Make reference

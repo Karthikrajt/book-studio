@@ -1,0 +1,128 @@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Ai
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+@inject AiServiceCache AiService
+
+@* Settings → Picture test: five fixed short books, drawn before and after a change to the drawing code. *@
+<section class="card" id="picture-test" aria-labelledby="picture-test-heading">
+    <div class="spread">
+        <h2 id="picture-test-heading">Picture test</h2>
+        @if (books.Count > 0)
+        {
+            <span class="chip @(Finished ? "chip-live" : Stopped ? "chip-rejected" : "chip-making")">@(Finished ? "Finished" : Stopped ? "Stopped" : "Drawing")</span>
+        }
+    </div>
+    <p>Five short test books with fixed words, four pages each. The "before" set is drawn the way the app draws today. Later sets use the same words, so you can compare them side by side. Test books can never be published.</p>
+
+    @if (!loaded)
+    {
+        <Skeleton />
+    }
+    else if (books.Count == 0)
+    {
+        @if (AiService.Current.UsesFake)
+        {
+            <p class="form-error">The app is using its stand-in AI, which draws placeholders. Connect the real AI service first.</p>
+        }
+        @if (missingHeroes.Count > 0)
+        {
+            <p class="form-error">First lock the reference pictures of @string.Join(" and ", missingHeroes) in <a href="settings#characters">Characters</a>.</p>
+        }
+        @if (missingOutfits.Count > 0)
+        {
+            <p>@string.Join(" and ", missingOutfits) @(missingOutfits.Count == 1 ? "has" : "have") no locked outfit pictures. The superhero book would be drawn from everyday pictures. It is better to lock the outfits first.</p>
+        }
+        @if (asking)
+        {
+            <p>This draws 24 pictures and can cost up to about <strong>@Ui.Rupees(estimate)</strong>. It counts towards this month's AI limit. It runs in the background, so you can close the app.</p>
+            <div class="row">
+                <button type="button" class="button" @onclick="StartAsync" disabled="@(Busy || !CanStart)" aria-busy="@(Busy ? "true" : null)">@(Busy ? "Starting…" : "Yes, draw them")</button>
+                <button type="button" class="button button-secondary" @onclick="() => asking = false" disabled="@Busy">Cancel</button>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="button" @onclick="() => asking = true" disabled="@(!CanStart)">Make the "before" pictures</button>
+        }
+    }
+    else
+    {
+        <p class="small muted">Spent so far: @Ui.Rupees(spent) of the @Ui.Rupees(PictureTest.CapInr) set aside for the whole test.</p>
+        @if (Stopped)
+        {
+            <button type="button" class="button" @onclick="StartAsync" disabled="@Busy">Continue where it stopped</button>
+        }
+        @foreach (var book in books)
+        {
+            var version = book.CurrentVersion;
+            <details>
+                <summary>@book.Title · @(PictureTest.IsDone(book) ? $"{version?.Pages.Count(p => p.Checks.Count > 0 && !p.Flagged)} of {version?.Pages.Count} passed the checks" : book.StatusNote)</summary>
+                <div class="view-grid">
+                    @foreach (var pg in version?.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null) ?? [])
+                    {
+                        <figure class="view-cell">
+                            <img src="@Ui.FileUrl(pg.Image!.FilePath)" alt="Test picture @pg.Number: @pg.Subject" loading="lazy" />
+                            <figcaption>
+                                <strong>Page @pg.Number</strong>
+                                @foreach (var check in pg.Checks.Where(c => c.Failed))
+                                {
+                                    <p class="small">@check.Name: @check.Detail</p>
+                                }
+                            </figcaption>
+                        </figure>
+                    }
+                </div>
+                <p class="small muted">@version?.Notes</p>
+            </details>
+        }
+    }
+    <Notice Error="@Error" Message="@(Working ? Message : null)" />
+</section>
+
+@code {
+    private List<Book> books = [];
+    private List<string> missingHeroes = [];
+    private List<string> missingOutfits = [];
+    private decimal estimate;
+    private decimal spent;
+    private bool loaded;
+    private bool asking;
+
+    private bool Finished => books.All(PictureTest.IsDone);
+    private bool Stopped => books.Any(PictureTest.IsStopped);
+    private bool Working => books.Any(b => !PictureTest.IsDone(b) && !PictureTest.IsStopped(b));
+    private bool CanStart => missingHeroes.Count == 0 && !AiService.Current.UsesFake;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => Working, LoadAsync, 10);
+    }
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var test = scope.ServiceProvider.GetRequiredService<PictureTest>();
+        books = await test.BooksAsync(PictureTest.Before);
+        spent = await test.SpentInrAsync();
+        if (books.Count == 0)
+        {
+            missingHeroes = await test.MissingHeroesAsync();
+            missingOutfits = await test.MissingOutfitsAsync();
+            estimate = await test.EstimateInrAsync();
+        }
+
+        loaded = true;
+    }
+
+    private async Task StartAsync()
+    {
+        if (await ActAsync(sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.Before), "The pictures are being drawn. This page updates by itself."))
+        {
+            asking = false;
+            await LoadAsync();
+            PollWhile(() => Working, LoadAsync, 10);
+        }
+    }
+}

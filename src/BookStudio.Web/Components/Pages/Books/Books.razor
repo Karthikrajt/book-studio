@@ -81,7 +81,7 @@
     protected override async Task OnInitializedAsync()
     {
         Show = Filters.Any(f => f.Item1 == Show) ? Show : "all";
-        books = await QueryAsync(db => db.Books.Include(b => b.Series)
+        books = await QueryAsync(db => db.Books.Where(b => !b.CreatedBy.StartsWith(BookStudio.Infrastructure.Books.PictureTest.Marker)).Include(b => b.Series)
             .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
             .AsSplitQuery().OrderByDescending(b => b.CreatedAt).ToListAsync());
     }

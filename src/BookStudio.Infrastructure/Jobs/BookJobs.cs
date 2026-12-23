@@ -20,6 +20,7 @@ public sealed class BookJobs(
     BookStudio.Infrastructure.Stories.CollectionGenerator collections,
     BookStudio.Infrastructure.Stories.EditionMaker editions,
     BookStudio.Infrastructure.Stories.StoryImprover improver,
+    BookStudio.Infrastructure.Books.PictureTest pictureTest,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -123,6 +124,11 @@ public sealed class BookJobs(
     [AutomaticRetry(Attempts = 1)]
     public Task RedrawCollectionPicture(Guid bookId, int pageNumber, string? note, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(RedrawCollectionPicture), ShortJob, () => collections.RedrawPictureAsync(bookId, pageNumber, note, cancellationToken), cancellationToken);
+
+    /// <summary>One book of the picture test (Settings). It is never published.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task DrawPictureTest(Guid bookId, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(DrawPictureTest), ShortJob, () => pictureTest.DrawAsync(bookId, cancellationToken), cancellationToken);
 
     // Jobs queued before Phase 23 have no cancellation token: Hangfire finds a queued job by its exact parameters, so
     // these keep jobs that were waiting during that update working. New jobs use the methods above.
