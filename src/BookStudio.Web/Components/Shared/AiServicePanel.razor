@@ -2,6 +2,7 @@
 @using BookStudio.Infrastructure.Ai.OpenAi
 @using BookStudio.Infrastructure.Identity
 @inherits StudioPage
+@inject AiServiceCache AiService
 
 <section class="card" id="ai" aria-labelledby="ai-heading">
     <h2 id="ai-heading">AI service</h2>
@@ -18,6 +19,10 @@
                 <span> · key @(view.HasKey ? $"…{view.Settings.KeyHint}" : view.ServerFileHasKey ? "from the server file" : "missing")</span>
             }
         </p>
+        @if (!view.Settings.UsesFake)
+        {
+            <p class="small muted">Drawing model: @((AiService.Current.OpenAi.ImageFacts?.Capabilities ?? BookStudio.Core.Ai.ImageCapabilities.Unknown).Describe())</p>
+        }
         @if (view.KeyUnreadable)
         {
             <p class="form-error">The saved key can't be read on this server any more (its encryption keys changed). Enter the key again.</p>

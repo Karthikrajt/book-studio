@@ -414,7 +414,10 @@ public sealed class CollectionGenerator(
             foreach (var page in failed)
             {
                 page.RedoCount++;
+                var before = ReplacedPicture.Of(page);
                 await stories.DrawPageAsync(book, version, page, chart, autoNote, AssetOrigins.Automatic, cancellationToken);
+                ReplacedPicture.Remember(page, before);
+                await db.SaveChangesAsync(cancellationToken);
             }
 
             await stories.CheckAllAsync(book, version, cancellationToken, part.Number);

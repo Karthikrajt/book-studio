@@ -210,6 +210,7 @@ public sealed partial class StoryGenerator
             Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / ComicRules.PageWidthWithBleed),
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
+            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);

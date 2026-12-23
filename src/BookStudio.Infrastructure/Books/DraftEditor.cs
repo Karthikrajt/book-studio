@@ -357,7 +357,7 @@ public sealed class DraftEditor(
             .ToDictionaryAsync(v => v.Id, v => v.Number, cancellationToken);
         var current = versions.Count == 0 ? (Guid?)null : versions.MaxBy(v => v.Value).Key;
         var currentAsset = pages.FirstOrDefault(p => p.BookVersionId == current)?.ImageAssetId;
-        return pages
+        var drawings = pages
             .Where(p => p.Image is not null)
             .GroupBy(p => p.ImageAssetId!.Value)
             .Select(g =>
@@ -365,8 +365,19 @@ public sealed class DraftEditor(
                 var latest = g.MaxBy(p => versions.GetValueOrDefault(p.BookVersionId))!;
                 return new PageDrawing(latest.Image!, AssetOrigins.Describe(latest.Image!), latest.Subject, latest.Checks, g.Key == currentAsset);
             })
-            .OrderByDescending(d => d.Asset.CreatedAt)
             .ToList();
+
+        // Pictures an automatic redraw replaced are on no page; the picture that replaced them remembers them.
+        for (var i = 0; i < drawings.Count; i++)
+        {
+            if (drawings[i].Asset.Generation?.Replaced is { } replaced && drawings.All(d => d.Asset.Id != replaced.AssetId)
+                && await db.Assets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == replaced.AssetId && a.BookId == bookId, cancellationToken) is { } old)
+            {
+                drawings.Add(new PageDrawing(old, AssetOrigins.Describe(old), drawings[i].Subject, replaced.Checks, false, replaced.Text));
+            }
+        }
+
+        return [.. drawings.OrderByDescending(d => d.Asset.CreatedAt)];
     }
 
     /// <summary>Puts an earlier drawing of the page back, free: no AI call, no redraw used. It makes a new version
@@ -396,7 +407,7 @@ public sealed class DraftEditor(
             // An activity page's answer and proof belong to its puzzle picture: bring them back with it.
             var earlierText = await db.Pages.AsNoTracking()
                 .Where(p => p.ImageAssetId == assetId && db.BookVersions.Any(v => v.Id == p.BookVersionId && v.BookId == bookId))
-                .Select(p => p.Text).FirstOrDefaultAsync(cancellationToken);
+                .Select(p => p.Text).FirstOrDefaultAsync(cancellationToken) ?? chosen.Text;
             if (earlierText is not null)
             {
                 page.Text = earlierText;
@@ -870,7 +881,7 @@ public sealed record CoverEdit(string Title, string? Subtitle, string? BackCover
 
 /// <summary>One drawing a page has had: the picture, why it was made, the description it was drawn for, its check
 /// results then, and whether it is on the page now.</summary>
-public sealed record PageDrawing(Asset Asset, string Origin, string Subject, List<PageCheck> Checks, bool Current);
+public sealed record PageDrawing(Asset Asset, string Origin, string Subject, List<PageCheck> Checks, bool Current, string? Text = null);
 
 /// <summary>The pages a group redraw marked, and the ones it skipped with the reason.</summary>
 public sealed record GroupRedraw(List<int> Marked, List<string> Skipped);

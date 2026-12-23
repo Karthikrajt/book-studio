@@ -130,6 +130,14 @@ sets after the drawing code changes. It shows the estimate first, counts towards
 together stop at ₹600. The test books are retired from the start, so they can't be published. If a set stops, "Continue
 where it stopped" draws only the missing pictures. It needs the real AI and locked pictures of Dishu and Ruva.
 
+## What a picture really costs
+
+After each drawing the app reads the token counts the service sends back and records the real cost, using the model's
+token prices (`Ai:OpenAi:ImageModels`; defaults for `gpt-image-2.6` are in `ImageModelFacts`). For a model without known
+token prices the list price from Settings is recorded. The check before a call still uses the Settings prices, which
+are rounded up; pictures bigger than 1024 × 1536 are estimated higher. Settings → AI service also says what the drawing
+model can do (reference pictures and sizes). Each picture keeps its size, quality, cost and time.
+
 ## Characters and their reference pictures
 
 Settings → Characters lists the brand's and each series' characters. A draft can be changed; **Make reference

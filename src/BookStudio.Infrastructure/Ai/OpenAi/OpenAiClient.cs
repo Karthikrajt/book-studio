@@ -23,12 +23,22 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     public decimal EstimateCostUsd(TextRequest request) =>
         TokenCost((request.Prompt.Length + (request.JsonSchema?.Length ?? 0)) / 3 + 50, request.MaxOutputTokens);
 
+    public ImageCapabilities Capabilities => Settings.ImageFacts?.Capabilities ?? ImageCapabilities.Unknown;
+
     public decimal EstimateCostUsd(ImageRequest request) => request.Quality switch
     {
         ImageQuality.Low => Settings.ImageLowUsd,
         ImageQuality.High => Settings.ImageHighUsd,
         _ => Settings.ImageMediumUsd,
-    } + request.ReferenceCount * Settings.ImageReferenceUsd;
+    } * SizeFactor(request.Width, request.Height) + request.ReferenceCount * Settings.ImageReferenceUsd;
+
+    /// <summary>The prices in Settings are for the standard sizes. A bigger picture costs more, about with the
+    /// square root of its pixels (2048 × 2048 is listed at twice the price of 1024 × 1024).</summary>
+    internal static decimal SizeFactor(int width, int height)
+    {
+        var pixels = (double)width * height;
+        return pixels <= 1024 * 1536 ? 1m : (decimal)Math.Sqrt(pixels / (1024 * 1024));
+    }
 
     public decimal EstimateCostUsd(VisionRequest request) =>
         TokenCost(request.Question.Length / 3 + 1200, 400);
@@ -93,17 +103,26 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             ["model"] = Settings.ImageModel,
             ["prompt"] = request.Prompt,
             ["n"] = 1,
-            ["size"] = ImageSize(request.Width, request.Height),
+            ["size"] = ImageSize(request.Width, request.Height, Capabilities),
             ["quality"] = request.Quality.ToString().ToLowerInvariant(),
         };
 
         // With reference pictures the edit endpoint is used: it takes up to 16 input pictures with the prompt.
         // Without them the request is exactly as before.
+        var capabilities = Capabilities;
+        if (request.ReferenceCount > capabilities.MaxReferences)
+        {
+            // Sending fewer without a word would only look like character consistency.
+            throw new AiServiceException(capabilities.MaxReferences == 0
+                ? $"The drawing model {Settings.ImageModel} can't use reference pictures. Choose another drawing model in Settings → AI service."
+                : $"The drawing model {Settings.ImageModel} takes at most {capabilities.MaxReferences} reference pictures, and this drawing needs {request.ReferenceCount}.");
+        }
+
         var path = "images/generations";
         if (request.ReferenceCount > 0)
         {
             var images = new JsonArray();
-            foreach (var png in request.References!.Take(16))
+            foreach (var png in request.References!)
             {
                 images.Add(new JsonObject { ["image_url"] = "data:image/png;base64," + Convert.ToBase64String(png) });
             }
@@ -116,7 +135,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
             ?? throw new AiServiceException("The image service returned no image.");
         return new ImageResult(Convert.FromBase64String(b64), Settings.ImageModel, request.Seed,
-            new AiUsage(0, 0, 1, EstimateCostUsd(request), timedOut));
+            ImageUsage(json, request, timedOut));
     }
 
     public async Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
@@ -157,9 +176,30 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json, timedOut));
     }
 
-    /// <summary>The nearest size the image API accepts: portrait, landscape or square.</summary>
-    internal static string ImageSize(int width, int height) =>
-        height > width * 1.15 ? "1024x1536" : width > height * 1.15 ? "1536x1024" : "1024x1024";
+    /// <summary>The real cost of a picture, from the token counts the service sends back. Without them, or without
+    /// token prices for this model, the list price is recorded.</summary>
+    private AiUsage ImageUsage(JsonNode json, ImageRequest request, int timedOut)
+    {
+        var usage = json["usage"];
+        var input = usage?["input_tokens"]?.GetValue<int>() ?? 0;
+        var output = usage?["output_tokens"]?.GetValue<int>() ?? 0;
+        if (output <= 0 || Settings.ImageFacts is not { ImageOutputUsdPerMillion: > 0 } facts)
+        {
+            return new AiUsage(input, output, 1, EstimateCostUsd(request), timedOut);
+        }
+
+        // Without the split, all input counts as picture input: the dearer of the two.
+        var text = Math.Clamp(usage?["input_tokens_details"]?["text_tokens"]?.GetValue<int>() ?? 0, 0, input);
+        var usd = (text * facts.TextInputUsdPerMillion + (input - text) * facts.ImageInputUsdPerMillion + output * facts.ImageOutputUsdPerMillion) / 1_000_000m;
+        return new AiUsage(input, output, 1, usd, timedOut);
+    }
+
+    /// <summary>The size to ask for: the exact one (in steps of 16 pixels) when it is bigger than the standard sizes
+    /// and the model can draw it, else the nearest standard size: portrait, landscape or square.</summary>
+    internal static string ImageSize(int width, int height, ImageCapabilities? capabilities = null) =>
+        capabilities is { CustomSizes: true } can && Math.Max(width, height) > 1536 && Math.Max(width, height) <= can.MaxEdge
+            ? $"{width / 16 * 16}x{height / 16 * 16}"
+        : height > width * 1.15 ? "1024x1536" : width > height * 1.15 ? "1536x1024" : "1024x1024";
 
     private AiUsage ChatUsage(JsonNode json, int timedOut)
     {

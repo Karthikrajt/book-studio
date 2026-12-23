@@ -238,6 +238,8 @@ public sealed class AiServiceStore(
                 ImageLowUsd = saved.ImageLowUsd,
                 ImageMediumUsd = saved.ImageMediumUsd,
                 ImageHighUsd = saved.ImageHighUsd,
+                ImageReferenceUsd = server.OpenAi.ImageReferenceUsd,
+                ImageModels = server.OpenAi.ImageModels,
                 TimeoutSeconds = server.OpenAi.TimeoutSeconds,
                 Retries = server.OpenAi.Retries,
                 RetryDelaysSeconds = server.OpenAi.RetryDelaysSeconds,

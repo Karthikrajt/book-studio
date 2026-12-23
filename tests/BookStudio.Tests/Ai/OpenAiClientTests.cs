@@ -24,8 +24,8 @@ public sealed class OpenAiClientTests
         }
     }
 
-    private static OpenAiClient Client(Handler handler, string key = "test-key") =>
-        new(new HttpClient(handler), new AiServiceCache(Options.Create(new AiOptions { Provider = "OpenAi", OpenAi = new OpenAiOptions { ApiKey = key } })));
+    private static OpenAiClient Client(Handler handler, string key = "test-key", string imageModel = "gpt-image-2.6-flare") =>
+        new(new HttpClient(handler), new AiServiceCache(Options.Create(new AiOptions { Provider = "OpenAi", OpenAi = new OpenAiOptions { ApiKey = key, ImageModel = imageModel } })));
 
     [Fact]
     public async Task Text_call_sends_the_prompt_and_reads_usage()
@@ -122,6 +122,57 @@ public sealed class OpenAiClientTests
 
         Assert.Equal(2 * new OpenAiOptions().ImageReferenceUsd, two - plain);
         Assert.True(new OpenAiOptions().ImageReferenceUsd > 0);
+    }
+
+    [Fact]
+    public async Task A_picture_costs_what_the_services_own_usage_figures_say()
+    {
+        var handler = new Handler($$$"""{"data":[{"b64_json":"{{{Convert.ToBase64String([1])}}}"}],"usage":{"input_tokens":2100,"input_tokens_details":{"text_tokens":100,"image_tokens":2000},"output_tokens":1000}}""");
+        var usage = (await ((IImageModel)Client(handler)).GenerateAsync(new ImageRequest("k", "a cow", 1024, 1024))).Usage;
+
+        // 100 × $5 + 2,000 × $8 + 1,000 × $30, per million.
+        Assert.Equal(0.0465m, usage.CostUsd);
+        Assert.Equal((2100, 1000, 1), (usage.InputTokens, usage.OutputTokens, usage.Images));
+    }
+
+    [Fact]
+    public async Task Without_usage_figures_or_token_prices_the_list_price_is_recorded()
+    {
+        var image = $$"""{"b64_json":"{{Convert.ToBase64String([1])}}"}""";
+        var request = new ImageRequest("k", "a cow", 1024, 1024);
+        var none = await ((IImageModel)Client(new Handler($$"""{"data":[{{image}}]}"""))).GenerateAsync(request);
+        Assert.Equal(new OpenAiOptions().ImageMediumUsd, none.Usage.CostUsd);
+
+        var unknown = await ((IImageModel)Client(new Handler($$$"""{"data":[{{{image}}}],"usage":{"input_tokens":5,"output_tokens":9}}"""), imageModel: "other-painter")).GenerateAsync(request);
+        Assert.Equal(new OpenAiOptions().ImageMediumUsd, unknown.Usage.CostUsd);
+    }
+
+    [Fact]
+    public void A_bigger_picture_is_estimated_at_no_less_than_its_list_price()
+    {
+        var client = (IImageModel)Client(new Handler("{}"));
+        decimal Cost(int w, int h, ImageQuality q) => client.EstimateCostUsd(new ImageRequest("k", "a cow", w, h, q));
+
+        Assert.Equal(new OpenAiOptions().ImageMediumUsd, Cost(1024, 1536, ImageQuality.Medium));
+        Assert.InRange(Cost(2048, 2048, ImageQuality.Medium), 0.0883m, 0.11m);
+        Assert.InRange(Cost(2048, 2048, ImageQuality.High), 0.107m, 0.13m);
+    }
+
+    [Fact]
+    public async Task Sizes_and_reference_pictures_follow_what_the_model_can_do()
+    {
+        var can = ((IImageModel)Client(new Handler("{}"))).Capabilities;
+        Assert.True(can is { Known: true, MaxReferences: 16, CustomSizes: true });
+        Assert.Equal("1024x1536", OpenAiClient.ImageSize(1024, 1536, can));
+        Assert.Equal("2048x2048", OpenAiClient.ImageSize(2050, 2050, can));
+        Assert.Equal("1024x1024", OpenAiClient.ImageSize(2048, 2048, ImageCapabilities.Unknown));
+        Assert.False(((IImageModel)Client(new Handler("{}"), imageModel: "other-painter")).Capabilities.Known);
+
+        // A model without reference pictures says so, instead of quietly drawing without them.
+        var handler = new Handler("{}");
+        var error = await Assert.ThrowsAsync<AiServiceException>(() => ((IImageModel)Client(handler, imageModel: "dall-e-3")).GenerateAsync(new ImageRequest("k", "Dishu", 1024, 1024, References: [[1]])));
+        Assert.Contains("can't use reference pictures", error.Message);
+        Assert.Null(handler.Last);
     }
 
     [Fact]

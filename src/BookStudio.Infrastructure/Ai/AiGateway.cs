@@ -35,9 +35,19 @@ public sealed class AiGateway(
         CallAsync(bookId, "text", textModel.Provider, textModel.Model, purpose, textModel.EstimateCostUsd(request),
             () => textModel.CompleteAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
 
+    /// <summary>What the drawing model in use can do.</summary>
+    public ImageCapabilities ImageCapabilities => imageModel.Capabilities;
+
     public Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default) =>
         CallAsync(bookId, "image", imageModel.Provider, imageModel.Model, purpose, imageModel.EstimateCostUsd(request),
-            () => imageModel.GenerateAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+            () => TimedAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+
+    private async Task<ImageResult> TimedAsync(ImageRequest request, CancellationToken cancellationToken)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = await imageModel.GenerateAsync(request, cancellationToken);
+        return result with { Seconds = watch.Elapsed.TotalSeconds };
+    }
 
     public Task<VisionResult> VisionAsync(Guid? bookId, string purpose, VisionRequest request, CancellationToken cancellationToken = default) =>
         CallAsync(bookId, "vision", visionModel.Provider, visionModel.Model, purpose, visionModel.EstimateCostUsd(request),
