@@ -47,7 +47,37 @@
             }
             @foreach (var book in set.Books)
             {
-                <p class="small">@PictureTest.ScriptsOf(set.Letter).First(s => book.CreatedBy.EndsWith(":" + s.Key, StringComparison.Ordinal)).Label: @book.StatusNote</p>
+                var label = PictureTest.ScriptsOf(set.Letter).First(s => book.CreatedBy.EndsWith(":" + s.Key, StringComparison.Ordinal)).Label;
+                var pages = book.CurrentVersion?.Pages.OrderBy(p => p.Number).ToList() ?? [];
+                var failed = pages.Where(p => p.Checks.Any(c => c.Failed)).ToList();
+                @if (!PictureTest.IsDone(book) || failed.Count == 0)
+                {
+                    <p class="small">@label: @book.StatusNote@(PictureTest.IsDone(book) ? ", all pages passed the checks" : "")</p>
+                }
+                else
+                {
+                    <details>
+                        <summary>@label: @failed.Count of @pages.Count pages failed a check</summary>
+                        <div class="view-grid">
+                            @foreach (var pg in failed)
+                            {
+                                <figure class="view-cell">
+                                    @if (pg.Image is not null)
+                                    {
+                                        <a href="@Ui.FileUrl(pg.Image.FilePath)" target="_blank" rel="noopener"><img src="@Ui.FileUrl(pg.Image.FilePath)" alt="Test picture of page @pg.Number, opens full size" loading="lazy" /></a>
+                                    }
+                                    <figcaption>
+                                        <strong>Page @pg.Number</strong>
+                                        @foreach (var check in pg.Checks.Where(c => c.Failed))
+                                        {
+                                            <p class="small">@check.Name@(check.Issues is { Count: > 0 } kinds ? $" ({string.Join(", ", kinds)})" : ""): @check.Detail</p>
+                                        }
+                                    </figcaption>
+                                </figure>
+                            }
+                        </div>
+                    </details>
+                }
             }
         }
         @if (comparable)
