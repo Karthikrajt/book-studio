@@ -2,8 +2,8 @@ using BookStudio.Core.Ai;
 
 namespace BookStudio.Infrastructure.Ai;
 
-/// <summary>Another drawing model and size for one piece of work, instead of the ones in Settings. Only the picture
-/// test sets it, to show what a dearer model would give; it lasts as long as that job.</summary>
+/// <summary>Another drawing model and size for one piece of work, instead of the ones in Settings. The picture
+/// test sets it for a whole job; the gateway makes one for each picture of a book with finer pictures.</summary>
 public sealed class DrawingChoice
 {
     public string? Model { get; set; }

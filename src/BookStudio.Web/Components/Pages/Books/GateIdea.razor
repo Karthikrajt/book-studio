@@ -228,6 +228,13 @@ else
                             <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
                             <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
                         </div>
+                        @if (offersFiner)
+                        {
+                            <label class="checkbox">
+                                <input type="checkbox" checked="@book.FinerPictures" @onchange="SetFinerAsync" disabled="@Busy" />
+                                <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures. About @Ui.Rupees(book.FinerPictures ? estimate : otherEstimate) with finer pictures, @Ui.Rupees(book.FinerPictures ? otherEstimate : estimate) with normal ones. You can't change this after you approve the idea.</span></span>
+                            </label>
+                        }
                         @if (estimate > bookLimit)
                         {
                             <p class="form-error">The estimate is above this book's limit. Make the book smaller, or OK the extra spend on the book page.</p>
@@ -309,6 +316,10 @@ else
     private string HeaderTitle => string.IsNullOrWhiteSpace(book?.Title) ? "New idea" : book.Title;
     private decimal estimate;
 
+    /// <summary>The estimate with the other choice of pictures (finer or normal), for a story book.</summary>
+    private decimal otherEstimate;
+    private bool offersFiner;
+
     /// <summary>A superhero book whose outfit pictures are not locked yet.</summary>
     private bool outfitsMissing;
     private decimal bookLimit;
@@ -364,8 +375,18 @@ else
         collection = book.Type == BookType.StoryCollection;
         story = BookTypes.IsStory(book.Type);
         var estimator = scope.ServiceProvider.GetRequiredService<CostEstimator>();
-        estimate = collection
-            ? estimator.EstimateCollectionInr(book, (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).CollectionPicturesPerStory, references.PerPage, references.Cover)
+        var picturesPerStory = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).CollectionPicturesPerStory;
+        offersFiner = story && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersFinerPictures;
+        estimate = Estimate();
+        if (offersFiner)
+        {
+            book.FinerPictures = !book.FinerPictures;
+            otherEstimate = Estimate();
+            book.FinerPictures = !book.FinerPictures;
+        }
+
+        decimal Estimate() => collection
+            ? estimator.EstimateCollectionInr(book, picturesPerStory, references.PerPage, references.Cover)
             : book.Type == BookType.Comic
             ? estimator.EstimateComicInr(book, references.PerPage, references.Cover)
             : story
@@ -373,6 +394,7 @@ else
             : book.Type == BookType.Activity
             ? estimator.EstimateActivityInr(version?.Pages.Count(p => BookStudio.Core.Activities.ActivitySpec.Parse(p.Text) is { } a && BookStudio.Core.Activities.ActivityRules.NeedsPicture(a.Kind)) ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), references.PerPage, references.Cover)
             : estimator.EstimateBookInr(book, references.PerPage, references.Cover);
+
         if (story)
         {
             var options = await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
@@ -401,6 +423,13 @@ else
 
         var by = await UserNameAsync();
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetHeroPresenceAsync(Id, presence, by), "Pages picked again for Dishu and Ruva.");
+        await LoadAsync();
+    }
+
+    private async Task SetFinerAsync(ChangeEventArgs e)
+    {
+        var finer = e.Value is true;
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetFinerPicturesAsync(Id, finer), finer ? "Finer pictures for this book." : "Normal pictures for this book.");
         await LoadAsync();
     }
 

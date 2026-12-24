@@ -172,6 +172,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("EditionOfId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("FinerPictures")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("HeroPresence")
                         .IsRequired()
                         .HasMaxLength(40)

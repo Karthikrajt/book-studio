@@ -39,10 +39,21 @@ public sealed class AiGateway(
     /// <summary>What the drawing model in use can do.</summary>
     public ImageCapabilities ImageCapabilities => imageModel.Capabilities;
 
-    public Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default)
+    /// <summary>Whether a story book can have finer pictures.</summary>
+    public bool OffersFinerPictures => options.Value.OpenAi.FinerImageModel.Length > 0;
+
+    /// <summary>The request with the model and size it will really be drawn with: the picture test's choice, the finer
+    /// ones for a book that has them, or as asked.</summary>
+    public ImageRequest Drawn(ImageRequest request, bool finer) =>
+        drawing.Model is null && finer && OffersFinerPictures
+            ? new DrawingChoice { Model = options.Value.OpenAi.FinerImageModel, LongEdge = options.Value.OpenAi.FinerImageEdge }.Apply(request)
+            : drawing.Apply(request);
+
+    public async Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default)
     {
-        var chosen = drawing.Apply(request);
-        return CallAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose, imageModel.EstimateCostUsd(chosen),
+        var finer = bookId is { } id && await db.Books.Where(b => b.Id == id).Select(b => b.FinerPictures).FirstOrDefaultAsync(cancellationToken);
+        var chosen = Drawn(request, finer);
+        return await CallAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose, imageModel.EstimateCostUsd(chosen),
             () => TimedAsync(chosen, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
     }
 

@@ -49,6 +49,10 @@ public sealed class Book
     /// <summary>A superhero book: the heroes wear their own superhero outfits (see <see cref="Books.Superheroes"/>).</summary>
     public bool Superheroes { get; set; }
 
+    /// <summary>A story book whose pictures (chart, pages and cover) are drawn by the finer, dearer drawing model in a
+    /// bigger size. The owner's choice, until the idea is approved.</summary>
+    public bool FinerPictures { get; set; }
+
     public BookStatus Status { get; private set; } = BookStatus.Idea;
     public DateTimeOffset StatusChangedAt { get; private set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
