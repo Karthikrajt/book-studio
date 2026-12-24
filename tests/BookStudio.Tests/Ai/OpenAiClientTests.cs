@@ -42,6 +42,22 @@ public sealed class OpenAiClientTests
     }
 
     [Fact]
+    public async Task A_check_sends_the_approved_pictures_after_the_page_and_reads_only_known_faults()
+    {
+        var handler = new Handler("""{"choices":[{"message":{"content":"{\"passed\":false,\"notes\":\"Blue shirt\",\"issues\":[\"Character\",\"weather\",3]}"}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}""");
+        var client = Client(handler);
+        var request = new VisionRequest("k", "Same?", [1], References: [[2], [3]], Issues: ["character", "scene"]);
+        var result = await client.ReviewAsync(request);
+
+        Assert.False(result.Passed);
+        Assert.Equal(["character"], result.Issues);
+        var content = System.Text.Json.Nodes.JsonNode.Parse(handler.LastBody!)!["messages"]![0]!["content"]!.AsArray();
+        Assert.Equal(["AQ==", "Ag==", "Aw=="], content.Skip(1).Select(c => c!["image_url"]!["url"]!.GetValue<string>().Split(',')[1]));
+        Assert.Contains("only from: character, scene", content[0]!["text"]!.GetValue<string>());
+        Assert.Equal(2 * 1200 * 1.00m / 1_000_000m, client.EstimateCostUsd(request) - client.EstimateCostUsd(request with { References = null }));
+    }
+
+    [Fact]
     public async Task An_answer_stopped_at_the_length_limit_is_marked_cut_off()
     {
         var handler = new Handler("""{"choices":[{"message":{"content":""},"finish_reason":"length"}],"usage":{"prompt_tokens":10,"completion_tokens":16000}}""");

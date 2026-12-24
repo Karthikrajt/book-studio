@@ -72,6 +72,18 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
   An owner-edited prompt is kept, and then gets the plan only if it uses the new fill-ins.
 - The scene comes first when sections disagree, so an owner's edit of a picture description beats the older plan.
 
+## Step 6 design
+
+- `PictureInspector` makes the technical checks of story and comic pages: the file opens, the size is what was asked for,
+  the picture is not empty, and a story page has no white frame. They are free and shown apart from the AI's opinion.
+  An empty or broken picture is not sent to the AI.
+- `VisionRequest` can carry approved pictures. A page is compared with the pictures of the characters on it and the
+  approved story chart. This adds about 1,200 input tokens per picture sent; the Gate 1 estimate includes it.
+- The answer names the kinds of fault (`PictureIssues`), kept on `PageCheck.Issues` for the redraw in step 7. The page's
+  checks are JSON already, so there is no database change.
+- A check prompt the owner wrote without `{{References}}` works as before, with no approved pictures sent.
+- Colouring, how-to-draw, activity and cover checks are unchanged here.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

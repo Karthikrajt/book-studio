@@ -14,6 +14,9 @@ public sealed record BookReferences(string? CharacterIds, IReadOnlyList<byte[]> 
     /// <summary>What each picture shows, for the record kept on the drawing.</summary>
     public IReadOnlyList<string> Shown { get; init; } = [];
 
+    /// <summary>In a superhero book, the characters whose pictures show other clothes than the book's.</summary>
+    public IReadOnlyList<string> EverydayOnly { get; init; } = [];
+
     public static readonly BookReferences None = new(null, [], "");
 
     /// <summary>For <see cref="Core.Ai.ImageRequest.References"/>: null when there are none, so the request is as before.</summary>
@@ -98,7 +101,7 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             }
         }
 
-        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type)) + EverydayClothes(book, characters)) { Shown = shown };
+        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type)) + EverydayClothes(book, characters)) { Shown = shown, EverydayOnly = book.Superheroes ? [.. characters.Where(c => c.IsBrand).Select(c => c.Name)] : [] };
     }
 
     /// <summary>How many reference pictures a drawing of this book would carry, for the Gate 1 cost estimate.
