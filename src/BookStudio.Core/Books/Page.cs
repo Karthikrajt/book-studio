@@ -93,6 +93,21 @@ public sealed class Page
     };
 }
 
+/// <summary>The kinds of fault a picture can have, so a redraw can say what to correct (Phase 25).</summary>
+public static class PictureIssues
+{
+    public const string Character = "character";
+    public const string Scene = "scene";
+    public const string Anatomy = "anatomy";
+    public const string Text = "text";
+    public const string WordsArea = "words-area";
+    public const string Style = "style";
+    public const string Panels = "panels";
+    public const string Safety = "safety";
+
+    public static readonly IReadOnlyList<string> All = [Character, Scene, Anatomy, Text, WordsArea, Style, Panels, Safety];
+}
+
 /// <summary>The result of one automatic check on a page.</summary>
 public sealed record PageCheck
 {
@@ -105,6 +120,10 @@ public sealed record PageCheck
     public bool Overridden { get; set; }
 
     public string? OverrideNote { get; set; }
+
+    /// <summary>The kinds of fault the AI's picture check named: some of <see cref="PictureIssues.All"/>. Null for other
+    /// checks and for pictures checked before Phase 25.</summary>
+    public List<string>? Issues { get; set; }
 
     /// <summary>Children's-safety checks can never be accepted by an override (hard rule 5).</summary>
     public bool CanOverride => !Passed && Name is not ("Safe subject" or "The brand's heroes");

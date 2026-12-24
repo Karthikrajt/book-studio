@@ -4,6 +4,7 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
+using BookStudio.Core.Prompts;
 using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Books;
@@ -723,6 +724,37 @@ public sealed partial class StoryGenerator(
 
     private static List<string> Shown(BookReferences references, byte[]? chart) => chart is null ? [.. references.Shown] : [.. references.Shown, "story picture chart"];
 
+    /// <summary>The approved pictures a page is compared with: the characters on it and the story chart. The words name
+    /// them for the question. Nothing is sent with a check prompt that has no place for them (one the owner wrote).</summary>
+    private async Task<(IReadOnlyList<byte[]>? Pictures, string Words)> ApprovedAsync(Book book, BookVersion version, string scene, IReadOnlyList<string>? planned, PromptTemplate template, CancellationToken cancellationToken)
+    {
+        if (!PromptTemplate.Placeholders(template.Text).Contains("References", StringComparer.OrdinalIgnoreCase))
+        {
+            return (null, "");
+        }
+
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken, scene, planned);
+        var chart = version.StoryChartApprovedAt is null ? null : await ChartAsync(version, cancellationToken);
+        var shown = Shown(references, chart);
+        if (shown.Count == 0)
+        {
+            return (null, "");
+        }
+
+        var words = $"Picture 1 is the one to check. The others are approved: {string.Join("; ", shown.Select((s, i) => $"picture {i + 2} is {s}"))}."
+            + (references.EverydayOnly.Count == 0 ? "" : $" The pictures of {string.Join(" and ", references.EverydayOnly)} show everyday clothes: compare only the face, hair and size.");
+        return (chart is null ? references.Pictures : [.. references.Pictures, chart], words);
+    }
+
+    /// <summary>The AI's verdict as a page check, with the kinds of fault it named.</summary>
+    private static PageCheck Verdict(VisionResult vision) => new()
+    {
+        Name = PageCheck.Vision,
+        Passed = vision.Passed,
+        Detail = ColouringGenerator.Truncate(vision.Notes, 300),
+        Issues = vision is { Passed: false, Issues.Count: > 0 } ? [.. vision.Issues] : null,
+    };
+
     internal async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
     {
         if (book.Type == BookType.Comic)
@@ -808,22 +840,34 @@ public sealed partial class StoryGenerator(
                 continue;
             }
 
-            if (book.Type == BookType.Comic)
+            var picture = await files.ReadAsync(asset.FilePath, cancellationToken);
+            var comic = book.Type == BookType.Comic;
+            var file = PictureInspector.Check(picture, comic ? ComicWidth : PictureSize, comic ? ComicHeight : PictureSize, fillsPage: !comic);
+            if (PictureInspector.Unusable(file))
             {
-                await CheckComicPageAsync(book, version, page, await files.ReadAsync(asset.FilePath, cancellationToken), cancellationToken);
+                page.Checks = [.. words, .. file];
                 await db.SaveChangesAsync(cancellationToken);
                 continue;
             }
 
+            if (comic)
+            {
+                await CheckComicPageAsync(book, version, page, picture, file, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                continue;
+            }
+
+            var approved = await ApprovedAsync(book, version, page.Subject, Planned(version, page), template, cancellationToken);
             var values = new Dictionary<string, string>
             {
                 ["ageRange"] = book.AgeRange,
                 ["scene"] = page.Subject,
-                ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "no fixed description" : version.Hero,
+                ["heroes"] = Characters(version) is { Length: > 0 } cast ? cast : "no fixed description",
+                ["References"] = approved.Words,
                 ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
             };
-            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.Render(values) + Superheroes.CheckLine(book), await files.ReadAsync(asset.FilePath, cancellationToken)), cancellationToken);
-            page.Checks = [.. words, new PageCheck { Name = PageCheck.Vision, Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) }];
+            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book), picture, approved.Pictures, PictureIssues.All), cancellationToken);
+            page.Checks = [.. words, .. file, Verdict(vision)];
             await db.SaveChangesAsync(cancellationToken);
         }
 

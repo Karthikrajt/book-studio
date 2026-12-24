@@ -75,7 +75,7 @@ public sealed class FakeImageModel(decimal costUsd = 0m) : IImageModel
             bmp.DrawPolygon(star, t * 0.8f);
         }
 
-        if (request.PromptKey == "colouring.cover-art")
+        if (request.PromptKey is "colouring.cover-art" or "story.picture")
         {
             // A coloured copy for the cover: sky, grass, a yellow sun and a coloured body under the black lines.
             var colour = Colourise(bmp, (x, y) =>

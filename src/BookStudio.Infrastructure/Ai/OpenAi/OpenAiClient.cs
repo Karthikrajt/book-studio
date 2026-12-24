@@ -41,7 +41,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     }
 
     public decimal EstimateCostUsd(VisionRequest request) =>
-        TokenCost(request.Question.Length / 3 + 1200, 400);
+        TokenCost(request.Question.Length / 3 + 1200 * (1 + (request.References?.Count ?? 0)), 400);
 
     public async Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
     {
@@ -140,7 +140,19 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
 
     public async Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
     {
-        var prompt = request.Question + "\nAnswer as JSON: {\"passed\": true or false, \"notes\": \"short reason\"}.";
+        var prompt = request.Question + (request.Issues is { Count: > 0 } kinds
+            ? $"\nAnswer as JSON: {{\"passed\": true or false, \"notes\": \"short reason\", \"issues\": [the kinds of fault, only from: {string.Join(", ", kinds)}]}}."
+            : "\nAnswer as JSON: {\"passed\": true or false, \"notes\": \"short reason\"}.");
+        var content = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = prompt });
+        foreach (var picture in (request.References ?? []).Prepend(request.Png))
+        {
+            content.Add(new JsonObject
+            {
+                ["type"] = "image_url",
+                ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64," + Convert.ToBase64String(picture) },
+            });
+        }
+
         var body = new JsonObject
         {
             ["model"] = Settings.VisionModel,
@@ -149,31 +161,28 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             ["messages"] = new JsonArray(new JsonObject
             {
                 ["role"] = "user",
-                ["content"] = new JsonArray(
-                    new JsonObject { ["type"] = "text", ["text"] = prompt },
-                    new JsonObject
-                    {
-                        ["type"] = "image_url",
-                        ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64," + Convert.ToBase64String(request.Png) },
-                    }),
+                ["content"] = content,
             }),
         };
         var (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
         var text = json["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "{}";
         var passed = false;
         var notes = text;
+        List<string> issues = [];
         try
         {
             var answer = JsonNode.Parse(text);
             passed = answer?["passed"]?.GetValue<bool>() ?? false;
             notes = answer?["notes"]?.GetValue<string>() ?? "";
+            issues = [.. (answer?["issues"] as JsonArray ?? []).Select(i => i is JsonValue v && v.TryGetValue<string>(out var kind) ? kind.Trim().ToLowerInvariant() : "")
+                .Where(i => request.Issues?.Contains(i) == true).Distinct()];
         }
         catch (JsonException)
         {
             // Not JSON: treat as failed and keep the text as the reason.
         }
 
-        return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json, timedOut));
+        return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json, timedOut), issues);
     }
 
     /// <summary>The real cost of a picture, from the token counts the service sends back. Without them, or without

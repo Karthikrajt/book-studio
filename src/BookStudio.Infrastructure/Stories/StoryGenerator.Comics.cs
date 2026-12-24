@@ -267,7 +267,7 @@ public sealed partial class StoryGenerator
     }
 
     /// <summary>The page picture check, plus the app's own check that the panels can be cut.</summary>
-    private async Task CheckComicPageAsync(Book book, BookVersion version, Page page, byte[] picture, CancellationToken cancellationToken)
+    private async Task CheckComicPageAsync(Book book, BookVersion version, Page page, byte[] picture, List<PageCheck> file, CancellationToken cancellationToken)
     {
         var spec = ComicPageSpec.Parse(page.Text);
         var words = page.Checks.Where(c => WordChecks.Contains(c.Name)).ToList();
@@ -280,19 +280,22 @@ public sealed partial class StoryGenerator
         var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
         var cut = PanelCutter.Panels(picture, layout);
         var template = await prompts.GetAsync("comic.vision-check", cancellationToken);
+        var approved = await ApprovedAsync(book, version, string.Join(" ", spec.Panels.Select(p => PanelScene(p, null))), Planned(version, page), template, cancellationToken);
         var values = new Dictionary<string, string>
         {
+            ["References"] = approved.Words,
             ["ageRange"] = book.AgeRange,
             ["layoutText"] = layout.Describe(),
             ["scenes"] = string.Join(" ", spec.Panels.Select((p, i) => PanelScene(p, i + 1))),
-            ["heroes"] = string.IsNullOrWhiteSpace(version.Hero) ? "no fixed description" : version.Hero,
+            ["heroes"] = Characters(version) is { Length: > 0 } cast ? cast : "no fixed description",
             ["panels"] = layout.PanelCount.ToString(CultureInfo.InvariantCulture),
         };
-        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.Render(values) + Superheroes.CheckLine(book), picture), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book), picture, approved.Pictures, PictureIssues.All), cancellationToken);
         page.Checks =
         [
             .. words,
-            new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = ColouringGenerator.Truncate(vision.Notes, 300) },
+            .. file,
+            Verdict(vision),
             new PageCheck
             {
                 Name = PanelsCheck,

@@ -58,10 +58,14 @@ public sealed record ImageResult(byte[] Png, string Model, long? Seed, AiUsage U
 }
 
 /// <summary>A question about an image, such as "Is this pure black line art for young children?".</summary>
-public sealed record VisionRequest(string PromptKey, string Question, byte[] Png);
+/// <param name="Png">The picture to judge. It is always the first one sent.</param>
+/// <param name="References">Approved pictures to compare it with, sent after it. Null sends none.</param>
+/// <param name="Issues">The kinds of fault the answer may name. Null asks for none.</param>
+public sealed record VisionRequest(string PromptKey, string Question, byte[] Png, IReadOnlyList<byte[]>? References = null, IReadOnlyList<string>? Issues = null);
 
 /// <summary>The vision model's answer: whether the image passes, with its reasons.</summary>
-public sealed record VisionResult(bool Passed, string Notes, string Model, AiUsage Usage);
+/// <param name="Issues">Which kinds of fault it found, from the request's list.</param>
+public sealed record VisionResult(bool Passed, string Notes, string Model, AiUsage Usage, IReadOnlyList<string>? Issues = null);
 
 /// <summary>Writes text: ideas, page lists, stories, listings. Real clients live in Infrastructure; tests use fakes.</summary>
 public interface ITextModel

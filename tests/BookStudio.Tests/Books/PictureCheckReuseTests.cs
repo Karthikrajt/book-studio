@@ -25,6 +25,7 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
         private int seen;
         public int PassFrom { get; init; } = int.MaxValue;
         public List<string> Questions { get; } = [];
+        public List<VisionRequest> Requests { get; } = [];
         public string Provider => "fake";
         public string Model => "strict";
         public string PageThree { get; set; } = "?";
@@ -33,8 +34,9 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
         public Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
         {
             Questions.Add(request.PromptKey);
+            Requests.Add(request);
             var pass = !request.Question.Contains(PageThree, StringComparison.Ordinal) || ++seen > PassFrom;
-            return Task.FromResult(new VisionResult(pass, pass ? "Fine" : "Ruva has the wrong hair", Model, new AiUsage()));
+            return Task.FromResult(new VisionResult(pass, pass ? "Fine" : "Ruva has the wrong hair", Model, new AiUsage(), pass ? [] : [PictureIssues.Character]));
         }
     }
 
@@ -127,5 +129,26 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
         // The redrawn picture is still there to go back to.
         await Step(services, async sp => history = await sp.GetRequiredService<DraftEditor>().PageHistoryAsync(id, 3));
         Assert.Equal(2, history.Count);
+    }
+
+    [Fact]
+    public async Task A_story_page_is_compared_with_the_approved_chart_and_keeps_the_fault_that_was_named()
+    {
+        var vision = new PageThreeFails();
+        var (services, id) = await DraftAsync(BookType.PictureStory, vision);
+        await using var _ = services;
+
+        var checks = vision.Requests.Where(r => r.PromptKey == "story.vision-check").ToList();
+        Assert.All(checks, r =>
+        {
+            Assert.Single(r.References!);
+            Assert.Contains("picture 2 is story picture chart", r.Question);
+            Assert.Contains("Mittu: a small friendly parrot", r.Question);
+            Assert.DoesNotContain("{", r.Question);
+        });
+        var page = Three(await BookAsync(services, id));
+        Assert.Equal([PictureIssues.Character], page.Checks.Single(c => c.Name == PageCheck.Vision).Issues);
+        Assert.Contains(page.Checks, c => c is { Name: BookStudio.Infrastructure.Imaging.PictureInspector.FileCheck, Passed: true });
+        Assert.Contains(page.Checks, c => c is { Name: BookStudio.Infrastructure.Imaging.PictureInspector.EdgesCheck, Passed: true });
     }
 }

@@ -29,7 +29,7 @@
 
 ## Step 6 – Checks
 
-- [ ] T050 Technical checks for colour pictures; AI check with the approved pictures
+- [x] T050 Technical checks for colour pictures; AI check with the approved pictures
 
 ## Step 7 – Redraws
 
