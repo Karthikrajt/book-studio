@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BookStudio.Core.Ai;
@@ -895,6 +896,7 @@ public sealed partial class StoryGenerator(
                 ["heroes"] = Characters(version) is { Length: > 0 } cast ? cast : "no fixed description",
                 ["References"] = approved.Words,
                 ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
+                ["wordsPercent"] = StoryBookLayout.WordsPercent(page.Text).ToString(CultureInfo.InvariantCulture),
             };
             var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book), picture, approved.Pictures, PictureIssues.All), cancellationToken);
             page.Checks = [.. words, .. file, ColouringGenerator.Verdict(vision)];

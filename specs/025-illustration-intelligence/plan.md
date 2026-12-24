@@ -118,6 +118,8 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
   It never counts as passed.
 - The story and comic checks allow a tiny detail (a glove, a badge); a wrong face, hairstyle, skin tone or main piece of
   clothing still fails. The words area of a story page fails only for a face or the main action, because the words stand in a soft panel.
+- The story check says how much of the page the words cover (`StoryBookLayout.WordsPercent`, from the length of the text)
+  instead of always a third: a short sentence covers about 15% of the printed page. The drawing still leaves a third calm.
 - `PictureTest.RecheckAsync` judges the pictures of a finished "after" set again, without drawing.
 
 ## Constitution check
