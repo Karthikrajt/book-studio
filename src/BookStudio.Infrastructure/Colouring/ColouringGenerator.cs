@@ -328,7 +328,7 @@ public sealed partial class ColouringGenerator(
                 {
                     page.RedoCount += RedoCost(book, page);
                     var before = ReplacedPicture.Of(page);
-                    var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !SubjectChecks.Contains(c.Name)).Select(c => (c, (IReadOnlyList<string>)(c.Issues ?? [])))], fixes, always);
+                    var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !c.Unanswered && !SubjectChecks.Contains(c.Name)).Select(c => (c, (IReadOnlyList<string>)(c.Issues ?? [])))], fixes, always);
                     await DrawPageAsync(book, page, correction.Note, cancellationToken, AssetOrigins.Automatic, correction.Reason);
                     ReplacedPicture.Remember(page, before);
                     await db.SaveChangesAsync(cancellationToken);
@@ -922,7 +922,7 @@ public sealed partial class ColouringGenerator(
     /// <summary>The checks of a page's words. Every other check is about its picture.</summary>
     private static readonly string[] SubjectChecks = ["Safe subject", "Not a repeat"];
 
-    private static bool ImageCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !SubjectChecks.Contains(c.Name));
+    private static bool ImageCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !c.Unanswered && !SubjectChecks.Contains(c.Name));
 
     /// <summary>The approved pictures a black-and-white page is compared with: the same ones it was drawn from. None for a
     /// page without the heroes, or when the owner's own wording of the check has no place for them.</summary>

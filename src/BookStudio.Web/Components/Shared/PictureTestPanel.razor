@@ -45,6 +45,10 @@
             {
                 <button type="button" class="button button-primary" disabled="@(Busy || AiService.Current.UsesFake)" aria-busy="@Busy" @onclick="() => StartAsync(set.Letter)">Go on with this set</button>
             }
+            else if (set.Books.Count > 0 && set.Books.All(PictureTest.IsDone) && set.Letter != PictureTest.Before)
+            {
+                <button type="button" class="button button-secondary" disabled="@(Busy || AiService.Current.UsesFake)" aria-busy="@Busy" @onclick="() => RecheckAsync(set.Letter)">Check these pictures again (about @Ui.Rupees(set.Recheck))</button>
+            }
             @foreach (var book in set.Books)
             {
                 var label = PictureTest.ScriptsOf(set.Letter).First(s => book.CreatedBy.EndsWith(":" + s.Key, StringComparison.Ordinal)).Label;
@@ -88,7 +92,7 @@
 </section>
 
 @code {
-    private sealed record TestSet(string Letter, string Title, string About, List<Book> Books, decimal Estimate);
+    private sealed record TestSet(string Letter, string Title, string About, List<Book> Books, decimal Estimate, decimal Recheck);
 
     private List<TestSet> sets = [];
     private decimal spent;
@@ -110,7 +114,7 @@
         await using var scope = ScopeFactory.CreateAsyncScope();
         var test = scope.ServiceProvider.GetRequiredService<PictureTest>();
         async Task<TestSet> SetAsync(string letter, string title, string about) =>
-            new(letter, title, about, await test.BooksAsync(letter), letter == PictureTest.Before ? 0m : await test.EstimateInrAsync(letter));
+            new(letter, title, about, await test.BooksAsync(letter), letter == PictureTest.Before ? 0m : await test.EstimateInrAsync(letter), test.EstimateRecheckInr(letter));
         sets =
         [
             await SetAsync(PictureTest.Before, "Before", "Five books, drawn before the changes."),
@@ -122,9 +126,13 @@
         loaded = true;
     }
 
-    private async Task StartAsync(string set)
+    private Task StartAsync(string set) => QueueAsync(test => test.StartAsync(set));
+
+    private Task RecheckAsync(string set) => QueueAsync(test => test.RecheckAsync(set));
+
+    private async Task QueueAsync(Func<PictureTest, Task> action)
     {
-        await ActAsync(sp => sp.GetRequiredService<PictureTest>().StartAsync(set));
+        await ActAsync(sp => action(sp.GetRequiredService<PictureTest>()));
         await LoadAsync();
         PollWhile(() => Drawing, LoadAsync, seconds: 10);
     }

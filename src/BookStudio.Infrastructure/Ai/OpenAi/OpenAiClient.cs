@@ -41,7 +41,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     }
 
     public decimal EstimateCostUsd(VisionRequest request) =>
-        TokenCost(request.Question.Length / 3 + 1200 * (1 + (request.References?.Count ?? 0)), 400);
+        TokenCost(request.Question.Length / 3 + 1200 * (1 + (request.References?.Count ?? 0)), request.MaxOutputTokens);
 
     public async Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
     {
@@ -157,7 +157,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var body = new JsonObject
         {
             ["model"] = Settings.VisionModel,
-            ["max_completion_tokens"] = 400,
+            ["max_completion_tokens"] = request.MaxOutputTokens,
             ["response_format"] = new JsonObject { ["type"] = "json_object" },
             ["messages"] = new JsonArray(new JsonObject
             {
@@ -168,22 +168,23 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var (json, timedOut) = await PostAsync("chat/completions", body, cancellationToken);
         var text = json["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "{}";
         var passed = false;
+        var answered = false;
         var notes = text;
         List<string> issues = [];
         try
         {
             var answer = JsonNode.Parse(text);
-            passed = answer?["passed"]?.GetValue<bool>() ?? false;
+            answered = answer?["passed"] is JsonValue verdict && verdict.TryGetValue(out passed);
             notes = answer?["notes"]?.GetValue<string>() ?? "";
             issues = [.. (answer?["issues"] as JsonArray ?? []).Select(i => i is JsonValue v && v.TryGetValue<string>(out var kind) ? kind.Trim().ToLowerInvariant() : "")
                 .Where(i => request.Issues?.Contains(i) == true).Distinct()];
         }
         catch (JsonException)
         {
-            // Not JSON: treat as failed and keep the text as the reason.
+            // Not JSON, often because the answer was cut off: no verdict.
         }
 
-        return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json, timedOut), issues);
+        return new VisionResult(passed, notes, Settings.VisionModel, ChatUsage(json, timedOut), issues) { Answered = answered };
     }
 
     /// <summary>The real cost of a picture, from the token counts the service sends back. Without them, or without

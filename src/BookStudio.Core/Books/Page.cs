@@ -71,7 +71,7 @@ public sealed class Page
 
     /// <summary>The AI has judged the picture that is on the page now. Checking it again would cost money and could
     /// undo the owner's "accept anyway", so only a new picture is checked.</summary>
-    public bool PictureChecked => ImageAssetId is not null && Checks.Any(c => c.Name == PageCheck.Vision);
+    public bool PictureChecked => ImageAssetId is not null && Checks.Any(c => c.Name == PageCheck.Vision && (c.Overridden || !c.Unanswered));
 
     public Page Copy() => new()
     {
@@ -118,6 +118,13 @@ public static class PictureIssues
 /// <summary>The result of one automatic check on a page.</summary>
 public sealed record PageCheck
 {
+    /// <summary>The detail of a picture check that got no answer from the AI. The owner looks at the page; it is not
+    /// redrawn, because nothing is known to be wrong with it.</summary>
+    public const string NoAnswer = "The AI gave no answer about this picture. Please look at it yourself.";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Unanswered => !Passed && Detail == NoAnswer;
+
     public string Name { get; set; } = "";
     public bool Passed { get; set; }
     public string? Detail { get; set; }

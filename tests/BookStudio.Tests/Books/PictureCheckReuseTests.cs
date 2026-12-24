@@ -1,5 +1,6 @@
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Books;
 using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Prompts;
@@ -54,15 +55,17 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
 
     private static Page Three(Book book) => book.CurrentVersion!.Pages.Single(p => p.Number == 3);
 
-    private async Task<(TestServices Services, Guid Id)> DraftAsync(BookType type, PageThreeFails vision)
+    private Task<(TestServices Services, Guid Id)> DraftAsync(BookType type, PageThreeFails vision) => DraftAsync(type, vision, page => vision.PageThree = page);
+
+    private async Task<(TestServices Services, Guid Id)> DraftAsync(BookType type, IVisionModel vision, Action<string> pageThree)
     {
-        var services = new TestServices(database, configure: s => s.AddScoped<IVisionModel>(_ => vision));
+        var services = new TestServices(database, configure: s => s.AddScoped(_ => vision));
         await Step(services, sp => sp.GetRequiredService<PromptLibrary>().SeedAsync());
         Guid id = default;
         await Step(services, async sp => id = (await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(new NewIdea(type, "A lost kite", "", "kites", "3-6", 12, null, null), "owner")).Id);
         var story = type == BookType.PictureStory;
         await Step(services, sp => story ? sp.GetRequiredService<StoryGenerator>().PrepareIdeaAsync(id, null) : sp.GetRequiredService<ColouringGenerator>().PrepareIdeaAsync(id, null));
-        vision.PageThree = Three(await BookAsync(services, id)).Subject;
+        pageThree(Three(await BookAsync(services, id)).Subject);
         await Step(services, sp => sp.GetRequiredService<BookWorkflow>().ApproveIdeaAsync(id, "owner", null));
         if (story)
         {
@@ -178,5 +181,42 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
         Assert.Equal(AssetOrigins.Automatic, image.Origin);
         Assert.Contains("This was wrong: Ruva has the wrong hair. Look at each character's approved picture again", image.Prompt);
         Assert.Equal("Ruva has the wrong hair", image.Generation!.Reason);
+    }
+
+    /// <summary>Sends no usable answer about page 3.</summary>
+    private sealed class SilentOnPageThree : IVisionModel
+    {
+        public List<VisionRequest> Asked { get; } = [];
+        public string Provider => "fake";
+        public string Model => "silent";
+        public string PageThree { get; set; } = "?";
+        public decimal EstimateCostUsd(VisionRequest request) => 0;
+
+        public Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
+        {
+            var three = request.Question.Contains(PageThree, StringComparison.Ordinal);
+            if (three)
+            {
+                Asked.Add(request);
+            }
+
+            return Task.FromResult(new VisionResult(!three, "", Model, new AiUsage()) { Answered = !three });
+        }
+    }
+
+    [Theory]
+    [InlineData(BookType.PictureStory)]
+    [InlineData(BookType.Colouring)]
+    public async Task A_check_without_an_answer_flags_the_page_and_never_redraws_it(BookType type)
+    {
+        var vision = new SilentOnPageThree();
+        var (services, id) = await DraftAsync(type, vision, page => vision.PageThree = page);
+        await using var _ = services;
+
+        var three = Three(await BookAsync(services, id));
+        Assert.Equal(AssetOrigins.First, three.Image!.Origin);
+        Assert.True(three.Flagged);
+        Assert.Equal(PageCheck.NoAnswer, three.Checks.Single(c => c.Name == PageCheck.Vision).Detail);
+        Assert.Equal([AiGateway.VisionTokens, AiGateway.VisionTokens * 2], vision.Asked.Select(r => r.MaxOutputTokens));
     }
 }
