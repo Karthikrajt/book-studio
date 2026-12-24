@@ -44,4 +44,6 @@
 - [x] T074 18-point report
 - [x] T075 The reasons of failed checks on the test pages in Settings → Picture test
 - [x] T076 The reasons (set C): 2 of 5 failed pages had no verdict at all, 3 named small details. The check is corrected: more room for its answer, asked once more without a verdict, no redraw without one, tiny details allowed
-- [ ] T077 **Owner:** "Check these pictures again" in Settings → Picture test, to see how many pages still fail
+- [x] T077 **Owner:** checked again: every page has a reason now, but 5 of 8 pages of set C still fail: 2 real (Pepper's eye patch), 3 false alarms (words area twice, two hands taken for an extra one)
+- [x] T078 The story check hears how much of the page the words really cover, and counts limbs before it names an extra one
+- [ ] T079 **Owner:** check again, to see whether the false alarms are gone

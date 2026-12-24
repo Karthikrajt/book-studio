@@ -148,6 +148,7 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
             Assert.Contains("picture 2 is story picture chart", r.Question);
             Assert.Contains("Mittu: a small friendly parrot", r.Question);
             Assert.DoesNotContain("{", r.Question);
+            Assert.Matches(@"is in the (top|bottom) \d\d% of the picture", r.Question);
         });
         var page = Three(await BookAsync(services, id));
         Assert.Equal([PictureIssues.Character], page.Checks.Single(c => c.Name == PageCheck.Vision).Issues);

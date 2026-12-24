@@ -381,6 +381,19 @@ public static class StoryBookLayout
     /// spare under a full-width square picture).</summary>
     private const int LongPageWords = 45;
 
+    /// <summary>About how much of a page's height, in percent, its words cover from the edge, with a little to spare. For the
+    /// picture check: a short sentence hides much less than the third that the drawing leaves calm, which is the most it says.</summary>
+    internal static int WordsPercent(string text)
+    {
+        const float averageLetter = 0.5f;
+        var size = TextSize(text);
+        var width = ((float)StoryRules.TrimSize - 2 * Safe) * 72 - 2 * 16;
+        var lines = Math.Max(1, Math.Ceiling(text.Length * size * averageLetter / width));
+        var height = Safe * 72 + 2 * 12 + lines * size * 1.3;
+        var percent = height / (StoryRules.TrimSize * 72) * 100;
+        return Math.Min(35, (int)Math.Ceiling(percent / 5) * 5);
+    }
+
     /// <summary>Longer pages get slightly smaller words so they fit the panel.</summary>
     internal static float TextSize(string text) => StoryRules.WordCount(text) switch
     {

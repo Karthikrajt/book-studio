@@ -26,5 +26,13 @@ public sealed class LongPageLayoutTests
         }
     }
 
+    [Fact]
+    public void The_picture_check_hears_how_much_of_the_page_the_words_really_cover()
+    {
+        Assert.Equal(20, StoryBookLayout.WordsPercent("Whoosh! Somebody in the town needed help."));
+        Assert.InRange(StoryBookLayout.WordsPercent(string.Join(' ', Enumerable.Repeat("wondering", 40))), 25, 35);
+        Assert.Equal(35, StoryBookLayout.WordsPercent(string.Join(' ', Enumerable.Repeat("wondering", 200))));
+    }
+
     private static readonly byte[] Picture = QrCode.Png("https://example.com");
 }
