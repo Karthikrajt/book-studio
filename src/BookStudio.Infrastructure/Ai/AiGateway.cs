@@ -53,9 +53,29 @@ public sealed class AiGateway(
         return result with { Seconds = watch.Elapsed.TotalSeconds };
     }
 
-    public Task<VisionResult> VisionAsync(Guid? bookId, string purpose, VisionRequest request, CancellationToken cancellationToken = default) =>
-        CallAsync(bookId, "vision", visionModel.Provider, visionModel.Model, purpose, visionModel.EstimateCostUsd(request),
-            () => visionModel.ReviewAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+    /// <summary>The room for a picture check's answer. Models that think before they answer spend part of it on that;
+    /// with too little, the answer comes back empty.</summary>
+    public const int VisionTokens = 4000;
+
+    /// <summary>One picture check. When no usable answer comes, it is asked once more with twice the room; without one
+    /// after that, the result says so (<see cref="VisionResult.Answered"/>) instead of blaming the picture.</summary>
+    public async Task<VisionResult> VisionAsync(Guid? bookId, string purpose, VisionRequest request, CancellationToken cancellationToken = default)
+    {
+        request = request with { MaxOutputTokens = VisionTokens };
+        var result = await AskAsync(purpose, request);
+        if (result.Answered)
+        {
+            return result;
+        }
+
+        logger.LogWarning("The check {PromptKey} got no usable answer ({Output} answer tokens); asking once more", request.PromptKey, result.Usage.OutputTokens);
+        result = await AskAsync(purpose + " (retry)", request with { MaxOutputTokens = VisionTokens * 2 });
+        return result.Answered ? result : result with { Passed = false, Notes = PageCheck.NoAnswer, Issues = null };
+
+        Task<VisionResult> AskAsync(string what, VisionRequest ask) =>
+            CallAsync(bookId, "vision", visionModel.Provider, visionModel.Model, what, visionModel.EstimateCostUsd(ask),
+                () => visionModel.ReviewAsync(ask, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+    }
 
     /// <summary>Sends a stored JSON prompt (with its system part and model settings) and checks the answer against
     /// the prompt's expected answer before it is used. An answer that doesn't fit is asked for once more (a normal,

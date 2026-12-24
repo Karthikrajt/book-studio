@@ -296,4 +296,24 @@ public sealed class PictureTestTests : IAsyncLifetime
         Assert.Equal(4, facts.Checked);
         Assert.True(facts.Inr > 0);
     }
+
+    [Fact]
+    public async Task A_finished_set_can_be_checked_again_without_drawing()
+    {
+        var images = new CountingImageModel();
+        await using var services = await ServicesAsync(images);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Step(services, sp => sp.GetRequiredService<PictureTest>().RecheckAsync(PictureTest.After)));
+        await Step(services, sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.Finer));
+        await RunJobsAsync(services);
+        images.Requests.Clear();
+
+        await Step(services, sp => sp.GetRequiredService<PictureTest>().RecheckAsync(PictureTest.Finer));
+        Assert.Equal(2, services.Jobs.Queued.Count);
+        await RunJobsAsync(services);
+        Assert.Empty(images.Requests);
+        using var scope = services.Scope();
+        var books = await services.Get<PictureTest>(scope).BooksAsync(PictureTest.Finer);
+        Assert.All(books, b => Assert.True(PictureTest.IsDone(b), b.StatusNote));
+        Assert.All(books.SelectMany(b => b.CurrentVersion!.Pages), p => Assert.True(p.PictureChecked));
+    }
 }

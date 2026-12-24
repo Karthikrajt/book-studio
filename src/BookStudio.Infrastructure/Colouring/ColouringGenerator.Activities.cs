@@ -246,7 +246,7 @@ public sealed partial class ColouringGenerator
             sheet.CheckPassed = vision.Passed;
             sheet.CheckNotes = Truncate(vision.Notes, 300);
             await db.SaveChangesAsync(cancellationToken);
-            if (vision.Passed)
+            if (vision.Passed || !vision.Answered)
             {
                 break;
             }

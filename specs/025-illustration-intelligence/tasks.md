@@ -40,7 +40,8 @@
 - [x] T070 Every book type: line-art checks see the locked characters, and redraws correct the exact fault
 - [x] T071 Sets B and C in Settings → Picture test; blind side-by-side page (`/settings/picture-test`) with cost and time
 - [x] T072 **Owner:** set B made and compared: the new picture was better in 17 of 20 pairs, the characters more alike in 4 of 4 stories (24 December 2026)
-- [ ] T073 **Owner:** set C (finer model), if wanted
+- [x] T073 **Owner:** set C (finer model): better in 6 of 8 pairs, the characters equally alike
 - [x] T074 18-point report
 - [x] T075 The reasons of failed checks on the test pages in Settings → Picture test
-- [ ] T076 Decide from those reasons whether the drawing or the check needs a correction (14 of 20 new pages failed at the first try)
+- [x] T076 The reasons (set C): 2 of 5 failed pages had no verdict at all, 3 named small details. The check is corrected: more room for its answer, asked once more without a verdict, no redraw without one, tiny details allowed
+- [ ] T077 **Owner:** "Check these pictures again" in Settings → Picture test, to see how many pages still fail

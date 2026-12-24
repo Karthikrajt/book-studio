@@ -751,7 +751,7 @@ public sealed partial class StoryGenerator(
     {
         var always = (await prompts.GetAsync(book.Type == BookType.Comic ? "comic.auto-redraw" : "story.auto-redraw", cancellationToken)).Text;
         var fixes = (await prompts.GetAsync("picture.fixes", cancellationToken)).Text;
-        var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !WordChecks.Contains(c.Name)).Select(c => (c, Kinds(c)))], fixes, always);
+        var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !c.Unanswered && !WordChecks.Contains(c.Name)).Select(c => (c, Kinds(c)))], fixes, always);
         var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
         // Characters, chart and last try together: never more than the drawing model takes.
         var lastTry = correction.KeepTheRest && ai.ImageCapabilities.MaxReferences >= CharacterReferences.MaxPictures + 2 && asset is not null && files.Exists(asset.FilePath) ? await files.ReadAsync(asset.FilePath, cancellationToken) : null;
@@ -910,7 +910,7 @@ public sealed partial class StoryGenerator(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    internal static bool PictureCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !WordChecks.Contains(c.Name));
+    internal static bool PictureCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !c.Unanswered && !WordChecks.Contains(c.Name));
 
     /// <summary>The approved chart picture, or null when the version has none (or its file is gone).</summary>
     internal async Task<byte[]?> ChartAsync(BookVersion version, CancellationToken cancellationToken)

@@ -110,6 +110,16 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
   when all its questions are answered. The answers are one settings row (`PictureTest:Answers`), so no database change.
 - The number of passed checks is not a fair comparison between A and B, because the checks became stricter.
 
+### After step 8: a check without a verdict
+
+- The picture check had room for 400 answer tokens, thinking included. An empty or cut-off answer counted as a failed
+  picture, so the page was redrawn for nothing. `AiGateway.VisionAsync` now gives 4,000, asks once more with 8,000, and then
+  returns `VisionResult.Answered = false`. The page is flagged for the owner (`PageCheck.NoAnswer`) and is not redrawn.
+  It never counts as passed.
+- The story and comic checks allow a tiny detail (a glove, a badge); a wrong face, hairstyle, skin tone or main piece of
+  clothing still fails. The words area of a story page fails only for a face or the main action, because the words stand in a soft panel.
+- `PictureTest.RecheckAsync` judges the pictures of a finished "after" set again, without drawing.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

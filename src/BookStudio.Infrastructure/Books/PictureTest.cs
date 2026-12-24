@@ -186,6 +186,46 @@ public sealed class PictureTest(
         }
     }
 
+    /// <summary>About what <see cref="RecheckAsync"/> costs for a set.</summary>
+    public decimal EstimateRecheckInr(string set) => estimator.EstimatePictureCheckInr(ScriptsOf(set).Sum(s => s.Pages.Count), CharacterReferences.MaxPictures / 2);
+
+    /// <summary>The owner's tap: judges a finished set's pictures again with today's checks. Nothing is drawn.</summary>
+    public async Task RecheckAsync(string set, CancellationToken cancellationToken = default)
+    {
+        if (set is not (After or Finer))
+        {
+            throw new InvalidOperationException("Only the \"after\" sets can be checked again.");
+        }
+
+        await using var held = await locks.AcquireAsync(StartLock, TimeSpan.FromSeconds(20), cancellationToken);
+        var books = await BooksAsync(set, cancellationToken);
+        if (books.Count == 0 || !books.All(IsDone))
+        {
+            throw new InvalidOperationException("Wait until all books of this set say Finished.");
+        }
+
+        if (await SpentInrAsync(cancellationToken) + EstimateRecheckInr(set) > CapInr)
+        {
+            throw new InvalidOperationException($"Checking again could take the picture test over its ₹{CapInr:N0}.");
+        }
+
+        var ids = books.Select(b => b.Id).ToList();
+        foreach (var book in await db.Books.Where(b => ids.Contains(b.Id)).Include(b => b.Versions).ThenInclude(v => v.Pages).ToListAsync(cancellationToken))
+        {
+            book.StatusNote = WaitingNote;
+            foreach (var page in book.CurrentVersion!.Pages)
+            {
+                page.Checks = [];
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        foreach (var id in ids)
+        {
+            jobs.Enqueue<BookJobs>(j => j.DrawPictureTest(id, CancellationToken.None));
+        }
+    }
+
     /// <summary>Draws what one test book still misses: the chart (stories), then every page once, then the checks.
     /// Nothing is redrawn after a failed check, because the test shows first tries.</summary>
     public async Task DrawAsync(Guid bookId, CancellationToken cancellationToken = default)

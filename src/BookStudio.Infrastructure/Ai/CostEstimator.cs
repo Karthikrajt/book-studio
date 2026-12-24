@@ -135,6 +135,10 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         return gateway.ToInr(Math.Max(0, pages) * (picture + check));
     }
 
+    /// <summary>What checking story pictures again costs, without drawing.</summary>
+    public decimal EstimatePictureCheckInr(int pages, int referencesPerPage = 0) =>
+        gateway.ToInr(Math.Max(0, pages) * vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 1500), [], References: Pictures(referencesPerPage + 1)) { MaxOutputTokens = 1500 }));
+
     /// <summary>What redrawing <paramref name="pages"/> pages costs: a drawing and its check each, with the
     /// book's character pictures. Shown before the owner confirms a group redraw.</summary>
     public decimal EstimateRedrawInr(int pages, int referencesPerPage = 0)

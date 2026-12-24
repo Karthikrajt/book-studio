@@ -202,6 +202,20 @@ public sealed class OpenAiClientTests
         Assert.Contains("\"size\":\"2048x1360\"", handler.LastBody);
     }
 
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("{\\\"notes\\\":\\\"cut", false)]
+    [InlineData("{\\\"notes\\\":\\\"Fine\\\"}", false)]
+    [InlineData("{\\\"passed\\\":false,\\\"notes\\\":\\\"Blue shirt\\\"}", true)]
+    public async Task A_picture_check_without_a_verdict_is_no_answer(string content, bool answered)
+    {
+        var handler = new Handler("{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}]}");
+        var result = await Client(handler).ReviewAsync(new VisionRequest("k", "Fine?", [1]) { MaxOutputTokens = 4000 });
+        Assert.Equal(answered, result.Answered);
+        Assert.False(result.Passed);
+        Assert.Contains("\"max_completion_tokens\":4000", handler.LastBody);
+    }
+
     [Fact]
     public async Task Missing_key_fails_before_any_request()
     {

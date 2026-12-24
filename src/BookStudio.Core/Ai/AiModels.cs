@@ -64,11 +64,20 @@ public sealed record ImageResult(byte[] Png, string Model, long? Seed, AiUsage U
 /// <param name="Png">The picture to judge. It is always the first one sent.</param>
 /// <param name="References">Approved pictures to compare it with, sent after it. Null sends none.</param>
 /// <param name="Issues">The kinds of fault the answer may name. Null asks for none.</param>
-public sealed record VisionRequest(string PromptKey, string Question, byte[] Png, IReadOnlyList<byte[]>? References = null, IReadOnlyList<string>? Issues = null);
+public sealed record VisionRequest(string PromptKey, string Question, byte[] Png, IReadOnlyList<byte[]>? References = null, IReadOnlyList<string>? Issues = null)
+{
+    /// <summary>Upper limit on the answer, thinking included. The default is a usual answer, for estimates; the gateway
+    /// gives a real call more room.</summary>
+    public int MaxOutputTokens { get; init; } = 400;
+}
 
 /// <summary>The vision model's answer: whether the image passes, with its reasons.</summary>
 /// <param name="Issues">Which kinds of fault it found, from the request's list.</param>
-public sealed record VisionResult(bool Passed, string Notes, string Model, AiUsage Usage, IReadOnlyList<string>? Issues = null);
+public sealed record VisionResult(bool Passed, string Notes, string Model, AiUsage Usage, IReadOnlyList<string>? Issues = null)
+{
+    /// <summary>False when the model sent no usable answer. That says nothing about the picture.</summary>
+    public bool Answered { get; init; } = true;
+}
 
 /// <summary>Writes text: ideas, page lists, stories, listings. Real clients live in Infrastructure; tests use fakes.</summary>
 public interface ITextModel
