@@ -48,6 +48,9 @@ public sealed record ImageRequest(
 {
     /// <summary>The number of reference pictures sent with the prompt (approved character pictures).</summary>
     public int ReferenceCount => References?.Count ?? 0;
+
+    /// <summary>Another model than the one in Settings, for this picture only. Null uses the one in Settings.</summary>
+    public string? Model { get; init; }
 }
 
 /// <summary>A generated image as PNG bytes.</summary>

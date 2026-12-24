@@ -167,4 +167,16 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
         Assert.Equal("Ruva has the wrong hair", image.Generation.Reason);
         Assert.NotNull(image.Generation.Replaced);
     }
+
+    [Fact]
+    public async Task A_colouring_page_is_redrawn_with_the_exact_fault_too()
+    {
+        var (services, id) = await DraftAsync(BookType.Colouring, new PageThreeFails { PassFrom = 1 });
+        await using var _ = services;
+
+        var image = Three(await BookAsync(services, id)).Image!;
+        Assert.Equal(AssetOrigins.Automatic, image.Origin);
+        Assert.Contains("This was wrong: Ruva has the wrong hair. Look at each character's approved picture again", image.Prompt);
+        Assert.Equal("Ruva has the wrong hair", image.Generation!.Reason);
+    }
 }

@@ -98,24 +98,25 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
 
     public async Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
     {
+        var model = request.Model ?? Settings.ImageModel;
+        var capabilities = Settings.FactsFor(model)?.Capabilities ?? ImageCapabilities.Unknown;
         var body = new JsonObject
         {
-            ["model"] = Settings.ImageModel,
+            ["model"] = model,
             ["prompt"] = request.Prompt,
             ["n"] = 1,
-            ["size"] = ImageSize(request.Width, request.Height, Capabilities),
+            ["size"] = ImageSize(request.Width, request.Height, capabilities),
             ["quality"] = request.Quality.ToString().ToLowerInvariant(),
         };
 
         // With reference pictures the edit endpoint is used: it takes up to 16 input pictures with the prompt.
         // Without them the request is exactly as before.
-        var capabilities = Capabilities;
         if (request.ReferenceCount > capabilities.MaxReferences)
         {
             // Sending fewer without a word would only look like character consistency.
             throw new AiServiceException(capabilities.MaxReferences == 0
-                ? $"The drawing model {Settings.ImageModel} can't use reference pictures. Choose another drawing model in Settings → AI service."
-                : $"The drawing model {Settings.ImageModel} takes at most {capabilities.MaxReferences} reference pictures, and this drawing needs {request.ReferenceCount}.");
+                ? $"The drawing model {model} can't use reference pictures. Choose another drawing model in Settings → AI service."
+                : $"The drawing model {model} takes at most {capabilities.MaxReferences} reference pictures, and this drawing needs {request.ReferenceCount}.");
         }
 
         var path = "images/generations";
@@ -134,7 +135,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var (json, timedOut) = await PostAsync(path, body, cancellationToken);
         var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
             ?? throw new AiServiceException("The image service returned no image.");
-        return new ImageResult(Convert.FromBase64String(b64), Settings.ImageModel, request.Seed,
+        return new ImageResult(Convert.FromBase64String(b64), model, request.Seed,
             ImageUsage(json, request, timedOut));
     }
 
@@ -192,7 +193,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var usage = json["usage"];
         var input = usage?["input_tokens"]?.GetValue<int>() ?? 0;
         var output = usage?["output_tokens"]?.GetValue<int>() ?? 0;
-        if (output <= 0 || Settings.ImageFacts is not { ImageOutputUsdPerMillion: > 0 } facts)
+        if (output <= 0 || Settings.FactsFor(request.Model ?? Settings.ImageModel) is not { ImageOutputUsdPerMillion: > 0 } facts)
         {
             return new AiUsage(input, output, 1, EstimateCostUsd(request), timedOut);
         }

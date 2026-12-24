@@ -289,7 +289,7 @@ public sealed partial class StoryGenerator
         [
             .. words,
             .. file,
-            Verdict(vision),
+            ColouringGenerator.Verdict(vision),
             new PageCheck
             {
                 Name = PanelsCheck,

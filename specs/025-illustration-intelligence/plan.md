@@ -97,6 +97,19 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
 - Page editor: "How this picture was made" under the current picture, and under both pictures when two are compared
   (why, what had to change, model, size, pictures sent, prompt version, cost, time, checks). No database change.
 
+## Step 8 design
+
+- Colouring pages and activity drawings with the brand's heroes are compared with the locked characters' pictures (hair,
+  face, clothes; colours are ignored). Every black-and-white check names its kinds of fault, and the automatic redraw uses
+  them like a story page does. The last try is not sent along for line art. The extra check input is in the estimates.
+- `DrawingChoice` (scoped) lets one job use another drawing model and size. Only set C uses it.
+- Set B: all five books with the model in Settings. Set C: "animal" and "superhero" with `gpt-image-2.6-sunburst` at 2048
+  pixels on the longest side. Both have the same token prices (read from the provider's model page on 21 December 2026).
+  Both count towards the ₹600 cap and start only by the owner's tap, never with the stand-in AI.
+- `/settings/picture-test` shows one pair at a time. The side is set by the newer book's random id. The result of two sets appears only
+  when all its questions are answered. The answers are one settings row (`PictureTest:Answers`), so no database change.
+- The number of passed checks is not a fair comparison between A and B, because the checks became stricter.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

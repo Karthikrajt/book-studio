@@ -46,8 +46,10 @@ public sealed class OpenAiOptions
     public List<ImageModelFacts> ImageModels { get; set; } = [];
 
     /// <summary>The facts for the drawing model in use, or null for a model the app doesn't know.</summary>
-    public ImageModelFacts? ImageFacts => (ImageModels.Count > 0 ? ImageModels : ImageModelFacts.Defaults)
-        .Where(f => f.Prefix.Length > 0 && ImageModel.StartsWith(f.Prefix, StringComparison.OrdinalIgnoreCase))
+    public ImageModelFacts? ImageFacts => FactsFor(ImageModel);
+
+    public ImageModelFacts? FactsFor(string model) => (ImageModels.Count > 0 ? ImageModels : ImageModelFacts.Defaults)
+        .Where(f => f.Prefix.Length > 0 && model.StartsWith(f.Prefix, StringComparison.OrdinalIgnoreCase))
         .MaxBy(f => f.Prefix.Length);
 
     public int TimeoutSeconds { get; set; } = 180;

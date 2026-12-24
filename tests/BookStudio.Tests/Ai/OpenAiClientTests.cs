@@ -192,6 +192,17 @@ public sealed class OpenAiClientTests
     }
 
     [Fact]
+    public async Task One_picture_can_use_another_model_and_a_bigger_size()
+    {
+        var handler = new Handler("""{"data":[{"b64_json":"AQID"}]}""");
+        var request = new DrawingChoice { Model = "gpt-image-2.6-sunburst", LongEdge = 2048 }.Apply(new ImageRequest("k", "A kite", 1536, 1024));
+        var result = await ((IImageModel)Client(handler)).GenerateAsync(request);
+        Assert.Equal("gpt-image-2.6-sunburst", result.Model);
+        Assert.Contains("\"model\":\"gpt-image-2.6-sunburst\"", handler.LastBody);
+        Assert.Contains("\"size\":\"2048x1360\"", handler.LastBody);
+    }
+
+    [Fact]
     public async Task Missing_key_fails_before_any_request()
     {
         var handler = new Handler("{}");

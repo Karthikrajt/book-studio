@@ -404,8 +404,10 @@ public sealed partial class ColouringGenerator
             ["CostumeRule"] = CostumeRule(book),
         };
         var small = picture.Resize(picture.Width / 3, picture.Height / 3).ToPng(100);
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values), small), cancellationToken);
-        checks.Add(new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = Truncate(vision.Notes, 300) });
+        var approved = await ApprovedAsync(book, page, template, cancellationToken);
+        values["References"] = approved.Words;
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim(), small, approved.Pictures, PictureIssues.ForLineArt), cancellationToken);
+        checks.Add(Verdict(vision));
         return checks;
     }
 }

@@ -37,4 +37,7 @@
 
 ## Step 8 – Proof
 
-- [ ] T070 Every book type; sets B and C; blind side-by-side page; 18-point report
+- [x] T070 Every book type: line-art checks see the locked characters, and redraws correct the exact fault
+- [x] T071 Sets B and C in Settings → Picture test; blind side-by-side page (`/settings/picture-test`) with cost and time
+- [ ] T072 **Owner:** make sets B and C in the live app, then answer the blind comparison
+- [ ] T073 18-point report with the pictures of both sets

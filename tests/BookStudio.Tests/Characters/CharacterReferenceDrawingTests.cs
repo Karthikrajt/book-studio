@@ -369,4 +369,38 @@ public sealed class CharacterReferenceDrawingTests : IAsyncLifetime
         Assert.Contains("softer", version.Notes);
         Assert.Equal([VisualBible.BrandHeroesName, "Mittu"], version.VisualBible!.Characters.Select(c => c.Name));
     }
+
+    private sealed class RecordingVisionModel : IVisionModel
+    {
+        public List<VisionRequest> Requests { get; } = [];
+        public string Provider => "fake";
+        public string Model => "recording";
+        public decimal EstimateCostUsd(VisionRequest request) => 0;
+
+        public Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(request);
+            return Task.FromResult(new VisionResult(true, "Fine", Model, new AiUsage()));
+        }
+    }
+
+    [Fact]
+    public async Task A_colouring_pages_check_sees_the_locked_characters_and_ignores_their_colours()
+    {
+        var vision = new RecordingVisionModel();
+        await using var services = new TestServices(database, new() { ["Spending:ColouringBookLimitInr"] = "1000" }, s => s.AddScoped<IVisionModel>(_ => vision));
+        await SeedAsync(services);
+        await LockedAsync(services, "Dishu", isBrand: true);
+        await GenerateAsync(services, await PrepareAsync(services));
+
+        var checks = vision.Requests.Where(r => r.PromptKey == "colouring.vision-check").ToList();
+        Assert.NotEmpty(checks);
+        Assert.All(checks, r =>
+        {
+            Assert.NotEmpty(r.References!);
+            Assert.Contains("picture 2 is Dishu", r.Question);
+            Assert.Contains("compare only the hairstyle, face and clothes", r.Question);
+            Assert.Equal(PictureIssues.ForLineArt, r.Issues);
+        });
+    }
 }

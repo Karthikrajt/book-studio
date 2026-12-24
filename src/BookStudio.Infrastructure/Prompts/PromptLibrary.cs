@@ -66,7 +66,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "story.chart" => "Picture story: story picture chart",
             "story.picture" => "Picture story: page picture",
             "story.auto-redraw" => "Picture story: automatic redraw note",
-            "picture.fixes" => "Stories and comics: how to correct each fault",
+            "picture.fixes" => "Every book: how to correct each fault",
             "story.vision-check" => "Picture story: picture check",
             "story.cover-art" => "Picture story: cover picture",
             "collection.plan" => "Story collection: plan and concepts",

@@ -32,6 +32,7 @@ public sealed class PictureTest(
     StoryGenerator stories,
     ColouringGenerator colouring,
     BookJobLock locks,
+    DrawingChoice drawing,
     IBackgroundJobClient jobs,
     TimeProvider clock)
 {
@@ -43,6 +44,20 @@ public sealed class PictureTest(
 
     /// <summary>A set drawn with the changed drawing code.</summary>
     public const string After = "B";
+
+    /// <summary>Two of the books again, with the changed drawing code and a dearer drawing model at a bigger size.</summary>
+    public const string Finer = "C";
+
+    /// <summary>What set C is drawn with.</summary>
+    public const string FinerModel = "gpt-image-2.6-sunburst";
+    public const int FinerEdge = 2048;
+
+    /// <summary>The books of set C: the ones with Dishu and Ruva, as themselves and as superheroes.</summary>
+    private static readonly string[] FinerScripts = ["animal", "superhero"];
+
+    /// <summary>The scripts that belong to a set.</summary>
+    public static IReadOnlyList<PictureTestScript> ScriptsOf(string set) =>
+        set == Finer ? [.. PictureTestScripts.All.Where(s => FinerScripts.Contains(s.Key))] : PictureTestScripts.All;
 
     /// <summary>The "before" set can't be started or continued any more: this version of the app draws differently,
     /// so its pictures would not show how the app drew before.</summary>
@@ -81,12 +96,13 @@ public sealed class PictureTest(
             .SumAsync(c => c.AmountInr, cancellationToken);
 
     /// <summary>What one set would cost, from list prices, with today's models and locked characters.</summary>
-    public async Task<decimal> EstimateInrAsync(CancellationToken cancellationToken = default)
+    public async Task<decimal> EstimateInrAsync(string set, CancellationToken cancellationToken = default)
     {
+        Choose(set);
         var total = 0m;
-        foreach (var script in PictureTestScripts.All)
+        foreach (var script in ScriptsOf(set))
         {
-            var book = NewBook(script, Before);
+            var book = NewBook(script, set);
             var (perPage, onChart) = await characters.CountAsync(book, cancellationToken);
             total += script.Type == BookType.HowToDraw
                 ? estimator.EstimateRedrawInr(script.Pages.Count)
@@ -95,6 +111,9 @@ public sealed class PictureTest(
 
         return total;
     }
+
+    /// <summary>Set C uses its own drawing model and size; the others use what Settings says.</summary>
+    private void Choose(string set) => (drawing.Model, drawing.LongEdge) = set == Finer ? ((string?)FinerModel, (int?)FinerEdge) : ((string?)null, (int?)null);
 
     /// <summary>The brand's heroes that have no locked reference pictures. A set drawn without them would not show how
     /// well the app keeps the heroes alike.</summary>
@@ -121,6 +140,11 @@ public sealed class PictureTest(
             throw new InvalidOperationException(TooLateForBefore);
         }
 
+        if (set is not (After or Finer))
+        {
+            throw new InvalidOperationException("There is no such set of test pictures.");
+        }
+
         await using var held = await locks.AcquireAsync(StartLock, TimeSpan.FromSeconds(20), cancellationToken);
         var made = await BooksAsync(set, cancellationToken);
         if (made.Count > 0)
@@ -139,14 +163,14 @@ public sealed class PictureTest(
             throw new InvalidOperationException($"Lock the reference pictures of {string.Join(" and ", missing)} first (Settings → Characters). Without them the test can't show how alike they stay.");
         }
 
-        var (spent, estimate) = (await SpentInrAsync(cancellationToken), await EstimateInrAsync(cancellationToken));
+        var (spent, estimate) = (await SpentInrAsync(cancellationToken), await EstimateInrAsync(set, cancellationToken));
         if (spent + estimate > CapInr)
         {
             throw new InvalidOperationException($"This set could cost ₹{estimate:N0}, and ₹{spent:N0} is already spent. Together that is more than the ₹{CapInr:N0} set aside for the picture test.");
         }
 
         var settings = await defaults.GetAsync(cancellationToken);
-        var books = PictureTestScripts.All.Select(script =>
+        var books = ScriptsOf(set).Select(script =>
         {
             var book = NewBook(script, set);
             book.Versions.Add(NewVersion(script, book, settings));
@@ -174,6 +198,7 @@ public sealed class PictureTest(
         }
 
         var version = book.CurrentVersion ?? throw new InvalidOperationException("The test book has no pages.");
+        Choose(book.CreatedBy.StartsWith($"{Marker}{Finer}:", StringComparison.Ordinal) ? Finer : After);
         try
         {
             var story = BookTypes.IsStory(book.Type);
