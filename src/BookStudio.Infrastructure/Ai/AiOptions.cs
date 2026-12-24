@@ -28,6 +28,12 @@ public sealed class OpenAiOptions
     /// <summary>gpt-image-1 and gpt-image-1-mini were shut down on 1 Dec 2026; 2.6 Flare is a current one.</summary>
     public string ImageModel { get; set; } = "gpt-image-2.6-flare";
 
+    /// <summary>What a story book with "finer pictures" is drawn with. Empty takes that choice away.</summary>
+    public string FinerImageModel { get; set; } = "gpt-image-2.6-sunburst";
+
+    /// <summary>The longest side of a finer picture, in pixels.</summary>
+    public int FinerImageEdge { get; set; } = 2048;
+
     /// <summary>List prices in US dollars per million tokens (from the project plan, Dec 2026). Check the provider's price page and update.</summary>
     public decimal TextInputUsdPerMillion { get; set; } = 1.00m;
     public decimal TextOutputUsdPerMillion { get; set; } = 5.00m;

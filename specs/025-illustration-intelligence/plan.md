@@ -120,6 +120,9 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
   clothing still fails. The words area of a story page fails only for a face or the main action, because the words stand in a soft panel.
 - The story check says how much of the page the words cover (`StoryBookLayout.WordsPercent`, from the length of the text)
   instead of always a third: a short sentence covers about 15% of the printed page. The drawing still leaves a third calm.
+- "Finer pictures" (`Book.FinerPictures`, migration `AddFinerPictures`): `AiGateway.ImageAsync` draws every picture of such a
+  book (chart, pages, panels, cover, redraws) with `Ai:OpenAi:FinerImageModel` at `FinerImageEdge` pixels, and the estimates
+  use the same rule (`AiGateway.Drawn`). Story books only; the choice is fixed once the idea is approved.
 - `PictureTest.RecheckAsync` judges the pictures of a finished "after" set again, without drawing.
 
 ## Constitution check

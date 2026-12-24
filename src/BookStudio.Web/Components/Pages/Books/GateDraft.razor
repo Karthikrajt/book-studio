@@ -289,8 +289,8 @@ else
         quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type, book: book);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
         var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
-        pagePrice = book.Type == BookType.Comic ? estimator.EstimateComicRedrawInr(1, references.PerPage)
-            : book.Type is BookType.PictureStory or BookType.StoryCollection ? estimator.EstimateStoryRedrawInr(1, references.PerPage)
+        pagePrice = book.Type == BookType.Comic ? estimator.EstimateComicRedrawInr(1, references.PerPage, book.FinerPictures)
+            : book.Type is BookType.PictureStory or BookType.StoryCollection ? estimator.EstimateStoryRedrawInr(1, references.PerPage, book.FinerPictures)
             : estimator.EstimateRedrawInr(1, references.PerPage);
     }
 

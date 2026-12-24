@@ -338,7 +338,7 @@ else
         if (chart is not null)
         {
             var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
-            chartPrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateStoryRedrawInr(1, references.Cover - 1);
+            chartPrice = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateStoryRedrawInr(1, references.Cover - 1, book.FinerPictures);
         }
     }
 

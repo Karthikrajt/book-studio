@@ -47,6 +47,7 @@ public sealed class BookWorkflow(
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
             Superheroes = idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence),
+            FinerPictures = idea.FinerPictures && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
             {
@@ -132,6 +133,7 @@ public sealed class BookWorkflow(
             PageCount = source.PageCount,
             HeroPresence = source.HeroPresence,
             Superheroes = source.Superheroes,
+            FinerPictures = source.FinerPictures,
             StoryKind = source.StoryKind,
             StoryConcepts = source.StoryConcepts,
             EditionOfId = source.Id,
@@ -243,6 +245,20 @@ public sealed class BookWorkflow(
         }
 
         await SaveHeroEditAsync(book, next, before, HeroPresenceRules.Label(presence), by, cancellationToken);
+    }
+
+    /// <summary>Gate 1: finer or normal pictures for a story book. Nothing is drawn yet, so the whole book gets one look.</summary>
+    public async Task SetFinerPicturesAsync(Guid bookId, bool finer, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        AtGateOne(book);
+        if (!BookTypes.IsStory(book.Type))
+        {
+            throw new InvalidOperationException("Finer pictures are for story books.");
+        }
+
+        book.FinerPictures = finer;
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Gate 1: puts the heroes on one page, or takes them off it, in a new version.</summary>
@@ -520,4 +536,5 @@ public sealed record NewIdea(
     HeroPresence? HeroPresence = null,
     bool Superheroes = false,
     string? StoryKind = null,
-    string? StoryConcepts = null);
+    string? StoryConcepts = null,
+    bool FinerPictures = false);

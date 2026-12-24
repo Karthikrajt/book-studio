@@ -46,4 +46,5 @@
 - [x] T076 The reasons (set C): 2 of 5 failed pages had no verdict at all, 3 named small details. The check is corrected: more room for its answer, asked once more without a verdict, no redraw without one, tiny details allowed
 - [x] T077 **Owner:** checked again: every page has a reason now, but 5 of 8 pages of set C still fail: 2 real (Pepper's eye patch), 3 false alarms (words area twice, two hands taken for an extra one)
 - [x] T078 The story check hears how much of the page the words really cover, and counts limbs before it names an extra one
-- [ ] T079 **Owner:** check again, to see whether the false alarms are gone
+- [x] T079 **Owner:** checked again: 2 of 8 pages of set C fail, both real (Pepper's eye patch); all superhero pages pass
+- [x] T080 "Finer pictures" as the owner's choice for each story book, with both prices at Gate 1 (owner's decision, 25 December 2026)

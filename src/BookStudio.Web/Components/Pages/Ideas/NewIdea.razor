@@ -223,6 +223,13 @@
                         <span><strong>Superhero book: Super Dishu and Captain Ruva</strong><br /><span class="muted small">The boys wear their own superhero outfits (Settings → Book defaults) and only help and are kind: no fighting, no villains. Known superheroes are never drawn. Books join the "@Superheroes.SeriesName" series.</span></span>
                     </label>
                 }
+                @if (offersFiner && BookTypes.IsStory(form.Type))
+                {
+                    <label class="checkbox">
+                        <input type="checkbox" @bind="form.FinerPictures" />
+                        <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
+                    </label>
+                }
                 @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
@@ -269,6 +276,10 @@
                     @if (BookTypes.IsStory(form.Type) && CanBeSuperheroes && form.Superheroes)
                     {
                         <dt>Superheroes</dt><dd>Super Dishu and Captain Ruva, in their outfits on every page</dd>
+                    }
+                    @if (form.FinerPictures && BookTypes.IsStory(form.Type))
+                    {
+                        <dt>Pictures</dt><dd>Finer (dearer drawing model)</dd>
                     }
                     @if (!string.IsNullOrWhiteSpace(form.Series))
                     {
@@ -360,6 +371,7 @@
         defaultPageCount = defaults.PageCount;
         storyKinds = defaults.StoryKinds;
         picturesPerStory = defaults.CollectionPicturesPerStory;
+        offersFiner = scope.ServiceProvider.GetRequiredService<AiGateway>().OffersFinerPictures;
         form.StoryKind = storyKinds.FirstOrDefault()?.Name ?? "";
         if (!AgeRanges.Contains(defaults.AgeRange))
         {
@@ -412,7 +424,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures), by);
             id = book.Id;
         });
         if (ok)
@@ -465,6 +477,7 @@
     private List<BookStudio.Infrastructure.Settings.StoryKind> storyKinds = [];
     private int picturesPerStory = StoryPartRules.DefaultPicturesPerStory;
     private int defaultPageCount = 30;
+    private bool offersFiner;
 
     private sealed class IdeaForm
     {
@@ -510,6 +523,8 @@
         public bool OwnCast { get; set; }
 
         public bool Superheroes { get; set; }
+
+        public bool FinerPictures { get; set; }
     }
 
     private sealed record Suggestion(string Title, string Type, string Theme, string AgeRange, int PageCount, string Series, string Why);
