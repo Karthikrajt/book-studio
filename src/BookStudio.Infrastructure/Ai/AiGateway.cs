@@ -21,6 +21,7 @@ public sealed class AiGateway(
     IImageModel imageModel,
     IVisionModel visionModel,
     AppSettings settings,
+    DrawingChoice drawing,
     IOptions<AiOptions> options,
     TimeProvider clock,
     ILogger<AiGateway> logger)
@@ -29,7 +30,7 @@ public sealed class AiGateway(
     public string TextModel => textModel.Model;
 
     /// <summary>The drawing model in use now, for showing to the owner.</summary>
-    public string ImageModel => imageModel.Model;
+    public string ImageModel => drawing.Model ?? imageModel.Model;
 
     public Task<TextResult> TextAsync(Guid? bookId, string purpose, TextRequest request, CancellationToken cancellationToken = default) =>
         CallAsync(bookId, "text", textModel.Provider, textModel.Model, purpose, textModel.EstimateCostUsd(request),
@@ -38,9 +39,12 @@ public sealed class AiGateway(
     /// <summary>What the drawing model in use can do.</summary>
     public ImageCapabilities ImageCapabilities => imageModel.Capabilities;
 
-    public Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default) =>
-        CallAsync(bookId, "image", imageModel.Provider, imageModel.Model, purpose, imageModel.EstimateCostUsd(request),
-            () => TimedAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+    public Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default)
+    {
+        var chosen = drawing.Apply(request);
+        return CallAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose, imageModel.EstimateCostUsd(chosen),
+            () => TimedAsync(chosen, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+    }
 
     private async Task<ImageResult> TimedAsync(ImageRequest request, CancellationToken cancellationToken)
     {

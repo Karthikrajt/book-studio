@@ -1,0 +1,172 @@
+@page "/settings/picture-test"
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+
+@* The blind comparison of the picture test: one question at a time, without saying which picture is the new one. *@
+<PageTitle>Compare pictures · Book Studio</PageTitle>
+
+<div class="page">
+    <PageHeader Eyebrow="Picture test" Title="Which picture is better?" BackHref="settings#picture-test" BackLabel="Settings"
+                Description="Each pair has the same words. The app doesn't say which one is new until you have answered." />
+    <Notice Error="@Error" />
+
+    @if (!loaded)
+    {
+        <Skeleton />
+    }
+    else if (questions.Count == 0)
+    {
+        <EmptyState IconName="books" Title="Nothing to compare yet" Text="Two sets of test pictures must be finished first.">
+            <a class="button button-primary" href="settings#picture-test">Go to the picture test</a>
+        </EmptyState>
+    }
+    else
+    {
+        @if (index < questions.Count)
+        {
+            var (c, q) = questions[index];
+            var given = answers.GetValueOrDefault(c.Key(q));
+            <section class="card" aria-labelledby="question-heading">
+                <p class="eyebrow">Question @(index + 1) of @questions.Count · @c.Script.Label</p>
+                <h2 id="question-heading">@(q == 0 ? "On which side do the characters stay more alike?" : $"Page {q}: which picture is better?")</h2>
+                @if (q == 0)
+                {
+                    <p class="muted">Look at the faces, hair, clothes and sizes from top to bottom.</p>
+                }
+                else
+                {
+                    <p class="muted">It should show: @Scene(c, q)</p>
+                }
+                <div class="blind-pair">
+                    @foreach (var (side, book) in new[] { ("Left", c.Left), ("Right", c.Right) })
+                    {
+                        <div>
+                            <p><strong>@side</strong></p>
+                            @foreach (var pg in book.CurrentVersion?.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null && (q == 0 || p.Number == q)) ?? [])
+                            {
+                                <a @key="pg.Id" href="@Ui.FileUrl(pg.Image!.FilePath)" target="_blank" rel="noopener"><img src="@Ui.FileUrl(pg.Image!.FilePath)" alt="@side picture of page @pg.Number, opens full size" /></a>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="blind-answers" role="group" aria-labelledby="question-heading">
+                    <button type="button" class="button @Look(given, c.LeftSet)" aria-pressed="@Pressed(given, c.LeftSet)" disabled="@Busy" @onclick="() => AnswerAsync(c, q, c.LeftSet)">Left</button>
+                    <button type="button" class="button @Look(given, PictureTestComparison.Same)" aria-pressed="@Pressed(given, PictureTestComparison.Same)" disabled="@Busy" @onclick="() => AnswerAsync(c, q, PictureTestComparison.Same)">Same</button>
+                    <button type="button" class="button @Look(given, c.RightSet)" aria-pressed="@Pressed(given, c.RightSet)" disabled="@Busy" @onclick="() => AnswerAsync(c, q, c.RightSet)">Right</button>
+                </div>
+                <div class="spread">
+                    <button type="button" class="button button-secondary button-small" disabled="@(index == 0)" @onclick="() => index--">Back</button>
+                    <button type="button" class="button button-secondary button-small" @onclick="() => index++">Skip</button>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="card">
+                <h2>@(Open == 0 ? "All questions are answered" : $"{Open} questions are still open")</h2>
+                <button type="button" class="button button-secondary" @onclick="() => index = Open == 0 ? 0 : FirstOpen()">@(Open == 0 ? "Look at the pictures again" : "Answer the open ones")</button>
+            </section>
+        }
+
+        @foreach (var r in results)
+        {
+            <section class="card">
+                <h2>@(r.First.Set == PictureTest.Before ? "Before and after" : "Your drawing model and the finer model")</h2>
+                <dl class="bible-list">
+                    <dt>Better picture</dt><dd>@Words(r.Pages, r)</dd>
+                    <dt>Characters more alike</dt><dd>@Words(r.Characters, r)</dd>
+                    @foreach (var f in new[] { r.First, r.Second })
+                    {
+                        <dt>@Name(f.Set)</dt>
+                        <dd>@f.Pictures pictures, @Ui.Rupees(f.Inr) with their checks@(f.SecondsPerPicture > 0 ? $", {f.SecondsPerPicture:0} seconds each" : ""). @f.Passed of @f.Checked pages passed the checks at the first try.</dd>
+                    }
+                </dl>
+                @if (r.First.Set == PictureTest.Before)
+                {
+                    <p class="small muted">The checks became stricter with the changes, so don't compare the numbers of passed pages. Your own answers are the fair comparison.</p>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private sealed record Result(PictureTestFacts First, PictureTestFacts Second, PictureTestScore Pages, PictureTestScore Characters);
+
+    private List<PictureTestComparison> comparisons = [];
+    private List<(PictureTestComparison Comparison, int Question)> questions = [];
+    private Dictionary<string, string> answers = [];
+    private List<Result> results = [];
+    private int index;
+    private bool loaded;
+
+    private int Open => questions.Count(q => !answers.ContainsKey(q.Comparison.Key(q.Question)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using (var scope = ScopeFactory.CreateAsyncScope())
+        {
+            var test = scope.ServiceProvider.GetRequiredService<PictureTestResults>();
+            comparisons = await test.ComparisonsAsync();
+            answers = await test.AnswersAsync();
+        }
+
+        questions = [.. comparisons.SelectMany(c => c.Questions.OrderBy(q => q == 0).ThenBy(q => q).Select(q => (c, q)))];
+        index = FirstOpen();
+        await CountAsync();
+        loaded = true;
+    }
+
+    private int FirstOpen()
+    {
+        var open = questions.FindIndex(q => !answers.ContainsKey(q.Comparison.Key(q.Question)));
+        return open < 0 ? questions.Count : open;
+    }
+
+    private async Task AnswerAsync(PictureTestComparison comparison, int question, string answer)
+    {
+        if (await ActAsync(sp => sp.GetRequiredService<PictureTestResults>().AnswerAsync(comparison, question, answer)))
+        {
+            answers[comparison.Key(question)] = answer;
+            index++;
+            await CountAsync();
+        }
+    }
+
+    /// <summary>The result of two sets appears only when every question about them is answered.</summary>
+    private async Task CountAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var test = scope.ServiceProvider.GetRequiredService<PictureTestResults>();
+        var list = new List<Result>();
+        foreach (var pair in comparisons.GroupBy(c => (c.First, c.Second)))
+        {
+            var asked = pair.SelectMany(c => c.Questions.Select(q => (Question: q, Answer: answers.GetValueOrDefault(c.Key(q))))).ToList();
+            if (asked.Any(a => a.Answer is null))
+            {
+                continue;
+            }
+
+            PictureTestScore Score(bool pages) => PictureTestScore.Of(asked.Where(a => a.Question > 0 == pages).Select(a => a.Answer!), pair.Key.First, pair.Key.Second);
+            list.Add(new(await test.FactsAsync(pair.Key.First, [.. pair.Select(c => c.FirstBook)]), await test.FactsAsync(pair.Key.Second, [.. pair.Select(c => c.SecondBook)]), Score(true), Score(false)));
+        }
+
+        results = list;
+    }
+
+    private static string Scene(PictureTestComparison c, int page) => c.Script.Pages[page - 1] is var p && p.Comic is { } comic ? comic.Scenes() : p.Scene;
+
+    private static string Name(string set) => set switch
+    {
+        PictureTest.Before => "Before",
+        PictureTest.Finer => "After, finer model",
+        _ => "After",
+    };
+
+    private static string Words(PictureTestScore s, Result r) => $"{Name(r.First.Set)}: {s.FirstBetter}. {Name(r.Second.Set)}: {s.SecondBetter}. About the same: {s.Same}.";
+
+    private static string Look(string? given, string answer) => given == answer ? "button-primary" : "button-secondary";
+
+    private static string Pressed(string? given, string answer) => given == answer ? "true" : "false";
+}

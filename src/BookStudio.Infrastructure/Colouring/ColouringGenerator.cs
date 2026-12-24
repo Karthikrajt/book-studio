@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using BookStudio.Core.Activities;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Core.Prompts;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
 using BookStudio.Infrastructure.Ai;
@@ -321,12 +322,14 @@ public sealed partial class ColouringGenerator(
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
                 await db.SaveChangesAsync(cancellationToken);
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
-                var autoNote = (await prompts.GetAsync("colouring.auto-redraw", cancellationToken)).Text.Trim();
+                var always = (await prompts.GetAsync("colouring.auto-redraw", cancellationToken)).Text;
+                var fixes = (await prompts.GetAsync("picture.fixes", cancellationToken)).Text;
                 foreach (var page in failed)
                 {
                     page.RedoCount += RedoCost(book, page);
                     var before = ReplacedPicture.Of(page);
-                    await DrawPageAsync(book, page, autoNote, cancellationToken, AssetOrigins.Automatic);
+                    var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !SubjectChecks.Contains(c.Name)).Select(c => (c, (IReadOnlyList<string>)(c.Issues ?? [])))], fixes, always);
+                    await DrawPageAsync(book, page, correction.Note, cancellationToken, AssetOrigins.Automatic, correction.Reason);
                     ReplacedPicture.Remember(page, before);
                     await db.SaveChangesAsync(cancellationToken);
                 }
@@ -547,7 +550,7 @@ public sealed partial class ColouringGenerator(
         return ColourPicture.Enlarge(cut, CoverRules.FullPictureUpscaleFactor(w, h), CoverRules.PrintDpi);
     }
 
-    internal async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin)
+    internal async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin, string? reason = null)
     {
         var activity = book.Type == BookType.Activity ? ActivitySpec.Parse(page.Text) ?? new ActivitySpec { Seed = page.Number } : null;
         if (activity is not null && !ActivityRules.NeedsPicture(activity.Kind))
@@ -593,7 +596,7 @@ public sealed partial class ColouringGenerator(
             Dpi = PrintSpec.Dpi,
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
-            GenerationJson = PictureRecord.From(request, result, note).ToJson(),
+            GenerationJson = PictureRecord.From(request, result, reason ?? note, references.Shown).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), result.Png, cancellationToken);
@@ -885,8 +888,10 @@ public sealed partial class ColouringGenerator(
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
         var preview = GreyBitmap.FromImageBytes(bytes);
         var small = preview.Resize(preview.Width / 3, preview.Height / 3).ToPng(100);
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values), small), cancellationToken);
-        checks.Add(new PageCheck { Name = "Vision check", Passed = vision.Passed, Detail = Truncate(vision.Notes, 300) });
+        var approved = await ApprovedAsync(book, page, template, cancellationToken);
+        values["References"] = approved.Words;
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim(), small, approved.Pictures, PictureIssues.ForLineArt), cancellationToken);
+        checks.Add(Verdict(vision));
         return checks;
     }
 
@@ -914,8 +919,39 @@ public sealed partial class ColouringGenerator(
         .Concat(ActivitySpec.Parse(page.Text)?.Words ?? [])
         .Where(t => !string.IsNullOrWhiteSpace(t)));
 
-    private static bool ImageCheckFailed(Page page) =>
-        page.Checks.Any(c => !c.Passed && c.Name is not ("Safe subject" or "Not a repeat"));
+    /// <summary>The checks of a page's words. Every other check is about its picture.</summary>
+    private static readonly string[] SubjectChecks = ["Safe subject", "Not a repeat"];
+
+    private static bool ImageCheckFailed(Page page) => page.Checks.Any(c => !c.Passed && !SubjectChecks.Contains(c.Name));
+
+    /// <summary>The approved pictures a black-and-white page is compared with: the same ones it was drawn from. None for a
+    /// page without the heroes, or when the owner's own wording of the check has no place for them.</summary>
+    private async Task<(IReadOnlyList<byte[]>? Pictures, string Words)> ApprovedAsync(Book book, Page page, PromptTemplate template, CancellationToken cancellationToken)
+    {
+        if (!page.WithHeroes || !PromptTemplate.Placeholders(template.Text).Contains("References", StringComparer.OrdinalIgnoreCase))
+        {
+            return (null, "");
+        }
+
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        if (references.Pictures.Count == 0)
+        {
+            return (null, "");
+        }
+
+        var clothes = references.EverydayOnly.Count == 0 ? "hairstyle, face and clothes" : "hairstyle and face, because the approved pictures show everyday clothes";
+        return (references.Pictures, $"Picture 1 is the one to check. The others are approved pictures of the characters: {string.Join("; ", references.Shown.Select((s, i) => $"picture {i + 2} is {s}"))}. "
+            + $"They are in colour and the page is black and white, so compare only the {clothes}. A character in the picture must clearly be the same one.");
+    }
+
+    /// <summary>The AI's verdict as a page check, with the kinds of fault it named.</summary>
+    internal static PageCheck Verdict(VisionResult vision) => new()
+    {
+        Name = PageCheck.Vision,
+        Passed = vision.Passed,
+        Detail = Truncate(vision.Notes, 300),
+        Issues = vision is { Passed: false, Issues.Count: > 0 } ? [.. vision.Issues] : null,
+    };
 
     /// <summary>The AI service refused or failed a call. The step stops (no automatic retries of paid calls),
     /// and the owner sees the provider's own reason on the book and in the updates.</summary>

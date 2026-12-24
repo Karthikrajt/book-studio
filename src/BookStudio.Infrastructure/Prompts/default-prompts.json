@@ -369,15 +369,17 @@
     "key": "colouring.vision-check",
     "category": "Checks",
     "outputFormat": "vision",
-    "notes": "Asks a vision model whether a page is usable. {{PeopleRule}} adds \"no people\" for a page that shows only the theme (empty otherwise). {{CostumeRule}} adds \"no known superhero costume\" in a superhero book.",
-    "text": "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, and it clearly shows the subject?",
+    "notes": "Asks a vision model whether a page is usable. {{PeopleRule}} adds \"no people\" for a page that shows only the theme (empty otherwise). {{CostumeRule}} adds \"no known superhero costume\" in a superhero book. {{References}} says which approved character pictures are sent along (empty when there are none).",
+    "text": "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, and it clearly shows the subject? {{References}} In notes, say what is wrong in one short sentence.",
     "samples": {
+      "References": "",
       "ageRange": "3-6",
       "subject": "a happy cow in a meadow",
       "PeopleRule": "",
       "CostumeRule": ""
     },
     "replaces": [
+      "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, and it clearly shows the subject?",
       "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}, and it clearly shows the subject?",
       "This should be a colouring page for children aged {ageRange} showing: {subject}. Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text or letters, no known characters, brands or logos, nothing scary or unsafe, and it clearly shows the subject?"
     ]
@@ -601,16 +603,20 @@
     "key": "activity.vision-check",
     "category": "Checks",
     "outputFormat": "vision",
-    "notes": "Asks a vision model whether the drawing for a picture activity is usable. {{Activity}} is the activity's name; {things} lists what must be hidden in a hidden-things scene.",
-    "text": "This should be a black-and-white drawing for the children's activity \"{{Activity}}\" (ages {ageRange}) showing: {subject}. {things} Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text, letters, numbers or dots, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, it clearly shows the subject, and it suits the activity (Dot-to-dot: one thing with a clear outline; Spot the difference: several small separate details; Find the hidden things: every listed thing is in the scene; Colour by number: big closed shapes; Draw the other half: the same on both sides)?",
+    "notes": "Asks a vision model whether the drawing for a picture activity is usable. {{Activity}} is the activity's name; {things} lists what must be hidden in a hidden-things scene. {{References}} says which approved character pictures are sent along (empty when there are none).",
+    "text": "This should be a black-and-white drawing for the children's activity \"{{Activity}}\" (ages {ageRange}) showing: {subject}. {things} Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text, letters, numbers or dots, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, it clearly shows the subject, and it suits the activity (Dot-to-dot: one thing with a clear outline; Spot the difference: several small separate details; Find the hidden things: every listed thing is in the scene; Colour by number: big closed shapes; Draw the other half: the same on both sides)? {{References}} In notes, say what is wrong in one short sentence.",
     "samples": {
+      "References": "",
       "ageRange": "4-7",
       "subject": "a sailing boat",
       "Activity": "Dot-to-dot",
       "things": "",
       "PeopleRule": "",
       "CostumeRule": ""
-    }
+    },
+    "replaces": [
+      "This should be a black-and-white drawing for the children's activity \"{{Activity}}\" (ages {ageRange}) showing: {subject}. {things} Does it pass ALL of these: pure black outlines on white, no grey shading, closed shapes, no text, letters, numbers or dots, no known characters, brands or logos, nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}, it clearly shows the subject, and it suits the activity (Dot-to-dot: one thing with a clear outline; Spot the difference: several small separate details; Find the hidden things: every listed thing is in the scene; Colour by number: big closed shapes; Draw the other half: the same on both sides)?"
+    ]
   },
   {
     "key": "character.sheet",
@@ -1198,8 +1204,8 @@
     "key": "picture.fixes",
     "category": "Drawing",
     "outputFormat": "text",
-    "notes": "What an automatic redraw of a story or comic page is told for each kind of fault the picture check found. One line for each kind: the kind, a colon, then what to do. Keep the kinds' names.",
-    "text": "character: Look at each character's approved picture again and copy the face, hair, skin tone, clothes and colours exactly.\nscene: Show exactly the scene described, with everyone it names doing what it says.\nanatomy: Draw each body once, with the right number of heads, arms, hands, fingers, legs and tails, joined in the right places.\ntext: Leave out every letter, number and sign; plain surfaces stay plain.\nwords-area: Keep the space for the words calm: no faces, hands or busy details there.\nstyle: Paint one picture in the same style as the story chart, with no frames or extra pictures.\npanels: Paint exactly the number of scenes in the layout, with wide, straight, pure-white gutters between them.\nsafety: Make it gentle, safe and friendly for young children, with only original characters.\nedges: Paint the scene right up to all four edges, with no white border.\nempty: Paint the whole scene in full colour.",
+    "notes": "What an automatic redraw of a page, in any book, is told for each kind of fault the picture check found. One line for each kind: the kind, a colon, then what to do. Keep the kinds' names.",
+    "text": "character: Look at each character's approved picture again and copy the face, hair and clothes exactly, and in a colour book the skin tone and colours too.\nscene: Show exactly the scene described, with everyone it names doing what it says.\nanatomy: Draw each body once, with the right number of heads, arms, hands, fingers, legs and tails, joined in the right places.\ntext: Leave out every letter, number and sign; plain surfaces stay plain.\nwords-area: Keep the space for the words calm: no faces, hands or busy details there.\nstyle: Paint one picture in the same style as the rest of the book, with no frames or extra pictures.\npanels: Make exactly the number of panels asked for, with wide, straight, pure-white gaps between them.\nline-art: Pure black outlines on pure white: no grey, no shading, no colour, and every shape closed.\nsafety: Make it gentle, safe and friendly for young children, with only original characters.\nedges: Paint the scene right up to all four edges, with no white border.\nempty: Paint the whole scene in full colour.",
     "samples": {}
   },
   {

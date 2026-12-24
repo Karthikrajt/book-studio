@@ -105,7 +105,14 @@ public static class PictureIssues
     public const string Panels = "panels";
     public const string Safety = "safety";
 
+    /// <summary>Black-and-white pages only: grey shading, colour, or shapes that are not closed.</summary>
+    public const string LineArt = "line-art";
+
+    /// <summary>For colour pictures of stories and comics.</summary>
     public static readonly IReadOnlyList<string> All = [Character, Scene, Anatomy, Text, WordsArea, Style, Panels, Safety];
+
+    /// <summary>For colouring pages, step sheets and activity drawings.</summary>
+    public static readonly IReadOnlyList<string> ForLineArt = [Character, Scene, Anatomy, Text, LineArt, Panels, Safety];
 }
 
 /// <summary>The result of one automatic check on a page.</summary>

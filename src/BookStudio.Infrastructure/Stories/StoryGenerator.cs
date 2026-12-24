@@ -745,15 +745,6 @@ public sealed partial class StoryGenerator(
         return (chart is null ? references.Pictures : [.. references.Pictures, chart], words);
     }
 
-    /// <summary>The AI's verdict as a page check, with the kinds of fault it named.</summary>
-    private static PageCheck Verdict(VisionResult vision) => new()
-    {
-        Name = PageCheck.Vision,
-        Passed = vision.Passed,
-        Detail = ColouringGenerator.Truncate(vision.Notes, 300),
-        Issues = vision is { Passed: false, Issues.Count: > 0 } ? [.. vision.Issues] : null,
-    };
-
     /// <summary>The one automatic redraw of a page whose picture failed its checks. It says what was wrong and how to
     /// correct it. When the fault is small, the failed picture goes along, so the rest of it can stay.</summary>
     internal async Task CorrectPageAsync(Book book, BookVersion version, Page page, byte[]? chart, CancellationToken cancellationToken)
@@ -906,7 +897,7 @@ public sealed partial class StoryGenerator(
                 ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
             };
             var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book), picture, approved.Pictures, PictureIssues.All), cancellationToken);
-            page.Checks = [.. words, .. file, Verdict(vision)];
+            page.Checks = [.. words, .. file, ColouringGenerator.Verdict(vision)];
             await db.SaveChangesAsync(cancellationToken);
         }
 

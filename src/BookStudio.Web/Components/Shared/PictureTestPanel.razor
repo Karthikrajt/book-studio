@@ -1,73 +1,101 @@
 @using BookStudio.Core.Books
 @using BookStudio.Infrastructure.Books
 @inherits StudioPage
+@inject BookStudio.Infrastructure.Ai.AiServiceCache AiService
 
 @* Settings → Picture test: five fixed short books, drawn before and after a change to the drawing code. *@
 <section class="card" id="picture-test" aria-labelledby="picture-test-heading">
     <div class="spread">
         <h2 id="picture-test-heading">Picture test</h2>
-        @if (books.Count > 0)
+        @if (Books.Any())
         {
-            <span class="chip @(Finished ? "chip-live" : Stopped ? "chip-rejected" : "chip-making")">@(Finished ? "Finished" : Stopped ? "Stopped" : "Drawing")</span>
+            <span class="chip @(Drawing ? "chip-making" : Stopped ? "chip-rejected" : "chip-live")">@(Drawing ? "Drawing" : Stopped ? "Stopped" : "Finished")</span>
         }
     </div>
-    <p>Five short test books with fixed words, four pages each. The "before" set shows how the app drew before the drawing changes. A second set with the same words comes when all changes are in, so you can compare them side by side. Test books can never be published.</p>
+    <p>Five short test books with fixed words, four pages each. The "before" set shows how the app drew before the drawing changes. The "after" sets use the same words, so you can compare them side by side. Test books can never be published.</p>
 
     @if (!loaded)
     {
         <Skeleton />
     }
-    else if (books.Count == 0)
-    {
-        <p>@PictureTest.TooLateForBefore</p>
-    }
     else
     {
         <p class="small muted">Spent so far: @Ui.Rupees(spent) of the @Ui.Rupees(PictureTest.CapInr) set aside for the whole test.</p>
-        @if (Stopped)
+        <Notice Error="@Error" />
+        @if (AiService.Current.UsesFake)
         {
-            <p>@PictureTest.TooLateForBefore</p>
+            <p>The stand-in AI is in use, so there is nothing to compare yet. Set up the AI service first.</p>
         }
-        @foreach (var book in books)
+        @foreach (var set in sets)
         {
-            var version = book.CurrentVersion;
-            <details>
-                <summary>@book.Title · @(PictureTest.IsDone(book) ? $"{version?.Pages.Count(p => p.Checks.Count > 0 && !p.Flagged)} of {version?.Pages.Count} passed the checks" : book.StatusNote)</summary>
-                <div class="view-grid">
-                    @foreach (var pg in version?.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null) ?? [])
-                    {
-                        <figure class="view-cell">
-                            <img src="@Ui.FileUrl(pg.Image!.FilePath)" alt="Test picture @pg.Number: @pg.Subject" loading="lazy" />
-                            <figcaption>
-                                <strong>Page @pg.Number</strong>
-                                @foreach (var check in pg.Checks.Where(c => c.Failed))
-                                {
-                                    <p class="small">@check.Name: @check.Detail</p>
-                                }
-                            </figcaption>
-                        </figure>
-                    }
-                </div>
-                <p class="small muted">@version?.Notes</p>
-            </details>
+            <h3>@set.Title</h3>
+            <p class="small muted">@set.About</p>
+            @if (set.Books.Count == 0)
+            {
+                @if (set.Letter == PictureTest.Before)
+                {
+                    <p>@PictureTest.TooLateForBefore</p>
+                }
+                else
+                {
+                    <button type="button" class="button @(set.Letter == PictureTest.After ? "button-primary" : "button-secondary")" disabled="@(Busy || AiService.Current.UsesFake)" aria-busy="@Busy" @onclick="() => StartAsync(set.Letter)">Make these pictures (about @Ui.Rupees(set.Estimate))</button>
+                }
+            }
+            else if (set.Books.Any(PictureTest.IsStopped) && set.Letter != PictureTest.Before)
+            {
+                <button type="button" class="button button-primary" disabled="@(Busy || AiService.Current.UsesFake)" aria-busy="@Busy" @onclick="() => StartAsync(set.Letter)">Go on with this set</button>
+            }
+            @foreach (var book in set.Books)
+            {
+                <p class="small">@PictureTest.ScriptsOf(set.Letter).First(s => book.CreatedBy.EndsWith(":" + s.Key, StringComparison.Ordinal)).Label: @book.StatusNote</p>
+            }
+        }
+        @if (comparable)
+        {
+            <a class="button button-primary" href="settings/picture-test">Compare the pictures side by side</a>
         }
     }
 </section>
 
 @code {
-    private List<Book> books = [];
+    private sealed record TestSet(string Letter, string Title, string About, List<Book> Books, decimal Estimate);
+
+    private List<TestSet> sets = [];
     private decimal spent;
     private bool loaded;
+    private bool comparable;
 
-    private bool Finished => books.All(PictureTest.IsDone);
-    private bool Stopped => books.Any(PictureTest.IsStopped);
+    private IEnumerable<Book> Books => sets.SelectMany(s => s.Books);
+    private bool Drawing => Books.Any(b => !PictureTest.IsDone(b) && !PictureTest.IsStopped(b));
+    private bool Stopped => Books.Any(PictureTest.IsStopped);
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadAsync();
+        PollWhile(() => Drawing, LoadAsync, seconds: 10);
+    }
+
+    private async Task LoadAsync()
+    {
         await using var scope = ScopeFactory.CreateAsyncScope();
         var test = scope.ServiceProvider.GetRequiredService<PictureTest>();
-        books = await test.BooksAsync(PictureTest.Before);
+        async Task<TestSet> SetAsync(string letter, string title, string about) =>
+            new(letter, title, about, await test.BooksAsync(letter), letter == PictureTest.Before ? 0m : await test.EstimateInrAsync(letter));
+        sets =
+        [
+            await SetAsync(PictureTest.Before, "Before", "Five books, drawn before the changes."),
+            await SetAsync(PictureTest.After, "After", "The same five books with the new drawing code and your drawing model from Settings."),
+            await SetAsync(PictureTest.Finer, "After, finer model", $"Two of the books with the dearer model {PictureTest.FinerModel}, in bigger pictures ({PictureTest.FinerEdge} pixels)."),
+        ];
         spent = await test.SpentInrAsync();
+        comparable = sets[1].Books.Any(PictureTest.IsDone) && (sets[0].Books.Any(PictureTest.IsDone) || sets[2].Books.Any(PictureTest.IsDone));
         loaded = true;
+    }
+
+    private async Task StartAsync(string set)
+    {
+        await ActAsync(sp => sp.GetRequiredService<PictureTest>().StartAsync(set));
+        await LoadAsync();
+        PollWhile(() => Drawing, LoadAsync, seconds: 10);
     }
 }

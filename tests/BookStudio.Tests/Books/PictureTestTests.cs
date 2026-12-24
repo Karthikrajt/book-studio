@@ -246,4 +246,54 @@ public sealed class PictureTestTests : IAsyncLifetime
         await Step(services, sp => sp.GetRequiredService<PictureTest>().DrawAsync(id));
         Assert.Empty(images.Requests);
     }
+
+    [Fact]
+    public async Task The_finer_set_draws_two_books_with_its_own_model_and_size()
+    {
+        var images = new CountingImageModel();
+        await using var services = await ServicesAsync(images);
+        await Step(services, sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.Finer));
+        await RunJobsAsync(services);
+
+        Assert.Equal(10, images.Requests.Count);
+        Assert.All(images.Requests, r => Assert.Equal((PictureTest.FinerModel, 2048), (r.Model, Math.Max(r.Width, r.Height))));
+        Assert.All(images.Requests, r => Assert.Equal(0, r.Width % 16 + r.Height % 16));
+
+        // The next job draws as Settings says again.
+        images.Requests.Clear();
+        await StartAsync(services);
+        await RunJobsAsync(services);
+        Assert.All(images.Requests, r => Assert.Null(r.Model));
+    }
+
+    [Fact]
+    public async Task Two_finished_sets_are_compared_without_a_name_and_the_answers_are_kept()
+    {
+        await using var services = await ServicesAsync(new CountingImageModel());
+        await StartAsync(services);
+        await Step(services, sp => sp.GetRequiredService<PictureTest>().StartAsync(PictureTest.Finer));
+        await RunJobsAsync(services);
+
+        using var scope = services.Scope();
+        var results = services.Get<PictureTestResults>(scope);
+        var both = await results.ComparisonsAsync();
+        Assert.Equal(["animal", "superhero"], both.Select(c => c.Script.Key));
+        var one = both[0];
+        Assert.Equal([0, 1, 2, 3, 4], one.Questions);
+        Assert.Equal(one.LeftSet == "B" ? one.FirstBook.Id : one.SecondBook.Id, one.Left.Id);
+        Assert.Equal(one.FirstOnLeft, (await results.ComparisonsAsync())[0].FirstOnLeft);
+
+        await results.AnswerAsync(one, 0, "C");
+        await results.AnswerAsync(one, 1, "B");
+        await results.AnswerAsync(one, 1, PictureTestComparison.Same);
+        var answers = await results.AnswersAsync();
+        Assert.Equal(2, answers.Count);
+        Assert.Equal(new PictureTestScore(0, 1, 1), PictureTestScore.Of(answers.Values, "B", "C"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => results.AnswerAsync(one, 1, "A"));
+
+        var facts = await results.FactsAsync("C", [one.SecondBook]);
+        Assert.Equal(5, facts.Pictures);
+        Assert.Equal(4, facts.Checked);
+        Assert.True(facts.Inr > 0);
+    }
 }
