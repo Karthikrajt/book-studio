@@ -151,4 +151,20 @@ public sealed class PictureCheckReuseTests : IAsyncLifetime
         Assert.Contains(page.Checks, c => c is { Name: BookStudio.Infrastructure.Imaging.PictureInspector.FileCheck, Passed: true });
         Assert.Contains(page.Checks, c => c is { Name: BookStudio.Infrastructure.Imaging.PictureInspector.EdgesCheck, Passed: true });
     }
+
+    [Fact]
+    public async Task An_automatic_redraw_corrects_the_named_fault_and_sends_the_last_try()
+    {
+        var (services, id) = await DraftAsync(BookType.PictureStory, new PageThreeFails { PassFrom = 1 });
+        await using var _ = services;
+
+        var image = Three(await BookAsync(services, id)).Image!;
+        Assert.Equal(AssetOrigins.Automatic, image.Origin);
+        Assert.Contains("This was wrong: Ruva has the wrong hair. Look at each character's approved picture again", image.Prompt);
+        Assert.DoesNotContain("Leave out every letter", image.Prompt);
+        Assert.Contains("Picture 2 is the last try at this picture", image.Prompt);
+        Assert.Equal(["story picture chart", "the last try"], image.Generation!.Shown);
+        Assert.Equal("Ruva has the wrong hair", image.Generation.Reason);
+        Assert.NotNull(image.Generation.Replaced);
+    }
 }

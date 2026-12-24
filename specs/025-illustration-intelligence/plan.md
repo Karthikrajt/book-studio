@@ -84,6 +84,19 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
 - A check prompt the owner wrote without `{{References}}` works as before, with no approved pictures sent.
 - Colouring, how-to-draw, activity and cover checks are unchanged here.
 
+## Step 7 design
+
+- The one automatic redraw of a story, collection or comic page is told what was wrong (`PictureCorrection`): the failed
+  check's own words, then one correction line for each kind of fault, then the note that always went along. The lines are
+  versioned data (`picture.fixes`). An unsafe thing is never named to the drawing model.
+- Small faults only (a character's looks, anatomy, stray letters, the space for the words): the failed picture is sent as
+  the last reference, to be corrected and not redrawn. A wrong scene, style, panel layout, unsafe content or a white frame starts
+  afresh. It is left out when the drawing model takes too few pictures. The extra picture adds a little to the redraw's cost.
+- The correction's words are not used to work out who is on the page; the owner's note still is.
+- The new picture keeps the reason (`PictureRecord.Reason`) and what it replaced. Locked pages are never touched, as before.
+- Page editor: "How this picture was made" under the current picture, and under both pictures when two are compared
+  (why, what had to change, model, size, pictures sent, prompt version, cost, time, checks). No database change.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

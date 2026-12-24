@@ -1,0 +1,39 @@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Ai
+@inject AiServiceCache AiService
+@* How one page picture was made, closed until the owner opens it. Older pictures know less about themselves. *@
+<details class="picture-details">
+    <summary>How this picture was made</summary>
+    <dl class="bible-list">
+        @foreach (var (label, value) in Lines())
+        {
+            <dt>@label</dt><dd>@value</dd>
+        }
+    </dl>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public Asset Picture { get; set; } = default!;
+
+    /// <summary>The check results the picture had, if they are known.</summary>
+    [Parameter] public IReadOnlyList<PageCheck>? Checks { get; set; }
+
+    private IEnumerable<(string, string)> Lines()
+    {
+        var made = Picture.Generation;
+        var failed = Checks?.Where(c => !c.Passed).Select(c => c.Detail ?? c.Name).ToList() ?? [];
+        var lines = new (string, string?)[]
+        {
+            ("Why", AssetOrigins.Describe(Picture)),
+            ("What had to change", made?.Reason),
+            ("Drawing model", Picture.Model),
+            ("Size and quality", made is null ? $"{Picture.Width} × {Picture.Height}" : $"{Picture.Width} × {Picture.Height}, {made.Quality} quality"),
+            ("Pictures sent with it", made is null ? null : made.Shown is { Count: > 0 } shown ? string.Join("; ", shown) : made.References == 0 ? "None" : made.References.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("Instructions", Picture.PromptKey is null ? null : $"{BookStudio.Infrastructure.Prompts.PromptLibrary.Describe(Picture.PromptKey).Name}, version {Picture.PromptVersion}"),
+            ("Cost", made is null ? null : $"₹{made.CostUsd * AiService.Current.UsdToInr:0.00}"),
+            ("Time", made is null || made.Seconds <= 0 ? null : $"{made.Seconds:0} seconds"),
+            ("Checks", Checks is not { Count: > 0 } ? null : failed.Count == 0 ? "All passed" : "Failed: " + string.Join("; ", failed)),
+        };
+        return lines.Where(l => !string.IsNullOrWhiteSpace(l.Item2)).Select(l => (l.Item1, l.Item2!));
+    }
+}

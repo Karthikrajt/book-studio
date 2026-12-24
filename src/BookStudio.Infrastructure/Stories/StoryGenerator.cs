@@ -244,12 +244,11 @@ public sealed partial class StoryGenerator(
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
                 await db.SaveChangesAsync(cancellationToken);
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
-                var autoNote = (await prompts.GetAsync(book.Type == BookType.Comic ? "comic.auto-redraw" : "story.auto-redraw", cancellationToken)).Text.Trim();
                 foreach (var page in failed)
                 {
                     page.RedoCount++;
                     var before = ReplacedPicture.Of(page);
-                    await DrawPageAsync(book, version, page, chart, autoNote, AssetOrigins.Automatic, cancellationToken);
+                    await CorrectPageAsync(book, version, page, chart, cancellationToken);
                     ReplacedPicture.Remember(page, before);
                     await db.SaveChangesAsync(cancellationToken);
                 }
@@ -755,17 +754,64 @@ public sealed partial class StoryGenerator(
         Issues = vision is { Passed: false, Issues.Count: > 0 } ? [.. vision.Issues] : null,
     };
 
-    internal async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
+    /// <summary>The one automatic redraw of a page whose picture failed its checks. It says what was wrong and how to
+    /// correct it. When the fault is small, the failed picture goes along, so the rest of it can stay.</summary>
+    internal async Task CorrectPageAsync(Book book, BookVersion version, Page page, byte[]? chart, CancellationToken cancellationToken)
+    {
+        var always = (await prompts.GetAsync(book.Type == BookType.Comic ? "comic.auto-redraw" : "story.auto-redraw", cancellationToken)).Text;
+        var fixes = (await prompts.GetAsync("picture.fixes", cancellationToken)).Text;
+        var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !WordChecks.Contains(c.Name)).Select(c => (c, Kinds(c)))], fixes, always);
+        var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
+        // Characters, chart and last try together: never more than the drawing model takes.
+        var lastTry = correction.KeepTheRest && ai.ImageCapabilities.MaxReferences >= CharacterReferences.MaxPictures + 2 && asset is not null && files.Exists(asset.FilePath) ? await files.ReadAsync(asset.FilePath, cancellationToken) : null;
+        await DrawPageAsync(book, version, page, chart, correction.Note, AssetOrigins.Automatic, cancellationToken, correction, lastTry);
+    }
+
+    private static IReadOnlyList<string> Kinds(PageCheck check) => check.Name switch
+    {
+        PictureInspector.EdgesCheck => [PictureCorrection.Edges],
+        PictureInspector.FileCheck => [PictureCorrection.Empty],
+        PanelsCheck => [PictureIssues.Panels],
+        _ => check.Issues ?? [],
+    };
+
+    /// <summary>Adds the story chart and the last try to the characters' pictures, with the words that say what each is
+    /// for and the names kept on the drawing.</summary>
+    private static (List<byte[]> Pictures, string Words, List<string> Shown) WithOthers(BookReferences references, byte[]? chart, byte[]? lastTry)
+    {
+        var pictures = references.Pictures.ToList();
+        var words = references.WhoIsWho;
+        var shown = Shown(references, chart);
+        if (chart is not null)
+        {
+            pictures.Add(chart);
+            words += $" Picture {pictures.Count} is the story chart: draw every character, place and thing exactly as it shows them.";
+        }
+
+        if (lastTry is not null)
+        {
+            pictures.Add(lastTry);
+            shown.Add("the last try");
+            words += $" Picture {pictures.Count} is the last try at this picture: keep its composition, places and poses, and change only what was wrong. Where it differs from the other pictures, the other pictures are right.";
+        }
+
+        return (pictures, words.Trim(), shown);
+    }
+
+    internal async Task DrawPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken,
+        PictureCorrection? correction = null, byte[]? lastTry = null)
     {
         if (book.Type == BookType.Comic)
         {
-            await DrawComicPageAsync(book, version, page, chart, note, origin, cancellationToken);
+            await DrawComicPageAsync(book, version, page, chart, note, origin, cancellationToken, correction, lastTry);
             return;
         }
 
         var template = await prompts.GetAsync("story.picture", cancellationToken);
         var placement = StoryRules.Placement(page.TextPlacement);
         var plan = Scene(version, page);
+        // The owner's note may bring somebody in; the app's own correction is not about who is there.
+        var scene = correction is null ? $"{page.Subject} {note}" : page.Subject;
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
@@ -774,20 +820,13 @@ public sealed partial class StoryGenerator(
             ["place"] = plan.Place,
             ["time"] = plan.Time,
             ["view"] = plan.View,
-            ["character"] = $"{ColouringGenerator.HeroLine(version.Hero)} {OnThisPage(version, page, $"{page.Subject} {note}")}".Trim(),
+            ["character"] = $"{ColouringGenerator.HeroLine(version.Hero)} {OnThisPage(version, page, scene)}".Trim(),
             ["placement"] = placement.ToLowerInvariant(),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
         };
-        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken, $"{page.Subject} {note}", Planned(version, page));
-        var pictures = references.Pictures.ToList();
-        var whoIsWho = references.WhoIsWho;
-        if (chart is not null)
-        {
-            pictures.Add(chart);
-            whoIsWho = (whoIsWho + $" Picture {pictures.Count} is the story chart: draw every character, place and thing exactly as it shows them.").Trim();
-        }
-
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken, scene, Planned(version, page));
+        var (pictures, whoIsWho, shown) = WithOthers(references, chart, lastTry);
         values["References"] = whoIsWho;
         var request = new ImageRequest(template.Key, template.RenderSections(values), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, $"story picture page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
@@ -807,7 +846,7 @@ public sealed partial class StoryGenerator(
             Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / StoryRules.PageWidthWithBleed),
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
-            GenerationJson = PictureRecord.From(request, result, note, Shown(references, chart)).ToJson(),
+            GenerationJson = PictureRecord.From(request, result, correction?.Reason ?? note, shown).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);

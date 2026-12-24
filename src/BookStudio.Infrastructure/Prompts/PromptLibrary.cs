@@ -27,7 +27,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -66,6 +66,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "story.chart" => "Picture story: story picture chart",
             "story.picture" => "Picture story: page picture",
             "story.auto-redraw" => "Picture story: automatic redraw note",
+            "picture.fixes" => "Stories and comics: how to correct each fault",
             "story.vision-check" => "Picture story: picture check",
             "story.cover-art" => "Picture story: cover picture",
             "collection.plan" => "Story collection: plan and concepts",

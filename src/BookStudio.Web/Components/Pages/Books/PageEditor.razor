@@ -75,6 +75,10 @@ else
                                 <span class="chip chip-review">Flagged by the checks</span>
                             }
                         </div>
+                        @if (compareWith is null)
+                        {
+                            <PictureDetails Picture="current.Image" Checks="current.Checks" />
+                        }
                     }
                 }
                 <ImagePreview Src="@(previewOpen && current.Image is not null ? PageSrc : null)" Title="@($"Page {current.Number}")" Alt="@($"Drawing for page {current.Number}: {current.Subject}")"
@@ -116,8 +120,8 @@ else
                         @if (compareWith is not null && current.Image is not null)
                         {
                             <div class="compare">
-                                <figure><img src="@Ui.FileUrl(current.Image.FilePath)" alt="The drawing on the page now" /><figcaption class="small">Now</figcaption></figure>
-                                <figure><img src="@Ui.FileUrl(compareWith.Asset.FilePath)" alt="An earlier drawing" /><figcaption class="small">@compareWith.Origin, for “@compareWith.Subject”</figcaption></figure>
+                                <figure><img src="@Ui.FileUrl(current.Image.FilePath)" alt="The drawing on the page now" /><figcaption class="small">Now</figcaption><PictureDetails Picture="current.Image" Checks="current.Checks" /></figure>
+                                <figure><img src="@Ui.FileUrl(compareWith.Asset.FilePath)" alt="An earlier drawing" /><figcaption class="small">@compareWith.Origin, for “@compareWith.Subject”</figcaption><PictureDetails Picture="compareWith.Asset" Checks="compareWith.Checks" /></figure>
                             </div>
                             <button type="button" class="button" @onclick="UseEarlierAsync" disabled="@(Busy || !canEdit || current.Locked)">Use this drawing (free)</button>
                             @if (current.Locked)
