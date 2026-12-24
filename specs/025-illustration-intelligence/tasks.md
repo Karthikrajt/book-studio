@@ -39,5 +39,8 @@
 
 - [x] T070 Every book type: line-art checks see the locked characters, and redraws correct the exact fault
 - [x] T071 Sets B and C in Settings → Picture test; blind side-by-side page (`/settings/picture-test`) with cost and time
-- [ ] T072 **Owner:** make sets B and C in the live app, then answer the blind comparison
-- [ ] T073 18-point report with the pictures of both sets
+- [x] T072 **Owner:** set B made and compared: the new picture was better in 17 of 20 pairs, the characters more alike in 4 of 4 stories (24 December 2026)
+- [ ] T073 **Owner:** set C (finer model), if wanted
+- [x] T074 18-point report
+- [x] T075 The reasons of failed checks on the test pages in Settings → Picture test
+- [ ] T076 Decide from those reasons whether the drawing or the check needs a correction (14 of 20 new pages failed at the first try)
