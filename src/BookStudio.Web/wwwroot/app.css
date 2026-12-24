@@ -3374,3 +3374,9 @@ a.journey-link:hover {
 .improve-words details > * + * {
     margin-top: var(--space-3);
 }
+
+/* How a picture was made (page editor). */
+.picture-details { margin-top: 10px; }
+.picture-details .bible-list { grid-template-columns: 1fr; } /* Two pictures stand side by side: labels go above. */
+.picture-details .bible-list dt { margin-top: 6px; }
+.picture-details dd { overflow-wrap: anywhere; }

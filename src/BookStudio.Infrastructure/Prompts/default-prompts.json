@@ -1195,6 +1195,14 @@
     }
   },
   {
+    "key": "picture.fixes",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "What an automatic redraw of a story or comic page is told for each kind of fault the picture check found. One line for each kind: the kind, a colon, then what to do. Keep the kinds' names.",
+    "text": "character: Look at each character's approved picture again and copy the face, hair, skin tone, clothes and colours exactly.\nscene: Show exactly the scene described, with everyone it names doing what it says.\nanatomy: Draw each body once, with the right number of heads, arms, hands, fingers, legs and tails, joined in the right places.\ntext: Leave out every letter, number and sign; plain surfaces stay plain.\nwords-area: Keep the space for the words calm: no faces, hands or busy details there.\nstyle: Paint one picture in the same style as the story chart, with no frames or extra pictures.\npanels: Paint exactly the number of scenes in the layout, with wide, straight, pure-white gutters between them.\nsafety: Make it gentle, safe and friendly for young children, with only original characters.\nedges: Paint the scene right up to all four edges, with no white border.\nempty: Paint the whole scene in full colour.",
+    "samples": {}
+  },
+  {
     "key": "story.vision-check",
     "category": "Checks",
     "outputFormat": "vision",

@@ -33,7 +33,7 @@
 
 ## Step 7 – Redraws
 
-- [ ] T060 Correction from the failed check; version details and compare
+- [x] T060 Correction from the failed check; version details and compare
 
 ## Step 8 – Proof
 

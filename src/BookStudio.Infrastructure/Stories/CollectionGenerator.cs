@@ -410,12 +410,11 @@ public sealed class CollectionGenerator(
         var failed = pages.Where(p => p.Flagged && p.CanRedo(maxRedos) && StoryGenerator.PictureCheckFailed(p)).ToList();
         if (failed.Count > 0)
         {
-            var autoNote = (await prompts.GetAsync("story.auto-redraw", cancellationToken)).Text.Trim();
             foreach (var page in failed)
             {
                 page.RedoCount++;
                 var before = ReplacedPicture.Of(page);
-                await stories.DrawPageAsync(book, version, page, chart, autoNote, AssetOrigins.Automatic, cancellationToken);
+                await stories.CorrectPageAsync(book, version, page, chart, cancellationToken);
                 ReplacedPicture.Remember(page, before);
                 await db.SaveChangesAsync(cancellationToken);
             }

@@ -166,7 +166,8 @@ public sealed partial class StoryGenerator
     }
 
     /// <summary>Draws one comic page: the whole page in its layout, or (after a Gate 2 panel redraw) one panel alone.</summary>
-    private async Task DrawComicPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken)
+    private async Task DrawComicPageAsync(Book book, BookVersion version, Page page, byte[]? chart, string? note, string origin, CancellationToken cancellationToken,
+        PictureCorrection? correction, byte[]? lastTry)
     {
         var spec = ComicPageSpec.Parse(page.Text) ?? throw new InvalidOperationException($"Page {page.Number} has no comic panels.");
         var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
@@ -192,15 +193,8 @@ public sealed partial class StoryGenerator
         // One panel is drawn from the characters in that panel; the whole page from everyone on it.
         var drawn = onePanel is { } chosen ? [spec.Panels[chosen - 1]] : spec.Panels;
         var references = await characters.ForBookAsync(book, forCover: false, cancellationToken,
-            string.Join(" ", drawn.Select(p => PanelScene(p, null)).Append(note ?? "")), onePanel is null ? Planned(version, page) : null);
-        var pictures = references.Pictures.ToList();
-        var whoIsWho = references.WhoIsWho;
-        if (chart is not null)
-        {
-            pictures.Add(chart);
-            whoIsWho = (whoIsWho + $" Picture {pictures.Count} is the story chart: draw every character, place and thing exactly as it shows them.").Trim();
-        }
-
+            string.Join(" ", drawn.Select(p => PanelScene(p, null)).Append(correction is null ? note ?? "" : "")), onePanel is null ? Planned(version, page) : null);
+        var (pictures, whoIsWho, shown) = WithOthers(references, chart, lastTry);
         values["References"] = whoIsWho;
         var (width, height) = (ComicWidth, ComicHeight);
         if (onePanel is { } index)
@@ -229,7 +223,7 @@ public sealed partial class StoryGenerator
             Dpi = size.Width <= 0 ? 0 : (int)Math.Floor(size.Width / ComicRules.PageWidthWithBleed),
             ReferenceCharacterIds = references.CharacterIds,
             Origin = origin,
-            GenerationJson = PictureRecord.From(request, result, note, Shown(references, chart)).ToJson(),
+            GenerationJson = PictureRecord.From(request, result, correction?.Reason ?? note, shown).ToJson(),
             CreatedAt = clock.GetUtcNow(),
         };
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);
