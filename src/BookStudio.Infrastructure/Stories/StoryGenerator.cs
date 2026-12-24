@@ -696,9 +696,30 @@ public sealed partial class StoryGenerator(
         return $"{looks} {here}".Trim();
     }
 
-    /// <summary>Who the plan puts on this page. A collection's plan has parts, which are not pages.</summary>
-    private static IReadOnlyList<string>? Planned(BookVersion version, Page page) =>
-        page.StoryNumber is null && version.StoryPlan?.OutlineFor(null) is { } outline && page.Number >= 1 && page.Number <= outline.Pages.Count ? outline.Pages[page.Number - 1].Characters : null;
+    /// <summary>Who the plan puts on this page.</summary>
+    private static IReadOnlyList<string>? Planned(BookVersion version, Page page)
+    {
+        var (story, outline) = Story(version, page);
+        var index = story.FindIndex(p => p.Number == page.Number);
+        return outline is not null && index >= 0 && index < outline.Pages.Count ? outline.Pages[index].Characters : null;
+    }
+
+    /// <summary>The page's place, time, feeling and view, planned together with the pages around it.</summary>
+    private static ScenePlan Scene(BookVersion version, Page page)
+    {
+        var (story, outline) = Story(version, page);
+        var index = story.FindIndex(p => p.Number == page.Number);
+        return index < 0 ? new ScenePlan("", "", "", "") : ScenePlan.For([.. story.Select(p => p.Subject)], outline?.Pages)[index];
+    }
+
+    /// <summary>The pages of the page's own story, in order, and that story's plan: one entry for each picture. A plan
+    /// that no longer fits the pages is not used.</summary>
+    private static (List<Page> Pages, StoryOutline? Outline) Story(BookVersion version, Page page)
+    {
+        var pages = version.Pages.Where(p => p.StoryNumber == page.StoryNumber).OrderBy(p => p.Number).ToList();
+        var outline = version.StoryPlan?.OutlineFor(page.StoryNumber);
+        return (pages, outline?.Pages.Count == pages.Count ? outline : null);
+    }
 
     private static List<string> Shown(BookReferences references, byte[]? chart) => chart is null ? [.. references.Shown] : [.. references.Shown, "story picture chart"];
 
@@ -712,10 +733,15 @@ public sealed partial class StoryGenerator(
 
         var template = await prompts.GetAsync("story.picture", cancellationToken);
         var placement = StoryRules.Placement(page.TextPlacement);
+        var plan = Scene(version, page);
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
             ["scene"] = page.Subject,
+            ["mood"] = plan.Mood,
+            ["place"] = plan.Place,
+            ["time"] = plan.Time,
+            ["view"] = plan.View,
             ["character"] = $"{ColouringGenerator.HeroLine(version.Hero)} {OnThisPage(version, page, $"{page.Subject} {note}")}".Trim(),
             ["placement"] = placement.ToLowerInvariant(),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
@@ -731,7 +757,7 @@ public sealed partial class StoryGenerator(
         }
 
         values["References"] = whoIsWho;
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.RenderSections(values), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, $"story picture page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);

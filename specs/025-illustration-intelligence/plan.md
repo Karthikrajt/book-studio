@@ -61,6 +61,17 @@ Eight steps, one pull request each. The full analysis was shared with the owner 
   `PictureRecord.Shown` records which pictures were sent. No database change.
 - Colouring, how-to-draw and activity pages are unchanged here; step 8 covers every book type.
 
+## Step 5 design
+
+- `story.plan` also gives each page a time of day and a view (wide, full, close, side, low, high, behind). Same paid call.
+- `ScenePlan` (Core) joins the plan with the pages. A view written in the scene's own words stands. A planned view that
+  repeats the page before is changed, and a missing one is filled in. Each story of a collection is planned by itself.
+  Comic panels get their views the same way.
+- `story.picture`, `comic.page-picture` and `comic.panel-picture` are now written in sections, one per line. They stay
+  versioned prompts that the owner can edit; `PromptTemplate.RenderSections` leaves out a section with nothing to say.
+  An owner-edited prompt is kept, and then gets the plan only if it uses the new fill-ins.
+- The scene comes first when sections disagree, so an owner's edit of a picture description beats the older plan.
+
 ## Constitution check
 
 Gates: a test book can't reach a gate. Money: the gateway writes every cost, plus the ₹600 cap. AI: behind the

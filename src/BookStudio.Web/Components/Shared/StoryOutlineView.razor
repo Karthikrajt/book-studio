@@ -14,7 +14,7 @@
             {
                 <li>
                     @entry.Purpose
-                    <br /><small class="muted">@string.Join(" · ", new[] { entry.Place, entry.Mood }.Where(t => t.Length > 0))</small>
+                    <br /><small class="muted">@string.Join(" · ", new[] { entry.Place, entry.Time, entry.Mood, entry.Shot.Length > 0 ? entry.Shot + " view" : "" }.Where(t => t.Length > 0))</small>
                 </li>
             }
         </ol>
