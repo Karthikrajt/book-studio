@@ -102,6 +102,7 @@ public sealed class Book
         BookType.Activity => "Activity book",
         BookType.HowToDraw => "How to draw book",
         BookType.Comic => "Comic story",
+        BookType.ColourByExample => "Colouring with example",
         _ => Type.ToString(),
     };
 }

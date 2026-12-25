@@ -100,6 +100,12 @@ else
                 @Field("Trim size", "8.5 x 11 in (21.59 x 27.94 cm)")
                 @Field("Bleed settings", "Bleed (PDF only)")
             }
+            else if (book.Type == BookType.ColourByExample)
+            {
+                @Field("Print options: ink and paper", $"{(ColourExample.StandardColour(ColourExample.InteriorPages(version?.Pages.Count(p => p.ImageAssetId is not null) ?? book.PageCount)) ? "Standard" : "Premium")} color interior with white paper")
+                @Field("Trim size", "8.5 x 11 in (21.59 x 27.94 cm)")
+                @Field("Bleed settings", "No bleed")
+            }
             else if (book.Type is BookType.PictureStory or BookType.StoryCollection)
             {
                 @Field("Print options: ink and paper", "Premium color interior with white paper")

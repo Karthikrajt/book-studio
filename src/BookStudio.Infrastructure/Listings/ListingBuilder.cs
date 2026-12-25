@@ -41,7 +41,9 @@ public sealed class ListingBuilder(
         var values = new Dictionary<string, string>
         {
             ["title"] = book.Title,
-            ["type"] = book.TypeLabel,
+            ["type"] = book.Type == BookType.ColourByExample
+                ? "Colouring book with a coloured example: every picture is there twice, finished in colour on the left page and to colour on the right page, with the names of its colours"
+                : book.TypeLabel,
             ["theme"] = book.Theme,
             ["ageRange"] = book.AgeRange,
             ["pageCount"] = pages.Count.ToString(),
@@ -153,6 +155,10 @@ public sealed class ListingBuilder(
         {
             yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
         }
+        else if (type == BookType.ColourByExample)
+        {
+            yield return (Store.Kdp, BookFormat.Paperback, settings.ExamplePaperbackPriceUsd, "USD", keywords);
+        }
         else if (type == BookType.Comic)
         {
             // A comic has no Kindle edition yet.
@@ -167,7 +173,8 @@ public sealed class ListingBuilder(
 
         // Every kind of book is also a printable (Letter and A4). The Gumroad one is used only when Gumroad is connected.
         var words = tags.Count > 0 ? tags : keywords;
-        yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", words);
+        var etsyPrice = type == BookType.ColourByExample ? settings.ExamplePrintablePriceUsd : settings.EtsyPrintablePriceUsd;
+        yield return (Store.Etsy, BookFormat.PrintablePdf, etsyPrice, "USD", words);
         yield return (Store.Gumroad, BookFormat.PrintablePdf, settings.GumroadPrintablePriceUsd, "USD", words);
     }
 
