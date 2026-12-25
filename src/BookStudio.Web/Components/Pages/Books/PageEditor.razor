@@ -50,7 +50,11 @@ else
                 else
                 {
                     <div class="sheet-view @(current.Flagged ? "flagged" : "") @(justDrawn ? "fresh" : "")">
-                        @if (current.Image is not null)
+                        @if (current.Image is not null && Example)
+                        {
+                            <ExamplePair PagePath="@current.Image.FilePath" Subject="@current.Subject" />
+                        }
+                        else if (current.Image is not null)
                         {
                             <button type="button" class="sheet-zoom" aria-label="View page @current.Number full size" @onclick="() => previewOpen = true">
                                 <img src="@PageSrc" alt="Drawing for page @current.Number: @current.Subject" />
@@ -258,7 +262,7 @@ else
                         <label class="upload">
                             <InputFile OnChange="UploadAsync" accept="image/png,image/jpeg" disabled="@(Busy || !canEdit)" aria-describedby="upload-hint" />
                             <span>@(Busy ? "Uploading and laying out…" : "Choose a drawing")</span>
-                            <small id="upload-hint">PNG or JPEG, up to 15 MB. Black lines on white work best.</small>
+                            <small id="upload-hint">PNG or JPEG, up to 15 MB. @(Example ? "Upload the finished colour picture, with black outlines: the app makes the page to colour from it." : "Black lines on white work best.")</small>
                         </label>
                         <p class="small">Your drawing replaces this page in a new version. It is cleaned up and checked like the AI drawings, and costs nothing.</p>
                     }
@@ -590,6 +594,9 @@ else
         comic is not null && book is not null && version?.InteriorPdfPath is not null
             ? Ui.FileUrl(BookFiles.ComicPage(book.Id, version.Number, Number))
             : current?.Image is { } image ? Ui.FileUrl(image.FilePath) : "";
+
+    /// <summary>The page is a pair: a finished colour picture and the same picture to colour.</summary>
+    private bool Example => book?.Type == BookType.ColourByExample;
 
     private static string Short(string text) => text.Length > 70 ? text[..70] + "…" : text;
 

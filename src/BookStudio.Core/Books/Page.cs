@@ -113,6 +113,9 @@ public static class PictureIssues
 
     /// <summary>For colouring pages, step sheets and activity drawings.</summary>
     public static readonly IReadOnlyList<string> ForLineArt = [Character, Scene, Anatomy, Text, LineArt, Panels, Safety];
+
+    /// <summary>For the coloured picture of a "colouring with example" page.</summary>
+    public static readonly IReadOnlyList<string> ForColourExample = [Character, Scene, Anatomy, Text, Style, Safety];
 }
 
 /// <summary>The result of one automatic check on a page.</summary>

@@ -4,6 +4,9 @@ namespace BookStudio.Infrastructure.Books;
 public static class BookFiles
 {
     public static string Raw(Guid bookId, Guid assetId) => $"books/{bookId:N}/raw/{assetId:N}.png";
+    /// <summary>The finished colour picture that a "colouring with example" page was traced from, next to the page.</summary>
+    public static string Coloured(string pagePath) => pagePath.Replace("/pages/", "/raw/", StringComparison.Ordinal);
+
     public static string Page(Guid bookId, Guid assetId) => $"books/{bookId:N}/pages/{assetId:N}.png";
     public static string StoryChart(Guid bookId, Guid assetId) => $"books/{bookId:N}/story-chart/{assetId:N}.png";
     public static string CoverArt(Guid bookId, Guid assetId) => $"books/{bookId:N}/cover-art/{assetId:N}.png";

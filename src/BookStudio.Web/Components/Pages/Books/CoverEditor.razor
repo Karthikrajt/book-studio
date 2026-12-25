@@ -322,7 +322,7 @@ else
             var blankBacks = style.BlankBacks;
             var drawn = version.Pages.Count(p => p.ImageAssetId is not null);
             var art = version.UsesCoverArt ? coverOptions.FirstOrDefault(a => a.Id == version.CoverArtAssetId) : null;
-            checks = CoverRules.Check(PrintSpec.InteriorPages(drawn, blankBacks, BookStudio.Core.Activities.ActivityRules.AnswerPages(version.Pages)), art?.Width, art?.Height, style.FullPictureCover, style.Paper);
+            checks = CoverRules.Check(book?.Type == BookType.ColourByExample ? ColourExample.InteriorPages(drawn) : PrintSpec.InteriorPages(drawn, blankBacks, BookStudio.Core.Activities.ActivityRules.AnswerPages(version.Pages)), art?.Width, art?.Height, style.FullPictureCover, style.Paper);
             paintedWords = style.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art?.Prompt);
         }
     }

@@ -81,6 +81,14 @@
               "MaxPages": 828,
               "BaseUsd": 1.0,
               "PerPageUsd": 0.08
+            },
+            {
+              "Colour": true,
+              "StandardColour": true,
+              "MinPages": 72,
+              "MaxPages": 600,
+              "BaseUsd": 1.0,
+              "PerPageUsd": 0.0402
             }
           ]
         }

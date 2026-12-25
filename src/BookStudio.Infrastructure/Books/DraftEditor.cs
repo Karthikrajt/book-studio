@@ -98,13 +98,20 @@ public sealed class DraftEditor(
         }
 
         GreyBitmap cleaned;
+        var example = false;
         try
         {
-            cleaned = LineArtProcessor.Clean(image);
+            example = await db.Books.AnyAsync(b => b.Id == bookId && b.Type == BookType.ColourByExample, cancellationToken);
+            cleaned = example ? ColourTrace.Lines(image) : LineArtProcessor.Clean(image);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not InvalidOperationException)
         {
             throw new InvalidOperationException("That file could not be read as a picture. Use a PNG or JPEG.");
+        }
+
+        if (example && !ColourTrace.HasColour(image))
+        {
+            throw new InvalidOperationException("Upload the finished colour picture, with black outlines. The app makes the page to colour from it.");
         }
 
         var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
@@ -133,7 +140,7 @@ public sealed class DraftEditor(
         var before = page.ImageAssetId?.ToString() ?? "";
         page.RedoRequested = false;
         page.RedoSubject = null;
-        var keep = page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat").Concat(PageChecker.CheckImage(cleaned, book.AgeRange)).ToList();
+        var keep = page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat").Concat(example ? PageChecker.CheckExample(image, cleaned, book.AgeRange) : PageChecker.CheckImage(cleaned, book.AgeRange)).ToList();
         if (activity is not null && ActivityRules.NeedsPicture(activity.Kind))
         {
             // The owner's drawing becomes the picture the puzzle is built on (dots, differences, numbers…).
