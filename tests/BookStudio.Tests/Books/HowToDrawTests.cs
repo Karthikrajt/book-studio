@@ -209,6 +209,7 @@ public sealed class HowToDrawTests : IAsyncLifetime
         var checks = models.Checks.Where(c => c.PromptKey == "howtodraw.vision-check").ToList();
         Assert.Equal(10, checks.Count);
         Assert.All(checks, c => Assert.DoesNotContain("{{", c.Question));
+        Assert.All(checks, c => Assert.Contains("guide line is rubbed out", c.Question));
 
         using (var scope = services.Scope())
         {
