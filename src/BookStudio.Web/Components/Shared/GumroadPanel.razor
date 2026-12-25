@@ -1,0 +1,134 @@
+@using BookStudio.Infrastructure.Identity
+@using BookStudio.Infrastructure.Publishing
+@inherits StudioPage
+
+<section class="card" id="gumroad" aria-labelledby="gumroad-heading">
+    <h2 id="gumroad-heading">Gumroad</h2>
+    @if (view is null)
+    {
+        <Skeleton Kind="lines" Count="3" Label="Loading the Gumroad connection" />
+    }
+    else
+    {
+        <p>
+            @if (view.Connected)
+            {
+                <span class="chip chip-live">Connected</span>
+                <span> @view.AccountName@(view.SavedAt is { } at ? $" · since {at.ToLocalTime():d MMM yyyy}" : "")</span>
+            }
+            else
+            {
+                <span class="chip chip-idle">Not connected</span>
+                <span> A shop for your printable books. Listing is free; Gumroad takes its fee from each sale.</span>
+            }
+        </p>
+        @if (view.Unreadable)
+        {
+            <p class="form-error">The saved Gumroad token can't be read on this server any more (its encryption keys changed). Paste it again.</p>
+        }
+
+        @if (!isAdmin)
+        {
+            <p class="muted">Only the owner's account (the first one made) can connect Gumroad.</p>
+        }
+        else
+        {
+            <details open="@(!view.Connected)">
+                <summary>@(view.Connected ? "Change the token" : "Add your access token")</summary>
+                <ol class="small">
+                    <li>In Gumroad, open <a href="https://gumroad.com/settings/advanced#application-form" target="_blank" rel="noopener">Settings → Advanced</a> and create an application. Any name works. For the redirect address, type <code class="mono">http://127.0.0.1</code></li>
+                    <li>Choose <strong>Full access</strong> and press <strong>Generate access token</strong>.</li>
+                    <li>Copy the token here. Add PayPal in Gumroad's payout settings too: books can't be put on sale without it.</li>
+                </ol>
+                <fieldset class="form" disabled="@Busy">
+                    <legend class="sr-only">Gumroad access token</legend>
+                    <label class="field">
+                        <span>Access token</span>
+                        <input type="password" @bind="token" autocomplete="off" spellcheck="false" placeholder="@(view.TokenHint is { } h ? $"saved: …{h}" : "paste the access token")" />
+                        <span class="field-hint">Stored encrypted on the server and never shown again.</span>
+                    </label>
+                    <button type="button" class="button @(view.Connected ? "button-secondary" : "")" @onclick="SaveAsync" aria-busy="@(Busy && !testing ? "true" : null)">Save token</button>
+                </fieldset>
+            </details>
+
+            @if (view.Connected)
+            {
+                <h3>Test upload</h3>
+                <p class="small muted">Makes a small test product in your Gumroad account, adds a PDF and pictures, reads it back and deletes it. It is never on sale.</p>
+                <div class="row">
+                    <button type="button" class="button @(view.LastTest?.Passed == true ? "button-secondary" : "")" @onclick="TestAsync" disabled="@Busy" aria-busy="@(testing ? "true" : null)">@(testing ? "Testing…" : view.LastTest is null ? "Try an upload" : "Try again")</button>
+                    <ConfirmButton Label="Disconnect" Question="Disconnect Gumroad? The saved token is deleted here." ConfirmLabel="Yes, disconnect" OnConfirm="DisconnectAsync" Disabled="@Busy" />
+                </div>
+                @if (view.LastTest is { } test && !testing)
+                {
+                    <div class="stack" role="status">
+                        <p class="@(test.Passed ? "form-ok" : "form-error")">@(test.Passed ? "The upload works." : "The upload didn't work yet.") Tested @Ui.When(test.At).</p>
+                        <ul class="list">
+                            @foreach (var step in test.Steps)
+                            {
+                                <li><strong>@(step.Problem is null ? "Done:" : "Stopped:")</strong> @step.Name@(step.Problem is null ? "" : $". {step.Problem}")</li>
+                            }
+                        </ul>
+                        @if (test.Holds is { } holds)
+                        {
+                            <details><summary>What Gumroad keeps for a product</summary><p class="small mono callback-address">@holds</p></details>
+                        }
+                    </div>
+                }
+            }
+        }
+        <Notice Error="@Error" Message="@Message" />
+    }
+</section>
+
+@code {
+    private GumroadView? view;
+    private bool isAdmin;
+    private bool testing;
+    private string token = "";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        view = await scope.ServiceProvider.GetRequiredService<GumroadConnection>().GetAsync();
+        isAdmin = await scope.ServiceProvider.GetRequiredService<Admins>().IsAdminAsync(await UserIdAsync());
+    }
+
+    private async Task SaveAsync()
+    {
+        var (userId, by, value) = (await UserIdAsync() ?? "", await UserNameAsync(), token);
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<GumroadConnection>().SaveTokenAsync(value, userId, by), "Gumroad is connected. Now press Try an upload.");
+        token = "";
+        Show(problem);
+        await LoadAsync();
+    }
+
+    private async Task TestAsync()
+    {
+        var userId = await UserIdAsync() ?? "";
+        testing = true;
+        await ActAsync(sp => sp.GetRequiredService<GumroadUploadTest>().RunAsync(userId));
+        testing = false;
+        await LoadAsync();
+    }
+
+    private async Task DisconnectAsync()
+    {
+        var (userId, by) = (await UserIdAsync() ?? "", await UserNameAsync());
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<GumroadConnection>().DisconnectAsync(userId, by), "Gumroad disconnected. You can also delete the application in Gumroad.");
+        Show(problem);
+        await LoadAsync();
+    }
+
+    private void Show(string? problem)
+    {
+        if (problem is not null)
+        {
+            (Error, Message) = (problem, null);
+        }
+    }
+}

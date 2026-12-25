@@ -192,6 +192,16 @@ Etsy__ShopId=<your shop id>
 
 Without a connection, publishing to Etsy is pretended and the Today screen says so.
 
+## Gumroad (connect and test)
+
+1. In Gumroad, open **Settings → Advanced**, create an application (any name, redirect address `http://127.0.0.1`), choose
+   **Full access** and press **Generate access token**.
+2. Paste the token in **Settings → Gumroad** and press **Save token**. It is stored encrypted and never shown again.
+3. Press **Try an upload**. The app makes a small test product, adds a PDF and pictures, reads it back and deletes it. It
+   is never on sale.
+
+Books can be put on sale only after a payout method (PayPal, for new accounts in India) is set in Gumroad.
+
 ## Income planner
 
 Ideas → **Income planner** proposes books to make, every Monday at 8:00 AM India time, until two are waiting. Nothing is
