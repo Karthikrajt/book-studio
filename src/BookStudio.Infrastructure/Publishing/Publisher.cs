@@ -57,6 +57,18 @@ public sealed class Publisher(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Gives one more listing of an already approved book its slot (see <see cref="SellOnGumroad"/>). The caller
+    /// saves, together with the listing and the owner's approval of it.</summary>
+    public async Task ScheduleOneAsync(Listing listing, bool goesLive, CancellationToken cancellationToken = default)
+    {
+        var rule = stores.Value.For(listing.Store);
+        var now = clock.GetUtcNow();
+        var taken = await TakenSlotsAsync(listing.Store, listing.Format, cancellationToken);
+        var slot = PublishScheduler.NextSlot(rule, listing.Format, now, taken);
+        db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now, AutoRelease = goesLive });
+        await CountQuotaAsync(rule, listing.Format, slot, taken, cancellationToken);
+    }
+
     /// <summary>The first time one more new title fits under the store's weekly cap.</summary>
     public async Task<DateTimeOffset> NextFreeSlotAsync(Store store, BookFormat format, CancellationToken cancellationToken = default) =>
         PublishScheduler.NextSlot(stores.Value.For(store), format, clock.GetUtcNow(), await TakenSlotsAsync(store, format, cancellationToken));

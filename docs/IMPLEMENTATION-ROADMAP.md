@@ -50,7 +50,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 25 | Illustration intelligence (same characters on every page, planned scenes, better checks and redraws; the owner's brief calls it Phase 24) | **Done** (approved 2026-12-23; all 8 steps live; the new pictures won 17 of 20 blind pairs; the check that failed good pictures is corrected: the picture test, real picture costs, the look of the book, character profiles, planned scenes, picture checks, exact redraws, blind comparison) | [`specs/025-illustration-intelligence`](../specs/025-illustration-intelligence/spec.md) | L |
 | 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **Built** (approved and built 2026-12-25; the owner still connects Etsy and checks a first release) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
-| 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Being built** (approved 2026-12-25; parts 1 and 2 built: connect and test, on sale by itself after Gate 3) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
+| 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Built** (approved and built 2026-12-25; the owner still connects Gumroad, runs the test upload and checks a first book) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
 | 33 | Colouring books with a coloured example (finished picture on the left, the same picture to colour on the right, with a colour guide) | **Built** (approved and built 2026-12-25; not tried with the real AI) | [`specs/033-colouring-with-example`](../specs/033-colouring-with-example/spec.md) | M |
 | 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
 
@@ -406,6 +406,16 @@ production-readiness report.
 - **Database changes:** `AddBookProposals`: one new table. **AI cost:** one text call a week, two at most.
 - **Known issues:** not tried with the real AI. Demand is a guess until books sell. KDP sales count only when they are
   typed in on Money. Story collections are not proposed. Store fees are configuration and must be updated by hand.
+
+### Phase 28 – Gumroad
+
+- **Status:** built 2026-12-25 in three parts (PR 85 and the two after it). Settings → Gumroad takes the owner's token and
+  tries an upload. After Gate 3 a book goes on sale on Gumroad by itself when the owner turned that on, which needs a test
+  that worked. "Sell on Gumroad too" adds a book that already passed the gates. Sales come in every morning.
+- **Database changes:** `AddStoreUrl`: one column on `Listings`. **AI cost:** none. Listing on Gumroad is free.
+- **Known issues:** not tried with the real Gumroad; some of its answers are known only from other developers' notes.
+  Gumroad's marketplace shows a book only after $100 of sales, a category and a first sale, so links must bring the first
+  buyers. The app doesn't set Gumroad's category.
 
 ### Phase 33 – Colouring books with a coloured example
 

@@ -27,6 +27,7 @@ recurring.AddOrUpdate<BookJobs>("nightly-backup", j => j.NightlyBackup(), "30 20
 recurring.AddOrUpdate<BookJobs>("weekly-files-backup", j => j.WeeklyFilesBackup(), "30 21 * * 6"); // Sunday 3:00 AM India
 recurring.AddOrUpdate<BookJobs>("morning-summary", j => j.MorningSummary(), "30 1 * * *");       // 7:00 AM India
 recurring.AddOrUpdate<SalesJobs>("etsy-sales-import", j => j.ImportEtsySales(), "0 1 * * *");      // 6:30 AM India
+recurring.AddOrUpdate<SalesJobs>("gumroad-sales-import", j => j.ImportGumroadSales(), "10 1 * * *"); // 6:40 AM India
 recurring.AddOrUpdate<PlannerJobs>("weekly-income-plan", j => j.PlanWeek(CancellationToken.None), "30 2 * * 1"); // Monday 8:00 AM India
 recurring.AddOrUpdate<BookJobs>("weekly-cost-summary", j => j.WeeklyCostSummary(), "30 3 * * 0"); // Sunday 9:00 AM India
 

@@ -29,10 +29,12 @@ public sealed record GumroadSettings
 
     /// <summary>The last test upload made with this token.</summary>
     public GumroadTestReport? LastTest { get; set; }
+    public DateTimeOffset? LastSalesImportAt { get; set; }
+    public string? LastSalesImportNote { get; set; }
 }
 
 /// <summary>What Settings shows about Gumroad. The token is not included.</summary>
-public sealed record GumroadView(bool Connected, string? AccountName, string? TokenHint, DateTimeOffset? SavedAt, bool Unreadable, GumroadTestReport? LastTest);
+public sealed record GumroadView(bool Connected, string? AccountName, string? TokenHint, DateTimeOffset? SavedAt, bool Unreadable, GumroadTestReport? LastTest, DateTimeOffset? LastSalesImportAt, string? LastSalesImportNote);
 
 /// <summary>Keeps the owner's Gumroad access token and makes the authorised calls. The owner makes the token once in
 /// Gumroad and pastes it in Settings; there is no sign-in page to come back from. Only the admin can change it.</summary>
@@ -56,7 +58,7 @@ public sealed class GumroadConnection(
     {
         var saved = await LoadAsync(cancellationToken);
         var readable = saved.ProtectedToken is { } p && Unprotect(p) is not null;
-        return new GumroadView(readable, saved.AccountName, saved.TokenHint, saved.SavedAt, Unreadable: saved.ProtectedToken is not null && !readable, saved.LastTest);
+        return new GumroadView(readable, saved.AccountName, saved.TokenHint, saved.SavedAt, Unreadable: saved.ProtectedToken is not null && !readable, saved.LastTest, saved.LastSalesImportAt, saved.LastSalesImportNote);
     }
 
     /// <summary>Asks Gumroad whose token it is and saves it only when Gumroad accepts it. Returns a problem in plain
@@ -118,6 +120,10 @@ public sealed class GumroadConnection(
 
     public async Task SaveTestAsync(GumroadTestReport report, CancellationToken cancellationToken = default) =>
         await SaveAsync(await LoadAsync(cancellationToken) with { LastTest = report }, cancellationToken);
+
+    /// <summary>Notes when sales were last imported, for Settings.</summary>
+    public async Task NoteSalesImportAsync(string note, CancellationToken cancellationToken = default) =>
+        await SaveAsync(await LoadAsync(cancellationToken) with { LastSalesImportAt = clock.GetUtcNow(), LastSalesImportNote = note }, cancellationToken);
 
     /// <summary>An authorised request to Gumroad (path relative to the base address).</summary>
     public HttpRequestMessage Request(HttpMethod method, string path, string token)

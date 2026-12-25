@@ -76,6 +76,10 @@
                     </div>
                 }
 
+                <h3>Sales</h3>
+                <p class="small muted">Imported every morning at 6:40 AM (India). @(view.LastSalesImportAt is { } last ? $"Last import {Ui.When(last)}: {view.LastSalesImportNote}" : "No import yet.")</p>
+                <div class="row"><button type="button" class="button button-secondary" @onclick="ImportAsync" disabled="@Busy">Import sales now</button></div>
+
                 <h3>Automatic release</h3>
                 <label class="checkbox">
                     <input type="checkbox" checked="@release.On" @onchange="SetReleaseAsync" disabled="@(Busy || (!release.On && view.LastTest?.Passed != true))" />
@@ -124,6 +128,14 @@
         testing = true;
         await ActAsync(sp => sp.GetRequiredService<GumroadUploadTest>().RunAsync(userId));
         testing = false;
+        await LoadAsync();
+    }
+
+    private async Task ImportAsync()
+    {
+        string? result = null;
+        await ActAsync(async sp => result = await sp.GetRequiredService<GumroadSalesImporter>().ImportAsync());
+        Message = result ?? Message;
         await LoadAsync();
     }
 

@@ -11,7 +11,7 @@ checks each one, and then it goes to the stores, and some stories to Instagram a
 | # | Part | What the owner wants | Today (2026-12-25) |
 | --- | --- | --- | --- |
 | V1 | Books made automatically | A short input from the owner becomes a finished book | Built: ideas, words, pictures, checks, print files |
-| V2 | The owner checks, then it uploads itself | After the owner has checked a book, the app takes it to the stores without more handwork | Partly: Etsy listings can go live by themselves after Gate 3 (not tried with the real Etsy yet); KDP is prepared and the owner presses Publish. Gumroad is planned (Phase 28) |
+| V2 | The owner checks, then it uploads itself | After the owner has checked a book, the app takes it to the stores without more handwork | Partly: Etsy listings can go live by themselves after Gate 3 (not tried with the real Etsy yet); KDP is prepared and the owner presses Publish. Gumroad works the same way as Etsy (not tried with the real Gumroad yet) |
 | V3 | Stories become videos | Some story books also become videos, uploaded to Instagram and YouTube, in step with the book | Not started, no phase yet |
 | V4 | Real books that sell | Before making a book, ask: will it sell, what problem could it cause us, how does it make a profit, how do we bring it to buyers online | Partly: the income planner suggests books with buyer, reason and risk, and Gates 1 and 3 show the profit per copy. Demand is still a guess until books sell |
 | V5 | A daily schedule from trends | Every day the app takes a topic that is trending that day and prepares a book from it, instead of the owner supplying each idea | Not started: ideas are typed or suggested when asked |

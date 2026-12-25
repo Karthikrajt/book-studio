@@ -196,6 +196,92 @@ public sealed class GumroadReleaseTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task A_live_book_can_be_added_with_its_own_approval_and_nothing_else_changes()
+    {
+        var gumroad = new Shop();
+        await using var services = await ConnectedAsync(gumroad);
+        var bookId = await BookAsync(services, store: Store.Etsy);
+        using (var scope = services.Scope())
+        {
+            // Not approved at Gate 3 yet, so it can't be added.
+            Assert.Null(await services.Get<SellOnGumroad>(scope).PrepareAsync(bookId));
+        }
+
+        await ApproveAsync(services, bookId, []);
+        await RunAsync(services); // a pretend Etsy draft
+        await WithPublisherAsync(services, p => p.MarkLiveAsync(bookId));
+        Assert.Empty(gumroad.Products);
+
+        using (var scope = services.Scope())
+        {
+            var sell = services.Get<SellOnGumroad>(scope);
+            var (listing, plan) = (await sell.PrepareAsync(bookId))!.Value;
+            Assert.True(plan.GoesLive);
+            Assert.Equal(5m, listing.Price);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => sell.ApproveAsync(bookId, "No statement", [], 5, true, "owner"));
+            Assert.Contains("AI statement", error.Message);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => sell.ApproveAsync(bookId, listing.Description, [], 5, false, "owner"));
+        }
+
+        using (var scope = services.Scope())
+        {
+            var sell = services.Get<SellOnGumroad>(scope);
+            var (listing, _) = (await sell.PrepareAsync(bookId))!.Value;
+            await sell.ApproveAsync(bookId, listing.Description, ["kites"], 6, true, "owner");
+        }
+
+        await RunAsync(services);
+        var product = Assert.Single(gumroad.Products).Value;
+        Assert.True(product.OnSale);
+        Assert.Contains("price=600", product.Created);
+        using var check = services.Scope();
+        var db = services.Db(check);
+        var book = await db.Books.Include(b => b.Listings).Include(b => b.Approvals).SingleAsync(b => b.Id == bookId);
+        Assert.Equal(BookStatus.Live, book.Status);
+        Assert.Equal(3, book.Listings.Single(l => l.Store == Store.Etsy).Price);
+        Assert.Contains(book.Approvals, a => a.Gate == 3 && a.Note == "Gumroad added. Gumroad goes live by itself.");
+        Assert.Equal(1, (await db.PlatformQuotas.SingleAsync(q => q.Store == Store.Gumroad)).Used);
+        Assert.Null(await services.Get<SellOnGumroad>(check).PrepareAsync(bookId)); // only once
+    }
+
+    [Fact]
+    public async Task Sales_are_counted_once_and_refunds_are_taken_out()
+    {
+        var gumroad = new Shop();
+        await using var services = await ConnectedAsync(gumroad);
+        var bookId = await BookAsync(services);
+        await ApproveAsync(services, bookId, [Store.Gumroad]);
+        await RunAsync(services);
+        gumroad.Sales.Add("""{"id":"s1","product_id":"p1","price":500,"quantity":1,"created_at":"2026-12-22T23:30:00Z","email":"buyer@example.com","full_name":"A Buyer","refunded":false}""");
+        gumroad.Sales.Add("""{"id":"s2","product_id":"p1","price":1000,"quantity":2,"created_at":"2026-12-22T08:00:00Z"}""");
+        gumroad.Sales.Add("""{"id":"s3","product_id":"p1","price":500,"quantity":1,"created_at":"2026-12-21T08:00:00Z","refunded":true}""");
+        gumroad.Sales.Add("""{"id":"s4","product_id":"other","price":900,"quantity":1,"created_at":"2026-12-20T08:00:00Z"}""");
+
+        Assert.StartsWith("3 new sale(s) imported; 1 for products", await ImportAsync(services));
+        Assert.Equal("No new Gumroad sales.", await ImportAsync(services));
+        using (var scope = services.Scope())
+        {
+            var db = services.Db(scope);
+            var sales = await db.Sales.OrderBy(s => s.StoreLineId).ToListAsync();
+            Assert.Equal(["s1", "s2", "s4"], sales.Select(s => s.StoreLineId));
+            Assert.Equal([bookId, bookId, null], sales.Select(s => s.BookId));
+            Assert.Equal((10m, 2, new DateOnly(2026, 12, 22)), (sales[1].Revenue, sales[1].Units, sales[1].Date));
+            Assert.All(await db.Alerts.Select(a => a.Message).ToListAsync(), m => Assert.DoesNotContain("uyer", m));
+        }
+
+        gumroad.Sales[0] = gumroad.Sales[0].Replace("\"refunded\":false", "\"refunded\":true", StringComparison.Ordinal);
+        Assert.Contains("1 refunded sale(s) taken out", await ImportAsync(services));
+        using var after = services.Scope();
+        Assert.Equal(2, await services.Db(after).Sales.CountAsync());
+    }
+
+    private static async Task<string> ImportAsync(TestServices services)
+    {
+        using var scope = services.Scope();
+        return await services.Get<GumroadSalesImporter>(scope).ImportAsync();
+    }
+
     private static readonly Dictionary<string, string?> Rules = new()
     {
         ["Stores:2:Store"] = "Gumroad",
@@ -228,7 +314,7 @@ public sealed class GumroadReleaseTests : IAsyncLifetime
     }
 
     /// <summary>A book waiting at Gate 3 with a Gumroad listing, its cover, 2 previews and both PDFs.</summary>
-    private static async Task<Guid> BookAsync(TestServices services, string description = "Pages & more.\n\n" + Statement)
+    private static async Task<Guid> BookAsync(TestServices services, string description = "Pages & more.\n\n" + Statement, Store store = Store.Gumroad)
     {
         using var scope = services.Scope();
         var db = services.Db(scope);
@@ -240,7 +326,7 @@ public sealed class GumroadReleaseTests : IAsyncLifetime
         book.Versions.Add(new BookVersion { Number = 1, PrintablePdfPath = BookFiles.Printable(book.Id, 1) });
         book.Listings.Add(new Listing
         {
-            Store = Store.Gumroad, Format = BookFormat.PrintablePdf, Title = book.Title, Description = description, Price = 5,
+            Store = store, Format = BookFormat.PrintablePdf, Title = book.Title, Description = description, Price = store == Store.Gumroad ? 5 : 3,
             AiDisclosure = new AiDisclosure { Statement = Statement },
         });
         db.Books.Add(book);
@@ -297,6 +383,7 @@ public sealed class GumroadReleaseTests : IAsyncLifetime
         public int Changes { get; private set; }
         public int FailAt { get; set; }
         public bool NoPayout { get; set; }
+        public List<string> Sales { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -319,6 +406,12 @@ public sealed class GumroadReleaseTests : IAsyncLifetime
             {
                 case "user":
                     return Answer("""{"success":true,"user":{"name":"Shop"}}""");
+                case "sales":
+                    // Two sales a page, newest first.
+                    Assert.Contains("after=2026-09-24", request.RequestUri.Query);
+                    var start = request.RequestUri.Query.Split("page_key=") is [_, var key] ? int.Parse(key, System.Globalization.CultureInfo.InvariantCulture) : 0;
+                    var more = start + 2 < Sales.Count ? $",\"next_page_key\":\"{start + 2}\"" : "";
+                    return Answer("{\"success\":true,\"sales\":[" + string.Join(',', Sales.Skip(start).Take(2)) + "]" + more + "}");
                 case "files":
                     return Answer(parts[2] == "presign"
                         ? """{"success":true,"upload_id":"u","key":"k","parts":[{"part_number":1,"presigned_url":"https://files.example/put"}]}"""
