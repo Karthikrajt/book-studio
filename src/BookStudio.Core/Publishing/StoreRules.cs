@@ -20,6 +20,12 @@ public sealed class StoreRule
     /// <summary>Formats sold on this store.</summary>
     public List<BookFormat> Formats { get; set; } = [];
 
+    /// <summary>Kinds of book whose listings always stop as drafts on this store, whatever the owner's settings say.</summary>
+    public List<BookStudio.Core.Books.BookType> KeepAsDraft { get; set; } = [];
+
+    /// <summary>What the store charges in US dollars to put one listing on sale.</summary>
+    public decimal ListingFeeUsd { get; set; }
+
     /// <summary>The biggest digital file the store takes, in MB. Zero means no limit.</summary>
     public int MaxFileMegabytes { get; set; }
 

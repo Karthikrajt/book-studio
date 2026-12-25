@@ -85,8 +85,20 @@
                         <ConfirmButton Label="Disconnect" Question="Disconnect the Etsy shop? Drafts and sales imports stop until you connect again." ConfirmLabel="Yes, disconnect" OnConfirm="DisconnectAsync" Disabled="@Busy" />
                     }
                 </div>
-                <p class="small muted">Connect opens Etsy's own sign-in page. Book Studio asks to read and write draft listings, read the shop's name and read its sales. It only ever makes drafts: you press Publish in Etsy.</p>
+                <p class="small muted">Connect opens Etsy's own sign-in page. Book Studio asks to read and write draft listings, read the shop's name and read its sales. Unless you turn on automatic release, it only makes drafts and you press Publish in Etsy.</p>
             }
+        }
+        @if (isAdmin && view.Connected)
+        {
+            <h3>Automatic release</h3>
+            <label class="checkbox">
+                <input type="checkbox" checked="@release.On" @onchange="SetReleaseAsync" disabled="@Busy" />
+                <span>Publish on Etsy by itself after Gate 3</span>
+            </label>
+            <p class="small muted">
+                When on, Gate 3 tells you that the listing goes live by itself and what Etsy charges. Books you approved before stay drafts, and so do "How to draw" books.
+                @(release.At is { } changed ? $"Turned {(release.On ? "on" : "off")} by {release.By}, {Ui.When(changed)}." : "")
+            </p>
         }
         <Notice Error="@Error" Message="@Message" />
     }
@@ -96,6 +108,7 @@
     private EtsyConnectionView? view;
     private bool isAdmin;
     private bool importing;
+    private EtsyReleaseSwitch release = new(false);
     private string keyString = "";
     private string secret = "";
     private string callback = "";
@@ -114,6 +127,7 @@
         await using var scope = ScopeFactory.CreateAsyncScope();
         view = await scope.ServiceProvider.GetRequiredService<EtsyConnection>().GetAsync();
         isAdmin = await scope.ServiceProvider.GetRequiredService<Admins>().IsAdminAsync(await UserIdAsync());
+        release = await scope.ServiceProvider.GetRequiredService<EtsyRelease>().GetSwitchAsync();
         keyString = view.FromServerFile ? "" : view.KeyString ?? "";
         secret = "";
     }
@@ -147,6 +161,20 @@
         if (note is not null)
         {
             Message = note;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task SetReleaseAsync(ChangeEventArgs e)
+    {
+        var (userId, by, on) = (await UserIdAsync() ?? "", await UserNameAsync(), e.Value is true);
+        string? problem = null;
+        await ActAsync(async sp => problem = await sp.GetRequiredService<EtsyRelease>().SetSwitchAsync(on, userId, by),
+            on ? "On. Books you approve at Gate 3 from now on go live on Etsy by themselves." : "Off. New approvals stop as drafts. Books already approved to go live still do: hold them on their own pages.");
+        if (problem is not null)
+        {
+            (Error, Message) = (problem, null);
         }
 
         await LoadAsync();

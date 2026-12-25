@@ -208,10 +208,10 @@ else
                 <ul class="list">
                     @foreach (var job in jobs)
                     {
-                        <li class="spread">
+                        <li class="spread publish-row">
                             <span class="book-row-text">
                                 <strong>@Ui.StoreName(job.Listing!.Store) · @Ui.FormatName(job.Listing.Format)</strong>
-                                <span class="muted small">@Ui.When(job.ScheduledFor) · @job.Status@(job.StoreId is null ? "" : $" · {job.StoreId}")@(job.Error is null ? "" : $" · {job.Error}")</span>
+                                <span class="muted small">@Ui.When(job.ScheduledFor) · @JobText(job)@(job.StoreId is null ? "" : $" · {job.StoreId}")@(job.Error is null ? "" : $" · {job.Error}")</span>
                             </span>
                             @if (job.Listing.Store == Store.Kdp)
                             {
@@ -220,6 +220,19 @@ else
                             else if (job.Status == PublishJobStatus.Failed)
                             {
                                 <button type="button" class="button button-secondary button-small" @onclick="() => RetryAsync(job.Id)" disabled="@Busy">Try again</button>
+                            }
+                            else if (job is { Status: PublishJobStatus.Scheduled, AutoRelease: true, HeldAt: null })
+                            {
+                                <button type="button" class="button button-secondary button-small" @onclick="() => HoldAsync(job.Id)" disabled="@Busy">Hold</button>
+                            }
+                            else if (job is { Status: PublishJobStatus.Scheduled, AutoRelease: true })
+                            {
+                                <button type="button" class="button button-secondary button-small" @onclick="() => ReleaseHoldAsync(job.Id)" disabled="@Busy">Release</button>
+                            }
+                            else if (job is { Status: PublishJobStatus.Live, AutoRelease: true, HeldAt: null, StoreId: { } listingId })
+                            {
+                                <a class="button button-secondary button-small" href="@Publisher.ListingUrl(listingId)" target="_blank" rel="noopener">See it on Etsy</a>
+                                <ConfirmButton Label="Take off Etsy" Question="Take this book off sale on Etsy? The listing isn't deleted: you can put it back on sale in Etsy." ConfirmLabel="Yes, take it off" Disabled="@Busy" OnConfirm="() => TakeOffAsync(job.Id)" />
                             }
                         </li>
                     }
@@ -402,6 +415,20 @@ else
     }
 
     private Task MarkLiveAsync() => Do(sp => sp.GetRequiredService<Publisher>().MarkLiveAsync(Id), "Marked live.");
+
+    private static string JobText(PublishJob job) => job switch
+    {
+        { Status: PublishJobStatus.Scheduled, AutoRelease: true, HeldAt: not null } => "On hold",
+        { Status: PublishJobStatus.Scheduled, AutoRelease: true } => "Goes live by itself",
+        { Status: PublishJobStatus.Live, HeldAt: not null } => "Taken off sale",
+        _ => job.Status.ToString(),
+    };
+
+    private Task HoldAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().HoldAsync(jobId), "On hold. It won't go live until you press Release.");
+
+    private Task ReleaseHoldAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().ReleaseHoldAsync(jobId), "Released. It goes live in its slot.");
+
+    private Task TakeOffAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().TakeOffAsync(jobId), "Taken off Etsy.");
 
     private Task RetryAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().RetryAsync(jobId), "It will be tried again in its new slot.");
 

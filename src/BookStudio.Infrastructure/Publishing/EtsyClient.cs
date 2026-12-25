@@ -51,6 +51,12 @@ public interface IStoreClient
     /// second. <paramref name="created"/> is called with a new listing's id before anything is uploaded to it. When
     /// the store isn't connected the client only pretends and says so (<see cref="StoreDraft.Live"/> is false).</summary>
     Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Puts a finished draft on sale and checks with the store that it is. Safe to call again.</summary>
+    Task ReleaseAsync(string storeId, CancellationToken cancellationToken = default);
+
+    /// <summary>Takes a listing off sale without deleting it.</summary>
+    Task TakeOffAsync(string storeId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Etsy Open API v3: creates a draft digital listing, then uploads the pictures and the PDFs it doesn't have yet.</summary>
@@ -150,6 +156,38 @@ public sealed class EtsyClient(EtsyConnection etsy, IOptions<EtsyOptions> option
         }
 
         return new StoreDraft(listingId, Live: true);
+    }
+
+    public Task ReleaseAsync(string storeId, CancellationToken cancellationToken = default) => SetStateAsync(storeId, "active", cancellationToken);
+
+    public Task TakeOffAsync(string storeId, CancellationToken cancellationToken = default) => SetStateAsync(storeId, "inactive", cancellationToken);
+
+    /// <summary>Asks Etsy first (an earlier answer may have been lost), changes the state, then reads it back.</summary>
+    private async Task SetStateAsync(string storeId, string state, CancellationToken cancellationToken)
+    {
+        var credentials = await etsy.CredentialsAsync(cancellationToken)
+            ?? throw new InvalidOperationException("Etsy isn't connected. Connect it again in Settings → Etsy shop.");
+        var token = await etsy.AccessTokenAsync(credentials, cancellationToken);
+        var id = Uri.EscapeDataString(storeId);
+
+        async Task<string> StateAsync()
+        {
+            using var read = etsy.Request(HttpMethod.Get, $"application/listings/{id}", token, credentials.ApiKeyHeader);
+            return (await etsy.SendAsync(read, cancellationToken))["state"]?.ToString() ?? "unknown";
+        }
+
+        if (await StateAsync() == state)
+        {
+            return;
+        }
+
+        using var change = etsy.Request(HttpMethod.Patch, $"application/shops/{Uri.EscapeDataString(credentials.ShopId)}/listings/{id}", token, credentials.ApiKeyHeader);
+        change.Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["state"] = state });
+        await etsy.SendAsync(change, cancellationToken);
+        if (await StateAsync() is var now && now != state)
+        {
+            throw new InvalidOperationException($"Etsy says the listing is \"{now}\", not \"{state}\".");
+        }
     }
 
     /// <summary>Starts the made-up ids given while the shop isn't connected.</summary>

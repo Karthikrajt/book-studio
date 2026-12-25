@@ -37,8 +37,10 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Nothing is published without approval at Gate 1 (idea), Gate 2 (draft) and Gate 3 (listing). No code path may
   skip a gate, and `BookStatusRules` is the only place status moves are defined.
 - Every status move a change touches is covered by tests.
-- Nothing is uploaded to a store without the owner's explicit approval. Store drafts (Etsy) are drafts; KDP is
-  an upload pack the owner pastes in.
+- Nothing is uploaded to a store without the owner's explicit approval. KDP is an upload pack the owner pastes in.
+- An Etsy listing stops as a draft unless the owner's own Gate 3 approval said, on the screen, that it goes live by
+  itself (the owner's decision of 2026-12-25). The approval records this. Turning the setting on never covers books
+  approved before.
 - A manual override of an automatic check is allowed only with an audit record (who, when, why).
 
 ### III. Spending is guarded before every paid call (NON-NEGOTIABLE)
@@ -106,4 +108,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-21
+**Version**: 1.2.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-25

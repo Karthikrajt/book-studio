@@ -20,9 +20,12 @@ public sealed class Publisher(
     ILogger<Publisher> logger)
 {
     /// <summary>Gives each of the book's listings a slot. Only books that passed all three gates (status Queued) are scheduled.</summary>
-    public async Task ScheduleAsync(Guid bookId, CancellationToken cancellationToken = default)
+    /// <param name="bookId">The book.</param>
+    /// <param name="etsyGoesLive">The owner's Gate 3 approval said the Etsy listing goes live by itself.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public async Task ScheduleAsync(Guid bookId, bool etsyGoesLive = false, CancellationToken cancellationToken = default)
     {
-        var book = await db.Books.Include(b => b.Listings).FirstAsync(b => b.Id == bookId, cancellationToken);
+        var book = await db.Books.Include(b => b.Listings).Include(b => b.Approvals).FirstAsync(b => b.Id == bookId, cancellationToken);
         if (book.Status != BookStatus.Queued || !book.HasPassedAllGates())
         {
             throw new InvalidOperationException("Only books approved at all three gates can be scheduled.");
@@ -46,7 +49,7 @@ public sealed class Publisher(
             var taken = await TakenSlotsAsync(listing.Store, listing.Format, cancellationToken);
             taken.AddRange(planned.Where(p => p.Store == listing.Store && p.Format == listing.Format).Select(p => p.Slot));
             var slot = PublishScheduler.NextSlot(rule, listing.Format, now, taken);
-            db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now });
+            db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now, AutoRelease = etsyGoesLive && listing.Store == Store.Etsy });
             planned.Add((listing.Store, listing.Format, slot));
             await CountQuotaAsync(rule, listing.Format, slot, taken, cancellationToken);
         }
@@ -63,7 +66,7 @@ public sealed class Publisher(
     {
         var now = clock.GetUtcNow();
         var due = await db.PublishJobs.Include(j => j.Listing)
-            .Where(j => j.Status == PublishJobStatus.Scheduled && j.ScheduledFor <= now)
+            .Where(j => j.Status == PublishJobStatus.Scheduled && j.ScheduledFor <= now && j.HeldAt == null)
             .OrderBy(j => j.ScheduledFor)
             .ToListAsync(cancellationToken);
 
@@ -118,9 +121,45 @@ public sealed class Publisher(
                         await db.SaveChangesAsync(cancellationToken);
                     },
                     cancellationToken);
+                if (!draft.Live && job.AutoRelease)
+                {
+                    // Tried again and then reported, so an approved release isn't lost behind a pretend draft.
+                    throw new InvalidOperationException("Etsy isn't connected. Connect it again in Settings → Etsy shop.");
+                }
+
                 var storeId = draft.StoreId;
                 job.StoreId = storeId;
                 listing.StoreListingId = storeId;
+                if (job.AutoRelease)
+                {
+                    if (await db.PublishJobs.AsNoTracking().Where(j => j.Id == job.Id).Select(j => j.HeldAt).FirstAsync(cancellationToken) is not null)
+                    {
+                        // The owner pressed Hold while the files were going up: the draft waits, finished.
+                        await db.SaveChangesAsync(cancellationToken);
+                        continue;
+                    }
+
+                    var missing = Missing(listing, pdf, cover, previews);
+                    if (missing.Count == 0)
+                    {
+                        await client.ReleaseAsync(storeId, cancellationToken);
+                        job.Status = PublishJobStatus.Live;
+                        job.Error = null;
+                        db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = now, Message = $"{book.Title} is live on Etsy: {ListingUrl(storeId)}" });
+                    }
+                    else
+                    {
+                        job.Status = PublishJobStatus.Submitted;
+                        job.AutoRelease = false;
+                        job.Error = $"Left as a draft: {string.Join(", ", missing)} missing.";
+                        db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = now, Message = $"{book.Title} did not go live on Etsy. {job.Error} Fix it in Etsy and press Publish there." });
+                    }
+
+                    await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
+                    await db.SaveChangesAsync(cancellationToken);
+                    continue;
+                }
+
                 job.Status = PublishJobStatus.Submitted;
                 job.Error = draft.Live ? null : "Etsy isn't connected yet, so no real draft was made.";
                 db.Alerts.Add(new Alert
@@ -167,6 +206,96 @@ public sealed class Publisher(
         job.Attempts = 0;
         job.Error = null;
         await RescheduleAsync(job, job.Listing!, clock.GetUtcNow(), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>What a listing needs before it may go live: the AI statement (hard rule 4), what the buyer gets, and
+    /// pictures that show it.</summary>
+    private static List<string> Missing(Listing listing, byte[]? pdf, byte[]? cover, List<byte[]> previews)
+    {
+        var missing = new List<string>();
+        if (!HasAiStatement(listing))
+        {
+            missing.Add("the AI statement in the description");
+        }
+
+        if (pdf is null)
+        {
+            missing.Add("the PDF");
+        }
+
+        if (cover is null)
+        {
+            missing.Add("the cover picture");
+        }
+
+        if (previews.Count == 0)
+        {
+            missing.Add("the page previews");
+        }
+
+        return missing;
+    }
+
+    /// <summary>Whether buyers can read the AI statement in the listing's description.</summary>
+    public static bool HasAiStatement(Listing listing) =>
+        !string.IsNullOrWhiteSpace(listing.AiDisclosure.Statement) && listing.Description.Contains(listing.AiDisclosure.Statement.Trim(), StringComparison.Ordinal);
+
+    /// <summary>The page buyers see on Etsy.</summary>
+    public static string ListingUrl(string storeId) => $"https://www.etsy.com/listing/{storeId}";
+
+    /// <summary>Stops an automatic release before its slot. The slot stays counted in the week.</summary>
+    public async Task HoldAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = await db.PublishJobs.FirstAsync(j => j.Id == jobId, cancellationToken);
+        if (job.Status != PublishJobStatus.Scheduled || !job.AutoRelease)
+        {
+            throw new InvalidOperationException("Only a release that hasn't happened yet can be put on hold.");
+        }
+
+        job.HeldAt ??= clock.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Lets a held release go on, in its own slot or, when that has passed, in the first free one.</summary>
+    public async Task ReleaseHoldAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = await db.PublishJobs.Include(j => j.Listing).FirstAsync(j => j.Id == jobId, cancellationToken);
+        if (job.Status != PublishJobStatus.Scheduled || job.HeldAt is null)
+        {
+            throw new InvalidOperationException("This release isn't on hold.");
+        }
+
+        job.HeldAt = null;
+        var now = clock.GetUtcNow();
+        if (job.ScheduledFor < now)
+        {
+            await RescheduleAsync(job, job.Listing!, now, cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Takes a listing that went live by itself off sale. It isn't deleted, and the other stores stay as they are.</summary>
+    public async Task TakeOffAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = await db.PublishJobs.Include(j => j.Listing).FirstAsync(j => j.Id == jobId, cancellationToken);
+        if (job is not { Status: PublishJobStatus.Live, AutoRelease: true, HeldAt: null, StoreId: { } storeId }
+            || clients.FirstOrDefault(c => c.Store == job.Listing!.Store) is not { } client)
+        {
+            throw new InvalidOperationException("Only a listing the app put on sale can be taken off here.");
+        }
+
+        try
+        {
+            await client.TakeOffAsync(storeId, cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new InvalidOperationException($"It is still on sale. {ex.Message}", ex);
+        }
+
+        job.HeldAt = clock.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
     }
 
