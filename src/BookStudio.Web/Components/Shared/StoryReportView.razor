@@ -35,6 +35,19 @@
                 {
                     <li class="@(safe ? "check-ok" : "check-bad")"><strong>Children's safety</strong><span class="muted small"> · @(safe ? "Nothing found" : string.Join("; ", report.Review.SafetyIssues.DefaultIfEmpty("Not safe for children")))@(!safe && report.Review.UnsafePages.Count > 0 ? $" (page {string.Join(", ", report.Review.UnsafePages)})" : "")</span></li>
                 }
+                @if (report.Review.FactsByOwner || report.Review.FactsOk is not null)
+                {
+                    var ok = report.Review.FactsByOwner || report.Review.FactsOk == true;
+                    <li class="@(ok ? "check-ok" : "check-bad")"><strong>True to the facts</strong><span class="muted small"> · @(report.Review.FactsByOwner ? "Checked by you" : ok ? "Everything about the past is in your ticked facts" : "Something about the past is not in your ticked facts")</span>
+                        @if (!report.Review.FactsByOwner)
+                        {
+                            @foreach (var problem in report.Review.FactProblems)
+                            {
+                                <br /><span class="small">@(problem.Page is { } onPage ? $"Page {onPage}: " : "")@problem.Text</span>
+                            }
+                        }
+                    </li>
+                }
                 @if (report.Review.Spelling.Count > 0)
                 {
                     <li class="check-bad"><strong>Spelling</strong><span class="muted small"> · @string.Join("; ", report.Review.Spelling)</span></li>

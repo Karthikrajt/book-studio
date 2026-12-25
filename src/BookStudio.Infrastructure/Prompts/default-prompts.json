@@ -1825,6 +1825,152 @@
     }
   },
   {
+    "key": "history.facts",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "Before Gate 1 of a history book: finds the real people of one story and 8 to 12 true things about them on the web, each with its page. The app refuses a source the AI did not open and anyone who died too recently; you tick the facts the story may use.",
+    "text": "You prepare the facts for one true story in a history book for children aged {ageRange}. The story's idea: {concept}. Search the web and read what reliable pages say: an encyclopedia, a museum, a university, a government archive or a well-known newspaper; never a blog, a forum or a social-media page. List people: every real person from the past the story is about (one or two), each with name (as usually written in English), died (the year they died as a number, or null when you did not find it) and source (the address of the page that says so). Then list facts: 8 to 12 true things about them that a child will enjoy and understand: their childhood, what they dreamed of, what they made or changed, what they found hard, and what we remember them for. Each fact is one short, simple sentence of at most 25 words in your own words, with source: the full address of the page you found it on, exactly as you opened it. Leave out anything the pages disagree about, legends told as truth, words the person is supposed to have said, and other people who are still alive or died less than {years} years ago. Leave out {leaveOut} completely. Use gentle words: say \"passed away\", never die, dead or kill; no fighting, weapons, blood or punishment in detail. Say nothing that makes a religion, a community or a country look bad. {note} Write in English. Return JSON: {\"people\": [{\"name\": string, \"died\": number or null, \"source\": string}], \"facts\": [{\"text\": string, \"source\": string}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "people",
+        "facts"
+      ],
+      "properties": {
+        "people": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "source"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "died": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "facts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "source"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "7-9",
+      "concept": "How Srinivasa Ramanujan filled his notebooks with sums",
+      "years": "60",
+      "leaveOut": "Gandhi, Nehru, Shivaji",
+      "note": ""
+    }
+  },
+  {
+    "key": "history.people",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to every step of a history book that would otherwise refuse real people: the plan, the words, the safety checks, the pictures and the translation. {people} are the names you approved.",
+    "text": "This is a history book, told by Dishu and Ruva's own grandparents. The rule against real people has one exception here: {people} lived long ago and may be named and shown, always with respect. No other real person may be named or shown, and nobody who is alive.",
+    "samples": {
+      "people": "Srinivasa Ramanujan"
+    }
+  },
+  {
+    "key": "history.rules",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "How every story of a history book is told. Added for the planner, the writer and the improver. {facts} are the facts you ticked; the line is left out before there are any.",
+    "text": "How a history story is told:\nIt starts at home today: something Dishu or Ruva sees, breaks, finds or asks makes them curious. Then Grandpa or Grandma tells the true story of one real person from the past, and the boys interrupt with a child's questions and guesses. It ends back at home, where the boys do one small thing of their own because of what they heard. The boys never travel to the past and never meet the person. Here the grandparent may lead, and the challenge and the turning point are the real person's.\nTell only what is true. Everything said about the past comes from the facts; never add a date, a place, a meeting, a deed, a feeling or a relative that the facts don't give, and never write words the real person said or thought: the grandparent tells what they did. When the boys guess or imagine, make it clear that they are imagining. If the facts say little, stay longer at home.\nThe facts you may use about the past, and no others: {facts}\nUse gentle words: no battles, weapons, wounds or punishment, and never the words war, fight, kill or die; for older children the grandparent may softly say that somebody gave their life for others. No religion, community or country is the villain: speak of \"the rulers of that time\" or \"unfair rules\". Say nothing about today's politics.\nNever use {leaveOut}. When you choose who a story is about, choose real people of India who died more than {years} years ago: scientists, writers, teachers, poets, artists, reformers and freedom fighters, women as often as men, and name the person in the idea.",
+    "samples": {
+      "facts": "1. He was born in Erode in 1887.",
+      "leaveOut": "Gandhi, Nehru, Shivaji",
+      "years": "60"
+    }
+  },
+  {
+    "key": "history.pictures",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to every page picture of a history book: the past is shown as it was, and no known photo or painting is copied.",
+    "text": "A scene at home is today; a scene from the past shows the clothes, houses, tools and streets of that time and place in India, with nothing modern. Dishu, Ruva and their grandparents are never in a scene from the past. Real people from the past are new, friendly storybook drawings in the same painted style: never a copy or an imitation of a known photo, painting, statue, stamp or film, and never an actor. Never show a national flag, a state emblem, a map, a party sign, weapons, wounds or a battle.",
+    "samples": {}
+  },
+  {
+    "key": "history.fact-check",
+    "category": "Checks",
+    "outputFormat": "json",
+    "notes": "Compares a written history story with the facts you ticked. Anything it says about the past that the facts don't is a problem; the app rewrites those pages once, and you decide about what is left.",
+    "text": "You check the facts of a children's history story. A grandparent at home today tells two boys about real people from the past: {people}. The home, the boys, the grandparents and their talk are made up, and that is fine. Everything the story says as true about the past must be in this list of facts, or follow from it plainly:\n{facts}\n\nThe story, page by page:\n{story}\n\nFind every sentence that says something about the past that the facts don't say: a date, an age, a place, a deed, a meeting, a relative, a feeling told as true, words the real person said or thought, or another real person. Also find every sentence that gets a fact wrong. Simple general knowledge a child sees around them (it was hot, there were no phones then) is fine, and so is what the boys clearly only guess or imagine. For each one give page (its number) and problem (one short sentence in English: quote the words, then say what is not in the facts or what is wrong). Set passed to true only when there are none. Return JSON: {\"passed\": boolean, \"problems\": [{\"page\": number, \"problem\": string}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "passed",
+        "problems"
+      ],
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "problem"
+            ],
+            "properties": {
+              "page": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "problem": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "people": "Srinivasa Ramanujan",
+      "facts": "1. He was born in Erode in 1887.\n2. He loved numbers from a young age.",
+      "story": "Page 1:\n  1. \"He was born in Erode,\" said Grandpa, \"and he loved numbers.\""
+    }
+  },
+  {
     "key": "ai.test-text",
     "category": "Service tests",
     "outputFormat": "text",

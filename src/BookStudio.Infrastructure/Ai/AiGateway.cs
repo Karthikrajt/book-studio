@@ -95,9 +95,12 @@ public sealed class AiGateway(
     /// <param name="extra">Text added after the filled-in prompt, such as the owner's note for a redo.</param>
     /// <param name="check">The caller's own check of an answer that has the expected format, such as the number of
     /// pages: problems in plain words, empty when the answer is fine.</param>
+    /// <param name="webSearch">Let the model search the web first (each search has its own price).</param>
+    /// <param name="checkSources">Like <paramref name="check"/>, for an answer that has to fit the web pages the model saw.</param>
     public async Task<TextResult> PromptJsonAsync(
         Guid? bookId, string purpose, BookStudio.Core.Prompts.PromptTemplate template, IReadOnlyDictionary<string, string> values,
-        string? extra = null, CancellationToken cancellationToken = default, Func<string, IReadOnlyList<string>>? check = null)
+        string? extra = null, CancellationToken cancellationToken = default, Func<string, IReadOnlyList<string>>? check = null,
+        bool webSearch = false, Func<TextResult, IReadOnlyList<string>>? checkSources = null)
     {
         var prompt = template.Render(values) + (string.IsNullOrWhiteSpace(extra) ? "" : extra);
         var request = new TextRequest(template.Key, prompt, values,
@@ -105,11 +108,11 @@ public sealed class AiGateway(
             MaxOutputTokens: template.MaxOutputTokens ?? DefaultJsonTokens,
             System: template.RenderSystem(values),
             Temperature: template.Temperature,
-            JsonSchema: template.JsonSchema);
+            JsonSchema: template.JsonSchema) { WebSearch = webSearch };
 
         var result = await TextAsync(bookId, purpose, request, cancellationToken);
         result = result with { Text = JsonAnswer.Clean(result.Text) };
-        var problems = Problems(result.Text);
+        var problems = Problems(result);
         if (problems.Count == 0)
         {
             return result;
@@ -134,7 +137,7 @@ public sealed class AiGateway(
             template.Key, template.Version, string.Join("; ", problems), result.CutOff, result.Usage.OutputTokens);
         result = await TextAsync(bookId, purpose + " (retry)", request, cancellationToken);
         result = result with { Text = JsonAnswer.Clean(result.Text) };
-        problems = Problems(result.Text);
+        problems = Problems(result);
         if (problems.Count == 0)
         {
             return result;
@@ -149,10 +152,10 @@ public sealed class AiGateway(
 
         throw new AiServiceException($"The AI's answer didn't match the expected format, twice: {string.Join("; ", problems)}.", badAnswer: true);
 
-        IReadOnlyList<string> Problems(string answer)
+        IReadOnlyList<string> Problems(TextResult answer)
         {
-            var format = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, answer);
-            return format.Count > 0 || check is null ? format : check(answer);
+            var format = BookStudio.Infrastructure.Prompts.PromptLibrary.Validate(template, answer.Text);
+            return format.Count > 0 ? format : [.. check?.Invoke(answer.Text) ?? [], .. checkSources?.Invoke(answer) ?? []];
         }
     }
 

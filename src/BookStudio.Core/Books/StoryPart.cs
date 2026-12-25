@@ -1,3 +1,5 @@
+using BookStudio.Core.Stories;
+
 namespace BookStudio.Core.Books;
 
 /// <summary>Where one story of a story collection is on its way (Phase 15). Stories are made one at a time: words,
@@ -48,6 +50,12 @@ public sealed class StoryPart
     public string? ApprovedBy { get; set; }
     public DateTimeOffset? ApprovedAt { get; set; }
 
+    /// <summary>In a history book: the real people and facts this story may use (<see cref="HistorySheet"/>) as JSON.
+    /// Null in other books, and until the facts are looked up.</summary>
+    public string? HistoryJson { get; set; }
+
+    public HistorySheet? History => HistorySheet.Parse(HistoryJson);
+
     public const int MaxConceptLength = 300;
     public const int MaxTitleLength = 120;
 
@@ -60,6 +68,7 @@ public sealed class StoryPart
         WordsRedoCount = WordsRedoCount,
         ApprovedBy = ApprovedBy,
         ApprovedAt = ApprovedAt,
+        HistoryJson = HistoryJson,
     };
 }
 

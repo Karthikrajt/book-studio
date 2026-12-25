@@ -11,6 +11,7 @@ using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace BookStudio.Infrastructure.Stories;
 
@@ -22,6 +23,8 @@ public sealed class StoryReviewer(
     StoryEditor editor,
     PromptLibrary prompts,
     BookDefaultsStore defaults,
+    HistoryGuide history,
+    IOptions<HistoryOptions> historyOptions,
     TimeProvider clock,
     ILogger<StoryReviewer> logger)
 {
@@ -29,8 +32,8 @@ public sealed class StoryReviewer(
 
     public static bool IsChecking(Book book) => book.StatusNote == CheckingNote;
 
-    /// <summary>The story is being checked, or a page's words improved: nothing about it can be decided or changed.</summary>
-    public static bool IsBusy(Book book) => IsChecking(book) || WordImprovement.IsWorking(book);
+    /// <summary>The story is being checked, a page's words improved, or a history book's facts looked up: nothing about it can be decided or changed.</summary>
+    public static bool IsBusy(Book book) => IsChecking(book) || WordImprovement.IsWorking(book) || HistoryRules.IsLookingUp(book);
 
     /// <summary>Stops a change while <see cref="IsBusy"/>.</summary>
     public static void EnsureNotBusy(Book book)
@@ -39,6 +42,7 @@ public sealed class StoryReviewer(
         {
             throw new InvalidOperationException(IsChecking(book)
                 ? "The story is still being checked. Wait a moment, then try again."
+                : HistoryRules.IsLookingUp(book) ? "The facts are still being looked up. Wait a moment, then try again."
                 : "A page's words are still being improved. Wait a moment, then try again.");
         }
     }
@@ -115,8 +119,9 @@ public sealed class StoryReviewer(
             {
                 ["ageRange"] = book.AgeRange,
                 ["text"] = $"{title}\n{story}\nPictures: {string.Join(" ", pages.Select(p => $"Page {p.Number}: {p.Subject}"))}",
-            }, extra: null, _ => [], cancellationToken);
+            }, await history.PeopleTextAsync(book, version, storyNumber, cancellationToken), _ => [], cancellationToken);
             review = review.WithSafety(answer.Text, numbers);
+            review = await CheckFactsAsync(book, version, storyNumber, review, cancellationToken);
 
             var template = await prompts.GetAsync("story.review", cancellationToken);
             var scores = await editor.AskAsync(book, $"{purpose} review", template, new Dictionary<string, string>
@@ -124,7 +129,7 @@ public sealed class StoryReviewer(
                 ["ageRange"] = book.AgeRange,
                 ["style"] = AgeProfile.For(book.AgeRange, options.AgeProfiles).ForWriter(),
                 ["feelings"] = AgeProfile.Feelings(book.AgeRange),
-                ["kind"] = options.KindNamed(book.StoryKind) is { } kind ? $"{kind.Name}: {kind.Tone}" : "any",
+                ["kind"] = (HistoryRules.IsHistory(book) ? options.KindFor(book.StoryKind) : options.KindNamed(book.StoryKind)) is { } kind ? $"{kind.Name}: {kind.Tone}" : "any",
                 ["outline"] = version.StoryPlan?.OutlineFor(storyNumber)?.ForWriter("Page") ?? "none",
                 ["story"] = story,
                 ["Language"] = book.Language,
@@ -138,9 +143,31 @@ public sealed class StoryReviewer(
         }
     }
 
-    /// <summary>The pages worth one rewrite, with what is wrong on each: unsafe pages first, then pages that failed a
+    /// <summary>In a history story, compares the words with the facts the owner ticked (one paid call). Other stories come
+    /// back as they were.</summary>
+    internal async Task<StoryReview> CheckFactsAsync(Book book, BookVersion version, int? storyNumber, StoryReview review, CancellationToken cancellationToken)
+    {
+        if (!HistoryRules.IsHistory(book))
+        {
+            return review;
+        }
+
+        var pages = version.StoryPages(storyNumber);
+        var template = await prompts.GetAsync("history.fact-check", cancellationToken);
+        var answer = await editor.AskAsync(book, $"story {storyNumber} fact check", template, new Dictionary<string, string>
+        {
+            ["people"] = HistoryGuide.People(version, storyNumber),
+            ["facts"] = HistoryGuide.Facts(version, storyNumber),
+            ["story"] = string.Join("\n", pages.Select(StoryWords.Describe)),
+        }, extra: null, _ => [], cancellationToken);
+        var found = pages.Select(p => (p.Number, Name: HistoryRules.NeverUsed(StoryWords.Plain(p), historyOptions.Value))).Where(f => f.Name is not null)
+            .Select(f => new FactProblem(f.Number, $"\"{f.Name}\" is a name the law keeps out of commercial books."));
+        return review.WithFacts(answer.Text, [.. pages.Select(PageText.Of)], found);
+    }
+
+    /// <summary>The pages worth one rewrite, with what is wrong on each: unsafe pages and pages that say more than the facts first, then pages that failed a
     /// word check, then those named by a part of the review below the pass limit. At most half of the story, plus every
-    /// unsafe page.</summary>
+    /// unsafe or untrue page.</summary>
     internal static Dictionary<int, string> WeakPages(Book book, BookVersion version, StoryReview review, BookDefaults options)
     {
         var pages = version.StoryPages(review.StoryNumber);
@@ -164,6 +191,11 @@ public sealed class StoryReviewer(
         foreach (var page in pages.Where(p => p.SafetyFailed))
         {
             Add(page.Number, "not safe for children: " + page.Checks.First(c => c is { Name: "Safe subject", Failed: true }).Detail);
+        }
+
+        foreach (var problem in review.FactProblems)
+        {
+            Add(problem.Page ?? pages[0].Number, "not in the facts: " + problem.Text);
         }
 
         var most = weak.Count + (pages.Count + 1) / 2;
@@ -239,7 +271,7 @@ public sealed class StoryReviewer(
                 _ => $"at most {StoryRules.MaxWordsPerPage(book.AgeRange)} words on a page",
             },
             ["Language"] = book.Language,
-        }, extra: null, check, cancellationToken);
+        }, await history.WriterTextAsync(book, version, storyNumber, cancellationToken), check, cancellationToken);
         return (template, answer);
     }
 
@@ -284,7 +316,9 @@ public sealed class StoryReviewer(
             return false;
         }
 
-        return first.Safe == second.Safe ? scoring.Score(second) >= scoring.Score(first) : second.Safe == true;
+        return first.Safe != second.Safe ? second.Safe == true
+            : first.FactsOk != second.FactsOk ? second.FactsOk == true
+            : scoring.Score(second) >= scoring.Score(first);
     }
 
     /// <summary>Ends the check: the note goes, unless the owner asked for something else meanwhile.</summary>

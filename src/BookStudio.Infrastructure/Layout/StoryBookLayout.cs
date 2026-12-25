@@ -14,7 +14,11 @@ public sealed record StoryLayoutPage(byte[] Picture, string Text, string Placeme
 
 /// <summary>One story of a story collection: its title, then its parts in order, each a picture (already cut to
 /// shape) followed by its paragraphs, and the kind's closing line.</summary>
-public sealed record CollectionLayoutStory(string Title, IReadOnlyList<CollectionLayoutPart> Parts, string Closing);
+public sealed record CollectionLayoutStory(string Title, IReadOnlyList<CollectionLayoutPart> Parts, string Closing)
+{
+    /// <summary>The true facts printed after a history story. Empty in other books.</summary>
+    public IReadOnlyList<string> Facts { get; init; } = [];
+}
 
 /// <summary>A picture and the paragraphs that follow it.</summary>
 public sealed record CollectionLayoutPart(byte[] Picture, IReadOnlyList<string> Paragraphs);
@@ -395,6 +399,20 @@ public static class StoryBookLayout
                 }
 
                 col.Item().PaddingTop(12).AlignCenter().Text(story.Closing).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(20).FontColor(Primary);
+                if (story.Facts.Count > 0)
+                {
+                    col.Item().PaddingTop(12).Background(Soft).Padding(14).Column(facts =>
+                    {
+                        facts.Spacing(6);
+                        facts.Item().EnsureSpace(80).Text(book.Texts.FactsHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(18).FontColor(Primary);
+                        foreach (var fact in story.Facts)
+                        {
+                            facts.Item().ShowEntire().Text($"• {fact}").FontSize(13).LineHeight(1.35f);
+                        }
+
+                        facts.Item().ShowEntire().PaddingTop(4).Text(book.Texts.FactsNote).Italic().FontSize(11).LineHeight(1.35f);
+                    });
+                }
             });
             p.Footer().AlignCenter().Text(t => t.CurrentPageNumber().FontSize(10).FontColor(Ink));
         });

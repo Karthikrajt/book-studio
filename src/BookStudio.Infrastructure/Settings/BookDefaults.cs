@@ -63,8 +63,16 @@ public sealed record BookDefaults
     public string HeroesFor(Book book)
     {
         var heroes = book.HeroPresence == HeroPresence.None ? "" : Heroes.Trim();
+        if (HistoryRules.IsHistory(book))
+        {
+            return $"{heroes} {GrandparentsLook.Trim()}".Trim();
+        }
+
         return heroes.Length > 0 && book.Superheroes && SuperheroLook.Trim().Length > 0 ? $"{heroes} In this book they wear superhero outfits instead of the clothes above. {SuperheroLook.Trim()}" : heroes;
     }
+
+    /// <summary>How Grandpa and Grandma look, added to the heroes in a history book (Settings → Book defaults).</summary>
+    public string GrandparentsLook { get; set; } = HistoryRules.DefaultGrandparentsLook;
 
     /// <summary>"Author: …" on the front cover. Empty prints nothing.</summary>
     public string AuthorName { get; set; } = "";
@@ -193,9 +201,14 @@ public sealed record BookDefaults
     public StoryKind? KindNamed(string? name) =>
         string.IsNullOrWhiteSpace(name) ? null : (StoryKinds ?? []).FirstOrDefault(k => string.Equals(k.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The kinds a story collection can have: the list above and always History, which has rules of its own. A
+    /// line named "History" in Settings changes its tone, extra check and closing line.</summary>
+    public IReadOnlyList<StoryKind> CollectionKinds =>
+        [.. StoryKinds ?? [], .. (StoryKinds ?? []).Any(k => HistoryRules.IsHistoryKind(k.Name)) ? Array.Empty<StoryKind>() : [StoryKind.History]];
+
     /// <summary>The kind named <paramref name="name"/>, or the first kind (or a plain one) when it is gone.</summary>
     public StoryKind KindFor(string? name) =>
-        (StoryKinds ?? []).FirstOrDefault(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase))
+        CollectionKinds.FirstOrDefault(k => string.Equals(k.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase))
         ?? (StoryKinds ?? []).FirstOrDefault()
         ?? new StoryKind { Name = name ?? "Custom", Tone = "warm and gentle", Closing = "The End" };
 
@@ -219,6 +232,11 @@ public sealed record BookDefaults
         if ((SuperheroLook ?? "").Length > 600 || (SuperheroRules ?? "").Length > 800 || (SuperheroStoryRules ?? "").Length > 800)
         {
             return "The superhero outfits can be up to 600 characters and each set of superhero rules up to 800.";
+        }
+
+        if ((GrandparentsLook ?? "").Trim().Length is 0 or > 700)
+        {
+            return "Grandpa and Grandma's looks need 1 to 700 characters.";
         }
 
         if (string.IsNullOrWhiteSpace(PenName) || PenName.Length > 100)
@@ -336,7 +354,13 @@ public sealed record StoryTexts
     /// <summary>The heading of a comic's free "make your own comic" page.</summary>
     public string MakeYourOwnHeading { get; set; } = "Make your own comic!";
 
-    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading];
+    /// <summary>The heading over the facts after each story of a history book.</summary>
+    public string FactsHeading { get; set; } = "What is true in this story";
+
+    /// <summary>The small line under those facts.</summary>
+    public string FactsNote { get; set; } = "Dishu, Ruva, their grandparents and their talk are made up. The facts above are true.";
+
+    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading, FactsHeading, FactsNote];
 
     public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;
 }
@@ -365,6 +389,15 @@ public sealed record StoryKind
         new() { Name = "First learning", Tone = "playful; numbers, colours, shapes or animals woven into the story", Check = "every fact is correct and right for the age range", Closing = "The End" },
         new() { Name = "Custom", Tone = "warm and gentle, following the owner's idea", Check = "", Closing = "The End" },
     ];
+
+    /// <summary>The built-in kind of history books (<see cref="HistoryRules"/>).</summary>
+    public static StoryKind History => new()
+    {
+        Name = HistoryRules.Kind,
+        Tone = "warm and curious; Grandpa or Grandma tells Dishu and Ruva a true story about a person from India's past; starts and ends at home",
+        Check = "a grandparent tells it, the boys ask questions, it starts and ends at home, and nobody from the past is made a villain because of religion, community or country",
+        Closing = "The End",
+    };
 
     /// <summary>Reads the Settings box: one kind per line, "Name | Tone | Extra check | Closing line".</summary>
     public static List<StoryKind> Parse(string? text) =>
@@ -613,6 +646,7 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
             SuperheroLook = (value.SuperheroLook ?? "").Trim(),
             SuperheroRules = (value.SuperheroRules ?? "").Trim(),
             SuperheroStoryRules = (value.SuperheroStoryRules ?? "").Trim(),
+            GrandparentsLook = (value.GrandparentsLook ?? "").Trim(),
             AuthorName = value.AuthorName.Trim(),
             FollowHandle = value.FollowHandle.Trim(),
             FollowLink = value.FollowLink.Trim(),

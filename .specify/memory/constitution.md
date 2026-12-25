@@ -68,6 +68,12 @@ The existing repository is the source of truth. Work extends what is there; it d
 
 - No violence, scary or romantic content; no known characters, brands, logos or real people. Text and pictures are
   checked before Gate 2.
+- One exception, chosen by the owner on 2026-12-25: a history book (a story collection of the kind History) may name
+  real people of the past. Only people who died more than 60 years ago; the owner approves each name and ticks each
+  fact, shown with its source, at Gate 1; the words are checked against those facts and held until they pass or the
+  owner confirms them, on record; real people are never on the cover; pictures are new drawings, never copies of known
+  photos or paintings; no community, religion or country is the villain. Names protected by the Emblems and Names
+  (Prevention of Improper Use) Act, 1950 are never used, and neither is the national flag.
 - AI-disclosure answers are stored per book and format and always included in listings and the KDP pack.
 - The owner's edits are recorded as `HumanEdit` rows: they are the evidence of human creative input.
 
@@ -109,4 +115,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.2.1 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-25
+**Version**: 1.3.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-25

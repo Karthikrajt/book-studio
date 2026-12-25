@@ -30,6 +30,25 @@
                         <p class="small" role="status"><span class="spinner" aria-hidden="true"></span> Checking this story. It takes a minute or two.</p>
                     }
                     <StoryReportView Report="report" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || checking || improving)" Check="CheckStoryAsync" />
+                    @if (factsHeld)
+                    {
+                        <div class="card card-soft">
+                            <p><strong>Not checked against the facts</strong><br /><span class="small">These words did not pass the fact check, or changed after it. Change them and check the story again, ask for it to be written again, or compare it with the facts yourself.</span></p>
+                            <ConfirmButton Label="I checked the facts myself" Question="Is everything this story says about the past true? Your answer is recorded with your name." ConfirmLabel="Yes, it is true" Disabled="@(Busy || checking || improving)" OnConfirm="ConfirmFactsAsync" />
+                        </div>
+                    }
+                    @if (current.History?.Ticked is { Count: > 0 } ticked)
+                    {
+                        <details>
+                            <summary>The @ticked.Count facts it may use</summary>
+                            <ul class="page-list">
+                                @foreach (var fact in ticked)
+                                {
+                                    <li>@fact.Text <FactSource Url="@fact.Source" /></li>
+                                }
+                            </ul>
+                        </details>
+                    }
                     <StoryChecksView Findings="@findings.Where(f => f.StoryNumber == current.Number).ToList()" />
                     @foreach (var check in pages.SelectMany(p => p.Checks).Where(c => c.Name is "Story length" or "Fits the kind" or "Heroes in the story" || (c.Name == "Safe subject" && c.Failed)))
                     {
@@ -52,7 +71,7 @@
                         }
                         else
                         {
-                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@(Busy || checking || improving || version.StorySafetyFailed(current.Number))" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
+                            <button type="button" class="button" @onclick="ApproveWordsAsync" disabled="@(Busy || checking || improving || factsHeld || version.StorySafetyFailed(current.Number))" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Approve the words and draw the pictures</button>
                         }
                     </div>
                     <label class="field">
@@ -85,6 +104,20 @@
                     </div>
                     <button type="button" class="button" @onclick="ApprovePicturesAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />@(current.Number == version.StoryParts.Max(p => p.Number) ? "Approve the pictures and finish the book" : $"Approve the pictures and start story {current.Number + 1}")</button>
                 }
+                else if (factsWait || lookingUp)
+                {
+                    <p class="small">You changed this story's idea, so read its new facts before it is written.</p>
+                    @if (lookingUp)
+                    {
+                        <p class="small" role="status"><span class="spinner" aria-hidden="true"></span> Looking up the facts. It takes a minute.</p>
+                    }
+                    <HistoryFactsView BookId="Book.Id" Part="current" Limits="limits" Price="factsPrice" Locked="@(Busy || lookingUp)" Changed="Changed" />
+                    <button type="button" class="button" @onclick="StartStoryAsync" disabled="@(Busy || lookingUp || notReady is not null)"><Icon Name="check" Class="icon-sm" />Write story @current.Number</button>
+                    @if (notReady is not null)
+                    {
+                        <p class="small muted">@notReady</p>
+                    }
+                }
                 else
                 {
                     <p class="small">@(current.State == StoryPartState.DrawingPictures ? "The pictures are being drawn with the story picture chart." : "The words are being written.") This page updates by itself.</p>
@@ -106,7 +139,7 @@
         @if (version.StoryParts.Any(p => p.State == StoryPartState.Waiting))
         {
             <h3>Still to come</h3>
-            <p class="small">You can change an idea until its story starts. Changes are free.</p>
+            <p class="small">You can change an idea until its story starts. @(history ? "Its new facts are looked up when its turn comes, and wait for you." : "Changes are free.")</p>
             @foreach (var part in version.StoryParts.Where(p => p.State == StoryPartState.Waiting).OrderBy(p => p.Number))
             {
                 var number = part.Number;
@@ -146,6 +179,15 @@
     private decimal rewritePrice;
     private bool checking;
     private bool improving;
+
+    // ---- History books ----
+    private bool history;
+    private bool factsHeld;
+    private bool factsWait;
+    private bool lookingUp;
+    private string? notReady;
+    private decimal factsPrice;
+    private BookStudio.Core.Stories.HistoryOptions limits = new();
     private Dictionary<int, string> words = [];
     private Dictionary<int, string> redrawNotes = [];
     private Dictionary<int, string> concepts = [];
@@ -168,14 +210,26 @@
             redrawNotes.TryAdd(page.Number, "");
         }
 
+        history = BookStudio.Core.Stories.HistoryRules.IsHistory(Book);
+        factsHeld = version is not null && current?.State == StoryPartState.WordsReady && version.StoryFactsHeld(current.Number);
+        lookingUp = history && BookStudio.Core.Stories.HistoryRules.IsLookingUp(Book);
+        factsWait = history && current is not null && Book.StatusNote == BookStudio.Core.Stories.HistoryRules.FactsWaitingNote(current.Number);
+        if (factsWait || lookingUp)
+        {
+            await using var facts = ScopeFactory.CreateAsyncScope();
+            limits = facts.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<BookStudio.Core.Stories.HistoryOptions>>().Value;
+            notReady = facts.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Stories.HistoryResearcher>().NotReady(current!);
+            factsPrice = facts.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>().EstimateFactsInr();
+        }
+
         if (version is not null && current?.State == StoryPartState.WordsReady)
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
             var options = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
             findings = BookStudio.Core.Stories.StoryChecks.For(Book, version, options.AgeProfiles);
             var estimator = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Ai.CostEstimator>();
-            checkPrice = estimator.EstimateStoryCheckInr();
-            rewritePrice = estimator.EstimateCollectionStoryInr();
+            checkPrice = estimator.EstimateStoryCheckInr(history);
+            rewritePrice = estimator.EstimateCollectionStoryInr(history);
             scoring = options.StoryScoring;
             improving = BookStudio.Core.Stories.WordImprovement.IsWorking(Book);
             checking = BookStudio.Infrastructure.Stories.StoryReviewer.IsChecking(Book);
@@ -197,6 +251,18 @@
     {
         var (id, number) = (Book.Id, current!.Number);
         return RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().ApproveWordsAsync(id, number, by), $"Story {number}'s words approved. Its pictures are being drawn.");
+    }
+
+    private Task ConfirmFactsAsync()
+    {
+        var (id, number) = (Book.Id, current!.Number);
+        return RunAsync((sp, by) => sp.GetRequiredService<StoryCollectionWorkflow>().ConfirmFactsAsync(id, number, by), $"Recorded: you checked story {number}'s facts.");
+    }
+
+    private Task StartStoryAsync()
+    {
+        var (id, number) = (Book.Id, current!.Number);
+        return RunAsync((sp, _) => sp.GetRequiredService<HistoryWorkflow>().StartStoryAsync(id, number), $"Story {number} is being written.");
     }
 
     private Task CheckStoryAsync()
