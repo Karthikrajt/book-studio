@@ -507,6 +507,7 @@ public sealed partial class StoryGenerator(
             await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), printable, cancellationToken);
         }
 
+        await files.SavePreviewsAsync(book.Id, version.Number, StoryBookLayout.PrintablePreviews(story, collection ? CollectionStories(version, pages, options.KindFor(book.StoryKind).Closing) : null, BookFiles.PreviewCount), cancellationToken);
         await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), ColouringBookLayout.FullCoverImage(cover), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }

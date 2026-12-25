@@ -537,6 +537,7 @@ public sealed partial class ColouringGenerator(
                 : layoutBook;
             await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), ColouringBookLayout.Printable(sized, size), cancellationToken);
         }
+        await files.SavePreviewsAsync(book.Id, version.Number, ColouringBookLayout.PrintablePreviews(layoutBook, BookFiles.PreviewCount), cancellationToken);
         await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), preview, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }

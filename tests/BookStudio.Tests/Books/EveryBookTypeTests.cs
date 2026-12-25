@@ -137,6 +137,11 @@ public sealed class EveryBookTypeTests : IAsyncLifetime
             using var archive = new ZipArchive(new MemoryStream(zip));
             Assert.All(new[] { "-letter.pdf", "-a4.pdf" }, end => Assert.True(archive.Entries.Single(e => e.Name.EndsWith(end, StringComparison.Ordinal)).Length > 10_000));
         });
+        await Step(services, async sp =>
+        {
+            var previews = await sp.GetRequiredService<BookStudio.Core.Common.IFileStore>().ReadPreviewsAsync(id, book.CurrentVersion!.Number);
+            Assert.Equal(Math.Min(size, BookFiles.PreviewCount), previews.Count);
+        });
         await Step(services, sp => sp.GetRequiredService<Publisher>().RunDueAsync());
         await Step(services, async sp =>
         {

@@ -24,7 +24,37 @@ public static class BookFiles
     public static string Printable(Guid bookId, int version, BookStudio.Core.Books.PrintableSize size) =>
         size == BookStudio.Core.Books.PrintableSize.Letter ? Printable(bookId, version) : $"books/{bookId:N}/v{version}/printable-{size.Key}.pdf";
 
+    /// <summary>How many inside pages a store listing shows.</summary>
+    public const int PreviewCount = 4;
+
+    /// <summary>An inside page of the printable as a picture, for store listings. Numbered from 1.</summary>
+    public static string Preview(Guid bookId, int version, int number) => $"books/{bookId:N}/v{version}/preview-{number}.png";
+
     /// <summary>The printable for another paper size, next to the US Letter one.</summary>
     public static string PrintableBeside(string letterPath, BookStudio.Core.Books.PrintableSize size) =>
         size == BookStudio.Core.Books.PrintableSize.Letter ? letterPath : letterPath.Replace("printable.pdf", $"printable-{size.Key}.pdf", StringComparison.Ordinal);
+}
+
+/// <summary>The preview pictures of a book's printable in the file store.</summary>
+public static class BookPreviews
+{
+    public static async Task SavePreviewsAsync(this BookStudio.Core.Common.IFileStore files, Guid bookId, int version, IReadOnlyList<byte[]> pictures, CancellationToken cancellationToken = default)
+    {
+        for (var i = 0; i < pictures.Count; i++)
+        {
+            await files.SaveAsync(BookFiles.Preview(bookId, version, i + 1), pictures[i], cancellationToken);
+        }
+    }
+
+    /// <summary>The saved previews, in order. Books laid out before Phase 26 have none.</summary>
+    public static async Task<List<byte[]>> ReadPreviewsAsync(this BookStudio.Core.Common.IFileStore files, Guid bookId, int version, CancellationToken cancellationToken = default)
+    {
+        var pictures = new List<byte[]>();
+        for (var i = 1; i <= BookFiles.PreviewCount && files.Exists(BookFiles.Preview(bookId, version, i)); i++)
+        {
+            pictures.Add(await files.ReadAsync(BookFiles.Preview(bookId, version, i), cancellationToken));
+        }
+
+        return pictures;
+    }
 }

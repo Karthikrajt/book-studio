@@ -89,85 +89,12 @@ public static class StoryBookLayout
         var used = comic is not null
             ? ComicRules.FrontMatterPages + comic.Count + ComicRules.BackMatterPages
             : StoryRules.FrontMatterPages + book.Pages.Count + StoryRules.BackMatterPages;
-        var safe = SafeFor(book);
 
         return Document.Create(doc =>
         {
             FrontMatter(doc, book);
 
-            foreach (var svg in comic ?? [])
-            {
-                // A comic page is drawn whole by the app; on home paper it is scaled to fit inside the margin.
-                doc.Page(p =>
-                {
-                    p.Size(SizeFor(book));
-                    p.Margin(book.Paper is null ? 0 : PrinterMargin, Unit.Inch);
-                    p.PageColor(Colors.White);
-                    p.Content().AlignCenter().AlignMiddle().Svg(svg).FitArea();
-                });
-            }
-
-            foreach (var page in book.Pages)
-            {
-                doc.Page(p =>
-                {
-                    p.Size(SizeFor(book));
-                    p.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
-                    if (book.Paper is not null)
-                    {
-                        // Home paper isn't square: the picture fills the width and the words sit above or below it.
-                        p.Margin(PrinterMargin, Unit.Inch);
-                        void Words(IContainer c) => c.Background(Soft).CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
-                            .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
-                        if (StoryRules.WordCount(page.Text) > LongPageWords)
-                        {
-                            // Long words take the room they need and the picture shrinks into the rest, so both stay on one sheet.
-                            p.Content().Decoration(sheet =>
-                            {
-                                if (page.Placement == StoryRules.Top)
-                                {
-                                    sheet.Before().PaddingBottom(14).Element(Words);
-                                }
-                                else
-                                {
-                                    sheet.After().PaddingTop(14).Element(Words);
-                                }
-
-                                sheet.Content().AlignCenter().AlignMiddle().Image(page.Picture).FitArea();
-                            });
-                            return;
-                        }
-
-                        p.Content().AlignMiddle().Column(col =>
-                        {
-                            col.Spacing(14);
-                            if (page.Placement == StoryRules.Top)
-                            {
-                                col.Item().Element(Words);
-                            }
-
-                            col.Item().AlignCenter().MaxHeight((float)book.Paper.WidthInches - 2 * PrinterMargin + 0.2f, Unit.Inch).Image(page.Picture).FitArea();
-                            if (page.Placement != StoryRules.Top)
-                            {
-                                col.Item().Element(Words);
-                            }
-                        });
-                        return;
-                    }
-
-                    p.Margin(0);
-                    p.Content().Layers(layers =>
-                    {
-                        layers.Layer().Image(page.Picture).FitUnproportionally();
-                        layers.PrimaryLayer().Padding(safe, Unit.Inch).Element(e =>
-                        {
-                            var box = page.Placement == StoryRules.Top ? e.AlignTop() : e.AlignBottom();
-                            box.Background("#E6FFFFFF").CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
-                                .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
-                        });
-                    });
-                });
-            }
+            StorySheets(doc, book);
 
             Page(doc, book, Soft, c => c.AlignMiddle().AlignCenter().Text(book.Texts.TheEnd).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(48).FontColor(Primary));
 
@@ -207,6 +134,101 @@ public static class StoryBookLayout
                 Page(doc, book, Colors.White, _ => { });
             }
         }).GeneratePdf();
+    }
+
+    /// <summary>The pages of a comic or a picture story, without the front and back matter.</summary>
+    private static void StorySheets(IDocumentContainer doc, StoryLayoutBook book)
+    {
+        var safe = SafeFor(book);
+        foreach (var svg in book.ComicPages ?? [])
+        {
+            // A comic page is drawn whole by the app; on home paper it is scaled to fit inside the margin.
+            doc.Page(p =>
+            {
+                p.Size(SizeFor(book));
+                p.Margin(book.Paper is null ? 0 : PrinterMargin, Unit.Inch);
+                p.PageColor(Colors.White);
+                p.Content().AlignCenter().AlignMiddle().Svg(svg).FitArea();
+            });
+        }
+
+        foreach (var page in book.Pages)
+        {
+            doc.Page(p =>
+            {
+                p.Size(SizeFor(book));
+                p.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Ink));
+                if (book.Paper is not null)
+                {
+                    // Home paper isn't square: the picture fills the width and the words sit above or below it.
+                    p.Margin(PrinterMargin, Unit.Inch);
+                    void Words(IContainer c) => c.Background(Soft).CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
+                        .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
+                    if (StoryRules.WordCount(page.Text) > LongPageWords)
+                    {
+                        // Long words take the room they need and the picture shrinks into the rest, so both stay on one sheet.
+                        p.Content().Decoration(sheet =>
+                        {
+                            if (page.Placement == StoryRules.Top)
+                            {
+                                sheet.Before().PaddingBottom(14).Element(Words);
+                            }
+                            else
+                            {
+                                sheet.After().PaddingTop(14).Element(Words);
+                            }
+
+                            sheet.Content().AlignCenter().AlignMiddle().Image(page.Picture).FitArea();
+                        });
+                        return;
+                    }
+
+                    p.Content().AlignMiddle().Column(col =>
+                    {
+                        col.Spacing(14);
+                        if (page.Placement == StoryRules.Top)
+                        {
+                            col.Item().Element(Words);
+                        }
+
+                        col.Item().AlignCenter().MaxHeight((float)book.Paper.WidthInches - 2 * PrinterMargin + 0.2f, Unit.Inch).Image(page.Picture).FitArea();
+                        if (page.Placement != StoryRules.Top)
+                        {
+                            col.Item().Element(Words);
+                        }
+                    });
+                    return;
+                }
+
+                p.Margin(0);
+                p.Content().Layers(layers =>
+                {
+                    layers.Layer().Image(page.Picture).FitUnproportionally();
+                    layers.PrimaryLayer().Padding(safe, Unit.Inch).Element(e =>
+                    {
+                        var box = page.Placement == StoryRules.Top ? e.AlignTop() : e.AlignBottom();
+                        box.Background("#E6FFFFFF").CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
+                            .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
+                    });
+                });
+            });
+        }
+    }
+
+    /// <summary>A few pages of the printable as pictures, so a store listing shows what the buyer gets. For a
+    /// collection: the opening page of a few stories.</summary>
+    public static IReadOnlyList<byte[]> PrintablePreviews(StoryLayoutBook book, IReadOnlyList<CollectionLayoutStory>? stories, int count)
+    {
+        ColouringBookLayout.EnsureFonts();
+        var paper = book with { Paper = PrintableSize.Letter };
+        IReadOnlyList<T> Some<T>(IReadOnlyList<T> all) => [.. ColouringBookLayout.PreviewPages(all.Count, count).Select(i => all[i])];
+        if (stories is not null)
+        {
+            return [.. Some(stories).Select(story => ColouringBookLayout.PreviewImages(doc => StoryPages(doc, paper, story, section: null))[0])];
+        }
+
+        var some = paper with { Pages = Some(book.Pages), ComicPages = book.ComicPages is { } comic ? Some(comic) : null };
+        return ColouringBookLayout.PreviewImages(doc => StorySheets(doc, some));
     }
 
     /// <summary>Title page, copyright and dedication, and "Meet the characters" with the chart. A printable starts

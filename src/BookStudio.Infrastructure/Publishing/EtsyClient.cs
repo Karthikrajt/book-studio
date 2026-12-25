@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json.Nodes;
 using BookStudio.Core.Publishing;
 using Microsoft.Extensions.Options;
 
@@ -31,6 +33,9 @@ public sealed record ListingFiles(byte[]? Pdf, string PdfName, byte[]? CoverPng)
 {
     /// <summary>More digital files for the same listing, such as the A4 copy of the printable.</summary>
     public IReadOnlyList<(byte[] Pdf, string Name)> ExtraPdfs { get; init; } = [];
+
+    /// <summary>Real inside pages of the printable, shown after the cover.</summary>
+    public IReadOnlyList<byte[]> Previews { get; init; } = [];
 }
 
 /// <summary>A draft listing made on a store: its id, and whether it was real.</summary>
@@ -41,70 +46,119 @@ public interface IStoreClient
 {
     Store Store { get; }
 
-    /// <summary>Creates a draft listing and returns the store's id for it. Drafts are never activated here:
-    /// the owner checks and activates them in the store. When the store isn't connected the client only pretends
-    /// and says so (<see cref="StoreDraft.Live"/> is false).</summary>
-    Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, CancellationToken cancellationToken = default);
+    /// <summary>Creates a draft listing with its pictures and files, and returns the store's id for it. When an
+    /// earlier try already made one (<paramref name="existingId"/>), that listing is finished instead of making a
+    /// second. <paramref name="created"/> is called with a new listing's id before anything is uploaded to it. When
+    /// the store isn't connected the client only pretends and says so (<see cref="StoreDraft.Live"/> is false).</summary>
+    Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Etsy Open API v3: creates a draft digital listing, then uploads the cover image and the PDF.</summary>
+/// <summary>Etsy Open API v3: creates a draft digital listing, then uploads the pictures and the PDFs it doesn't have yet.</summary>
 public sealed class EtsyClient(EtsyConnection etsy, IOptions<EtsyOptions> options) : IStoreClient
 {
     public Store Store => Store.Etsy;
 
-    public async Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, CancellationToken cancellationToken = default)
+    public async Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, CancellationToken cancellationToken = default)
     {
         if (await etsy.CredentialsAsync(cancellationToken) is not { } credentials)
         {
-            return new StoreDraft($"fake-etsy-{listing.Id:N}"[..24], Live: false);
+            return new StoreDraft($"{PretendPrefix}{listing.Id:N}"[..24], Live: false);
         }
 
         var token = await etsy.AccessTokenAsync(credentials, cancellationToken);
         var shop = Uri.EscapeDataString(credentials.ShopId);
         HttpRequestMessage Request(HttpMethod method, string path) => etsy.Request(method, path, token, credentials.ApiKeyHeader);
 
-        var form = new Dictionary<string, string>
+        async Task<JsonArray> ResultsAsync(string path)
         {
-            ["quantity"] = "999",
-            ["title"] = listing.Title.Length > 140 ? listing.Title[..140] : listing.Title,
-            ["description"] = listing.Description,
-            ["price"] = listing.Price.ToString("0.00", CultureInfo.InvariantCulture),
-            ["who_made"] = "i_did",
-            ["when_made"] = "made_to_order",
-            ["taxonomy_id"] = options.Value.TaxonomyId.ToString(CultureInfo.InvariantCulture),
-            ["type"] = "download",
-            ["is_supply"] = "false",
-            ["tags"] = string.Join(',', listing.Keywords.Take(13)),
-        };
-        using var create = Request(HttpMethod.Post, $"application/shops/{shop}/listings");
-        create.Content = new FormUrlEncodedContent(form);
-        var created = await etsy.SendAsync(create, cancellationToken);
-        var listingId = created["listing_id"]?.ToString() ?? throw new InvalidOperationException("Etsy returned no listing id.");
+            using var request = Request(HttpMethod.Get, path);
+            return (await etsy.SendAsync(request, cancellationToken))["results"] as JsonArray ?? [];
+        }
 
-        if (files.CoverPng is { } cover)
+        var listingId = existingId is null || existingId.StartsWith(PretendPrefix, StringComparison.Ordinal) ? null : Uri.EscapeDataString(existingId);
+        var picturesThere = new HashSet<int>();
+        var filesThere = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (listingId is not null)
         {
+            try
+            {
+                picturesThere = [.. (await ResultsAsync($"application/listings/{listingId}/images")).Select(i => i?["rank"]?.GetValue<int>() ?? 0)];
+                filesThere = (await ResultsAsync($"application/shops/{shop}/listings/{listingId}/files")).Select(f => f?["filename"]?.ToString() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                listingId = null; // The owner deleted that draft in Etsy: start again.
+                picturesThere = [];
+            }
+        }
+
+        if (listingId is null)
+        {
+            var form = new Dictionary<string, string>
+            {
+                ["quantity"] = "999",
+                ["title"] = listing.Title.Length > 140 ? listing.Title[..140] : listing.Title,
+                ["description"] = listing.Description,
+                ["price"] = listing.Price.ToString("0.00", CultureInfo.InvariantCulture),
+                ["who_made"] = "i_did",
+                ["when_made"] = "made_to_order",
+                ["taxonomy_id"] = options.Value.TaxonomyId.ToString(CultureInfo.InvariantCulture),
+                ["type"] = "download",
+                ["is_supply"] = "false",
+                // Etsy charges for every renewal, so the owner decides about each one.
+                ["should_auto_renew"] = "false",
+                ["tags"] = string.Join(',', listing.Keywords.Take(13)),
+            };
+            using var create = Request(HttpMethod.Post, $"application/shops/{shop}/listings");
+            create.Content = new FormUrlEncodedContent(form);
+            var answer = await etsy.SendAsync(create, cancellationToken);
+            listingId = answer["listing_id"]?.ToString() ?? throw new InvalidOperationException("Etsy returned no listing id.");
+            if (created is not null)
+            {
+                await created(listingId);
+            }
+        }
+
+        var pictures = files.CoverPng is { } cover ? new[] { cover }.Concat(files.Previews) : files.Previews;
+        foreach (var (picture, index) in pictures.Select((p, i) => (p, i)))
+        {
+            var rank = index + 1;
+            if (picturesThere.Contains(rank))
+            {
+                continue;
+            }
+
+            var name = index == 0 && files.CoverPng is not null ? "cover.png" : $"page-{rank}.png";
             using var image = Request(HttpMethod.Post, $"application/shops/{shop}/listings/{listingId}/images");
-            var content = new MultipartFormDataContent();
-            var part = new ByteArrayContent(cover);
-            part.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            content.Add(part, "image", "cover.png");
-            image.Content = content;
+            image.Content = Upload("image", picture, "image/png", name, rank);
             await etsy.SendAsync(image, cancellationToken);
         }
 
         var pdfs = files.Pdf is { } main ? new[] { (Pdf: main, Name: files.PdfName) }.Concat(files.ExtraPdfs) : files.ExtraPdfs;
-        foreach (var (pdf, name) in pdfs)
+        foreach (var ((pdf, name), index) in pdfs.Select((p, i) => (p, i)))
         {
+            if (filesThere.Contains(name))
+            {
+                continue;
+            }
+
             using var file = Request(HttpMethod.Post, $"application/shops/{shop}/listings/{listingId}/files");
-            var content = new MultipartFormDataContent();
-            var part = new ByteArrayContent(pdf);
-            part.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-            content.Add(part, "file", name);
+            var content = Upload("file", pdf, "application/pdf", name, index + 1);
             content.Add(new StringContent(name), "name");
             file.Content = content;
             await etsy.SendAsync(file, cancellationToken);
         }
 
         return new StoreDraft(listingId, Live: true);
+    }
+
+    /// <summary>Starts the made-up ids given while the shop isn't connected.</summary>
+    private const string PretendPrefix = "fake-etsy-";
+
+    private static MultipartFormDataContent Upload(string field, byte[] bytes, string type, string name, int rank)
+    {
+        var part = new ByteArrayContent(bytes);
+        part.Headers.ContentType = new MediaTypeHeaderValue(type);
+        return new MultipartFormDataContent { { part, field, name }, { new StringContent(rank.ToString(CultureInfo.InvariantCulture)), "rank" } };
     }
 }

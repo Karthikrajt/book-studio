@@ -107,6 +107,15 @@ public sealed class PublishJob
     public int Attempts { get; set; }
     public string? StoreId { get; set; }
     public string? Error { get; set; }
+
+    /// <summary>The owner's Gate 3 approval said this listing goes live by itself (Phase 26). False means a draft.</summary>
+    public bool AutoRelease { get; set; }
+
+    /// <summary>When the owner put the release on hold; null when it isn't held.</summary>
+    public DateTimeOffset? HeldAt { get; set; }
+
+    /// <summary>The steps of the KDP page the owner has ticked, separated by commas.</summary>
+    public string? StepsDone { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
