@@ -3389,3 +3389,6 @@ a.journey-link:hover {
 /* A store row on the book page: its buttons move under the text when a phone has no room beside it. */
 .publish-row { flex-wrap: wrap; }
 .publish-row .book-row-text { flex: 1 1 200px; }
+
+/* The tick that ends a step on the KDP page. */
+.step-tick { margin-top: var(--space-3); border-top: 1px solid var(--border); padding-top: var(--space-2); }

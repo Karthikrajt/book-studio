@@ -48,9 +48,9 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 23 | Story intelligence (planned, checked and scored stories; improve one page's words) | **Built** (2026-12-23, PRs #54–#60 and the last one after them; no before-and-after proof, the owner skipped the baseline) | [`specs/023-story-intelligence`](../specs/023-story-intelligence/spec.md) | L |
 | 24 | Superhero stories and comics (Super Dishu and Captain Ruva in picture stories, comics and collections) | **Built** (2026-12-23) | [`specs/024-superhero-stories`](../specs/024-superhero-stories/spec.md) | S |
 | 25 | Illustration intelligence (same characters on every page, planned scenes, better checks and redraws; the owner's brief calls it Phase 24) | **Done** (approved 2026-12-23; all 8 steps live; the new pictures won 17 of 20 blind pairs; the check that failed good pictures is corrected: the picture test, real picture costs, the look of the book, character profiles, planned scenes, picture checks, exact redraws, blind comparison) | [`specs/025-illustration-intelligence`](../specs/025-illustration-intelligence/spec.md) | L |
-| 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **In progress** (approved 2026-12-25) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
+| 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **Built** (approved and built 2026-12-25; the owner still connects Etsy and checks a first release) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
-| 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Approved** (2026-12-25), starts after Phase 26; its spec is not written yet | – | M |
+| 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Approved** (2026-12-25), its spec is not written yet | – | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -384,6 +384,15 @@ production-readiness report.
 - **Fixed on the way:** with locked characters, story pages were asked for as line art; they are now asked for in colour.
 - **Database changes:** `WidenHero`: `BookVersions.Hero` up to 2000 characters. **AI cost:** no extra call for a page.
 - **Known issues:** not tried with the real AI; the chart shows the outfits before any page is paid for.
+
+### Phase 26 – Automatic release
+
+- **Status:** built 2026-12-25 in four parts (PRs 79, 81, 82 and the KDP steps). Story books can reach Live. A failed
+  Etsy upload carries on with the same listing. After Gate 3 an Etsy listing goes live by itself when the owner turned
+  that on, and can be held or taken off. The KDP page is a list of steps that remembers what is done.
+- **Database changes:** `AddReleaseSteps`: three columns on `PublishJobs`. **AI cost:** none. Etsy charges $0.20 a listing.
+- **Known issues:** not tried with the real Etsy; the owner must connect the shop and check the first release. "How to
+  draw" books stay Etsy drafts. KDP has no upload API, so the owner pastes and presses Publish.
 
 ### Phase 27 – Income planner
 

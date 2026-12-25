@@ -28,9 +28,9 @@
 
 ## PR 4 – Short KDP day (US5)
 
-- [ ] T016 Tests: steps are remembered; no "published" before the slot
-- [ ] T017 "Ready for KDP" on Today; the KDP page as a step list
-- [ ] T018 `docs/AI-AND-STORES.md` and the roadmap
+- [x] T016 Tests: steps are remembered; no "published" before the slot
+- [x] T017 "Ready for KDP" on Today; the KDP page as a step list
+- [x] T018 `docs/AI-AND-STORES.md` and the roadmap
 
 ## Owner
 
