@@ -1839,5 +1839,50 @@
     "notes": "Settings → AI service → Test: one low-quality picture at the book's portrait size.",
     "text": "A simple black outline of a smiling sun on a white background, for a children's colouring book. No text.",
     "samples": {}
+  },
+  {
+    "key": "example.page-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list for a \"colouring with example\" book: every page stars its own original character.",
+    "text": "This is a colouring book of characters: each page stars ONE character, big and clear, doing one thing, with at most three simple things around it. Unless the page shows the main characters, invent a new character for it, and give each one a different look: age, hairstyle, body, clothes and colours. When the idea mentions films, film stars, heroes or novels, invent new characters with that feeling (such as a stunt pilot, a village hero, a dancer, a detective, a space captain or a funny inventor). Never copy or hint at a real person, or at a character from a film, book, game or show, also not under another name. The subject says who it is, how they look, what they wear and what they do. The name is the character's own first name and what they are, such as \"Meera the Stunt Pilot\". The fact is one true, simple sentence about what the character does or uses, never about a real person.",
+    "samples": {}
+  },
+  {
+    "key": "example.picture",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "The finished colour picture of a \"colouring with example\" page. The app takes the page to colour from its black outlines, so every shape needs one.",
+    "text": "A finished colouring-book page for ages {ageRange}, coloured in: {subject}. {character} Draw it like a clean printed cartoon: bold, solid BLACK outlines of even weight around every single shape, also hair, leaves, clouds, water and everything in the background, and every shape closed. Fill each shape with one flat, bright colour. No shading, no gradients, no highlights, no texture, no hatching, no coloured outlines and no shape without an outline. Hair is one flat colour, lighter than black, with at most five simple black lines in it. Dark things are drawn in a mid colour, never black; only the outlines and the pupils of the eyes are black. The character is big and centred, with a simple scene and large open shapes. Friendly face. No text, letters, numbers, signature, frame or border. Original design only: no known characters, brands, logos or real people. {note} {{VisualBible}} {{References}}",
+    "samples": {
+      "ageRange": "4-8",
+      "subject": "Meera, a girl with a short bob and a green flying jacket, waves from her small yellow aeroplane",
+      "character": "",
+      "note": "",
+      "VisualBible": "",
+      "References": ""
+    }
+  },
+  {
+    "key": "example.vision-check",
+    "category": "Checks",
+    "outputFormat": "vision",
+    "notes": "Asks a vision model whether both pages of a \"colouring with example\" pair are usable. It sees them side by side.",
+    "text": "This picture shows two pages of a colouring book for ages {ageRange}, side by side. Left: a finished colour picture of {subject}. Right: the same picture as black outlines, for the child to colour. Does it pass ALL of these: the left half clearly shows the subject; the right half shows the same main character and things, complete enough to colour, with no important part missing and no part turned into a black patch; bodies and faces are drawn correctly; no text or letters; no known characters, brands, logos, film stars or other real people; nothing scary or unsafe{{PeopleRule}}{{CostumeRule}}? Small lines missing in the background are fine. {{References}} In notes, say what is wrong and on which half, in one short sentence.",
+    "samples": {
+      "ageRange": "4-8",
+      "subject": "Meera, a girl with a short bob and a green flying jacket, waves from her small yellow aeroplane",
+      "PeopleRule": "",
+      "CostumeRule": "",
+      "References": ""
+    }
+  },
+  {
+    "key": "example.auto-redraw",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added when a \"colouring with example\" picture failed its checks and is drawn again.",
+    "text": "Draw a bold black outline around every shape, also in the background, and fill each shape with one flat, light or mid colour. Keep it simple, with plain hair, large open shapes and no dark or black areas.",
+    "samples": {}
   }
 ]

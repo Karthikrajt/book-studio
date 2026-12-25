@@ -33,6 +33,9 @@ public sealed class RoyaltyStep
 public sealed class PrintingCost
 {
     public bool Colour { get; set; }
+
+    /// <summary>KDP's cheaper colour printing, for longer books. Used only by books made for it.</summary>
+    public bool StandardColour { get; set; }
     public int MinPages { get; set; }
     public int MaxPages { get; set; }
     public decimal BaseUsd { get; set; }
@@ -50,7 +53,8 @@ public sealed record SaleProfit(decimal PriceUsd, decimal PrintingUsd, decimal K
     /// <summary>The sum for one copy, or null when the store's fees for this format, or the page count of a printed
     /// book, aren't known. An unknown is never guessed.</summary>
     /// <param name="interiorPages">Printed pages. Not used for downloads.</param>
-    public static SaleProfit? For(StoreRule rule, BookFormat format, decimal priceUsd, int? interiorPages, bool colour, decimal usdToInr)
+    /// <param name="standardColour">Printed in KDP's standard colour instead of premium.</param>
+    public static SaleProfit? For(StoreRule rule, BookFormat format, decimal priceUsd, int? interiorPages, bool colour, decimal usdToInr, bool standardColour = false)
     {
         if (rule.Fees.FirstOrDefault(f => f.Format == format) is not { } fees || priceUsd <= 0 || usdToInr <= 0)
         {
@@ -61,7 +65,7 @@ public sealed record SaleProfit(decimal PriceUsd, decimal PrintingUsd, decimal K
         if (format == BookFormat.Paperback)
         {
             if (interiorPages is not { } pages
-                || fees.Printing.FirstOrDefault(p => p.Colour == colour && pages >= p.MinPages && pages <= p.MaxPages) is not { } cost)
+                || fees.Printing.FirstOrDefault(p => p.Colour == colour && p.StandardColour == standardColour && pages >= p.MinPages && pages <= p.MaxPages) is not { } cost)
             {
                 return null;
             }

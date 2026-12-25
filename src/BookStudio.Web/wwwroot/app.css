@@ -3394,3 +3394,9 @@ a.journey-link:hover {
 
 /* The tick that ends a step on the KDP page. */
 .step-tick { margin-top: var(--space-3); border-top: 1px solid var(--border); padding-top: var(--space-2); }
+
+/* A colouring page and its coloured example, side by side as in the open book, also on a phone. */
+.example-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
+.example-pair figure { margin: 0; min-width: 0; }
+.example-pair img { display: block; width: 100%; aspect-ratio: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; }
+.example-pair figcaption { margin-top: 6px; }

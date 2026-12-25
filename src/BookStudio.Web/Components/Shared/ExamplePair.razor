@@ -1,0 +1,28 @@
+@using BookStudio.Infrastructure.Books
+
+@* The two pages of a "colouring with example" picture, side by side as in the open book. Tap one to see it full size. *@
+<div class="example-pair">
+    <figure>
+        <button type="button" class="sheet-zoom" aria-label="View the finished picture full size" @onclick="() => open = Coloured">
+            <img src="@Ui.FileUrl(Coloured)" alt="Finished in colour: @Subject" />
+        </button>
+        <figcaption class="small">Left page: finished</figcaption>
+    </figure>
+    <figure>
+        <button type="button" class="sheet-zoom" aria-label="View the page to colour full size" @onclick="() => open = PagePath">
+            <img src="@Ui.FileUrl(PagePath)" alt="To colour: @Subject" />
+        </button>
+        <figcaption class="small">Right page: to colour</figcaption>
+    </figure>
+</div>
+<ImagePreview Src="@(open is null ? null : Ui.FileUrl(open))" Title="@(open == PagePath ? "Page to colour" : "Finished picture")" Alt="@Subject" Caption="@Subject"
+              DownloadHref="@(open is null ? null : Ui.FileUrl(open, download: true))" OnClose="() => open = null" />
+
+@code {
+    /// <summary>The file of the page to colour. The coloured picture lies next to it.</summary>
+    [Parameter, EditorRequired] public string PagePath { get; set; } = "";
+    [Parameter] public string Subject { get; set; } = "";
+
+    private string? open;
+    private string Coloured => BookFiles.Coloured(PagePath);
+}

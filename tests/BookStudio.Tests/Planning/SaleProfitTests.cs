@@ -31,6 +31,13 @@ public sealed class SaleProfitTests
     public void A_kdp_paperback_keeps_the_royalty_less_printing(double price, int pages, bool colour, double keep) =>
         Assert.Equal((decimal)keep, SaleProfit.For(Rule(Store.Kdp), BookFormat.Paperback, (decimal)price, pages, colour, 90)!.KeepUsd);
 
+    /// <summary>KDP's standard colour, used from 72 pages: 60% of $12.99 less $1.00 + 72 × $0.0402.</summary>
+    [Theory]
+    [InlineData(12.99, 351)]
+    [InlineData(9.99, 189)]
+    public void A_long_colour_book_uses_the_cheaper_colour_printing(double price, int rupees) =>
+        Assert.Equal(rupees, Math.Round(SaleProfit.For(Rule(Store.Kdp), BookFormat.Paperback, (decimal)price, 72, true, 90, standardColour: true)!.KeepInr));
+
     [Theory]
     [InlineData(3.00, 196)]
     [InlineData(4.99, 354)]

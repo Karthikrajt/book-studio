@@ -59,7 +59,7 @@ holds the actual cost; a failed call removes it. A row still marked "(reserved)"
 call: its estimate is kept, because the provider may have charged it.
 
 Spending guards work the same with real AI: the monthly limit (₹9,500) and per-book limits (₹150 colouring,
-₹300 story) are checked before every paid call, and can be changed in Settings. Also set a hard monthly limit
+₹300 for story books and colouring books with a coloured example) are checked before every paid call, and can be changed in Settings. Also set a hard monthly limit
 in the provider's own billing page (the plan says ₹10,000).
 
 Picture story books (Phase 14) cost more per page than colouring books, because each page is a colour picture sent

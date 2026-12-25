@@ -296,10 +296,12 @@ else
 
     private decimal EstimateFor(int pages) => Math.Ceiling(pagePrice * pages);
 
-    /// <summary>A page's picture for the grid: a comic page as the app lettered it, once laid out.</summary>
+    /// <summary>A page's picture for the grid: a comic page as the app lettered it, once laid out; the coloured
+    /// half of a page with an example.</summary>
     private string? Picture(Page p) =>
         p.Image is null ? null
         : book?.Type == BookType.Comic && version?.InteriorPdfPath is not null ? Ui.FileUrl(BookStudio.Infrastructure.Books.BookFiles.ComicPage(book.Id, version.Number, p.Number))
+        : book?.Type == BookType.ColourByExample ? Ui.FileUrl(BookStudio.Infrastructure.Books.BookFiles.Coloured(p.Image.FilePath))
         : Ui.FileUrl(p.Image.FilePath);
 
     private static string Caption(Page p)

@@ -51,6 +51,9 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **Built** (approved and built 2026-12-25; the owner still connects Etsy and checks a first release) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
 | 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Being built** (approved 2026-12-25; parts 1 and 2 built: connect and test, on sale by itself after Gate 3) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
+| 33 | Colouring books with a coloured example (finished picture on the left, the same picture to colour on the right, with a colour guide) | **Built** (approved and built 2026-12-25; not tried with the real AI) | [`specs/033-colouring-with-example`](../specs/033-colouring-with-example/spec.md) | M |
+
+Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -402,6 +405,15 @@ production-readiness report.
 - **Database changes:** `AddBookProposals`: one new table. **AI cost:** one text call a week, two at most.
 - **Known issues:** not tried with the real AI. Demand is a guess until books sell. KDP sales count only when they are
   typed in on Money. Story collections are not proposed. Store fees are configuration and must be updated by hand.
+
+### Phase 33 – Colouring books with a coloured example
+
+- **Status:** built 2026-12-25. New book → "Colouring with example". The AI draws one flat-colour picture with black
+  outlines for each pair of pages; the app traces the page to colour from it and reads the colour guide from its colours.
+  Gate 1 always shows one real pair. New, original characters only.
+- **Database changes:** none. **AI cost:** about ₹196 for 30 pictures (limit ₹300), the same as 30 normal drawings.
+- **Known issues:** not tried with the real AI: how cleanly its outlines trace is the main unknown. The income planner
+  doesn't suggest this kind yet. The coloured picture prints at about 195 DPI.
 
 ## Dependencies
 
