@@ -181,6 +181,8 @@ code {
     word-break: break-all;
 }
 
+.callback-address { overflow-wrap: anywhere; }
+
 .mono {
     font-family: var(--font-mono);
     font-size: 0.85rem;
