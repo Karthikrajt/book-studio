@@ -1,0 +1,28 @@
+@* Why a topic was chosen: what is rising, the pages it was found on, and a look at rival books in the stores. *@
+@using System.Globalization
+@using BookStudio.Core.Planning
+
+<h3>Why this topic</h3>
+<p>@Trend.Rising</p>
+<p class="small">@(Trend.Until is { } until ? $"People should look for it until about {until.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}." : "It has no clear end date.")</p>
+<ul class="list">
+    @foreach (var source in Trend.Pages)
+    {
+        <li>
+            <a href="@source.Url" target="_blank" rel="noopener noreferrer">@(source.Title.Length > 0 ? source.Title : TrendRules.Website(source.Url))</a>
+            <span class="muted small">@TrendRules.Website(source.Url) · @(source.Date.Length > 0 ? source.Date : "date not known")</span>
+        </li>
+    }
+</ul>
+<h3>Check rival books</h3>
+<p class="small">The app can't read other books' prices and reviews, so take a quick look yourself.</p>
+<div class="row">
+    <a class="button button-secondary" href="@($"https://www.amazon.com/s?i=stripbooks&k={Search}")" target="_blank" rel="noopener noreferrer">Look on Amazon</a>
+    <a class="button button-secondary" href="@($"https://www.etsy.com/search?q={Search}")" target="_blank" rel="noopener noreferrer">Look on Etsy</a>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TrendTopic Trend { get; set; } = null!;
+
+    private string Search => Uri.EscapeDataString(Trend.Search);
+}

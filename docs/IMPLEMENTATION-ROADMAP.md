@@ -51,7 +51,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **Built** (approved and built 2026-12-25; the owner still connects Etsy and checks a first release) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
 | 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Built** (approved and built 2026-12-25; the owner still connects Gumroad, runs the test upload and checks a first book) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
-| 30 | Daily trend books (one rising topic a day becomes a book idea at Gate 1) | **Plan only**, waiting for the owner | [`specs/030-daily-trends`](../specs/030-daily-trends/spec.md) | M |
+| 30 | Daily trend books (one rising topic a day becomes a book idea at Gate 1) | **In progress** (approved 2026-12-25; part 1 of 3 built) | [`specs/030-daily-trends`](../specs/030-daily-trends/spec.md) | M |
 | 33 | Colouring books with a coloured example (small finished picture and colour guide at the top of each page, the same picture large below it to colour) | **Built** (approved and built 2026-12-25; not tried with the real AI) | [`specs/033-colouring-with-example`](../specs/033-colouring-with-example/spec.md) | M |
 | 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
 
@@ -417,6 +417,15 @@ production-readiness report.
 - **Known issues:** not tried with the real Gumroad; some of its answers are known only from other developers' notes.
   Gumroad's marketplace shows a book only after $100 of sales, a category and a first sale, so links must bring the first
   buyers. The app doesn't set Gumroad's category.
+
+### Phase 30 – Daily trend books
+
+- **Status:** approved 2026-12-25; part 1 of 3 built. Ideas → Daily ideas → "Find one now" searches the web for a rising
+  topic. The app keeps only pages the search really opened, needs two different websites, and refuses topics that end too
+  soon, repeat an earlier one or earn too little. It suggests a book and starts none. Part 2 makes it run each morning.
+- **Database changes:** `AddTrends`: two columns on `BookProposals` and the table `TrendRuns`. **AI cost:** about ₹6 a search,
+  ₹11 at most, twice that if asked again.
+- **Known issues:** not tried with the real AI. No store lets the app read rival books, so the owner looks with one tap.
 
 ### Phase 33 – Colouring books with a coloured example
 

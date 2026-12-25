@@ -1,0 +1,141 @@
+@page "/ideas/daily"
+@using System.Globalization
+@using BookStudio.Core.Planning
+@using BookStudio.Infrastructure.Planning
+@using Microsoft.Extensions.Options
+@inherits StudioPage
+@inject IOptions<TrendOptions> Options
+
+<PageTitle>Daily ideas · Book Studio</PageTitle>
+
+<div class="page">
+    <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="Books from rising topics" Title="Daily ideas" Description="The app searches the web for a topic that is getting popular and suits a children's book. Nothing is made until you choose." />
+
+    <Notice Error="@Error" Message="@Message" />
+
+    @if (waiting is null)
+    {
+        <Skeleton Kind="lines" Count="6" Label="Loading the ideas" />
+    }
+    else
+    {
+        <div class="two-col two-col-wide">
+            <div class="stack">
+                @if (waiting.Count == 0)
+                {
+                    <section class="card">
+                        <EmptyState IconName="sparkles" Title="No topic waiting" Text="Press Find one now. The search takes about a minute." />
+                    </section>
+                }
+                @foreach (var view in waiting)
+                {
+                    <ProposalCard @key="view.Proposal.Id" View="view" Busy="Busy" OnMake="MakeAsync" OnSkip="SkipAsync" />
+                }
+            </div>
+
+            <div class="stack">
+                <section class="card" aria-labelledby="find-heading">
+                    <h2 id="find-heading">Find a topic</h2>
+                    @if (waiting.Count < Options.Value.MaxWaiting)
+                    {
+                        <button type="button" class="button" @onclick="FindAsync" disabled="@Busy" aria-busy="@(finding ? "true" : null)">@(finding ? "Searching…" : "Find one now")</button>
+                        <p class="muted small">Costs at most about @Ui.Rupees(price), or twice that if the first answer can't be used.</p>
+                    }
+                    else
+                    {
+                        <p>@Options.Value.MaxWaiting topics wait for you. Make or skip one to search again.</p>
+                    }
+                    <p class="muted small">It doesn't run by itself yet. Try it for a week first and see if the topics are good.</p>
+                </section>
+
+                <section class="card" aria-labelledby="runs-heading">
+                    <h2 id="runs-heading">Last 30 days</h2>
+                    @if (runs.Count == 0)
+                    {
+                        <p>No search yet.</p>
+                    }
+                    else
+                    {
+                        <p class="small">@runs.Count @(runs.Count == 1 ? "search" : "searches"), @Ui.Rupees(runs.Sum(r => r.CostInr)) in all.</p>
+                        <ul class="list">
+                            @foreach (var run in runs)
+                            {
+                                <li>
+                                    <strong>@run.Day.ToString("d MMM", CultureInfo.InvariantCulture): @Result(run)</strong>
+                                    <span class="small">@run.Note</span>
+                                    <span class="muted small">@Ui.Rupees(run.CostInr)</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<ProposalView>? waiting;
+    private IReadOnlyList<TrendRun> runs = [];
+    private decimal price;
+    private bool finding;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var finder = scope.ServiceProvider.GetRequiredService<TrendFinder>();
+        price = await finder.EstimateInrAsync();
+        runs = await finder.RecentAsync();
+        waiting = await scope.ServiceProvider.GetRequiredService<IncomePlanner>().WaitingAsync(ProposalSource.Trend);
+    }
+
+    private async Task FindAsync()
+    {
+        finding = true;
+        TrendRun? run = null;
+        if (await ActAsync(async sp => run = await sp.GetRequiredService<TrendFinder>().FindNowAsync()))
+        {
+            Message = run?.Outcome switch
+            {
+                TrendOutcome.Found => "A new topic is ready.",
+                TrendOutcome.Nothing => "No topic today. " + run.Note,
+                null => "Enough topics wait for you already.",
+                _ => null,
+            };
+            Error = run?.Outcome == TrendOutcome.Failed ? run.Note : null;
+        }
+
+        finding = false;
+        await LoadAsync();
+    }
+
+    private async Task MakeAsync(Guid id)
+    {
+        var by = await UserNameAsync();
+        Guid bookId = default;
+        if (await ActAsync(async sp => bookId = await sp.GetRequiredService<IncomePlanner>().MakeAsync(id, by)))
+        {
+            Navigation.NavigateTo($"books/{bookId}/idea");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task SkipAsync(Guid id)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<IncomePlanner>().SkipAsync(id, by), "Skipped. This topic won't come back for now.");
+        await LoadAsync();
+    }
+
+    private static string Result(TrendRun run) => run.Outcome switch
+    {
+        TrendOutcome.Found => "a topic was found",
+        TrendOutcome.Nothing => "no good topic",
+        TrendOutcome.Failed => "the search failed",
+        _ => "stopped before it finished",
+    };
+}

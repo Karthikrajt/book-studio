@@ -1,13 +1,13 @@
 # Tasks: Daily trend books
 
-Nothing starts before the owner approves the spec and plan.
+Approved on 25 December 2026. Part 2 starts after the owner has looked at a week of real topics (T005).
 
 ## Part 1 – Find and show
 
-- [ ] T001 `TrendOptions`, `TrendRules` (pages, weeks left, repeats, smallest profit), with tests
-- [ ] T002 Migration: `BookProposals.Source`, `BookProposals.TrendJson`, `TrendRuns`
-- [ ] T003 Prompt `trend.find`; `TrendFinder`; event names in `ContentSafety`; tests with fakes, also for made-up pages
-- [ ] T004 `/ideas/daily` with "Find one now", its highest cost and the links; screens checked at three widths
+- [x] T001 `TrendOptions`, `TrendRules` (pages, weeks left, repeats, smallest profit), with tests
+- [x] T002 Migration: `BookProposals.Source`, `BookProposals.TrendJson`, `TrendRuns`
+- [x] T003 Prompt `trend.find`; `TrendFinder`; event names in `ContentSafety`; tests with fakes, also for made-up pages
+- [x] T004 `/ideas/daily` with "Find one now", its highest cost and the links; screens checked at three widths
 - [ ] T005 The owner looks at one week of real topics
 
 ## Part 2 – By itself

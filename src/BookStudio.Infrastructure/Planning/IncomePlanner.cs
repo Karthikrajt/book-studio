@@ -152,9 +152,9 @@ public sealed partial class IncomePlanner(
     }
 
     /// <summary>The proposals waiting for the owner, with the profit sums at today's prices.</summary>
-    public async Task<IReadOnlyList<ProposalView>> WaitingAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProposalView>> WaitingAsync(ProposalSource source = ProposalSource.Planner, CancellationToken cancellationToken = default)
     {
-        var waiting = await db.BookProposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Waiting).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
+        var waiting = await db.BookProposals.AsNoTracking().Where(p => p.Status == ProposalStatus.Waiting && p.Source == source).OrderBy(p => p.CreatedAt).ToListAsync(cancellationToken);
         var pictures = (await defaults.GetAsync(cancellationToken)).CollectionPicturesPerStory;
         var views = new List<ProposalView>();
         foreach (var p in waiting)
@@ -238,10 +238,10 @@ public sealed partial class IncomePlanner(
         db.BookProposals.Where(x => x.Id == proposalId).ExecuteUpdateAsync(s => s.SetProperty(x => x.BookId, bookId), cancellationToken);
 
     private Task<int> WaitingCountAsync(CancellationToken cancellationToken) =>
-        db.BookProposals.CountAsync(p => p.Status == ProposalStatus.Waiting, cancellationToken);
+        db.BookProposals.CountAsync(p => p.Status == ProposalStatus.Waiting && p.Source == ProposalSource.Planner, cancellationToken);
 
     /// <summary>Titles that must not be suggested: every book, and suggestions waiting or skipped not long ago.</summary>
-    private async Task<List<string>> KnownTitlesAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    internal async Task<List<string>> KnownTitlesAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var since = now.AddDays(-options.Value.RememberSkippedDays);
         var books = await db.Books.Where(b => b.Title != "" && b.Status != BookStatus.Rejected).OrderByDescending(b => b.CreatedAt).Select(b => b.Title).ToListAsync(cancellationToken);
@@ -323,9 +323,9 @@ public sealed partial class IncomePlanner(
     private static List<Suggestion> Read(string json) =>
         [.. (JsonNode.Parse(json)?["books"] as JsonArray ?? []).Select(n => n.Deserialize<Suggestion>(Web)).OfType<Suggestion>()];
 
-    private static bool Same(string? a, string? b) => string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
+    internal static bool Same(string? a, string? b) => string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static string Cut(string? text, int max)
+    internal static string Cut(string? text, int max)
     {
         var trimmed = (text ?? "").Trim();
         return trimmed.Length <= max ? trimmed : trimmed[..(max - 1)].TrimEnd() + "…";
@@ -340,7 +340,7 @@ public sealed partial class IncomePlanner(
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     [GeneratedRegex(@"^(?:[1-9]|1[0-2])-(?:[2-9]|1[0-2])$")]
-    private static partial Regex Ages();
+    internal static partial Regex Ages();
 
     private sealed record Suggestion(
         string Title, string Type, string Idea, string Theme, string AgeRange, int PageCount,

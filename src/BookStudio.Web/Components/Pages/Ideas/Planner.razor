@@ -31,32 +31,7 @@
                 }
                 @foreach (var view in waiting)
                 {
-                    var p = view.Proposal;
-                    <section class="card" aria-labelledby="@($"p-{p.Id}")">
-                        <div>
-                            <h2 id="@($"p-{p.Id}")">@p.Title</h2>
-                            <p class="muted small">@(new Book { Type = p.Type }.TypeLabel) · ages @p.AgeRange · @p.PageCount @(BookTypes.IsStory(p.Type) ? "story pages" : "pages to make")@(p.SeriesName is null ? "" : $" · {p.SeriesName}")</p>
-                        </div>
-                        <p>@p.Idea</p>
-                        @if (p.Occasion is not null && p.OccasionDate is { } date)
-                        {
-                            <p><span class="chip chip-review">For @p.Occasion, @date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span></p>
-                        }
-                        <dl class="summary-list">
-                            <dt>Who buys it</dt><dd>@p.Buyer</dd>
-                            <dt>Why it could sell</dt><dd>@p.Why</dd>
-                            <dt>Risk</dt><dd>@p.Risk</dd>
-                            <dt>Based on</dt><dd>@p.Evidence</dd>
-                        </dl>
-                        <h3>What one copy earns</h3>
-                        <ProfitTable Products="view.Products" AiCostInr="view.AiCostInr" />
-                        <div class="row">
-                            <button type="button" class="button" @onclick="() => MakeAsync(p.Id)" disabled="@Busy" aria-label="@($"Make {p.Title}")">Make this book</button>
-                            <a class="button button-secondary" href="ideas/new?suggestion=@p.Id" aria-label="@($"Change {p.Title} first")">Change first</a>
-                            <button type="button" class="button button-ghost" @onclick="() => SkipAsync(p.Id)" disabled="@Busy" aria-label="@($"Skip {p.Title}")">Skip</button>
-                        </div>
-                        <p class="muted small">"Make this book" writes its plan, a small text cost. No picture is drawn until you approve it at Gate 1.</p>
-                    </section>
+                    <ProposalCard @key="view.Proposal.Id" View="view" Busy="Busy" OnMake="MakeAsync" OnSkip="SkipAsync" />
                 }
             </div>
 
