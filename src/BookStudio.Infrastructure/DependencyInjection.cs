@@ -132,6 +132,8 @@ public static class DependencyInjection
         services.AddScoped<GumroadClient>();
         services.AddScoped<IStoreClient>(sp => sp.GetRequiredService<GumroadClient>());
         services.AddScoped<GumroadUploadTest>();
+        services.AddScoped<GumroadSalesImporter>();
+        services.AddScoped<SellOnGumroad>();
 
         // Job queue: Hangfire with its tables in PostgreSQL (schema "hangfire").
         var connectionString = ConnectionString(configuration);

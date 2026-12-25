@@ -21,10 +21,10 @@
 
 ## PR 3 – Books I already have, and sales (US3, US4)
 
-- [ ] T012 Tests: status and other listings untouched; no sale twice; refunds; no buyer details kept
-- [ ] T013 "Sell on Gumroad too" with its own Gate 3
-- [ ] T014 Daily sales import, Money and planner
-- [ ] T015 Screens checked at phone, tablet and desktop widths; `docs/AI-AND-STORES.md` and the roadmap
+- [x] T012 Tests: status and other listings untouched; no sale twice; refunds; no buyer details kept
+- [x] T013 "Sell on Gumroad too" with its own Gate 3
+- [x] T014 Daily sales import, Money and planner
+- [x] T015 Screens checked at phone, tablet and desktop widths; `docs/AI-AND-STORES.md` and the roadmap
 
 ## Owner
 

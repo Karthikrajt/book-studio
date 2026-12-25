@@ -241,6 +241,10 @@ else
                         </li>
                     }
                 </ul>
+                @if (canAddGumroad)
+                {
+                    <div class="row"><a class="button button-secondary" href="books/@book.Id/gumroad">Sell on Gumroad too</a></div>
+                }
             </section>
         }
 
@@ -309,6 +313,7 @@ else
     private decimal limit;
     private int edits;
     private List<PublishJob> jobs = [];
+    private bool canAddGumroad;
     private Asset? chart;
     private string chartNote = "";
     private decimal chartPrice;
@@ -339,6 +344,7 @@ else
         var listingIds = book.Listings.Select(l => l.Id).ToList();
         jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing).Where(j => listingIds.Contains(j.ListingId)).OrderBy(j => j.ScheduledFor).ToListAsync());
         await using var scope = ScopeFactory.CreateAsyncScope();
+        canAddGumroad = await scope.ServiceProvider.GetRequiredService<SellOnGumroad>().CanAddAsync(book);
         limit = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         var sourceId = book.EditionOfId;
         source = sourceId is null ? null : await QueryAsync(db => db.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == sourceId));

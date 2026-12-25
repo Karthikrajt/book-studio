@@ -1,0 +1,94 @@
+@page "/books/{Id:guid}/gumroad"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Publishing
+@using Microsoft.Extensions.Options
+@inherits StudioPage
+@inject IOptions<StoreRulesOptions> Stores
+@inject BookStudio.Infrastructure.Planning.ProfitCalculator Profits
+
+<PageTitle>Sell on Gumroad · Book Studio</PageTitle>
+
+@if (!loaded)
+{
+    <Skeleton />
+}
+else
+{
+    <div class="page">
+        <PageHeader BackHref="@($"books/{Id}")" BackLabel="@(listing?.Title ?? "Book")" Eyebrow="Gate 3 · one more store" Title="Sell on Gumroad" Description="The book's other stores stay as they are. Nothing is uploaded until you approve here." />
+        <Notice Error="@Error" Message="@Message" />
+        @if (listing is null)
+        {
+            <EmptyState IconName="books" Title="Nothing to add here" Text="The book is already on Gumroad, isn't approved yet, or Gumroad isn't connected in Settings.">
+                <a class="button" href="books/@Id">Back to the book</a>
+            </EmptyState>
+        }
+        else
+        {
+            <section class="card" aria-labelledby="gumroad-listing">
+                <h2 id="gumroad-listing">@listing.Title</h2>
+                @if (plan!.GoesLive)
+                {
+                    <p class="form-ok"><strong>Goes live on Gumroad by itself</strong> on @Ui.When(slot) or soon after. Listing on Gumroad is free.</p>
+                }
+                else
+                {
+                    <p class="muted"><strong>Stops as a draft on Gumroad</strong>, and you press Publish there. @plan.WhyDraft</p>
+                }
+                <label class="field"><span>Description, with the AI statement</span><textarea @bind="description" rows="12"></textarea></label>
+                <label class="field"><span>Tags (up to @Stores.Value.For(Store.Gumroad).Listing.Keywords, one per line)</span><textarea @bind="tags" rows="7"></textarea></label>
+                <label class="field"><span>Price (USD)</span><input type="number" min="0.99" step="0.01" @bind="price" @bind:event="oninput" /></label>
+                <ProfitTable Products="@([new(Store.Gumroad, BookFormat.PrintablePdf, price, Profits.Calculate(Store.Gumroad, BookFormat.PrintablePdf, price, type, null))])" AiCostInr="aiCost" Spent="true" />
+            </section>
+            <div class="action-bar">
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">@(plan.GoesLive ? "Approve: Gumroad goes live" : "Approve and make the draft")</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private bool loaded;
+    private Listing? listing;
+    private ReleasePlan? plan;
+    private DateTimeOffset slot;
+    private BookType type;
+    private decimal aiCost;
+    private string description = "";
+    private string tags = "";
+    private decimal price;
+    private readonly DateTimeOffset opened = DateTimeOffset.UtcNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        type = await QueryAsync(db => db.Books.Where(b => b.Id == Id).Select(b => (BookType?)b.Type).FirstOrDefaultAsync()) ?? BookType.Colouring;
+        if (await QueryAsync(db => db.Books.AnyAsync(b => b.Id == Id)))
+        {
+            aiCost = await QueryAsync(db => db.Costs.Where(c => c.BookId == Id).SumAsync(c => c.AmountInr));
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            if (await scope.ServiceProvider.GetRequiredService<SellOnGumroad>().PrepareAsync(Id) is { } ready)
+            {
+                (listing, plan) = ready;
+                (description, tags, price) = (listing.Description, string.Join("\n", listing.Keywords), listing.Price);
+                slot = await scope.ServiceProvider.GetRequiredService<Publisher>().NextFreeSlotAsync(Store.Gumroad, BookFormat.PrintablePdf);
+            }
+        }
+
+        loaded = true;
+    }
+
+    private async Task ApproveAsync()
+    {
+        var by = await UserNameAsync();
+        var words = tags.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - opened).TotalSeconds);
+        if (await ActAsync(sp => sp.GetRequiredService<SellOnGumroad>().ApproveAsync(Id, description, words, price, plan!.GoesLive, by, seconds)))
+        {
+            Navigation.NavigateTo($"books/{Id}");
+        }
+    }
+}

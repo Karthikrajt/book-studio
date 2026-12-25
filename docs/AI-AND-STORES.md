@@ -207,6 +207,10 @@ says so and the book goes on sale; **Hold** and **Take off Gumroad** are on the 
 the test upload has worked. A failed upload carries on with the same product, 3 tries in all, then **Try again**.
 Fees, limits and the 8 new books a week are in `bookstudio.json`.
 
+A book that already passed Gate 3 has **Sell on Gumroad too** in its Publishing list, with its own approval. Gumroad sales
+come in every morning at 6:40 AM India time, or with **Import sales now**. Refunded sales are taken out again. Buyers'
+names and email addresses are never read or kept.
+
 Books can be put on sale only after a payout method (PayPal, for new accounts in India) is set in Gumroad.
 
 ## Income planner
