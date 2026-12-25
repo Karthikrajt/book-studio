@@ -53,6 +53,7 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **HumanEdit**: before, after and seconds spent. This is evidence of human creative input.
 - **Listing**: per store: price, currency, description, keywords, categories, AI-disclosure answers.
 - **PublishJob** and **PlatformQuota**: the scheduled slot, the status, and the weekly cap used.
+- **BookProposal**: a book the income planner suggests (Waiting, Made or Skipped). It is not a book until the owner chooses it.
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
 
 ## Hard rules (never break these)
@@ -90,6 +91,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - Sign in (with TOTP)
   - Today
   - New idea
+  - Income planner (books to make next)
   - Gate 1 idea
   - Gate 2 draft review (colouring): a grid of the cover and every page
   - Gate 2 page editor: redraw one page with the owner's prompt, upload their own drawing, lock it

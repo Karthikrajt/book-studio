@@ -183,6 +183,16 @@ Etsy__ShopId=<your shop id>
 
 Without a connection, publishing to Etsy is pretended and the Today screen says so.
 
+## Income planner
+
+Ideas → **Income planner** proposes books to make, every Monday at 8:00 AM India time, until two are waiting. Nothing is
+made until you press **Make this book**, and that book still waits at Gate 1. The switch on that page turns the Monday run
+off. The prompt is **Income plan** (`income.plan`) under Settings → Prompts.
+
+What a copy earns is worked out by the app, not by AI, from the `Fees` of each format in `src/bookstudio.json`
+(royalty, printing, listing and payment fees) and the dollar rate `Ai__UsdToInr`. Check them when a store changes its
+fees. The festival dates are in the `Planner` section of the same file; add the next year's dates before they run out.
+
 ## Store rules
 
 Weekly caps and week start times are in `src/bookstudio.json` (`Stores`), not in code. KDP: 2 new titles per

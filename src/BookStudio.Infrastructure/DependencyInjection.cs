@@ -1,6 +1,7 @@
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
+using BookStudio.Core.Planning;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Ai.Fake;
 using BookStudio.Infrastructure.Ai.OpenAi;
@@ -11,6 +12,7 @@ using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Files;
 using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Listings;
+using BookStudio.Infrastructure.Planning;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Publishing;
 using BookStudio.Infrastructure.Settings;
@@ -46,6 +48,7 @@ public static class DependencyInjection
         services.Configure<AiOptions>(configuration.GetSection("Ai"));
         services.Configure<BookStudioOptions>(configuration.GetSection("Books"));
         services.Configure<StoreRulesOptions>(o => configuration.GetSection("Stores").Bind(o.Rules));
+        services.Configure<PlannerOptions>(configuration.GetSection("Planner"));
         services.Configure<EtsyOptions>(configuration.GetSection("Etsy"));
         services.Configure<BackupOptions>(configuration.GetSection("Backup"));
 
@@ -115,6 +118,9 @@ public static class DependencyInjection
         services.AddScoped<PictureTestResults>();
         services.AddScoped<BookJobs>();
         services.AddScoped<SalesJobs>();
+        services.AddScoped<ProfitCalculator>();
+        services.AddScoped<IncomePlanner>();
+        services.AddScoped<PlannerJobs>();
         services.AddHttpClient<EtsyConnection>();
         services.AddScoped<EtsyClient>();
         services.AddScoped<IStoreClient>(sp => sp.GetRequiredService<EtsyClient>());
