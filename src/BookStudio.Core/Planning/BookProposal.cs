@@ -12,13 +12,24 @@ public enum ProposalStatus
     Skipped,
 }
 
-/// <summary>A book the income planner suggests. It isn't a book yet: only the owner's choice turns it into an idea,
+/// <summary>Who suggested a book.</summary>
+public enum ProposalSource
+{
+    /// <summary>The Monday income planner.</summary>
+    Planner,
+
+    /// <summary>The daily search for a rising topic.</summary>
+    Trend,
+}
+
+/// <summary>A book the income planner or the daily topic search suggests. It isn't a book yet: only the owner's choice turns it into an idea,
 /// which then goes through the three gates like any other.</summary>
 public sealed class BookProposal
 {
     public const int MaxTextLength = 600;
 
     public Guid Id { get; set; } = Guid.CreateVersion7();
+    public ProposalSource Source { get; set; }
     public BookType Type { get; set; }
     public string Title { get; set; } = "";
     public string Idea { get; set; } = "";
@@ -40,6 +51,9 @@ public sealed class BookProposal
 
     /// <summary>What the suggestion rests on, written by the app from real sales, never by the AI.</summary>
     public string Evidence { get; set; } = "";
+
+    /// <summary>For a daily topic: what is rising and the pages it was found on (<see cref="TrendTopic"/>).</summary>
+    public string? TrendJson { get; set; }
 
     public ProposalStatus Status { get; set; } = ProposalStatus.Waiting;
     public Guid? BookId { get; set; }

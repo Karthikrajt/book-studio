@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Plan only. Waiting for the owner's approval. Nothing is built.
+**Status**: Approved by the owner on 25 December 2026 ("Approve, one idea a day"). Part 1 is built; parts 2 and 3 are not.
 
 **Input**: The owner's vision, V5: "Every day the app takes a topic that is trending that day and prepares a book from it,
 instead of the owner supplying each idea." The owner chose "Plan daily trend books" on 25 December 2026.

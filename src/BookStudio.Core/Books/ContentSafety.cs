@@ -15,6 +15,7 @@ public sealed class ContentSafety
         "cocomelon", "chhota bheem", "motu patlu", "doraemon", "shinchan", "minecraft", "roblox", "sonic", "mario",
         "nintendo", "harry potter", "star wars", "dora", "thomas the tank", "sesame street", "nike", "adidas",
         "coca-cola", "mcdonald", "taylor swift", "modi", "virat kohli",
+        "olympic", "olympics", "paralympic", "paralympics", "fifa", "world cup", "super bowl",
     ];
 
     public static readonly string[] DefaultBlockedWords =

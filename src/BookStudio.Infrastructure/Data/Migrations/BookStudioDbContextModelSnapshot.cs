@@ -805,6 +805,13 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("Planner");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -819,6 +826,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TrendJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -837,6 +847,51 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("BookProposals");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Planning.TrendRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ByHand")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("CostInr")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Day")
+                        .IsUnique()
+                        .HasFilter("NOT \"ByHand\"");
+
+                    b.HasIndex("ProposalId");
+
+                    b.HasIndex("StartedAt");
+
+                    b.ToTable("TrendRuns");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Prompts.PromptTemplate", b =>
@@ -1329,6 +1384,14 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.HasOne("BookStudio.Core.Books.Book", null)
                         .WithMany()
                         .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Planning.TrendRun", b =>
+                {
+                    b.HasOne("BookStudio.Core.Planning.BookProposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
