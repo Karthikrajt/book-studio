@@ -20,6 +20,9 @@ public sealed class StoreRule
     /// <summary>Formats sold on this store.</summary>
     public List<BookFormat> Formats { get; set; } = [];
 
+    /// <summary>Whether the app sells <paramref name="format"/> on this store. No list means every format.</summary>
+    public bool Offers(BookFormat format) => Formats.Count == 0 || Formats.Contains(format);
+
     /// <summary>What the store keeps from a sale, per format. A format without a row has no profit figure.</summary>
     public List<StoreFees> Fees { get; set; } = [];
 

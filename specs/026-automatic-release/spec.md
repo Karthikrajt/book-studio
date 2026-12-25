@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft, waiting for the owner's approval. Nothing here is built.
+**Status**: Approved 25 December 2026 (decision card: "Approve, Etsy goes live by itself"). The owner is fine with pasting the
+content into KDP themselves
 
 **Input**: The owner, 25 December 2026: book creation is fine now; before any other new feature, finish the pending
 part, so that finished books are released automatically, planned with Spec Kit.

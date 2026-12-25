@@ -3,6 +3,7 @@ using BookStudio.Core.Books;
 using BookStudio.Core.Publishing;
 using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Publishing;
@@ -128,6 +129,24 @@ public sealed class EveryBookTypeTests : IAsyncLifetime
             using var archive = new ZipArchive(new MemoryStream(zip));
             Assert.All(new[] { "-interior.pdf", "-cover.pdf" }, end => Assert.True(archive.Entries.Single(e => e.Name.EndsWith(end, StringComparison.Ordinal)).Length > 10_000));
         });
+
+        // Phase 26: only formats the app has files for get a slot, so every kind of book can reach Live.
+        await Step(services, async sp =>
+        {
+            var (_, zip) = await sp.GetRequiredService<PublishingPackage>().BuildAsync(id, Store.Etsy);
+            using var archive = new ZipArchive(new MemoryStream(zip));
+            Assert.All(new[] { "-letter.pdf", "-a4.pdf" }, end => Assert.True(archive.Entries.Single(e => e.Name.EndsWith(end, StringComparison.Ordinal)).Length > 10_000));
+        });
+        await Step(services, sp => sp.GetRequiredService<Publisher>().RunDueAsync());
+        await Step(services, async sp =>
+        {
+            var jobs = await sp.GetRequiredService<BookStudioDbContext>().PublishJobs.Include(j => j.Listing).ToListAsync();
+            Assert.Equal([(Store.Kdp, BookFormat.Paperback), (Store.Etsy, BookFormat.PrintablePdf)], jobs.Select(j => (j.Listing!.Store, j.Listing.Format)).Order());
+            await sp.GetRequiredService<Publisher>().MarkSubmittedAsync(jobs.Single(j => j.Listing!.Store == Store.Kdp).Id, null);
+        });
+        Assert.Equal(BookStatus.InStoreReview, (await BookAsync(services, id)).Status);
+        await Step(services, sp => sp.GetRequiredService<Publisher>().MarkLiveAsync(id));
+        Assert.Equal(BookStatus.Live, (await BookAsync(services, id)).Status);
 
         if (type == BookType.PictureStory)
         {

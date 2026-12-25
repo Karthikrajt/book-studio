@@ -38,8 +38,7 @@
       "WeekResetsAtUtc": "00:00:00",
       "HasApi": false,
       "Formats": [
-        "Paperback",
-        "Ebook"
+        "Paperback"
       ],
       "Fees": [
         {

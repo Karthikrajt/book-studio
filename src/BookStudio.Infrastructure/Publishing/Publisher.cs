@@ -38,6 +38,11 @@ public sealed class Publisher(
         foreach (var listing in book.Listings.Where(l => !alreadyScheduled.Contains(l.Id)))
         {
             var rule = stores.Value.For(listing.Store);
+            if (!rule.Offers(listing.Format))
+            {
+                continue; // An older listing for a format the app has no file for (Kindle).
+            }
+
             var taken = await TakenSlotsAsync(listing.Store, listing.Format, cancellationToken);
             taken.AddRange(planned.Where(p => p.Store == listing.Store && p.Format == listing.Format).Select(p => p.Slot));
             var slot = PublishScheduler.NextSlot(rule, listing.Format, now, taken);
@@ -158,6 +163,31 @@ public sealed class Publisher(
             job.Listing!.StoreListingId = storeId.Trim();
         }
 
+        await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Cancels a slot for a format the app doesn't sell on that store (older story books have a Kindle slot
+    /// but no Kindle file). Its place in the weekly limit is free again and the book can move on.</summary>
+    public async Task SkipAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = await db.PublishJobs.Include(j => j.Listing).FirstAsync(j => j.Id == jobId, cancellationToken);
+        var listing = job.Listing!;
+        if (stores.Value.For(listing.Store).Offers(listing.Format))
+        {
+            throw new InvalidOperationException("Only a slot for a format the app can't make yet can be skipped.");
+        }
+
+        if (job.Status is PublishJobStatus.Submitted or PublishJobStatus.Live or PublishJobStatus.Cancelled)
+        {
+            return;
+        }
+
+        job.Status = PublishJobStatus.Cancelled;
+        await RecountQuotaAsync(listing.Store, listing.Format, job.Id, cancellationToken);
+        // Saved first: the check below reads the jobs' statuses from the database.
+        await db.SaveChangesAsync(cancellationToken);
+        var book = await db.Books.FirstAsync(b => b.Id == listing.BookId, cancellationToken);
         await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }

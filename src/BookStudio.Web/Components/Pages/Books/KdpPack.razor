@@ -4,6 +4,7 @@
 @using BookStudio.Infrastructure.Publishing
 @inherits StudioPage
 @inject IJSRuntime JS
+@inject Microsoft.Extensions.Options.IOptions<BookStudio.Infrastructure.Books.StoreRulesOptions> Stores
 
 <PageTitle>KDP upload pack · Book Studio</PageTitle>
 
@@ -50,6 +51,15 @@ else
                 <p class="form-error">This book's KDP slot starts @Ui.When(job.ScheduledFor). Publishing earlier would go over KDP's weekly limit of new titles.</p>
             }
         </section>
+
+        @foreach (var old in unavailable)
+        {
+            <section class="card">
+                <h2>@Ui.FormatName(old.Listing!.Format): not available yet</h2>
+                <p>This book also has a slot for a format the app can't make yet. Skip it so the book can go on to store review without it.</p>
+                <button type="button" class="button button-secondary" @onclick="() => SkipAsync(old.Id)" disabled="@Busy">Skip @Ui.FormatName(old.Listing.Format)</button>
+            </section>
+        }
 
         <section class="card">
             <h2>1. Paperback details</h2>
@@ -177,6 +187,10 @@ else
     private string paper = PrintSpec.WhitePaper;
     private List<PublishJob> history = [];
 
+    /// <summary>Open slots for formats the app no longer offers.</summary>
+    private IEnumerable<PublishJob> unavailable => history.Where(j => j.Status is PublishJobStatus.Scheduled or PublishJobStatus.InProgress or PublishJobStatus.Failed
+        && !Stores.Value.For(j.Listing!.Store).Offers(j.Listing.Format));
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
@@ -223,6 +237,12 @@ else
     {
         var parts = ageRange.Split('-');
         return parts.Length == 2 ? $"Minimum {parts[0]}, maximum {parts[1]}" : ageRange;
+    }
+
+    private async Task SkipAsync(Guid jobId)
+    {
+        await ActAsync(sp => sp.GetRequiredService<Publisher>().SkipAsync(jobId), "Skipped.");
+        await LoadAsync();
     }
 
     private async Task MarkSubmittedAsync()

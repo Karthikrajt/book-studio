@@ -163,7 +163,7 @@ else
         }
 
         coverPath = book.CurrentVersion is { } v ? BookFiles.FrontCover(book.Id, v.Number) : null;
-        forms = book.Listings.OrderBy(l => l.Store).ThenBy(l => l.Format).Select(ListingForm.From).ToList();
+        forms = book.Listings.Where(l => Stores.Value.For(l.Store).Offers(l.Format)).OrderBy(l => l.Store).ThenBy(l => l.Format).Select(ListingForm.From).ToList();
     }
 
     private static RenderFragment AiOptions() => builder =>

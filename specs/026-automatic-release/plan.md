@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/026-automatic-release` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md)
 
-**Status**: Draft, waiting for the owner's approval
+**Status**: Approved 25 December 2026
 
 ## Summary
 
