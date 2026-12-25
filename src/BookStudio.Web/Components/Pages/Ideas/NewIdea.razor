@@ -64,7 +64,7 @@
                         BookType.Comic => "A full-colour comic: 3 or 4 panels a page with speech bubbles. You read the whole script before any picture is drawn; the app writes every word in the bubbles, so they are always spelled right.",
                         BookType.StoryCollection => "Several short stories in one book. You give the idea for each story; each one is written, then drawn, and waits for your OK before the next.",
                         BookType.Activity => "Puzzles on one theme: mazes, dot-to-dot, spot the difference, matching and more, with the answers at the back. Most puzzles are made by the app for free; only a few pages need an AI picture.",
-                        BookType.ColourByExample => "Each picture is there twice: finished in colour on the left page, and to colour on the right page, with a colour guide. Name the characters or the feeling you want. The app invents new characters; real film stars and known characters can't be sold.",
+                        BookType.ColourByExample => "Each page has a small finished picture in colour at the top, with a colour guide, and the same picture big below it to colour. Name the characters or the feeling you want. The app invents new characters; real film stars and known characters can't be sold.",
                         _ => "Black-and-white pictures for children to colour.",
                     })</span>
                 </label>
@@ -299,7 +299,7 @@
                     BookType.Comic => "Next: the AI writes the whole comic script, panel by panel, and the look of the book (a small text cost). You read both at Gate 1 before any picture is drawn.",
                     BookType.StoryCollection when IsHistory => "Next: the AI fills in any missing story ideas, writes the look of the book and looks up the facts of each story. You approve the names and tick the facts at Gate 1; no story is written before that.",
                     BookType.StoryCollection => "Next: the AI fills in any missing story ideas and writes the look of the book (a small text cost). You check the list at Gate 1; no story is written before that.",
-                    BookType.ColourByExample => "Next: the AI writes the list of characters and draws the first picture (about ₹6), so you see a real pair of pages at Gate 1 before the rest is drawn.",
+                    BookType.ColourByExample => "Next: the AI writes the list of characters and draws the first picture (about ₹6), so you see a real page at Gate 1 before the rest is drawn.",
                     _ => "Next: the AI writes the page list and the look of the book (a small text cost). You check both at Gate 1 before any picture is drawn.",
                 })</p>
             </section>

@@ -42,7 +42,7 @@ public sealed class ListingBuilder(
         {
             ["title"] = book.Title,
             ["type"] = book.Type == BookType.ColourByExample
-                ? "Colouring book with a coloured example: every picture is there twice, finished in colour on the left page and to colour on the right page, with the names of its colours"
+                ? "Colouring book with a coloured example: at the top of each page a small finished picture in colour with the names of its colours, and below it the same picture, large, to colour; each page has a blank back"
                 : book.TypeLabel,
             ["theme"] = book.Theme,
             ["ageRange"] = book.AgeRange,

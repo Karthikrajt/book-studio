@@ -100,8 +100,8 @@ public sealed record LayoutBook(
     /// answers are printed at the back.</summary>
     public bool Activity { get; init; }
 
-    /// <summary>A colouring book with examples (Phase 33): the finished colour picture of each drawing, printed on the page
-    /// before it. Empty for every other book.</summary>
+    /// <summary>A colouring book with examples (Phase 33): the finished colour picture of each drawing, printed small at the
+    /// top of its page. Empty for every other book.</summary>
     public IReadOnlyList<LayoutExample> Examples { get; init; } = [];
 
     /// <summary>The answer pictures of an activity book, with the number of the puzzle they belong to.</summary>
@@ -119,8 +119,8 @@ public sealed record LayoutBook(
 /// <summary>The words printed with one drawing. Null leaves them out.</summary>
 public sealed record LayoutPage(string? Heading, string? Fact);
 
-/// <summary>The finished colour picture of one drawing, the heading above the page to colour, and the colours of its guide.</summary>
-public sealed record LayoutExample(byte[] Coloured, string? TryHeading, IReadOnlyList<GuideColour> Guide);
+/// <summary>The finished colour picture of one drawing and the colours of its guide.</summary>
+public sealed record LayoutExample(byte[] Coloured, IReadOnlyList<GuideColour> Guide);
 
 /// <summary>One answer in an activity book's answers section: the answer picture and the puzzle's number.</summary>
 public sealed record LayoutAnswer(int Number, byte[] Picture);
@@ -256,20 +256,11 @@ public static class ColouringBookLayout
             // 4. Each drawing on its own page with its heading and fact; a blank back stops markers bleeding through.
             for (var i = 0; i < book.Drawings.Count; i++)
             {
-                var drawing = book.Drawings[i];
-                var words = book.PageAt(i);
                 var number = i + 1;
-                if (withExamples)
-                {
-                    // The finished picture is a left-hand page and the page to colour is the right-hand page next to it.
-                    PairPages(doc, book, i, null);
-                    continue;
-                }
-
                 doc.Page(page =>
                 {
                     Setup(page, 0.6f);
-                    page.Content().Element(e => DrawingPage(e, book, drawing, words, 0.18f));
+                    page.Content().Element(e => DrawingPage(e, book, number - 1, 0.18f));
                     page.Footer().PaddingTop(6).AlignCenter().Text(number.ToString(CultureInfo.InvariantCulture)).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(10).FontColor("#8A869A");
                 });
                 if (book.BlankBacks)
@@ -405,14 +396,7 @@ public static class ColouringBookLayout
             });
             for (var i = 0; i < book.Drawings.Count; i++)
             {
-                if (book.Examples.Count > 0)
-                {
-                    PairPages(doc, book, i, paper);
-                }
-                else
-                {
-                    PrintableSheet(doc, book, i, paper);
-                }
+                PrintableSheet(doc, book, i, paper);
             }
 
             AnswersPages(doc, book, paper);
@@ -422,7 +406,7 @@ public static class ColouringBookLayout
     private static void PrintableSheet(IDocumentContainer doc, LayoutBook book, int index, PageSize paper) => doc.Page(page =>
     {
         Setup(page, 0.5f, paper);
-        page.Content().Element(e => DrawingPage(e, book, book.Drawings[index], book.PageAt(index), 0.15f));
+        page.Content().Element(e => DrawingPage(e, book, index, 0.15f));
         page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {index + 1}").FontSize(8).FontColor("#8A869A");
     });
 
@@ -433,16 +417,6 @@ public static class ColouringBookLayout
         var paper = new PageSize((float)PrintableSize.Letter.WidthInches, (float)PrintableSize.Letter.HeightInches, Unit.Inch);
         return PreviewImages(doc =>
         {
-            if (book.Examples.Count > 0)
-            {
-                foreach (var i in PreviewPages(book.Drawings.Count, count / 2))
-                {
-                    PairPages(doc, book, i, paper);
-                }
-
-                return;
-            }
-
             foreach (var i in PreviewPages(book.Drawings.Count, count))
             {
                 PrintableSheet(doc, book, i, paper);
@@ -505,8 +479,15 @@ public static class ColouringBookLayout
 
     /// <summary>A drawing page: the heading on top, the drawing in a rounded frame, and the fact in a soft box
     /// with a tab label underneath. Pages without a heading or fact give the drawing all the room.</summary>
-    private static void DrawingPage(IContainer container, LayoutBook book, byte[] drawing, LayoutPage words, float framePadding)
+    private static void DrawingPage(IContainer container, LayoutBook book, int index, float framePadding)
     {
+        var (drawing, words) = (book.Drawings[index], book.PageAt(index));
+        if (book.Examples.Count > 0)
+        {
+            ExamplePage(container, book, index);
+            return;
+        }
+
         if (book.Activity)
         {
             ActivityPage(container, book, drawing, words);
@@ -543,71 +524,61 @@ public static class ColouringBookLayout
         });
     }
 
-    /// <summary>The two pages of one picture: finished in colour, then the same picture to colour with its colour guide.
-    /// Both have the same strips above and below, so the pictures are the same size on both pages.</summary>
-    /// <param name="paper">Home-printer paper, or null for the paperback.</param>
-    private static void PairPages(IDocumentContainer doc, LayoutBook book, int index, PageSize? paper)
+    /// <summary>A page to colour with its example: the small finished picture at the top, next to the page's name, the colour
+    /// guide and the fact, and the drawing to colour across the rest of the page.</summary>
+    private static void ExamplePage(IContainer container, LayoutBook book, int index)
     {
         var example = book.Examples[index];
         var words = book.PageAt(index);
-        Side(example.Coloured, words.Heading, e =>
+        container.Decoration(page =>
         {
-            if (words.Fact is { } fact)
+            page.Before().Height(ExampleStripInches, Unit.Inch).PaddingBottom(ExampleGapInches, Unit.Inch).Row(strip =>
             {
-                StripBox(e, book.Words.FactHeading, box => box.Text(fact).FontSize(13).LineHeight(1.25f).FontColor(Ink));
-            }
-        });
-        Side(book.Drawings[index], example.TryHeading, e =>
-        {
-            if (example.Guide.Count > 0)
-            {
-                StripBox(e, book.Words.GuideHeading, box => box.AlignCenter().Row(row =>
+                strip.Spacing(12);
+                var (w, h) = ColourPicture.Size(example.Coloured);
+                strip.ConstantItem((ExampleStripInches - ExampleGapInches) * w / h, Unit.Inch).Border(1.5f).BorderColor(SoftLine).Image(example.Coloured).FitArea();
+                strip.RelativeItem().AlignMiddle().ScaleToFit().Column(col =>
                 {
-                    foreach (var colour in example.Guide)
+                    col.Spacing(5);
+                    if (words.Heading is { } heading)
                     {
-                        row.ConstantItem(56).Column(col =>
+                        col.Item().Text(heading).FontFamily(TitleFont, TamilFont).Bold().FontSize(Math.Min(24, HeadingSize(heading))).FontColor(book.CoverColour);
+                    }
+
+                    if (example.Guide.Count > 0)
+                    {
+                        col.Item().Text(book.Words.GuideHeading).FontSize(10.5f).Bold().FontColor(Ink);
+                        col.Item().Row(guide =>
                         {
-                            col.Item().AlignCenter().Width(22).Height(22).Background(colour.Hex).Border(1).BorderColor(Ink).CornerRadius(11);
-                            col.Item().PaddingTop(2).AlignCenter().Text(colour.Name).FontSize(9.5f).SemiBold().FontColor(Ink).AlignCenter();
+                            foreach (var colour in example.Guide)
+                            {
+                                guide.ConstantItem(47).Column(c =>
+                                {
+                                    c.Item().AlignCenter().Width(20).Height(20).Background(colour.Hex).Border(1).BorderColor(Ink).CornerRadius(10);
+                                    c.Item().PaddingTop(2).AlignCenter().Text(colour.Name).FontSize(9).SemiBold().FontColor(Ink).AlignCenter();
+                                });
+                            }
                         });
                     }
-                }));
-            }
-        });
 
-        void Side(byte[] picture, string? heading, Action<IContainer> strip) => doc.Page(page =>
-        {
-            if (paper is null)
-            {
-                Setup(page, 0.6f);
-            }
-            else
-            {
-                Setup(page, 0.5f, paper);
-            }
-
-            page.Content().Column(col =>
-            {
-                col.Item().Height(0.5f, Unit.Inch).PaddingBottom(7).AlignCenter().AlignBottom().ScaleToFit().Text(heading ?? "").FontFamily(TitleFont, TamilFont).Bold().FontSize(HeadingSize(heading ?? "")).FontColor(book.CoverColour);
-                col.Item().Height(PairPictureHeight(paper), Unit.Inch).AlignCenter().AlignMiddle().Border(1.5f).BorderColor(SoftLine).Image(picture).FitArea();
-                col.Item().Height(1.15f, Unit.Inch).PaddingTop(8).Element(strip);
+                    if (words.Fact is { } fact)
+                    {
+                        col.Item().Text(text =>
+                        {
+                            text.DefaultTextStyle(t => t.FontSize(11).LineHeight(1.2f).FontColor(Ink));
+                            text.Span(book.Words.FactHeading + " ").Bold();
+                            text.Span(fact);
+                        });
+                    }
+                });
             });
-            page.Footer().AlignCenter().Text(paper is null ? $"{index + 1}" : $"{book.Title} · {index + 1}").FontSize(paper is null ? 10 : 8).FontColor("#8A869A");
+            page.Content().AlignCenter().AlignTop().Border(1.5f).BorderColor(SoftLine).Image(book.Drawings[index]).FitArea();
         });
     }
 
-    /// <summary>The height left for the picture between the strips of <see cref="PairPages"/>, in inches.</summary>
-    private static float PairPictureHeight(PageSize? paper) =>
-        (paper is null ? (float)PrintSpec.TrimHeight - 1.2f : paper.Height / 72f - 1f) - 0.5f - 1.15f - 0.25f;
-
-    /// <summary>A soft box with a sunny tab label, at most as high as its strip.</summary>
-    private static void StripBox(IContainer container, string label, Action<IContainer> content) => container.ScaleToFit().Column(box =>
-    {
-        box.Item().PaddingLeft(18).AlignLeft().Background(Sun).CornerRadius(999).PaddingTop(2).PaddingBottom(7).PaddingHorizontal(12)
-            .Text(label).FontFamily(TitleFont, TamilFont).Bold().FontSize(11).FontColor(Ink);
-        box.Item().PaddingTop(-6).Background(FactPaper).Border(1.5f).BorderColor(Sun).CornerRadius(14)
-            .PaddingVertical(6).PaddingHorizontal(14).Element(content);
-    });
+    /// <summary>The height of the strip with the small finished picture. It leaves a square drawing the page's full width.</summary>
+    private const float ExampleStripInches = 1.9f;
+    private const float ExampleGapInches = 0.12f;
 
     /// <summary>An empty frame for a drawing of the child's own, with a line for its name.</summary>
     private static void DrawYourOwnPage(IContainer container, LayoutBook book) => container.Decoration(d =>

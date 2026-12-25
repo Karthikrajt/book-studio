@@ -1,12 +1,12 @@
 namespace BookStudio.Core.Books;
 
-/// <summary>The rules for "colouring with example" books (Phase 33): the left page shows a finished colour picture and
-/// the right page the same picture to colour, with a guide to its colours. The AI draws one colour picture with black
-/// outlines; the app takes the page to colour from those outlines, so both pages always match.</summary>
+/// <summary>The rules for "colouring with example" books (Phase 33): a small finished colour picture and its colour
+/// guide stand at the top of the page, and the same picture to colour fills the rest. The AI draws one colour picture with
+/// black outlines; the app takes the drawing to colour from those outlines, so both always match.</summary>
 public static class ColourExample
 {
-    /// <summary>Title page, copyright page and colour-test page: the first example is then a left-hand page.</summary>
-    public const int FrontMatterPages = 3;
+    /// <summary>The picture's size in pixels. A square fills the page's width under the strip with the small picture.</summary>
+    public const int PictureSize = 1024;
 
     /// <summary>KDP prints its cheaper "standard colour" from this many pages.</summary>
     public const int StandardColourMinPages = 72;
@@ -20,18 +20,21 @@ public static class ColourExample
     /// <summary>The most colours in one page's guide.</summary>
     public const int MaxGuideColours = 8;
 
-    /// <summary>All printed pages: the front matter, two pages a picture, "draw your own" pages and the certificate. A
-    /// book just short of KDP's standard colour gets enough "draw your own" pages to reach it, because it then costs less to print.</summary>
+    /// <summary>All printed pages: the front matter, each picture with a blank back so markers can't spoil the next one,
+    /// "draw your own" pages and the certificate. A book just short of KDP's standard colour gets enough "draw your own"
+    /// pages to reach it, because it then costs less to print.</summary>
     public static int InteriorPages(int pictures)
     {
-        var used = FrontMatterPages + 2 * pictures + 1;
+        var used = UsedPages(pictures);
         return used < StandardColourMinPages && StandardColourMinPages - used <= MaxExtraPages
             ? StandardColourMinPages
-            : Math.Max(used, PrintSpec.MinPages);
+            : Math.Max(used + used % 2, PrintSpec.MinPages);
     }
 
     /// <summary>The "draw your own" pages between the last picture and the certificate.</summary>
-    public static int DrawYourOwnPages(int pictures) => InteriorPages(pictures) - FrontMatterPages - 2 * pictures - 1;
+    public static int DrawYourOwnPages(int pictures) => InteriorPages(pictures) - UsedPages(pictures);
+
+    private static int UsedPages(int pictures) => PrintSpec.FrontMatterPages + 2 * pictures + 1;
 
     public static bool StandardColour(int interiorPages) => interiorPages >= StandardColourMinPages;
 

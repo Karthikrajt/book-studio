@@ -195,7 +195,7 @@ public sealed partial class ColouringGenerator(
     /// <summary>What the pages of each kind of book look like, for the visual bible's prompt.</summary>
     private const string StoryPictures = "every page and the cover are full-colour illustrations, one scene each, with a calm area for the printed words";
     private const string ComicPictures = "every page is a full-colour comic page of a few panels, and the cover is in full colour";
-    private const string ExamplePictures = "every page is a flat-colour cartoon with bold black outlines around every shape and no shading, because the same picture is also printed as outlines for the child to colour; the cover is in full colour";
+    private const string ExamplePictures = "every page is a flat-colour cartoon with bold black outlines around every shape and no shading, because the same picture is printed small in colour and large as outlines for the child to colour; the cover is in full colour";
     private const string LineArtPictures = "the pages are black outlines on white with no colour or shading; only the cover is in colour";
 
     /// <summary>Gate 1 "New look": writes only a new visual bible (one guarded text call) into a new version. The
@@ -487,10 +487,7 @@ public sealed partial class ColouringGenerator(
                 if (examples is not null)
                 {
                     var coloured = await files.ReadAsync(BookFiles.Coloured(asset.FilePath), cancellationToken);
-                    examples.Add(new LayoutExample(
-                        coloured,
-                        settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? texts.ExampleTryHeading.Replace("{name}", page.Name.Trim(), StringComparison.Ordinal) : null,
-                        ColourGuide.From(coloured, texts.GuideNames())));
+                    examples.Add(new LayoutExample(coloured, ColourGuide.From(coloured, texts.GuideNames())));
                 }
 
                 words.Add(new LayoutPage(
@@ -528,7 +525,7 @@ public sealed partial class ColouringGenerator(
             Examples = examples ?? [],
             InteriorPageCount = examples is null ? null : ColourExample.InteriorPages(drawings.Count),
             SpinePerPage = examples is null ? null : ColourExample.SpinePerPage(ColourExample.InteriorPages(drawings.Count)),
-            BlankBacks = settings.BlankBacks && examples is null,
+            BlankBacks = settings.BlankBacks || examples is not null,
             CoverArt = coverArt,
             BackBullets = string.IsNullOrWhiteSpace(version.HelpsKids)
                 ? settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange)
@@ -609,7 +606,7 @@ public sealed partial class ColouringGenerator(
         // The locked characters' pictures (none for a book without them: the request is then as before).
         var references = page.WithHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken) : BookReferences.None;
         values["References"] = references.WhoIsWho;
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ImageWidth, ImageHeight, ImageQuality.Medium, References: references.ForRequest);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim(), example ? ColourExample.PictureSize : ImageWidth, example ? ColourExample.PictureSize : ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
 
         var asset = new Asset

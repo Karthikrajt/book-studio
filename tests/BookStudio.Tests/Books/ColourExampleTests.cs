@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BookStudio.Tests.Books;
 
-/// <summary>Phase 33: colouring books with a finished colour picture next to every page to colour, and a colour guide.</summary>
+/// <summary>Phase 33: colouring books with a small finished colour picture and a colour guide at the top of every page to colour.</summary>
 public sealed class ColourExampleTests : IAsyncLifetime
 {
     private static readonly IReadOnlyList<string> Names = new BookTexts().GuideNames();
@@ -118,18 +118,17 @@ public sealed class ColourExampleTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(10, 24, 0)]
-    [InlineData(20, 44, 0)]
-    [InlineData(27, 58, 0)]   // too far from 72 pages to fill up
-    [InlineData(28, 72, 12)]
-    [InlineData(30, 72, 8)]
-    [InlineData(40, 84, 0)]
+    [InlineData(10, 26, 1)]   // 25 used, rounded up to an even count
+    [InlineData(20, 46, 1)]
+    [InlineData(27, 60, 1)]   // too far from 72 pages to fill up
+    [InlineData(28, 72, 11)]
+    [InlineData(30, 72, 7)]
+    [InlineData(40, 86, 1)]
     public void Books_near_72_pages_are_filled_up_to_the_cheaper_printing(int pictures, int pages, int own)
     {
         Assert.Equal(pages, ColourExample.InteriorPages(pictures));
         Assert.Equal(own, ColourExample.DrawYourOwnPages(pictures));
         Assert.Equal(pages >= 72, ColourExample.StandardColour(pages));
-        Assert.Equal(1, ColourExample.FrontMatterPages % 2); // the first example is then a left-hand page
     }
 
     [Fact]
@@ -140,7 +139,7 @@ public sealed class ColourExampleTests : IAsyncLifetime
     {
         Assert.Null(new BookTexts().Problem());
         Assert.NotNull(new BookTexts { GuideColours = "Red, Blue" }.Problem());
-        Assert.NotNull(new BookTexts { ExampleTryHeading = "Your turn" }.Problem());
+        Assert.NotNull(new BookTexts { ExampleHeading = "Your turn" }.Problem());
     }
 
     private static async Task<Guid> IdeaAsync(TestServices services, int pictures)
@@ -154,7 +153,7 @@ public sealed class ColourExampleTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task One_picture_makes_both_pages_from_gate_1_to_the_printed_book()
+    public async Task One_picture_makes_the_example_and_the_drawing_on_every_page()
     {
         await using var services = new TestServices(database);
         var id = await IdeaAsync(services, 10);
@@ -164,6 +163,7 @@ public sealed class ColourExampleTests : IAsyncLifetime
         {
             var first = (await TestBooks.LoadAsync(services, scope, id)).CurrentVersion!.Pages.Single(p => p.Number == 1);
             Assert.Equal("example.picture", first.Image!.PromptKey);
+            Assert.Equal(first.Image.Width, first.Image.Height); // a square fills the width under the small picture
             Assert.True(File.Exists(Path.Combine(services.FilesRoot, BookFiles.Coloured(first.Image.FilePath))));
             await services.Get<BookWorkflow>(scope).ApproveIdeaAsync(id, "owner", null);
             await services.Get<ColouringGenerator>(scope).GenerateAsync(id);
@@ -188,7 +188,7 @@ public sealed class ColourExampleTests : IAsyncLifetime
             Assert.All(checks, c => Assert.True(c.Passed, $"{c.Name}: {c.Detail}"));
             var interior = PdfInspector.Read(await File.ReadAllBytesAsync(Path.Combine(services.FilesRoot, version.InteriorPdfPath!)));
             Assert.Equal(ColourExample.InteriorPages(10), interior.PageCount);
-            Assert.True(interior.Images >= 20);
+            Assert.True(interior.Images >= 20); // the small example and the drawing on each of the 10 pages
         }
     }
 

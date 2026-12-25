@@ -1,18 +1,18 @@
 @using BookStudio.Infrastructure.Books
 
-@* The two pages of a "colouring with example" picture, side by side as in the open book. Tap one to see it full size. *@
+@* The two halves of a "colouring with example" page: the picture printed small at the top, and the drawing to colour. Tap one to see it full size. *@
 <div class="example-pair">
     <figure>
         <button type="button" class="sheet-zoom" aria-label="View the finished picture full size" @onclick="() => open = Coloured">
             <img src="@Ui.FileUrl(Coloured)" alt="Finished in colour: @Subject" />
         </button>
-        <figcaption class="small">Left page: finished</figcaption>
+        <figcaption class="small">Small at the top</figcaption>
     </figure>
     <figure>
         <button type="button" class="sheet-zoom" aria-label="View the page to colour full size" @onclick="() => open = PagePath">
             <img src="@Ui.FileUrl(PagePath)" alt="To colour: @Subject" />
         </button>
-        <figcaption class="small">Right page: to colour</figcaption>
+        <figcaption class="small">Large, to colour</figcaption>
     </figure>
 </div>
 <ImagePreview Src="@(open is null ? null : Ui.FileUrl(open))" Title="@(open == PagePath ? "Page to colour" : "Finished picture")" Alt="@Subject" Caption="@Subject"
