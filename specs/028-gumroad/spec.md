@@ -4,8 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft. The owner chose Gumroad as the phase after the automatic release ("Income planner, then Gumroad",
-25 December 2026). Building starts when the owner approves this spec and its plan.
+**Status**: Approved 25 December 2026 (decision card: "Approve and merge the plan")
 
 **Input**: The owner, 25 December 2026: which stores other than Etsy allow automatic upload, and how do the books earn
 money?

@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/028-gumroad` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md)
 
-**Status**: Draft, waits for the owner's approval
+**Status**: Approved 25 December 2026
 
 ## Summary
 
@@ -59,7 +59,8 @@ Gumroad deletes files that are left out.
 2. **On sale by itself**: listing, Gate 3, upload, publish, Hold, take off, constitution 1.3.0.
 3. **Books I already have, and sales**: "Sell on Gumroad too", the daily import, docs.
 
-Part 2 may be built while part 1 waits for the test, but it is merged only after the test has passed.
+The owner asked on 25 December 2026 not to wait between the parts. So the later parts may be merged before the test, and
+the app itself waits: automatic release on Gumroad can't be turned on until the test upload has passed.
 
 ## Risks
 

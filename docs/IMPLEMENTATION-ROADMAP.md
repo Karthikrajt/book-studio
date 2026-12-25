@@ -50,7 +50,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 25 | Illustration intelligence (same characters on every page, planned scenes, better checks and redraws; the owner's brief calls it Phase 24) | **Done** (approved 2026-12-23; all 8 steps live; the new pictures won 17 of 20 blind pairs; the check that failed good pictures is corrected: the picture test, real picture costs, the look of the book, character profiles, planned scenes, picture checks, exact redraws, blind comparison) | [`specs/025-illustration-intelligence`](../specs/025-illustration-intelligence/spec.md) | L |
 | 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **Built** (approved and built 2026-12-25; the owner still connects Etsy and checks a first release) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
-| 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Planned** (chosen 2026-12-25; the spec and plan wait for the owner's approval) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
+| 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Being built** (approved 2026-12-25; part 1 connects Gumroad and tries an upload) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
