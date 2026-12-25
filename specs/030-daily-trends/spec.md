@@ -93,7 +93,7 @@ The search is told which daily books were approved, rejected and sold.
 | --- | --- | --- |
 | Finding a topic, every day | about ₹6; ₹11 at most, ₹22 if asked twice | ₹180, ₹660 at worst |
 | Writing the plan for Gate 1 | about ₹3 (colouring) to ₹15 (story) | ₹90 to ₹450 for 30 ideas |
-| Pictures and checks, only for approved books | about ₹147 (22 drawings) to ₹182 (16-page story) | ₹1,180 to ₹1,460 for 8 books |
+| Pictures and checks, only for approved books | about ₹146 (22 drawings) to ₹182 (16-page story) | ₹1,170 to ₹1,460 for 8 books |
 | **Together** | | **about ₹1,450 to ₹2,100** |
 
 Eight books a month is what KDP's cap allows (2 paperbacks a week), counting every book, not only the daily ones. All of it
