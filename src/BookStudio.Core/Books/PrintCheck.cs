@@ -17,22 +17,26 @@ public static class PrintCheck
     /// <summary>Sizes may differ by this much (inches) from the expected size.</summary>
     public const double Tolerance = 0.02;
 
-    public static List<PageCheck> Interior(PdfFacts pdf, int drawings, bool blankBacks, int answerPages = 0)
+    public static List<PageCheck> Interior(PdfFacts pdf, int drawings, bool blankBacks, int answerPages = 0) =>
+        Interior(pdf, drawings, PrintSpec.InteriorPages(drawings, blankBacks, answerPages));
+
+    /// <param name="pictures">The pictures the file must hold.</param>
+    public static List<PageCheck> Interior(PdfFacts pdf, int pictures, int expectedPages)
     {
-        var expectedPages = PrintSpec.InteriorPages(drawings, blankBacks, answerPages);
         var wrongSize = pdf.PageSizes.Select((s, i) => (s, i)).Where(x => !Near(x.s, (PrintSpec.TrimWidth, PrintSpec.TrimHeight))).Select(x => x.i + 1).ToList();
         return
         [
             new() { Name = "Interior page count", Passed = pdf.PageCount == expectedPages, Detail = $"{pdf.PageCount} pages (expected {expectedPages}; KDP needs at least {PrintSpec.MinPages} and an even number)" },
             new() { Name = "Interior page size", Passed = pdf.PageCount > 0 && wrongSize.Count == 0, Detail = wrongSize.Count == 0 ? $"Every page is {PrintSpec.TrimWidth} × {PrintSpec.TrimHeight} in" : $"Wrong size on page(s) {string.Join(", ", wrongSize.Take(10))}" },
             Fonts(pdf),
-            new() { Name = "Pictures in the file", Passed = pdf.Images >= drawings, Detail = $"{pdf.Images} picture(s) for {drawings} drawing(s)" },
+            new() { Name = "Pictures in the file", Passed = pdf.Images >= pictures, Detail = $"{pdf.Images} picture(s) for {pictures} drawing(s)" },
         ];
     }
 
-    public static List<PageCheck> Cover(PdfFacts pdf, int interiorPages, string? paper)
+    public static List<PageCheck> Cover(PdfFacts pdf, int interiorPages, string? paper, double? spinePerPage = null)
     {
         var (width, height) = PrintSpec.CoverSize(interiorPages, paper);
+        width += spinePerPage is { } perPage ? interiorPages * (perPage - PrintSpec.SpinePerPage(paper)) : 0;
         var size = pdf.PageSizes.FirstOrDefault();
         return
         [

@@ -68,6 +68,11 @@ public static class PageChecker
         return checks;
     }
 
+    /// <summary>The checks of a "colouring with example" page: the usual ones on the page to colour, and whether it kept
+    /// the coloured picture's outlines. The scene may reach the picture's edge, because it is printed inside a frame.</summary>
+    public static List<PageCheck> CheckExample(byte[] coloured, GreyBitmap lines, string ageRange) =>
+        [.. CheckImage(lines, ageRange).Where(c => c.Name != "Inside safe margins"), .. ColourTrace.Check(coloured, lines)];
+
     /// <summary>Text checks: the subject must be safe and not name a known character or brand.</summary>
     public static PageCheck CheckSubject(ContentSafety safety, string subject)
     {
