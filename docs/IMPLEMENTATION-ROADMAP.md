@@ -6,6 +6,7 @@ time. The rules for this process are in [`.specify/memory/constitution.md`](../.
 ## How a phase runs (Spec Kit)
 
 1. **Spec** – `specs/NNN-name/spec.md`: what the owner gets and why, with acceptance criteria (`/speckit-specify`).
+   It includes a vision check against [`VISION.md`](VISION.md) (`/vision-check`).
 2. **Clarify** (optional) – open questions answered by the owner (`/speckit-clarify`).
 3. **Plan** – `plan.md`: what is reused, exact files, database, API and UI changes, compatibility risks, the
    constitution check, and the expected AI cost (`/speckit-plan`).
