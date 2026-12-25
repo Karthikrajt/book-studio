@@ -19,7 +19,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         {
             "ideas.suggest" => SuggestIdeas(),
             "income.plan" => IncomePlan(int.TryParse(Get(v, "count", "2"), out var wanted) ? wanted : 2, Get(v, "titles", "")),
-            "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
+            "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8"), Get(v, "heroes", "")),
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
             "story.plan" => Outline(Get(v, "idea", "a happy day"), int.TryParse(Get(v, "count", "16"), out var planned) ? planned : 16),
@@ -190,8 +190,10 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
     private static readonly string[] Adjectives =
         ["happy", "little", "sleepy", "playful", "friendly", "curious", "smiling", "tiny", "big", "jolly"];
 
-    private static object PageList(string theme, int count, string ageRange)
+    private static object PageList(string theme, int count, string ageRange, string heroes)
     {
+        // The anime-style team: every page but each sixth stars one of its members.
+        var team = BookStudio.Core.Books.KiteSquad.Starters.Select(s => s.Name).Where(n => heroes.Contains($"{n}:", StringComparison.Ordinal)).ToArray();
         var nouns = theme.Split([',', ':', ';', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .SelectMany(part => part.Split(" and ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Where(p => p.Length > 0)
@@ -200,7 +202,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         var pages = Enumerable.Range(0, Math.Clamp(count, 1, 80))
             .Select(i => new
             {
-                subject = $"a {Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]} {Places[(i / Adjectives.Length + i) % Places.Length]}",
+                subject = (team.Length > 0 && i % 6 != 5 ? $"{team[i % team.Length]} with " : "") + $"a {Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]} {Places[(i / Adjectives.Length + i) % Places.Length]}",
                 name = Capitalise($"{Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]}"),
                 fact = $"Stand-in fact: the real AI writes one true, simple fact about the {nouns[i % nouns.Length]} here.",
             })

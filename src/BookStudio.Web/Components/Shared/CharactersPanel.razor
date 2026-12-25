@@ -122,6 +122,14 @@
         </div>
     }
 
+    @if (KiteSquad.Starters.Any(h => characters.All(c => c.Name != h.Name)))
+    {
+        <div class="card card-soft">
+            <p><strong>Sky Kite Squad</strong><br /><span class="small">Add the anime-style team: Tejas, Mithra, Zoya, Kavin and Nila, for comics and colouring books. They start as drafts, so you can change any name or look first: nothing is drawn until you open one and tap "Make reference pictures".</span></p>
+            <button type="button" class="button button-secondary" @onclick="AddKiteSquadAsync" disabled="@Busy">Add the Sky Kite Squad</button>
+        </div>
+    }
+
     @if (HistoryRules.Starters.Any(h => characters.All(c => c.Name != h.Name)))
     {
         <div class="card card-soft">
@@ -192,6 +200,12 @@
     private async Task AddSuperheroesAsync()
     {
         await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddSuperheroesAsync(), "Added as drafts. Open each one to make its reference pictures.");
+        await LoadAsync();
+    }
+
+    private async Task AddKiteSquadAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddKiteSquadAsync(), "Added as drafts. Open each one to make its reference pictures.");
         await LoadAsync();
     }
 

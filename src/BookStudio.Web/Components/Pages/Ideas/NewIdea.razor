@@ -209,7 +209,14 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
-                @if (form.Type == BookType.Comic && hasHeroes)
+                @if (KiteSquad.CanBe(form.Type))
+                {
+                    <label class="checkbox">
+                        <input type="checkbox" @bind="form.KiteSquad" @bind:after="SquadChanged" />
+                        <span><strong>Sky Kite Squad: the anime-style team</strong><br /><span class="muted small">Tejas, Mithra, Zoya, Kavin and Nila star instead of Dishu and Ruva, and your logo stays on the cover. Best for ages 7 to 12. Their looks come from Settings → Characters. No fighting, and no known anime characters.</span></span>
+                    </label>
+                }
+                @if (form.Type == BookType.Comic && hasHeroes && !Squad)
                 {
                     <fieldset class="field">
                         <legend>Who is in the comic</legend>
@@ -237,7 +244,7 @@
                         <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
                     </label>
                 }
-                @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                @if (!Squad && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
@@ -275,10 +282,14 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
-                    @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
+                    @if (!Squad && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
+                    }
+                    @if (Squad)
+                    {
+                        <dt>Stars</dt><dd>The Sky Kite Squad, without Dishu and Ruva</dd>
                     }
                     @if (BookTypes.IsStory(form.Type) && CanBeSuperheroes && form.Superheroes)
                     {
@@ -339,6 +350,13 @@
         if (!ideaMissing)
         {
             step++;
+            if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad)
+            {
+                form.KiteSquad = true;
+                SquadChanged();
+                squadChosen = false;
+            }
+
             if (step == 2 && !superheroesChosen)
             {
                 form.Superheroes = Superheroes.IsSuggested(form.Theme, form.Idea);
@@ -356,9 +374,29 @@
     private bool hasHeroes;
     private bool heroesChosen;
     private bool superheroesChosen;
+    private bool squadChosen;
+    private string? ageBeforeSquad;
+
+    /// <summary>The book stars the anime-style team, so nothing about Dishu and Ruva is asked.</summary>
+    private bool Squad => form.KiteSquad && KiteSquad.CanBe(form.Type);
+
+    /// <summary>The team is for older children: the age range follows, and comes back when the team is taken out.</summary>
+    private void SquadChanged()
+    {
+        squadChosen = true;
+        if (form.KiteSquad)
+        {
+            ageBeforeSquad = form.AgeRange;
+            form.AgeRange = KiteSquad.AgeRange;
+        }
+        else if (ageBeforeSquad is not null && form.AgeRange == KiteSquad.AgeRange)
+        {
+            form.AgeRange = ageBeforeSquad;
+        }
+    }
 
     /// <summary>The book has Dishu and Ruva in it and can dress them as superheroes.</summary>
-    private bool CanBeSuperheroes => hasHeroes && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
+    private bool CanBeSuperheroes => hasHeroes && !Squad && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private void SuperheroesChanged()
     {
@@ -369,7 +407,7 @@
         }
     }
     private HeroPresence defaultHeroPresence = HeroPresence.SomePages;
-    private List<string> AgeRanges = ["3-5", "3-6", "4-8", "5-7", "6-10", "7-9", "9-12", "Adults"];
+    private List<string> AgeRanges = ["3-5", "3-6", "4-8", "5-7", "6-10", "7-9", "7-12", "9-12", "Adults"];
 
     protected override async Task OnInitializedAsync()
     {
@@ -454,7 +492,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad), by);
             id = book.Id;
             if (SuggestionId is { } suggestion)
             {
@@ -575,6 +613,9 @@
         public bool Superheroes { get; set; }
 
         public bool FinerPictures { get; set; }
+
+        /// <summary>The anime-style team stars instead of Dishu and Ruva.</summary>
+        public bool KiteSquad { get; set; }
     }
 
     private sealed record Suggestion(string Title, string Type, string Theme, string AgeRange, int PageCount, string Series, string Why);

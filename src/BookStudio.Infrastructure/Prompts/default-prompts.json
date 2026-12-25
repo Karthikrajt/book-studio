@@ -2030,5 +2030,31 @@
     "notes": "Added when a \"colouring with example\" picture failed its checks and is drawn again.",
     "text": "Draw a bold black outline around every shape, also in the background, and fill each shape with one flat, light or mid colour. Keep it simple, with plain hair, large open shapes and no dark or black areas.",
     "samples": {}
+  },
+  {
+    "key": "squad.style",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "The drawing style of the Sky Kite Squad, the brand's anime-style team. It is put first in the look of every book with the team, and used for the children's reference pictures.",
+    "text": "Original anime-style children's cartoon: big shining expressive eyes, small nose and mouth, bold hair in a few large pointed shapes, slim body with a slightly large head, lively poses, clean dark outlines.",
+    "samples": {}
+  },
+  {
+    "key": "squad.page-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a colouring book with the Sky Kite Squad: who is on each page.",
+    "text": "every page shows ONE or TWO of them, never more, called by their names in the subject (never \"the children\", \"the team\" or \"everyone\"), and set withHeroes true. Share the pages fairly, so each child stars in about the same number of pages, and let the squirrel visit a few. Each page shows them doing something lively with their kites, their skills or their town, big and clear, with at most three simple things around them; vary the pose, the place and the weather. They help, build, explore, play and laugh together: no fighting, no weapons, no villains, no monsters and nobody hurt, and nobody climbs or flies in a way a child could copy and get hurt. Start the blurb by inviting the child to meet the Sky Kite Squad. Never mention anime, manga or any known series",
+    "samples": {}
+  },
+  {
+    "key": "squad.story-rules",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Who stars in a comic with the Sky Kite Squad and how their stories go. {team} is every member with their look, from Settings → Characters.",
+    "text": "The comic stars the brand's own team, the Sky Kite Squad, five friends from Megham, a hill town where everyone flies kites. The team: {team} Their characters: Tejas leads and is brave but rushes in; Mithra builds and mends things and wants them perfect; Zoya jokes and hides her worries; Kavin is shy and notices everything; Nila is the youngest and asks endless questions; Chikku steals snacks. Their kites have one gentle power each: Tejas's sun kite lights the way, Mithra's leaf kite lifts heavy things, Zoya's star kite carries sound far, Kavin's cloud kite feels the weather and Nila's moon kite finds lost things. Two or three of them lead each story and the others help; every one of the five says something at least once, and at most three are in one panel except in one group picture. In scenes, always write their names, never \"the team\" or \"the friends\". A kite's power never solves the problem alone: it goes a little wrong or is not enough, and a clever idea, teamwork or listening puts things right. No fighting, weapons, villains or monsters; someone who causes trouble has a reason and becomes a friend. Dishu and Ruva are not in this comic. Never mention anime, manga or any known series, and never copy their characters.",
+    "samples": {
+      "team": "Tejas: an Indian boy of 11 with windswept black hair and a long red scarf."
+    }
   }
 ]

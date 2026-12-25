@@ -102,6 +102,7 @@ public static class DependencyInjection
         services.AddScoped<PromptTrial>();
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterStudio>();
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterReferences>();
+        services.AddScoped<BookStudio.Infrastructure.Characters.KiteSquadCast>();
         services.AddScoped<ColouringGenerator>();
         services.AddScoped<BookStudio.Infrastructure.Stories.HistoryGuide>();
         services.AddScoped<BookStudio.Infrastructure.Stories.HistoryResearcher>();

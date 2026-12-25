@@ -41,6 +41,7 @@ public sealed partial class StoryGenerator(
     ColouringGenerator colouring,
     StoryEditor editor,
     HistoryGuide history,
+    KiteSquadCast squad,
     StoryReviewer reviewer,
     TimeProvider clock,
     ILogger<StoryGenerator> logger)
@@ -757,7 +758,7 @@ public sealed partial class StoryGenerator(
         var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !c.Unanswered && !WordChecks.Contains(c.Name)).Select(c => (c, Kinds(c)))], fixes, always);
         var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
         // Characters, chart and last try together: never more than the drawing model takes.
-        var lastTry = correction.KeepTheRest && ai.ImageCapabilities.MaxReferences >= CharacterReferences.MaxPictures + 2 && asset is not null && files.Exists(asset.FilePath) ? await files.ReadAsync(asset.FilePath, cancellationToken) : null;
+        var lastTry = correction.KeepTheRest && ai.ImageCapabilities.MaxReferences >= CharacterReferences.MaxFor(book) + 2 && asset is not null && files.Exists(asset.FilePath) ? await files.ReadAsync(asset.FilePath, cancellationToken) : null;
         await DrawPageAsync(book, version, page, chart, correction.Note, AssetOrigins.Automatic, cancellationToken, correction, lastTry);
     }
 

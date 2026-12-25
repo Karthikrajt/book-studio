@@ -27,7 +27,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "income.plan", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "example.page-plan", "example.picture", "example.auto-redraw", "example.vision-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "history.facts", "history.people", "history.rules", "history.pictures", "history.fact-check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "income.plan", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "example.page-plan", "example.picture", "example.auto-redraw", "example.vision-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "history.facts", "history.people", "history.rules", "history.pictures", "history.fact-check", "squad.style", "squad.page-plan", "squad.story-rules", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -76,6 +76,9 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "history.rules" => "History books: how a story is told",
             "history.pictures" => "History books: pictures of the past",
             "history.fact-check" => "History books: checking a story against its facts",
+            "squad.style" => "Sky Kite Squad: the anime drawing style",
+            "squad.page-plan" => "Sky Kite Squad: colouring page rules",
+            "squad.story-rules" => "Sky Kite Squad: comic story rules",
             "picture.fixes" => "Every book: how to correct each fault",
             "story.vision-check" => "Picture story: picture check",
             "story.cover-art" => "Picture story: cover picture",
