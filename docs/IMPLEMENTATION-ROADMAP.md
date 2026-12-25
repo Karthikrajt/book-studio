@@ -52,6 +52,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
 | 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Being built** (approved 2026-12-25; parts 1 and 2 built: connect and test, on sale by itself after Gate 3) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
 | 33 | Colouring books with a coloured example (finished picture on the left, the same picture to colour on the right, with a colour guide) | **Built** (approved and built 2026-12-25; not tried with the real AI) | [`specs/033-colouring-with-example`](../specs/033-colouring-with-example/spec.md) | M |
+| 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -414,6 +415,16 @@ production-readiness report.
 - **Database changes:** none. **AI cost:** about ₹196 for 30 pictures (limit ₹300), the same as 30 normal drawings.
 - **Known issues:** not tried with the real AI: how cleanly its outlines trace is the main unknown. The income planner
   doesn't suggest this kind yet. The coloured picture prints at about 195 DPI.
+
+### Phase 34 – History stories
+
+- **Status:** built 2026-12-25 (the owner chose "Yes, with real people from the past" on a decision card). A story
+  collection of the kind History: the owner approves each name and ticks each fact at Gate 1, a grandparent tells the
+  story, the words are held until they match the facts, and each story ends with "What is true in this story".
+- **Rule change:** constitution 1.3.0, Principle V: real people of the past, in history books only.
+- **Database changes:** `AddStoryHistory`: nullable `StoryParts.HistoryJson`. **AI cost (estimate):** about ₹217 for 6 stories.
+- **Known issues:** not tried with the real AI. The owner still makes and locks Grandpa's and Grandma's pictures.
+  Characters from novels are not approved and not built.
 
 ## Dependencies
 

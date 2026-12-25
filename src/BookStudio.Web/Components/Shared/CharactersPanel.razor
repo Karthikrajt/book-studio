@@ -1,3 +1,4 @@
+@using BookStudio.Core.Stories
 @using BookStudio.Core.Books
 @using BookStudio.Infrastructure.Characters
 @inherits StudioPage
@@ -121,6 +122,14 @@
         </div>
     }
 
+    @if (HistoryRules.Starters.Any(h => characters.All(c => c.Name != h.Name)))
+    {
+        <div class="card card-soft">
+            <p><strong>Grandpa and Grandma</strong><br /><span class="small">Add Dishu and Ruva's grandparents, who tell the stories in history books. They start as drafts: nothing is drawn until you open one and tap "Make reference pictures".</span></p>
+            <button type="button" class="button button-secondary" @onclick="AddGrandparentsAsync" disabled="@Busy">Add Grandpa and Grandma</button>
+        </div>
+    }
+
     <details>
         <summary>Add a character</summary>
         <div class="form">
@@ -183,6 +192,12 @@
     private async Task AddSuperheroesAsync()
     {
         await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddSuperheroesAsync(), "Added as drafts. Open each one to make its reference pictures.");
+        await LoadAsync();
+    }
+
+    private async Task AddGrandparentsAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddGrandparentsAsync(), "Added as drafts. Open each one to make its reference pictures.");
         await LoadAsync();
     }
 

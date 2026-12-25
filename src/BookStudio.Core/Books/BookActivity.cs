@@ -1,3 +1,5 @@
+using BookStudio.Core.Stories;
+
 namespace BookStudio.Core.Books;
 
 /// <summary>One stage of background work, such as "Drawing the pages". Done and Total are real counts from the
@@ -145,9 +147,10 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
             var approved = parts.Count(p => p.State == StoryPartState.Approved);
             var current = StoryPartRules.Current(parts);
             stages.Add(new("Writing and drawing the stories, one at a time",
-                current is null ? StepState.Done : StoryPartRules.WaitsForOwner(current) ? StepState.YourTurn : StepState.Working,
+                current is null ? StepState.Done : StoryPartRules.WaitsForOwner(current) || FactsWait(book, current) ? StepState.YourTurn : StepState.Working,
                 current is null ? $"All {parts.Count} stories approved by you"
                     : StoryPartRules.WaitsForOwner(current) ? StoryPartRules.WaitingNote(current)
+                    : FactsWait(book, current) ? HistoryRules.FactsWaitingNote(current.Number)
                     : current.State == StoryPartState.DrawingPictures ? $"Drawing story {current.Number}'s pictures"
                     : $"Writing story {current.Number}",
                 approved, parts.Count));
@@ -188,6 +191,9 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         stages.Add(new("Ready for your review at Gate 2", StepState.Pending));
         return stages;
     }
+
+    /// <summary>A history story whose new facts the owner still has to tick.</summary>
+    private static bool FactsWait(Book book, StoryPart current) => book.StatusNote == HistoryRules.FactsWaitingNote(current.Number);
 
     private static List<ActivityStage> RedoStages(BookVersion version)
     {

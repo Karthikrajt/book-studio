@@ -40,6 +40,7 @@ public sealed partial class StoryGenerator(
     AppSettings settings,
     ColouringGenerator colouring,
     StoryEditor editor,
+    HistoryGuide history,
     StoryReviewer reviewer,
     TimeProvider clock,
     ILogger<StoryGenerator> logger)
@@ -524,7 +525,7 @@ public sealed partial class StoryGenerator(
                 byPage.Where(x => x.First.StoryNumber == part.Number)
                     .Select(x => new CollectionLayoutPart(x.Second.Picture, Paragraphs(x.First.Text)))
                     .ToList(),
-                closing))
+                closing) { Facts = [.. (part.History?.Ticked ?? []).Select(f => f.Text)] })
             .Where(s => s.Parts.Count > 0)
             .ToList();
     }
@@ -621,9 +622,9 @@ public sealed partial class StoryGenerator(
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
-            ["characters"] = Characters(version) is { Length: > 0 } cast ? cast.TrimEnd('.') + ", and every other person or animal in the story" : "the story's main characters",
-            ["places"] = "the main places in the story",
-            ["things"] = "the key things in the story. The story's scenes: " + ColouringGenerator.Truncate(scenes, 1500),
+            ["characters"] = HistoryRules.IsHistory(book) ? version.Hero ?? "" : Characters(version) is { Length: > 0 } cast ? cast.TrimEnd('.') + ", and every other person or animal in the story" : "the story's main characters",
+            ["places"] = HistoryRules.IsHistory(book) ? "the family's home: the room where stories are told, the veranda and the kitchen" : "the main places in the story",
+            ["things"] = HistoryRules.IsHistory(book) ? HistoryRules.CoverScene : "the key things in the story. The story's scenes: " + ColouringGenerator.Truncate(scenes, 1500),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
         };
@@ -689,10 +690,10 @@ public sealed partial class StoryGenerator(
     }
 
     /// <summary>Who is in the picture, by name, and in a collection how this story's own characters look.</summary>
-    private string OnThisPage(BookVersion version, Page page, string scene)
+    private string OnThisPage(Book book, BookVersion version, Page page, string scene)
     {
         var own = page.StoryNumber is { } story && version.StoryPlan?.OutlineFor(story) is { } outline ? SafeCast(outline) : version.VisualBible?.OwnCast ?? [];
-        var names = StoryRules.HeroNames(version.Hero).Concat(own.Select(c => c.Name)).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = StoryRules.HeroNames(version.Hero).Concat(HistoryRules.IsHistory(book) ? HistoryRules.Grandparents : []).Concat(own.Select(c => c.Name)).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var looks = page.StoryNumber is null ? "" : string.Join(" ", own.Where(c => PageCast.Mentions(scene, c.Name)).Select(c => c.Describe()));
         var here = PageCast.On(names, scene) is { Count: > 0 } found ? $"Of the book's characters, this picture shows {string.Join(" and ", found)}, each once; leave out the others." : "";
         return $"{looks} {here}".Trim();
@@ -813,7 +814,7 @@ public sealed partial class StoryGenerator(
             ["place"] = plan.Place,
             ["time"] = plan.Time,
             ["view"] = plan.View,
-            ["character"] = $"{ColouringGenerator.HeroLine(version.Hero)} {OnThisPage(version, page, scene)}".Trim(),
+            ["character"] = $"{ColouringGenerator.HeroLine(version.Hero)} {OnThisPage(book, version, page, scene)}".Trim(),
             ["placement"] = placement.ToLowerInvariant(),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: false) ?? "",
@@ -821,7 +822,7 @@ public sealed partial class StoryGenerator(
         var references = await characters.ForBookAsync(book, forCover: false, cancellationToken, scene, Planned(version, page));
         var (pictures, whoIsWho, shown) = WithOthers(references, chart, lastTry);
         values["References"] = whoIsWho;
-        var request = new ImageRequest(template.Key, template.RenderSections(values), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.RenderSections(values) + await history.PictureTextAsync(book, version, page.StoryNumber, cancellationToken), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, $"story picture page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -899,7 +900,7 @@ public sealed partial class StoryGenerator(
                 ["placement"] = StoryRules.Placement(page.TextPlacement).ToLowerInvariant(),
                 ["wordsPercent"] = StoryBookLayout.WordsPercent(page.Text).ToString(CultureInfo.InvariantCulture),
             };
-            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book), picture, approved.Pictures, PictureIssues.All), cancellationToken);
+            var vision = await ai.VisionAsync(book.Id, $"story picture check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book) + await history.PictureTextAsync(book, version, page.StoryNumber, cancellationToken), picture, approved.Pictures, PictureIssues.All), cancellationToken);
             page.Checks = [.. words, .. file, ColouringGenerator.Verdict(vision)];
             await db.SaveChangesAsync(cancellationToken);
         }

@@ -14,7 +14,7 @@
 ## PR 2 – On sale by itself (US2)
 
 - [x] T007 Tests: switch, older approvals, missing parts, retry at each step, no payout method, Hold, not connected
-- [x] T008 `StoreRelease` in place of `EtsyRelease`; constitution 1.3.0 and `CLAUDE.md`
+- [x] T008 `StoreRelease` in place of `EtsyRelease`; constitution 1.4.0 and `CLAUDE.md`
 - [x] T009 Gumroad in `Stores` (fees, limits, cap); price in Settings; `ListingBuilder` when connected
 - [x] T010 Gate 3 and the approval record, per store
 - [x] T011 Publish, read back, link, "Take off Gumroad"

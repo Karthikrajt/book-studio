@@ -143,9 +143,11 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         var brand = settings.Heroes.Trim().Length > 0 && book.HeroPresence != HeroPresence.None;
         var seriesId = book.SeriesId;
         var superheroes = brand && book.Superheroes;
+        var history = HistoryRules.IsHistory(book);
         var locked = await db.Characters.AsNoTracking()
             .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)
-                || (superheroes && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == Superheroes.SeriesName))))
+                || (superheroes && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == Superheroes.SeriesName))
+                || (history && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == HistoryRules.SeriesName))))
             .ToListAsync(cancellationToken);
 
         // A superhero book is drawn from a hero's locked outfit pictures ("Super Dishu"), whatever its series, and then
@@ -168,6 +170,18 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
 
         var characters = await CharactersForAsync(book, await defaults.GetAsync(cancellationToken), cancellationToken);
         return characters.Count == 0 || characters.Any(c => c.IsBrand);
+    }
+
+    /// <summary>True when this history book's Grandpa or Grandma has no locked pictures yet. Gate 1 tells the owner.</summary>
+    public async Task<bool> GrandparentsMissingAsync(Book book, CancellationToken cancellationToken = default)
+    {
+        if (!HistoryRules.IsHistory(book))
+        {
+            return false;
+        }
+
+        var names = (await CharactersForAsync(book, await defaults.GetAsync(cancellationToken), cancellationToken)).Select(c => c.Name).ToList();
+        return HistoryRules.Grandparents.Any(g => !names.Contains(g, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>In a superhero book, a hero's everyday pictures are for the face, hair and size only.</summary>

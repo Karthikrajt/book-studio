@@ -170,6 +170,18 @@
   "Etsy": {
     "TaxonomyId": 1874
   },
+  "History": {
+    "MinYearsSinceDeath": 60,
+    "MinFacts": 5,
+    "MaxFacts": 12,
+    "LeaveOut": [
+      "Gandhi",
+      "Gandhiji",
+      "Mahatma",
+      "Nehru",
+      "Shivaji"
+    ]
+  },
   "Backup": {
     "Keep": 14
   },

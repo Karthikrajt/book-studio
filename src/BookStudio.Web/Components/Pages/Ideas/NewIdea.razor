@@ -108,17 +108,21 @@
                 {
                     <label class="field">
                         <span>Kind of stories</span>
-                        <InputSelect @bind-Value="form.StoryKind" aria-describedby="kind-hint">
-                            @foreach (var kind in storyKinds)
+                        <InputSelect @bind-Value="form.StoryKind" @bind-Value:after="StoryKindChanged" aria-describedby="kind-hint">
+                            @foreach (var kind in collectionKinds)
                             {
                                 <option value="@kind.Name">@kind.Name</option>
                             }
                         </InputSelect>
                         <span class="field-hint" id="kind-hint">@KindHint(form.StoryKind)</span>
+                        @if (IsHistory)
+                        {
+                            <span class="field-hint">Real people who died more than @yearsSinceDeath years ago. The AI looks up facts on the web (up to @Ui.Rupees(factsPrice) a story); you approve each name and tick the facts at Gate 1. Gandhi, Nehru and Shivaji can't be used: the law keeps their names out of commercial books.</span>
+                        }
                     </label>
                     <label class="field">
                         <span>Your idea for each story, one per line</span>
-                        <textarea @bind="form.StoryConcepts" @bind:event="oninput" rows="6" maxlength="@Book.MaxStoryConceptsLength" placeholder="@("For example:\nDishu and Ruva help Grandma draw the Pongal kolam\nRuva's first Diwali lamp, lit with Appa")" aria-describedby="concepts-hint"></textarea>
+                        <textarea @bind="form.StoryConcepts" @bind:event="oninput" rows="6" maxlength="@Book.MaxStoryConceptsLength" placeholder="@(IsHistory ? "For example:\nHow V. O. Chidambaram Pillai started a ship company\nSavitribai Phule opens a school for girls" : "For example:\nDishu and Ruva help Grandma draw the Pongal kolam\nRuva's first Diwali lamp, lit with Appa")" aria-describedby="concepts-hint"></textarea>
                         <span class="field-hint" id="concepts-hint">@ConceptCount() of @form.PageCount written. The AI suggests ideas for the rest (a small text cost); you see them all at Gate 1.</span>
                     </label>
                 }
@@ -293,6 +297,7 @@
                 {
                     BookType.PictureStory => "Next: the AI writes the whole story and the look of the book (a small text cost). You read both at Gate 1 before any picture is drawn.",
                     BookType.Comic => "Next: the AI writes the whole comic script, panel by panel, and the look of the book (a small text cost). You read both at Gate 1 before any picture is drawn.",
+                    BookType.StoryCollection when IsHistory => "Next: the AI fills in any missing story ideas, writes the look of the book and looks up the facts of each story. You approve the names and tick the facts at Gate 1; no story is written before that.",
                     BookType.StoryCollection => "Next: the AI fills in any missing story ideas and writes the look of the book (a small text cost). You check the list at Gate 1; no story is written before that.",
                     BookType.ColourByExample => "Next: the AI writes the list of characters and draws the first picture (about ₹6), so you see a real pair of pages at Gate 1 before the rest is drawn.",
                     _ => "Next: the AI writes the page list and the look of the book (a small text cost). You check both at Gate 1 before any picture is drawn.",
@@ -353,7 +358,7 @@
     private bool superheroesChosen;
 
     /// <summary>The book has Dishu and Ruva in it and can dress them as superheroes.</summary>
-    private bool CanBeSuperheroes => hasHeroes && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
+    private bool CanBeSuperheroes => hasHeroes && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private void SuperheroesChanged()
     {
@@ -377,6 +382,9 @@
         form.PageCount = defaults.PageCount;
         defaultPageCount = defaults.PageCount;
         storyKinds = defaults.StoryKinds;
+        collectionKinds = defaults.CollectionKinds;
+        yearsSinceDeath = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<BookStudio.Core.Stories.HistoryOptions>>().Value.MinYearsSinceDeath;
+        factsPrice = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateFactsInr();
         picturesPerStory = defaults.CollectionPicturesPerStory;
         offersFiner = scope.ServiceProvider.GetRequiredService<AiGateway>().OffersFinerPictures;
         form.StoryKind = storyKinds.FirstOrDefault()?.Name ?? "";
@@ -494,9 +502,25 @@
 
     private string KindHint(string name)
     {
-        var tone = storyKinds.FirstOrDefault(k => k.Name == name)?.Tone ?? "";
+        var tone = collectionKinds.FirstOrDefault(k => k.Name == name)?.Tone ?? "";
         return (tone.Length > 0 ? char.ToUpperInvariant(tone[0]) + tone[1..].TrimEnd('.') + ". " : "") + "You can change this list in Settings → Book defaults.";
     }
+
+    private bool IsHistory => form.Type == BookType.StoryCollection && BookStudio.Core.Stories.HistoryRules.IsHistoryKind(form.StoryKind);
+
+    /// <summary>A history book starts at its usual age and number of stories; the owner can change both.</summary>
+    private void StoryKindChanged()
+    {
+        if (IsHistory)
+        {
+            form.AgeRange = BookStudio.Core.Stories.HistoryRules.DefaultAgeRange;
+            form.PageCount = BookStudio.Core.Stories.HistoryRules.DefaultStories;
+        }
+    }
+
+    private IReadOnlyList<BookStudio.Infrastructure.Settings.StoryKind> collectionKinds = [];
+    private int yearsSinceDeath;
+    private decimal factsPrice;
 
     private int ConceptCount() => StoryPartRules.SplitConcepts(form.StoryConcepts, form.PageCount).Count(c => c.Length > 0);
 

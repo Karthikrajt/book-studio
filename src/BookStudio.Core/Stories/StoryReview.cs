@@ -23,6 +23,9 @@ public enum StoryResult
 /// <param name="Pages">The weak pages, or none.</param>
 public sealed record StoryScore(string Part, int Score, string Reason, string Issue = "", string Suggestion = "", IReadOnlyList<int>? Pages = null);
 
+/// <summary>Something a history story says about the past that its ticked facts don't.</summary>
+public sealed record FactProblem(int? Page, string Text);
+
 /// <summary>The AI's safety check and review of one story (Phase 23), kept with the version as JSON. It describes the
 /// words it read (<see cref="Words"/>), so an edit makes it out of date.</summary>
 public sealed record StoryReview
@@ -46,6 +49,21 @@ public sealed record StoryReview
 
     /// <summary>Likely spelling mistakes: a warning, never a safety failure.</summary>
     public List<string> Spelling { get; init; } = [];
+
+    /// <summary>In a history story: whether its words say only what the ticked facts say. Null when it was not checked, or
+    /// is no history story.</summary>
+    public bool? FactsOk { get; init; }
+
+    public List<FactProblem> FactProblems { get; init; } = [];
+
+    /// <summary>A fingerprint of the words the fact check read, or that the owner checked.</summary>
+    public string? FactsWords { get; init; }
+
+    /// <summary>The owner said they checked these words against the facts themselves.</summary>
+    public bool FactsByOwner { get; init; }
+
+    /// <summary>True when these words passed the fact check, or the owner checked them.</summary>
+    public bool FactsHold(IEnumerable<PageText> pages) => (FactsOk == true || FactsByOwner) && FactsWords == Fingerprint(pages);
 
     /// <summary>The eight parts, or none when the review did not run.</summary>
     public List<StoryScore> Scores { get; init; } = [];
@@ -123,6 +141,24 @@ public sealed record StoryReview
             SafetyIssues = Lines(node["issues"]),
             UnsafePages = Pages(node["pages"], pages),
             Spelling = Lines(node["spelling"]),
+        };
+    }
+
+    /// <summary>The review with the fact check's answer in it. The check passes only when it says so and names no problem.</summary>
+    /// <param name="found">Problems the app found itself.</param>
+    public StoryReview WithFacts(string json, IReadOnlyList<PageText> pages, IEnumerable<FactProblem>? found = null)
+    {
+        var node = JsonNode.Parse(json) as JsonObject ?? [];
+        var known = pages.Select(p => p.Number).ToList();
+        List<FactProblem> problems = [.. found ?? [], .. (node["problems"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(o => new FactProblem(Number(o["page"]) is { } n && known.Contains(n) ? n : null, Text(o["problem"])))
+            .Where(p => p.Text.Length > 0).Take(12)];
+        return this with
+        {
+            FactsOk = problems.Count == 0 && node["passed"] is JsonValue v && v.TryGetValue<bool>(out var passed) && passed,
+            FactProblems = problems,
+            FactsWords = Fingerprint(pages),
+            FactsByOwner = false,
         };
     }
 
