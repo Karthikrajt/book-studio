@@ -1,4 +1,5 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Settings;
@@ -31,11 +32,36 @@ public sealed class StoryCollectionWorkflow(
             throw new InvalidOperationException($"Story {number} failed its children's safety check. Change its words and check it again, or ask for it to be written again.");
         }
 
+        if (version.StoryFactsHeld(number))
+        {
+            throw new InvalidOperationException($"Story {number} did not pass its fact check. Change its words and check it again, ask for it to be written again, or say that you checked it yourself.");
+        }
+
         StoryPartRules.MoveTo(part, StoryPartState.DrawingPictures);
         book.StatusNote = $"Drawing story {number}'s pictures";
         Record(book, version, null, $"Story {number} words", "", "Approved", by, 0);
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.Generate(book.Id, CancellationToken.None));
+    }
+
+    /// <summary>The owner read a history story against its facts and stands by it, whatever the fact check said. Recorded with
+    /// who and when; it holds for these words only.</summary>
+    public async Task ConfirmFactsAsync(Guid bookId, int number, string by, CancellationToken cancellationToken = default)
+    {
+        var (book, version, _) = await CurrentAsync(bookId, number, StoryPartState.WordsReady, cancellationToken);
+        if (!version.StoryFactsHeld(number))
+        {
+            return;
+        }
+
+        var review = version.StoryReviews.For(number) ?? new StoryReview { StoryNumber = number };
+        Record(book, version, null, $"Story {number} facts", review.FactProblems.Count == 0 ? "Not checked by the AI" : string.Join("; ", review.FactProblems.Select(p => p.Text)), "Checked by the owner", by, 0);
+        version.StoryReviewJson = version.StoryReviews.With(review with
+        {
+            FactsByOwner = true,
+            FactsWords = StoryReview.Fingerprint(version.StoryPages(number).Select(PageText.Of)),
+        }).ToJson();
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Asks for the current story's words again, with the owner's note. At most the redo limit (3).</summary>
@@ -117,7 +143,10 @@ public sealed class StoryCollectionWorkflow(
 
         var next = Next(book, current, $"Story {number}: new idea from the owner");
         Record(book, next, null, $"Story {number} idea", part.Concept, concept, by, 0);
-        next.StoryParts.First(p => p.Number == number).Concept = concept;
+        var changed = next.StoryParts.First(p => p.Number == number);
+        changed.Concept = concept;
+        // A history story's facts were about the old idea: new ones are looked up and ticked when its turn comes.
+        changed.HistoryJson = null;
         await db.SaveChangesAsync(cancellationToken);
     }
 

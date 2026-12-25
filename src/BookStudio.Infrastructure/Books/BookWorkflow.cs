@@ -19,6 +19,7 @@ public sealed class BookWorkflow(
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     Microsoft.Extensions.Options.IOptions<StoreRulesOptions> stores,
     EtsyRelease etsyRelease,
+    HistoryResearcher researcher,
     TimeProvider clock)
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
@@ -47,7 +48,7 @@ public sealed class BookWorkflow(
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
-            Superheroes = idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence),
+            Superheroes = idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             FinerPictures = idea.FinerPictures && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
@@ -61,8 +62,10 @@ public sealed class BookWorkflow(
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
-        // Superhero books join their own series, so they share a look and the outfit reference pictures.
-        var seriesName = string.IsNullOrWhiteSpace(idea.SeriesName) && book.Superheroes ? Superheroes.SeriesName : idea.SeriesName;
+        // Superhero and history books join their own series, so they share a look and their characters' reference pictures.
+        var seriesName = !string.IsNullOrWhiteSpace(idea.SeriesName) ? idea.SeriesName
+            : book.Superheroes ? Superheroes.SeriesName
+            : HistoryRules.IsHistory(book) ? HistoryRules.SeriesName : null;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
             var name = seriesName.Trim();
@@ -168,6 +171,11 @@ public sealed class BookWorkflow(
         if (BookTypes.IsStory(book.Type) && book.Type != BookType.StoryCollection && book.CurrentVersion.StorySafetyFailed(null))
         {
             throw new InvalidOperationException("The story failed its children's safety check, so it can't be approved. Improve the page it names and check the story again, ask for a new story with a note, or reject the idea.");
+        }
+
+        if (HistoryRules.IsHistory(book) && book.CurrentVersion.StoryParts.OrderBy(p => p.Number).Select(researcher.NotReady).FirstOrDefault(p => p is not null) is { } missing)
+        {
+            throw new InvalidOperationException(missing);
         }
 
         Log(book, 1, ApprovalDecision.Approved, by, note);

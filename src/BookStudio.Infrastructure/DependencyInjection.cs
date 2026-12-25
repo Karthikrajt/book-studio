@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.Configure<BookStudioOptions>(configuration.GetSection("Books"));
         services.Configure<StoreRulesOptions>(o => configuration.GetSection("Stores").Bind(o.Rules));
         services.Configure<PlannerOptions>(configuration.GetSection("Planner"));
+        services.Configure<BookStudio.Core.Stories.HistoryOptions>(configuration.GetSection("History"));
         services.Configure<EtsyOptions>(configuration.GetSection("Etsy"));
         services.Configure<BackupOptions>(configuration.GetSection("Backup"));
 
@@ -101,6 +102,9 @@ public static class DependencyInjection
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterStudio>();
         services.AddScoped<BookStudio.Infrastructure.Characters.CharacterReferences>();
         services.AddScoped<ColouringGenerator>();
+        services.AddScoped<BookStudio.Infrastructure.Stories.HistoryGuide>();
+        services.AddScoped<BookStudio.Infrastructure.Stories.HistoryResearcher>();
+        services.AddScoped<BookStudio.Infrastructure.Books.HistoryWorkflow>();
         services.AddScoped<BookStudio.Infrastructure.Stories.StoryEditor>();
         services.AddScoped<BookStudio.Infrastructure.Stories.StoryReviewer>();
         services.AddScoped<BookStudio.Infrastructure.Stories.StoryGenerator>();

@@ -1,0 +1,119 @@
+@using BookStudio.Core.Books
+@using BookStudio.Core.Stories
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+@* One history story's real people and facts, each with its page, for the owner to tick. Every tap is saved. *@
+<div class="stack">
+    <Notice Error="@Error" Message="@Message" />
+    @if (Part.History is not { } sheet)
+    {
+        <p class="small">The facts are not looked up yet.</p>
+    }
+    else if (sheet.Problem is { } problem)
+    {
+        <p class="form-error">@char.ToUpperInvariant(problem[0])@problem[1..]</p>
+    }
+    else
+    {
+        <fieldset class="stack">
+            <legend>Who the story is about</legend>
+            @foreach (var person in sheet.People)
+            {
+                var name = person.Name;
+                var bad = HistoryRules.PersonProblem(person, Year, Limits);
+                <label class="checkbox">
+                    <input type="checkbox" checked="@person.Approved" disabled="@(Busy || Locked || bad is not null)" @onchange="e => SetPersonAsync(name, e.Value is true)" />
+                    <span><strong>@person.Name</strong>@(person.Died is { } died ? $", died {died}" : "") <FactSource Url="@person.Source" />
+                        @if (bad is not null)
+                        {
+                            <br /><span class="form-error small">@bad Change this story's idea below.</span>
+                        }
+                    </span>
+                </label>
+            }
+        </fieldset>
+        <fieldset class="stack">
+            <legend>Facts the story may use (@sheet.Ticked.Count of @sheet.Facts.Count ticked, at least @Limits.MinFacts)</legend>
+            @foreach (var fact in sheet.Facts)
+            {
+                var text = fact.Text;
+                <label class="checkbox">
+                    <input type="checkbox" checked="@fact.Approved" disabled="@(Busy || Locked)" @onchange="e => SetFactAsync(text, e.Value is true)" />
+                    <span>@fact.Text <FactSource Url="@fact.Source" /></span>
+                </label>
+            }
+        </fieldset>
+        @if (sheet.People.All(p => HistoryRules.PersonProblem(p, Year, Limits) is null) && (sheet.People.Any(p => !p.Approved) || sheet.Facts.Any(f => !f.Approved)))
+        {
+            <button type="button" class="button button-secondary" @onclick="ApproveAllAsync" disabled="@(Busy || Locked)"><Icon Name="check" Class="icon-sm" />I read them: tick everything in story @Part.Number</button>
+        }
+    }
+
+    <details>
+        <summary>Look again or change this story's idea</summary>
+        <div class="form">
+            <label class="field">
+                <span>What should the AI look for? (optional)</span>
+                <input maxlength="200" @bind="note" @bind:event="oninput" placeholder="For example: more about her childhood" />
+                <span class="field-hint">Up to @Ui.Rupees(Price), web searches included. Your ticks for this story start again.</span>
+            </label>
+            <button type="button" class="button button-secondary" @onclick="LookUpAsync" disabled="@(Busy || Locked)"><Icon Name="refresh" Class="icon-sm" />Look up the facts again</button>
+            <label class="field">
+                <span>Another idea for story @Part.Number</span>
+                <input maxlength="@StoryPart.MaxConceptLength" @bind="idea" @bind:event="oninput" />
+            </label>
+            <button type="button" class="button button-secondary" @onclick="ChangeIdeaAsync" disabled="@(Busy || Locked || string.IsNullOrWhiteSpace(idea) || idea.Trim() == Part.Concept)">Save the idea and look up its facts (up to @Ui.Rupees(Price))</button>
+        </div>
+    </details>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid BookId { get; set; }
+
+    [Parameter, EditorRequired] public StoryPart Part { get; set; } = default!;
+
+    [Parameter, EditorRequired] public HistoryOptions Limits { get; set; } = new();
+
+    /// <summary>The most one look-up costs.</summary>
+    [Parameter] public decimal Price { get; set; }
+
+    /// <summary>The app is working on this book, so nothing can be changed.</summary>
+    [Parameter] public bool Locked { get; set; }
+
+    /// <summary>Called after every change, so the page reloads.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Inject] private TimeProvider Clock { get; set; } = default!;
+
+    private string note = "";
+    private string idea = "";
+    private string? shown;
+
+    private int Year => Clock.GetUtcNow().Year;
+
+    protected override void OnParametersSet()
+    {
+        if (shown != Part.Concept)
+        {
+            shown = Part.Concept;
+            idea = Part.Concept;
+        }
+    }
+
+    private Task SetPersonAsync(string name, bool approved) => RunAsync((w, by) => w.SetPersonAsync(BookId, Part.Number, name, approved, by));
+
+    private Task SetFactAsync(string text, bool approved) => RunAsync((w, by) => w.SetFactAsync(BookId, Part.Number, text, approved, by));
+
+    private Task ApproveAllAsync() => RunAsync((w, by) => w.ApproveAllAsync(BookId, Part.Number, by));
+
+    private Task LookUpAsync() => RunAsync((w, _) => w.LookUpAsync(BookId, Part.Number, note), "Looking up the facts. It takes a minute.");
+
+    private Task ChangeIdeaAsync() => RunAsync((w, by) => w.ChangeIdeaAsync(BookId, Part.Number, idea, by), "Idea saved. Looking up its facts.");
+
+    private async Task RunAsync(Func<HistoryWorkflow, string, Task> action, string? message = null)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => action(sp.GetRequiredService<HistoryWorkflow>(), by), message);
+        await Changed.InvokeAsync();
+    }
+}

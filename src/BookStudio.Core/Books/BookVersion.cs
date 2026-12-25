@@ -84,6 +84,12 @@ public sealed class BookVersion
     public bool StorySafetyFailed(int? storyNumber) =>
         StoryReviews.For(storyNumber)?.Safe == false || StoryPages(storyNumber).Any(p => p.SafetyFailed);
 
+    /// <summary>True when a history story can't be approved: its words now are not the ones that passed the check against
+    /// the ticked facts, and the owner has not said they checked them.</summary>
+    public bool StoryFactsHeld(int? storyNumber) =>
+        StoryParts.Any(p => p.Number == storyNumber && p.HistoryJson is not null)
+        && StoryReviews.For(storyNumber)?.FactsHold(StoryPages(storyNumber).Select(PageText.Of)) != true;
+
     /// <summary>Records which stored prompt and model wrote the words (or one story's words).</summary>
     public void RecordPrompt(StoryPromptUse use) => StoryPlanJson = (StoryPlan ?? new StoryPlan()).With(use).ToJson();
 

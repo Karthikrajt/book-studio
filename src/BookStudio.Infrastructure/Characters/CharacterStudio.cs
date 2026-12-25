@@ -2,6 +2,7 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Prompts;
@@ -34,14 +35,21 @@ public sealed class CharacterStudio(
     /// <summary>Adds Super Dishu and Captain Ruva as drafts in the superhero series, once (Settings → Characters).
     /// Nothing is drawn: the owner makes their reference pictures and locks them like any other character.
     /// Returns how many were added.</summary>
-    public async Task<int> AddSuperheroesAsync(CancellationToken cancellationToken = default)
+    public Task<int> AddSuperheroesAsync(CancellationToken cancellationToken = default) =>
+        AddStartersAsync(Superheroes.Starters, Superheroes.SeriesName, cancellationToken);
+
+    /// <summary>Adds Grandpa and Grandma, the storytellers of history books, as drafts, once.</summary>
+    public Task<int> AddGrandparentsAsync(CancellationToken cancellationToken = default) =>
+        AddStartersAsync(HistoryRules.Starters, HistoryRules.SeriesName, cancellationToken);
+
+    private async Task<int> AddStartersAsync((string Name, string Description)[] starters, string series, CancellationToken cancellationToken)
     {
         var added = 0;
-        foreach (var (name, description) in Superheroes.Starters)
+        foreach (var (name, description) in starters)
         {
             if (!await db.Characters.AnyAsync(c => c.Name == name && c.State != CharacterState.Archived, cancellationToken))
             {
-                await AddAsync(name, description, isBrand: false, Superheroes.SeriesName, cancellationToken);
+                await AddAsync(name, description, isBrand: false, series, cancellationToken);
                 added++;
             }
         }

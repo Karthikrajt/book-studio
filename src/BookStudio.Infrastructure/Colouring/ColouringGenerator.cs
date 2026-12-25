@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using BookStudio.Core.Activities;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Core.Stories;
 using BookStudio.Core.Prompts;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
@@ -685,7 +686,7 @@ public sealed partial class ColouringGenerator(
             ["theme"] = book.Theme,
             ["title"] = book.Title,
             ["hero"] = string.IsNullOrWhiteSpace(version.Hero) ? "a happy scene" : version.Hero,
-            ["subjects"] = string.Join(", ", subjects),
+            ["subjects"] = HistoryRules.IsHistory(book) ? HistoryRules.CoverScene : string.Join(", ", subjects),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
             ["VisualBible"] = version.VisualBible?.PromptText(forCover: true) ?? "",
         };

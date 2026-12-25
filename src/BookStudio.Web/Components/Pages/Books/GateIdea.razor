@@ -43,6 +43,10 @@ else
         }
         else
         {
+            @if (LookingUp)
+            {
+                <section class="card"><p role="status"><span class="spinner" aria-hidden="true"></span> @book.StatusNote. It takes a minute for each story; you can close this page.</p></section>
+            }
             @if (Checking)
             {
                 <BookActivityCard Book="book" Changed="LoadAsync" />
@@ -85,9 +89,31 @@ else
                             <ol class="page-list">
                                 @foreach (var part in version.StoryParts.OrderBy(p => p.Number))
                                 {
-                                    <li>@part.Concept</li>
+                                    <li @key="part.Number">
+                                        @part.Concept
+                                        @if (history)
+                                        {
+                                            var missing = notReady.GetValueOrDefault(part.Number);
+                                            <details>
+                                                <summary><span>Names and facts</span> <span class="chip @(missing is null ? "chip-live" : "chip-review")">@(missing is null ? "Ready" : part.History is { Problem: null } sheet ? $"{sheet.Ticked.Count} of {sheet.Facts.Count} ticked" : "Needs you")</span></summary>
+                                                <HistoryFactsView BookId="book.Id" Part="part" Limits="limits" Price="factsPrice" Locked="@(Busy || LookingUp)" Changed="WatchFactsAsync" />
+                                            </details>
+                                        }
+                                    </li>
                                 }
                             </ol>
+                        }
+                        @if (history)
+                        {
+                            <p class="small"><strong>History book:</strong> open each story, approve the person's name and tick the facts the story may use. The app writes only from ticked facts and prints them after the story as "What is true in this story". Nothing is written before every story is ready.</p>
+                            @if (version.StoryParts.Any(p => p.HistoryJson is null) && !LookingUp)
+                            {
+                                <button type="button" class="button button-secondary" @onclick="LookUpMissingAsync" disabled="@Busy"><Icon Name="refresh" Class="icon-sm" />Look up the missing facts (up to @Ui.Rupees(factsPrice * version.StoryParts.Count(p => p.HistoryJson is null)))</button>
+                            }
+                            @if (grandparentsMissing)
+                            {
+                                <p class="small">Grandpa and Grandma have no locked pictures yet, so they may look a little different from picture to picture. <a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</p>
+                            }
                         }
                         @if (book.Superheroes)
                         {
@@ -291,7 +317,7 @@ else
             </div>
 
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Checking || Improving || Held)" aria-busy="@(Busy ? "true" : null)">@(Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Checking || Improving || LookingUp || Held || notReady.Count > 0)" aria-busy="@(Busy ? "true" : null)">@(LookingUp ? "Looking up the facts…" : notReady.Count > 0 ? $"Tick the facts first: {notReady.Count} {(notReady.Count == 1 ? "story" : "stories")} to go" : Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
             </div>
         }
     </div>
@@ -303,6 +329,17 @@ else
 
     /// <summary>A story collection shows its story ideas; nothing is written yet.</summary>
     private bool collection;
+
+    /// <summary>A history book: every story's names and facts are ticked here first.</summary>
+    private bool history;
+    private bool grandparentsMissing;
+    private decimal factsPrice;
+    private BookStudio.Core.Stories.HistoryOptions limits = new();
+
+    /// <summary>What each history story still needs before the idea can be approved.</summary>
+    private Dictionary<int, string> notReady = [];
+
+    private bool LookingUp => book is not null && BookStudio.Core.Stories.HistoryRules.IsLookingUp(book);
 
     [Parameter] public Guid Id { get; set; }
 
@@ -352,7 +389,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Checking || Improving), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Checking || Improving || LookingUp), LoadAsync);
     }
 
     private async Task LoadAsync()
@@ -377,6 +414,17 @@ else
         collection = book.Type == BookType.StoryCollection;
         story = BookTypes.IsStory(book.Type);
         var estimator = scope.ServiceProvider.GetRequiredService<CostEstimator>();
+        history = BookStudio.Core.Stories.HistoryRules.IsHistory(book);
+        notReady = [];
+        if (history && version is not null)
+        {
+            var researcher = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Stories.HistoryResearcher>();
+            notReady = version.StoryParts.Select(p => (p.Number, Missing: researcher.NotReady(p))).Where(p => p.Missing is not null).ToDictionary(p => p.Number, p => p.Missing!);
+            limits = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<BookStudio.Core.Stories.HistoryOptions>>().Value;
+            factsPrice = estimator.EstimateFactsInr();
+            grandparentsMissing = await characters.GrandparentsMissingAsync(book);
+        }
+
         var picturesPerStory = (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).CollectionPicturesPerStory;
         offersFiner = story && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersFinerPictures;
         estimate = Estimate();
@@ -483,7 +531,7 @@ else
         note = null;
         await LoadAsync();
         var current = version?.Number;
-        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready || Checking), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready || Checking || LookingUp), LoadAsync);
     }
 
     private async Task CheckStoryAsync()
@@ -497,6 +545,19 @@ else
     {
         await LoadAsync();
         PollWhile(() => book?.Status == BookStatus.Idea && (Checking || Improving), LoadAsync);
+    }
+
+    /// <summary>Reloads, and keeps reloading while facts are looked up.</summary>
+    private async Task WatchFactsAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Idea && LookingUp, LoadAsync);
+    }
+
+    private async Task LookUpMissingAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<HistoryWorkflow>().LookUpAsync(Id, null, null), "Looking up the facts.");
+        await WatchFactsAsync();
     }
 
     private bool WritingBible => book?.StatusNote == BookWorkflow.NewLookNote;

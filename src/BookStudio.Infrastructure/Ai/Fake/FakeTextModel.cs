@@ -28,6 +28,8 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "collection.plan" => CollectionPlan(Get(v, "theme", "happy days"), Get(v, "concepts", "")),
             "collection.write-story" => CollectionStory(Get(v, "concept", "a happy day"), Get(v, "heroes", "none"), int.TryParse(Get(v, "pictures", "2"), out var parts) ? parts : 2, int.TryParse(Get(v, "minWords", "200"), out var min) ? min : 200),
             "collection.story-check" => new { passed = true, notes = "Fits the kind" },
+            "history.facts" => HistoryFacts(Get(v, "concept", "a true story")),
+            "history.fact-check" => new { passed = true, problems = Array.Empty<object>() },
             "story.translate" => Translate(Get(v, "language", "Tamil"), Get(v, "source", "{}")),
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>(), pages = Array.Empty<int>(), spelling = Array.Empty<string>() },
@@ -39,7 +41,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
 
         var json = JsonSerializer.Serialize(answer, JsonOptions);
         var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
-        return Task.FromResult(new TextResult(json, Model, usage));
+        return Task.FromResult(new TextResult(json, Model, usage) { Sources = request.WebSearch ? [HistoryPage] : [] });
     }
 
     /// <summary>The asked-for pages with the same lines, slightly changed, so the improvement step can run.</summary>
@@ -258,6 +260,15 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
     }
 
     /// <summary>A stand-in collection plan: the owner's concepts as typed, stand-in ones for the empty lines.</summary>
+    private const string HistoryPage = "https://example.org/stand-in-history";
+
+    /// <summary>Stand-in facts with a stand-in page, so ticking them can be tried.</summary>
+    private static object HistoryFacts(string concept) => new
+    {
+        people = new[] { new { name = "Stand-in Person", died = 1900, source = HistoryPage } },
+        facts = Enumerable.Range(1, 8).Select(i => new { text = $"Stand-in fact {i} about: {(concept.Length > 200 ? concept[..200] : concept)}", source = HistoryPage }).ToArray(),
+    };
+
     private static object CollectionPlan(string theme, string concepts)
     {
         var lines = concepts.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

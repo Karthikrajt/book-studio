@@ -1,0 +1,9 @@
+@* The page a fact was found on, opened in a new tab. *@
+@if (Uri.TryCreate(Url, UriKind.Absolute, out var link) && (link.Scheme == Uri.UriSchemeHttps || link.Scheme == Uri.UriSchemeHttp))
+{
+    <a class="small" href="@link.AbsoluteUri" target="_blank" rel="noopener noreferrer" aria-label="Open the page this comes from, @link.Host, in a new tab">@link.Host</a>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Url { get; set; }
+}
