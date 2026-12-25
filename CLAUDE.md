@@ -48,8 +48,9 @@ deploy/                        VPS setup script, systemd units, nginx config
   A story's version also keeps its outline and AI rewrite counts (`StoryPlanJson`) and its review (`StoryReviewJson`).
   A history story also keeps its real people and facts, with their sources and the owner's ticks (`StoryPart.HistoryJson`).
 - **Page**: number, text, image asset, a Locked flag and check results.
-- **Colouring with example** (ColourByExample): one AI colour picture per pair of pages; the page to colour is traced from its
-  black outlines and the colour guide is read from its colours, both by the app (`ColourTrace`, `ColourGuide`).
+- **Colouring with example** (ColourByExample): one AI colour picture per page, printed small at the top; the large drawing to
+  colour is traced from its black outlines and the colour guide is read from its colours, both by the app (`ColourTrace`,
+  `ColourGuide`).
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.

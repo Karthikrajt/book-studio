@@ -78,7 +78,7 @@
         </label>
         <label class="field">
             <span>Back cover text for colouring with example</span>
-            <textarea rows="3" @bind="form.ExampleBackCoverTemplate" maxlength="1000"></textarea>
+            <textarea rows="3" @bind="form.ExampleBackText" maxlength="1000"></textarea>
         </label>
         <label class="field">
             <span>Back cover checklist ("@form.Texts.BackHeading")</span>
@@ -268,13 +268,11 @@
             <label class="field"><span>Activity book: answers heading</span><input @bind="form.Texts.AnswersHeading" maxlength="400" /></label>
             <label class="field"><span>Activity book: answer label</span><input @bind="form.Texts.AnswerLabel" maxlength="400" /><span class="field-hint">{number} is the puzzle's page number.</span></label>
             <label class="field"><span>Colouring with example: cover label</span><input @bind="form.Texts.ExampleCoverLabel" maxlength="400" /></label>
-            <label class="field"><span>Colouring with example: finished picture heading</span><input @bind="form.Texts.ExampleHeading" maxlength="400" /><span class="field-hint">{name} is the page's name.</span></label>
-            <label class="field"><span>Colouring with example: page to colour heading</span><input @bind="form.Texts.ExampleTryHeading" maxlength="400" /><span class="field-hint">{name} is the page's name.</span></label>
+            <label class="field"><span>Colouring with example: page heading</span><input @bind="form.Texts.ExampleHeading" maxlength="400" /><span class="field-hint">{name} is the page's name.</span></label>
             <label class="field"><span>Colouring with example: colour guide label</span><input @bind="form.Texts.GuideHeading" maxlength="400" /></label>
             <label class="field"><span>Colouring with example: colour names</span><input @bind="form.Texts.GuideColours" maxlength="400" /><span class="field-hint">Twelve names in this order: red, orange, yellow, light green, green, light blue, blue, purple, pink, brown, peach, grey.</span></label>
             <label class="field"><span>Colouring with example: draw-your-own heading</span><input @bind="form.Texts.DrawOwnHeading" maxlength="400" /></label>
-            <label class="field"><span>Colouring with example: welcome line</span><input @bind="form.Texts.ExampleWelcomeLine" maxlength="400" /><span class="field-hint">{count} is the number of pictures.</span></label>
-            <label class="field"><span>Colouring with example: tip</span><input @bind="form.Texts.ExampleTip" maxlength="400" /></label>
+            <label class="field"><span>Colouring with example: welcome line</span><input @bind="form.Texts.ExampleIntroLine" maxlength="400" /><span class="field-hint">{count} is the number of pictures.</span></label>
             <label class="field"><span>Colour-by-number colours</span><input @bind="form.Texts.ColourWords" maxlength="400" /><span class="field-hint">In order, separated by commas: the first is colour 1.</span></label>
         </div>
         <label class="field"><span>Copyright note</span><textarea rows="2" @bind="form.Texts.CopyrightNote" maxlength="400"></textarea></label>

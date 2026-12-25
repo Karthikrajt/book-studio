@@ -272,7 +272,7 @@ else
                     @if (sample?.Image is not null || expectSample)
                     {
                         <section class="card" aria-labelledby="sample-heading">
-                            <h2 id="sample-heading">@(book.Type == BookType.ColourByExample ? "Sample pair" : "Sample page")</h2>
+                            <h2 id="sample-heading">@(book.Type == BookType.ColourByExample ? "Sample picture and page" : "Sample page")</h2>
                             @if (sample?.Image is not null)
                             {
                                 @if (book.Type == BookType.ColourByExample)

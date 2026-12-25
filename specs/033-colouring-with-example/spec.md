@@ -9,20 +9,24 @@
 **Input**: The owner asked for colouring books with characters and film people, with the coloured picture on one side and the
 same picture to colour on the other, for all ages. When approving the plan they added a colour guide.
 
+**Changed on 25 December 2026, after the first version was live**: the owner asked for the coloured picture small at the top
+and the drawing filling the rest of the same page ("reference book in top small size.. inside of full page"). This replaces
+the two facing pages.
+
 ## User Scenarios & Testing
 
-### User Story 1 – A book of pairs (P1)
+### User Story 1 – Every page shows its example (P1)
 
-1. **Given** a new book of the kind "Colouring with example", **then** each picture takes two facing pages: finished in
-   colour on the left, and the same picture to colour on the right, at the same size.
-2. **Then** the right page has a colour guide: up to 8 circles with the names of the colours used in the picture.
+1. **Given** a new book of the kind "Colouring with example", **then** each page to colour has the finished picture
+   small at the top, and the same picture large below it, across the width of the page. The back of the page is blank.
+2. **Then** next to the small picture stand the page's name, one fact and a colour guide: up to 8 circles with the names of the colours used in the picture.
 3. **Given** 28 or more pictures, **then** the book has at least 72 pages, so that KDP prints it at its cheaper colour
    price. Up to 12 "draw your own character" pages fill the gap.
 
-### User Story 2 – I see a real pair first (P1)
+### User Story 2 – I see a real page first (P1)
 
-1. **Given** the plan is ready, **then** Gate 1 shows one real pair, also when samples are switched off in Settings.
-2. **Given** Gate 2, **then** the page editor shows both pages next to each other.
+1. **Given** the plan is ready, **then** Gate 1 shows one real picture and its drawing, also when samples are switched off in Settings.
+2. **Given** Gate 2, **then** the page editor shows the picture and the drawing next to each other.
 3. **Given** I upload my own colour picture, **then** the page to colour is made from it. A black-and-white picture is
    refused with a clear message.
 
@@ -33,9 +37,9 @@ same picture to colour on the other, for all ages. When approving the plan they 
 
 ## Requirements
 
-- **FR-001**: One paid drawing for each pair. The page to colour and the colour guide are made by the app, without AI.
-- **FR-002**: Every pair is checked: outlines kept, no black patches, not empty, not too full, and one AI look at both pages.
-  A failed pair is drawn again once by itself, within the normal limit of 3 redraws.
+- **FR-001**: One paid drawing for each page. The drawing to colour and the colour guide are made by the app, without AI.
+- **FR-002**: Every page is checked: outlines kept, no black patches, not empty, not too full, and one AI look at both.
+  A failed page is drawn again once by itself, within the normal limit of 3 redraws.
 - **FR-003**: The limit per book is the ₹300 one for colour books.
 - **FR-004**: The three gates, the Cost rows and the AI disclosure are unchanged.
 - **FR-005**: Prompts are stored data (`example.*`); printed words, colour names and prices are in Settings; the printing
@@ -48,17 +52,16 @@ same picture to colour on the other, for all ages. When approving the plan they 
 | KDP paperback, 72 pages, standard colour | $12.99 | about ₹351 |
 | Etsy printable PDF | $4.99 | about ₹354 |
 
-About ₹196 of AI cost for 30 pictures. Two AI pictures for each pair would cost about ₹419, and the two would not match.
+About ₹196 of AI cost for 30 pictures. Two AI pictures for each page would cost about ₹419, and the two would not match.
 
 ## Vision check
 
 Vision check: ON COURSE
 Serves: V1 (books made automatically) and V6 (print and colour done right): one idea becomes a finished colour book.
-Watch: how cleanly the real AI's outlines trace is not known until a first book is made; Gate 1 shows a real pair for about
+Watch: how cleanly the real AI's outlines trace is not known until a first book is made; Gate 1 shows a real page for about
 ₹6 before the rest is paid for. Demand is a guess until books sell.
 
 ## Limits
 
 - Film stars, real people and known characters are left out: constitution V, and the stores remove such books.
-- The backs of the pages to colour are printed, so the book advises pencils or crayons.
 - The income planner doesn't suggest this kind of book yet.
