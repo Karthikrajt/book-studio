@@ -20,6 +20,9 @@ public sealed class StoreRule
     /// <summary>Formats sold on this store.</summary>
     public List<BookFormat> Formats { get; set; } = [];
 
+    /// <summary>The biggest digital file the store takes, in MB. Zero means no limit.</summary>
+    public int MaxFileMegabytes { get; set; }
+
     /// <summary>Whether the app sells <paramref name="format"/> on this store. No list means every format.</summary>
     public bool Offers(BookFormat format) => Formats.Count == 0 || Formats.Contains(format);
 

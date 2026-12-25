@@ -217,6 +217,10 @@ else
                             {
                                 <a class="button button-secondary button-small" href="books/@book.Id/kdp">Pack</a>
                             }
+                            else if (job.Status == PublishJobStatus.Failed)
+                            {
+                                <button type="button" class="button button-secondary button-small" @onclick="() => RetryAsync(job.Id)" disabled="@Busy">Try again</button>
+                            }
                         </li>
                     }
                 </ul>
@@ -398,6 +402,8 @@ else
     }
 
     private Task MarkLiveAsync() => Do(sp => sp.GetRequiredService<Publisher>().MarkLiveAsync(Id), "Marked live.");
+
+    private Task RetryAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().RetryAsync(jobId), "It will be tried again in its new slot.");
 
     private async Task StoreRejectedAsync()
     {

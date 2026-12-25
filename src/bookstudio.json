@@ -103,6 +103,7 @@
       "WeekStartsOn": "Monday",
       "WeekResetsAtUtc": "00:00:00",
       "HasApi": true,
+      "MaxFileMegabytes": 20,
       "Formats": [
         "PrintablePdf"
       ],

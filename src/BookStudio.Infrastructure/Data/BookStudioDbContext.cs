@@ -185,6 +185,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => x.ScheduledFor);
+            b.Property(x => x.StepsDone).HasMaxLength(200);
         });
 
         builder.Entity<PlatformQuota>(b => b.HasIndex(x => new { x.Store, x.Format, x.WeekStart }).IsUnique());

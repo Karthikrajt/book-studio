@@ -163,7 +163,9 @@ Connect the shop from the phone, in **Settings → Etsy shop**:
 3. Press **Connect Etsy shop**, sign in at Etsy and press **Allow access**. Book Studio asks to read and write
    listings, read the shop's name and read its sales (`listings_r listings_w shops_r transactions_r`).
 
-After that, each approved book's Etsy slot creates a real **draft** listing with the cover and the Letter and A4 PDFs.
+After that, each approved book's Etsy slot creates a real **draft** listing with the cover, up to 4 real inside
+pages and the Letter and A4 PDFs. A failed upload carries on with the same listing; after three failures, press **Try
+again** on the book. Etsy takes files up to 20 MB. Listings don't renew by themselves, because Etsy charges for each renewal.
 The app never activates a listing: you check each draft and press Publish in Etsy. Paid Etsy orders are imported to
 Money every morning at 6:30 AM (India) and with **Import sales now**; each order line is counted once. Revenue is the
 item price times the quantity, before Etsy's fees and taxes.

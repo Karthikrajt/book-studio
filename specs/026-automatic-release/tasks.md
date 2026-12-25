@@ -11,11 +11,11 @@
 
 ## PR 2 – Safe Etsy uploads (US3)
 
-- [ ] T005 Tests: a failure at each step, then a retry, leaves one listing; a lost answer is checked with Etsy
-- [ ] T006 Migration: `AutoRelease`, `HeldAt`, `StepsDone`
-- [ ] T007 Save the listing id first; skip images and files that Etsy already has
-- [ ] T008 Up to 4 real inside pages as preview pictures; no automatic renewal
-- [ ] T009 "Try again" after three failures, in a slot within the weekly limit
+- [x] T005 Tests: a failure at each step, then a retry, leaves one listing; a lost answer is checked with Etsy
+- [x] T006 Migration: `AutoRelease`, `HeldAt`, `StepsDone`
+- [x] T007 Save the listing id first; skip images and files that Etsy already has
+- [x] T008 Up to 4 real inside pages as preview pictures; no automatic renewal
+- [x] T009 "Try again" after three failures, in a slot within the weekly limit
 
 ## PR 3 – Live by itself (US2, US4)
 

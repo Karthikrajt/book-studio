@@ -104,7 +104,20 @@ public sealed class Publisher(
                 var coverPath = version is null ? null : BookFiles.FrontCover(book.Id, version.Number);
                 var cover = coverPath is not null && files.Exists(coverPath) ? await files.ReadAsync(coverPath, cancellationToken) : null;
                 var fileName = $"{PublishingPackage.Slug(book.Title)}-letter.pdf";
-                var draft = await client.CreateDraftAsync(listing, new ListingFiles(pdf, fileName, cover) { ExtraPdfs = extra }, cancellationToken);
+                var previews = version is null ? [] : await files.ReadPreviewsAsync(book.Id, version.Number, cancellationToken);
+                EnsureFits(stores.Value.For(listing.Store), pdf is null ? extra : [(pdf, fileName), .. extra]);
+                var draft = await client.CreateDraftAsync(
+                    listing,
+                    new ListingFiles(pdf, fileName, cover) { ExtraPdfs = extra, Previews = previews },
+                    job.StoreId,
+                    async id =>
+                    {
+                        // Saved before the uploads: a later try finishes this listing instead of making another.
+                        job.StoreId = id;
+                        listing.StoreListingId = id;
+                        await db.SaveChangesAsync(cancellationToken);
+                    },
+                    cancellationToken);
                 var storeId = draft.StoreId;
                 job.StoreId = storeId;
                 listing.StoreListingId = storeId;
@@ -132,12 +145,49 @@ public sealed class Publisher(
                 }
                 else
                 {
-                    job.ScheduledFor = now.AddHours(1);
+                    await RescheduleAsync(job, listing, now.AddHours(1), cancellationToken);
                 }
             }
 
             await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Tries a failed upload again, in the first slot that stays within the store's weekly limit.</summary>
+    public async Task RetryAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = await db.PublishJobs.Include(j => j.Listing).FirstAsync(j => j.Id == jobId, cancellationToken);
+        if (job.Status != PublishJobStatus.Failed)
+        {
+            throw new InvalidOperationException("Only a failed upload can be tried again.");
+        }
+
+        job.Status = PublishJobStatus.Scheduled;
+        job.Attempts = 0;
+        job.Error = null;
+        await RescheduleAsync(job, job.Listing!, clock.GetUtcNow(), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Moves a job to the first slot from <paramref name="earliest"/> that fits the store's weekly limit.</summary>
+    private async Task RescheduleAsync(PublishJob job, Listing listing, DateTimeOffset earliest, CancellationToken cancellationToken)
+    {
+        var rule = stores.Value.For(listing.Store);
+        var taken = await TakenSlotsAsync(listing.Store, listing.Format, cancellationToken, except: job.Id);
+        job.ScheduledFor = PublishScheduler.NextSlot(rule, listing.Format, earliest, taken);
+        await RecountQuotaAsync(listing.Store, listing.Format, job.Id, cancellationToken);
+        if (rule.CapFor(listing.Format) is { } cap)
+        {
+            (await QuotaRowAsync(listing.Store, listing.Format, rule.WeekStart(job.ScheduledFor), cap, cancellationToken)).Used++;
+        }
+    }
+
+    private static void EnsureFits(StoreRule rule, IEnumerable<(byte[] Pdf, string Name)> pdfs)
+    {
+        if (rule.MaxFileMegabytes > 0 && pdfs.FirstOrDefault(f => f.Pdf.Length > rule.MaxFileMegabytes * 1024L * 1024L) is { Name: { } name } big)
+        {
+            throw new InvalidOperationException($"{name} is {big.Pdf.Length / (1024 * 1024)} MB; {rule.Store} takes at most {rule.MaxFileMegabytes} MB a file.");
         }
     }
 
@@ -223,9 +273,9 @@ public sealed class Publisher(
 
     /// <summary>The slots that use up a store's cap: every job for that store and format except failed and
     /// cancelled ones, which never reached the store.</summary>
-    private Task<List<DateTimeOffset>> TakenSlotsAsync(Store store, BookFormat format, CancellationToken cancellationToken) =>
+    private Task<List<DateTimeOffset>> TakenSlotsAsync(Store store, BookFormat format, CancellationToken cancellationToken, Guid? except = null) =>
         db.PublishJobs
-            .Where(j => j.Listing!.Store == store && j.Listing.Format == format && j.Status != PublishJobStatus.Cancelled && j.Status != PublishJobStatus.Failed)
+            .Where(j => j.Id != except && j.Listing!.Store == store && j.Listing.Format == format && j.Status != PublishJobStatus.Cancelled && j.Status != PublishJobStatus.Failed)
             .Select(j => j.ScheduledFor)
             .ToListAsync(cancellationToken);
 

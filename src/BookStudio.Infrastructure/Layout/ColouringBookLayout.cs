@@ -379,20 +379,41 @@ public static class ColouringBookLayout
             });
             for (var i = 0; i < book.Drawings.Count; i++)
             {
-                var drawing = book.Drawings[i];
-                var words = book.PageAt(i);
-                var number = i + 1;
-                doc.Page(page =>
-                {
-                    Setup(page, 0.5f, paper);
-                    page.Content().Element(e => DrawingPage(e, book, drawing, words, 0.15f));
-                    page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {number}").FontSize(8).FontColor("#8A869A");
-                });
+                PrintableSheet(doc, book, i, paper);
             }
 
             AnswersPages(doc, book, paper);
         }).GeneratePdf();
     }
+
+    private static void PrintableSheet(IDocumentContainer doc, LayoutBook book, int index, PageSize paper) => doc.Page(page =>
+    {
+        Setup(page, 0.5f, paper);
+        page.Content().Element(e => DrawingPage(e, book, book.Drawings[index], book.PageAt(index), 0.15f));
+        page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {index + 1}").FontSize(8).FontColor("#8A869A");
+    });
+
+    /// <summary>A few pages of the US Letter printable as pictures, so a store listing shows what the buyer gets.</summary>
+    public static IReadOnlyList<byte[]> PrintablePreviews(LayoutBook book, int count)
+    {
+        EnsureFonts();
+        var paper = new PageSize((float)PrintableSize.Letter.WidthInches, (float)PrintableSize.Letter.HeightInches, Unit.Inch);
+        return PreviewImages(doc =>
+        {
+            foreach (var i in PreviewPages(book.Drawings.Count, count))
+            {
+                PrintableSheet(doc, book, i, paper);
+            }
+        });
+    }
+
+    /// <summary>Which pages a listing shows: spread over the book from the first page, never the last one of a longer
+    /// book (a story's ending stays a surprise).</summary>
+    internal static IReadOnlyList<int> PreviewPages(int pages, int count) =>
+        [.. Enumerable.Range(0, Math.Min(pages, count)).Select(i => i * pages / Math.Min(pages, count))];
+
+    internal static IReadOnlyList<byte[]> PreviewImages(Action<IDocumentContainer> pages, int dpi = 150) =>
+        [.. Document.Create(pages).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png })];
 
     /// <summary>The printable's second page, as in the brand's sample books: the logo, "Welcome, Little Artist!",
     /// the title, a friendly line and a "This book belongs to" box. Every word comes from Settings.</summary>

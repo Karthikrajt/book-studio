@@ -357,7 +357,7 @@ public sealed class EtsyConnection(
         var text = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException($"Etsy answered {(int)response.StatusCode}: {Short(text)}");
+            throw new HttpRequestException($"Etsy answered {(int)response.StatusCode}: {Short(text)}", null, response.StatusCode);
         }
 
         return JsonNode.Parse(text) ?? new JsonObject();
