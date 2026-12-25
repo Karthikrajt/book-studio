@@ -104,6 +104,10 @@ public sealed record BookDefaults
     public decimal StoryEbookPriceUsd { get; set; } = 2.99m;
     public decimal StoryPaperbackPriceUsd { get; set; } = 9.99m;
 
+    /// <summary>Colouring with example: colour printing costs more, and 60% royalty starts at $9.99.</summary>
+    public decimal ExamplePaperbackPriceUsd { get; set; } = 12.99m;
+    public decimal ExamplePrintablePriceUsd { get; set; } = 4.99m;
+
     public AiDisclosure Disclosure { get; set; } = new();
 
     /// <summary>Added to every Etsy description, before the AI statement.</summary>
@@ -112,6 +116,10 @@ public sealed record BookDefaults
     /// <summary>The back-cover text new books start with. {count}, {theme} and {ageRange} are filled in.</summary>
     public string BackCoverTemplate { get; set; } =
         "{count} original pictures about {theme}, each on its own page with a blank back. Thick, clear outlines and big spaces make colouring easy and fun.";
+
+    /// <summary>The same for a colouring book with examples, which has no blank backs.</summary>
+    public string ExampleBackCoverTemplate { get; set; } =
+        "{count} original pictures about {theme}. See each one finished in full colour, then colour the same picture on the next page, with a colour guide to help.";
 
     /// <summary>The "What's inside" checklist on the back cover, one line each. {count}, {theme} and {ageRange}
     /// are filled in for each book.</summary>
@@ -205,7 +213,8 @@ public sealed record BookDefaults
         ?? new StoryKind { Name = name ?? "Custom", Tone = "warm and gentle", Closing = "The End" };
 
     /// <summary>The back-cover text for books without their own blurb.</summary>
-    public string BackCoverText(int count, string theme, string ageRange) => Fill(BackCoverTemplate, count, theme, ageRange);
+    public string BackCoverText(int count, string theme, string ageRange, BookType type = BookType.Colouring) =>
+        Fill(type == BookType.ColourByExample ? ExampleBackCoverTemplate : BackCoverTemplate, count, theme, ageRange);
 
     /// <summary>Checks the values. Returns a problem in plain words, or null.</summary>
     public string? Problem()
@@ -245,7 +254,7 @@ public sealed record BookDefaults
             return "The page count must be between 10 and 80.";
         }
 
-        if (new[] { KdpPaperbackPriceUsd, EtsyPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd }.Any(p => p is <= 0 or > 1000))
+        if (new[] { KdpPaperbackPriceUsd, EtsyPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd, ExamplePaperbackPriceUsd, ExamplePrintablePriceUsd }.Any(p => p is <= 0 or > 1000))
         {
             return "Prices must be more than $0 and at most $1,000.";
         }
@@ -506,15 +515,41 @@ public sealed record BookTexts
     /// <summary>The colour words as a list.</summary>
     public List<string> ColourList() => ColourWords.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
 
+    // ---- Colouring with example (Phase 33): these replace the colouring words above ----
+
+    public string ExampleCoverLabel { get; set; } = "COLOUR BY EXAMPLE";
+
+    /// <summary>The heading above the finished colour picture. {name} is the page's name.</summary>
+    public string ExampleHeading { get; set; } = "{name}";
+
+    /// <summary>The heading above the page to colour. {name} is the page's name.</summary>
+    public string ExampleTryHeading { get; set; } = "Your turn: {name}";
+
+    /// <summary>The label of the colours under the page to colour.</summary>
+    public string GuideHeading { get; set; } = "Colour guide";
+
+    /// <summary>The guide's colour names, in this order, separated by commas.</summary>
+    public string GuideColours { get; set; } = "Red, Orange, Yellow, Light green, Green, Light blue, Blue, Purple, Pink, Brown, Peach, Grey";
+
+    /// <summary>The guide's colour names as a list.</summary>
+    public List<string> GuideNames() => GuideColours.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+
+    public string ExampleTip { get; set; } = "Tip: use pencils or crayons. Markers can show through on the next picture.";
+
+    public string ExampleWelcomeLine { get; set; } = "Look at the finished picture, then colour the same one yourself. There are {count} pictures. Follow the colour guide, or choose your own colours!";
+
+    public string DrawOwnHeading { get; set; } = "Draw and colour your own character";
+
     /// <summary>The words for one book: the "how to draw" ones in a how-to-draw book, the activity ones in an activity book.</summary>
     public BookTexts For(BookType type) => type switch
     {
         BookType.HowToDraw => this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine },
         BookType.Activity => this with { CoverLabel = ActivityCoverLabel, PageHeading = ActivityHeading, WelcomeLine = ActivityWelcomeLine, ClosingLine = ActivityClosingLine },
+        BookType.ColourByExample => this with { CoverLabel = ExampleCoverLabel, PageHeading = ExampleHeading, WelcomeLine = ExampleWelcomeLine, Tip = ExampleTip },
         _ => this,
     };
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, AnswersHeading, AnswerLabel, ColourWords];
+    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, ExampleTryHeading, GuideHeading, GuideColours, ExampleTip, ExampleWelcomeLine, DrawOwnHeading];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
@@ -534,6 +569,16 @@ public sealed record BookTexts
         if (!DrawHeading.Contains("{name}", StringComparison.Ordinal))
         {
             return "The \"how to draw\" page heading needs {name} where the page's name goes.";
+        }
+
+        if (!ExampleHeading.Contains("{name}", StringComparison.Ordinal) || !ExampleTryHeading.Contains("{name}", StringComparison.Ordinal))
+        {
+            return "The \"colouring with example\" page headings need {name} where the page's name goes.";
+        }
+
+        if (GuideNames().Count != BookStudio.Infrastructure.Imaging.ColourGuide.Kinds)
+        {
+            return $"The colour guide needs exactly {BookStudio.Infrastructure.Imaging.ColourGuide.Kinds} colour names, separated by commas, in the same order as the starting ones.";
         }
 
         return PageHeading.Contains("{name}", StringComparison.Ordinal) ? null : "The page heading needs {name} where the page's name goes.";

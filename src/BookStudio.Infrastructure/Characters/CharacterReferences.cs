@@ -101,7 +101,7 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             }
         }
 
-        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type)) + EverydayClothes(book, characters)) { Shown = shown, EverydayOnly = book.Superheroes ? [.. characters.Where(c => c.IsBrand).Select(c => c.Name)] : [] };
+        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type) || book.Type == BookType.ColourByExample) + EverydayClothes(book, characters)) { Shown = shown, EverydayOnly = book.Superheroes ? [.. characters.Where(c => c.IsBrand).Select(c => c.Name)] : [] };
     }
 
     /// <summary>How many reference pictures a drawing of this book would carry, for the Gate 1 cost estimate.

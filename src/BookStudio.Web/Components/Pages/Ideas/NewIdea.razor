@@ -14,7 +14,7 @@
 <PageTitle>New idea · Book Studio</PageTitle>
 
 <div class="page page-narrow">
-    <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="New book" Title="Start a new book" Description="Three short steps. Nothing is drawn until you approve the plan at Gate 1." />
+    <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="New book" Title="Start a new book" Description="@(form.Type == BookType.ColourByExample ? "Three short steps. Only one sample picture is drawn before you approve the plan at Gate 1." : "Three short steps. Nothing is drawn until you approve the plan at Gate 1.")" />
 
     <ol class="wizard-steps" aria-label="Steps">
         @for (var i = 0; i < StepNames.Length; i++)
@@ -50,6 +50,7 @@
                     <span>Kind of book</span>
                     <InputSelect @bind-Value="form.Type" @bind-Value:after="TypeChanged">
                         <option value="@BookType.Colouring">Colouring book</option>
+                        <option value="@BookType.ColourByExample">Colouring with example</option>
                         <option value="@BookType.HowToDraw">How to draw book</option>
                         <option value="@BookType.Activity">Activity book (mazes, dot-to-dot, puzzles)</option>
                         <option value="@BookType.PictureStory">Picture story (full colour)</option>
@@ -63,6 +64,7 @@
                         BookType.Comic => "A full-colour comic: 3 or 4 panels a page with speech bubbles. You read the whole script before any picture is drawn; the app writes every word in the bubbles, so they are always spelled right.",
                         BookType.StoryCollection => "Several short stories in one book. You give the idea for each story; each one is written, then drawn, and waits for your OK before the next.",
                         BookType.Activity => "Puzzles on one theme: mazes, dot-to-dot, spot the difference, matching and more, with the answers at the back. Most puzzles are made by the app for free; only a few pages need an AI picture.",
+                        BookType.ColourByExample => "Each picture is there twice: finished in colour on the left page, and to colour on the right page, with a colour guide. Name the characters or the feeling you want. The app invents new characters; real film stars and known characters can't be sold.",
                         _ => "Black-and-white pictures for children to colour.",
                     })</span>
                 </label>
@@ -185,13 +187,14 @@
                         </InputSelect>
                     </label>
                     <label class="field">
-                        <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.Comic => "Comic pages", BookType.StoryCollection => "Stories", BookType.Activity => "Activity pages", _ => "Drawings" })</span>
+                        <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.Comic => "Comic pages", BookType.StoryCollection => "Stories", BookType.Activity => "Activity pages", BookType.ColourByExample => "Pictures", _ => "Drawings" })</span>
                         <InputNumber @bind-Value="form.PageCount" min="@MinCount" max="@MaxCount" />
                         <span class="field-hint">@(form.Type switch
                         {
                             BookType.PictureStory => $"Between {StoryRules.MinStoryPages} and {StoryRules.MaxStoryPages}; {StoryRules.DefaultStoryPages} is usual. Each page is one colour picture.",
                             BookType.Comic => $"Between {ComicRules.MinPages} and {ComicRules.MaxPages}; {ComicRules.DefaultPages} is usual. Each page is one colour picture (about ₹7) that the app cuts into panels.",
                             BookType.StoryCollection => $"Between {StoryPartRules.MinStories} and {StoryPartRules.MaxStories}; {StoryPartRules.DefaultStories} is usual. Each story has {picturesPerStory} colour picture(s).",
+                            BookType.ColourByExample => $"Between 10 and 80. {form.PageCount} pictures make a book of {ColourExample.InteriorPages(form.PageCount)} pages. {(ColourExample.StandardColour(ColourExample.InteriorPages(form.PageCount)) ? "KDP prints it at its cheaper colour price." : "From 28 pictures, KDP prints it at its cheaper colour price.")}",
                             _ => "Between 10 and 80.",
                         })</span>
                     </label>
@@ -272,7 +275,7 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", _ => "drawings" }) · @form.Language</dd>
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
                     @if (hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
@@ -296,6 +299,7 @@
                     BookType.Comic => "Next: the AI writes the whole comic script, panel by panel, and the look of the book (a small text cost). You read both at Gate 1 before any picture is drawn.",
                     BookType.StoryCollection when IsHistory => "Next: the AI fills in any missing story ideas, writes the look of the book and looks up the facts of each story. You approve the names and tick the facts at Gate 1; no story is written before that.",
                     BookType.StoryCollection => "Next: the AI fills in any missing story ideas and writes the look of the book (a small text cost). You check the list at Gate 1; no story is written before that.",
+                    BookType.ColourByExample => "Next: the AI writes the list of characters and draws the first picture (about ₹6), so you see a real pair of pages at Gate 1 before the rest is drawn.",
                     _ => "Next: the AI writes the page list and the look of the book (a small text cost). You check both at Gate 1 before any picture is drawn.",
                 })</p>
             </section>

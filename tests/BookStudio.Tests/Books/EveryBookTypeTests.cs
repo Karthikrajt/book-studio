@@ -62,6 +62,7 @@ public sealed class EveryBookTypeTests : IAsyncLifetime
     [InlineData(BookType.Colouring, 10, false)]
     [InlineData(BookType.Colouring, 10, true)]
     [InlineData(BookType.HowToDraw, 10, false)]
+    [InlineData(BookType.ColourByExample, 10, false)]
     [InlineData(BookType.Activity, 12, false)]
     [InlineData(BookType.PictureStory, 12, false)]
     [InlineData(BookType.Comic, 12, false)]

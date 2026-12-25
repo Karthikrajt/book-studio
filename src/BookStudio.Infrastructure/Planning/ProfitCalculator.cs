@@ -34,7 +34,8 @@ public sealed class ProfitCalculator(
 
     /// <summary>One product at any price, such as the one being typed at Gate 3.</summary>
     public SaleProfit? Calculate(Store store, BookFormat format, decimal priceUsd, BookType type, int? interiorPages) =>
-        SaleProfit.For(stores.Value.For(store), format, priceUsd, interiorPages, colour: BookTypes.IsStory(type), ai.Value.UsdToInr);
+        SaleProfit.For(stores.Value.For(store), format, priceUsd, interiorPages, colour: BookTypes.IsStory(type) || type == BookType.ColourByExample, ai.Value.UsdToInr,
+            standardColour: type == BookType.ColourByExample && interiorPages is { } pages && ColourExample.StandardColour(pages));
 
     /// <summary>The printed page count of a finished book: counted in its print file, or null before there is one.</summary>
     public async Task<int?> PrintedPagesAsync(BookVersion? version, CancellationToken cancellationToken = default) =>
@@ -49,6 +50,7 @@ public sealed class ProfitCalculator(
         BookType.StoryCollection => null,
         BookType.PictureStory => StoryRules.InteriorPages(count),
         BookType.Comic => ComicRules.InteriorPages(count),
+        BookType.ColourByExample => ColourExample.InteriorPages(count),
         _ => PrintSpec.InteriorPages(count, blankBacks),
     };
 }

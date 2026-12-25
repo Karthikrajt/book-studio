@@ -206,7 +206,7 @@ else
                                             <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
                                                     aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
                                                     @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
-                                                @(item.WithHeroes ? "Dishu & Ruva" : "Theme only")
+                                                @(item.WithHeroes ? "Dishu & Ruva" : book.Type == BookType.ColourByExample ? "Own character" : "Theme only")
                                             </button>
                                         }
                                         @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
@@ -232,7 +232,7 @@ else
                                             <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
                                                     aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
                                                     @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
-                                                @(item.WithHeroes ? "Dishu & Ruva" : "Theme only")
+                                                @(item.WithHeroes ? "Dishu & Ruva" : book.Type == BookType.ColourByExample ? "Own character" : "Theme only")
                                             </button>
                                         }
                                         @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
@@ -272,10 +272,17 @@ else
                     @if (sample?.Image is not null || expectSample)
                     {
                         <section class="card" aria-labelledby="sample-heading">
-                            <h2 id="sample-heading">Sample page</h2>
+                            <h2 id="sample-heading">@(book.Type == BookType.ColourByExample ? "Sample pair" : "Sample page")</h2>
                             @if (sample?.Image is not null)
                             {
-                                <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
+                                @if (book.Type == BookType.ColourByExample)
+                                {
+                                    <ExamplePair PagePath="@sample.Image.FilePath" Subject="@sample.Subject" />
+                                }
+                                else
+                                {
+                                    <img class="thumb sample" src="@Ui.FileUrl(sample.Image.FilePath)" alt="Sample drawing: @sample.Subject" />
+                                }
                                 <p class="small">Page 1: @sample.Subject</p>
                             }
                             else
@@ -455,7 +462,7 @@ else
 
         bookLimit = (await scope.ServiceProvider.GetRequiredService<AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
-        expectSample = !story && book.Type != BookType.Activity && (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1
+        expectSample = !story && book.Type != BookType.Activity && (book.Type == BookType.ColourByExample || (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1)
             && book.StatusNote?.StartsWith("Waiting:", StringComparison.Ordinal) != true;
     }
 

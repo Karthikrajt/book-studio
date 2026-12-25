@@ -40,7 +40,9 @@ public sealed class ListingBuilder(
         var values = new Dictionary<string, string>
         {
             ["title"] = book.Title,
-            ["type"] = book.TypeLabel,
+            ["type"] = book.Type == BookType.ColourByExample
+                ? "Colouring book with a coloured example: every picture is there twice, finished in colour on the left page and to colour on the right page, with the names of its colours"
+                : book.TypeLabel,
             ["theme"] = book.Theme,
             ["ageRange"] = book.AgeRange,
             ["pageCount"] = pages.Count.ToString(),
@@ -151,6 +153,11 @@ public sealed class ListingBuilder(
         {
             yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
             yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
+        }
+        else if (type == BookType.ColourByExample)
+        {
+            yield return (Store.Kdp, BookFormat.Paperback, settings.ExamplePaperbackPriceUsd, "USD", keywords);
+            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.ExamplePrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
         else if (type == BookType.Comic)
         {

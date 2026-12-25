@@ -38,7 +38,7 @@ deploy/                        VPS setup script, systemd units, nginx config
 
 ## Domain model
 
-- **Book**: Id, Type (Colouring, PictureStory, StoryCollection, Activity), Title, Subtitle, SeriesId, SeriesNumber, AgeRange, Language, PenName, Status, CreatedAt.
+- **Book**: Id, Type (Colouring, HowToDraw, Activity, ColourByExample, PictureStory, StoryCollection, Comic), Title, Subtitle, SeriesId, SeriesNumber, AgeRange, Language, PenName, Status, CreatedAt.
 - **Book status** moves only along these paths, enforced by `BookStatusRules` in Core and covered by tests:
   - Main path: `Idea → IdeaApproved → Generating → DraftReady → DraftApproved → ListingReady → ListingApproved → Queued → Publishing → InStoreReview → Live → Retired`.
   - Loops: `Generating → ChecksFailed → Generating` when automatic checks fail; `DraftReady → Generating` when the owner asks for redos.
@@ -48,6 +48,8 @@ deploy/                        VPS setup script, systemd units, nginx config
   A story's version also keeps its outline and AI rewrite counts (`StoryPlanJson`) and its review (`StoryReviewJson`).
   A history story also keeps its real people and facts, with their sources and the owner's ticks (`StoryPart.HistoryJson`).
 - **Page**: number, text, image asset, a Locked flag and check results.
+- **Colouring with example** (ColourByExample): one AI colour picture per pair of pages; the page to colour is traced from its
+  black outlines and the colour guide is read from its colours, both by the app (`ColourTrace`, `ColourGuide`).
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.
@@ -62,7 +64,7 @@ deploy/                        VPS setup script, systemd units, nginx config
 1. **Nothing is published without the owner's approval at all three gates.** No code path may skip a gate.
 2. **Spending guards** are checked before every paid AI call:
    - Monthly AI limit (default ₹9,500): paid generation stops at the limit and alerts the owner.
-   - Limit per book (default ₹150 for colouring, ₹300 for story): above it, the book waits for the owner's OK.
+   - Limit per book (default ₹150 for colouring, ₹300 for story books and for colouring books with a coloured example): above it, the book waits for the owner's OK.
    - At most 3 redos per page, and at most 3 AI rewrites of a page's words.
    - Every paid call writes a **Cost** row before the result is used.
 3. **Store rules are configuration, not code.** For example, the KDP cap of 2 new titles per format per week resets Sunday 00:00 UTC. The scheduler must never exceed a cap.

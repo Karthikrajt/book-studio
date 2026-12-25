@@ -75,6 +75,12 @@ public sealed partial class ColouringGenerator(
                 ["Superheroes"] = book.Superheroes && brandHeroes.Length > 0 ? settings.SuperheroRules : "",
                 ["BookKind"] = "",
             };
+            if (book.Type == BookType.ColourByExample)
+            {
+                values["BookKind"] = (await prompts.GetAsync("example.page-plan", cancellationToken)).Text.Trim();
+                values["HeroPlan"] = ColourExample.PlanText(book.HeroPresence, book.PageCount);
+            }
+
             if (book.Type == BookType.HowToDraw)
             {
                 // What each subject of a "how to draw" book must be: one simple thing, drawn in steps.
@@ -129,7 +135,8 @@ public sealed partial class ColouringGenerator(
 
             // Optionally one sample drawing so the owner can judge the style before paying for the rest.
             // Off by default (Settings → Page style): then nothing is drawn until the idea is approved.
-            if ((await defaults.GetAsync(cancellationToken)).SampleAtGate1)
+            // A colouring book with examples always shows one real pair: the page to colour is only as good as the outlines.
+            if (book.Type == BookType.ColourByExample || (await defaults.GetAsync(cancellationToken)).SampleAtGate1)
             {
                 await DrawPageAsync(book, version.Pages[0], note: null, cancellationToken, AssetOrigins.First);
                 version.Pages[0].Checks = [.. version.Pages[0].Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. await CheckImageAsync(book, version.Pages[0], cancellationToken)];
@@ -155,14 +162,14 @@ public sealed partial class ColouringGenerator(
     {
         if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
-            return copied.WithCast(brandHeroes, cast) with { PageColours = BookTypes.IsStory(book.Type) };
+            return copied.WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
         }
 
         var template = await prompts.GetAsync("book.visual-bible", cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["type"] = book.TypeLabel.ToLowerInvariant(),
-            ["pictures"] = book.Type == BookType.Comic ? ComicPictures : BookTypes.IsStory(book.Type) ? StoryPictures : LineArtPictures,
+            ["pictures"] = book.Type == BookType.Comic ? ComicPictures : BookTypes.IsStory(book.Type) ? StoryPictures : book.Type == BookType.ColourByExample ? ExamplePictures : LineArtPictures,
             ["ageRange"] = book.AgeRange,
             ["theme"] = book.Theme,
             ["idea"] = book.Idea,
@@ -174,8 +181,10 @@ public sealed partial class ColouringGenerator(
         var result = await ai.PromptJsonAsync(book.Id, "visual bible", template, values, cancellationToken: cancellationToken);
         var bible = VisualBible.Parse(result.Text)
             ?? throw new AiServiceException("The AI's look of the book couldn't be read.", badAnswer: true);
-        return bible.WithCast(brandHeroes, cast) with { PageColours = BookTypes.IsStory(book.Type) };
+        return bible.WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
     }
+
+    private static bool ColourPages(BookType type) => BookTypes.IsStory(type) || type == BookType.ColourByExample;
 
     private static string MainCharacters(string brandHeroes, string? planned, IReadOnlyList<BibleCharacter>? cast)
     {
@@ -186,6 +195,7 @@ public sealed partial class ColouringGenerator(
     /// <summary>What the pages of each kind of book look like, for the visual bible's prompt.</summary>
     private const string StoryPictures = "every page and the cover are full-colour illustrations, one scene each, with a calm area for the printed words";
     private const string ComicPictures = "every page is a full-colour comic page of a few panels, and the cover is in full colour";
+    private const string ExamplePictures = "every page is a flat-colour cartoon with bold black outlines around every shape and no shading, because the same picture is also printed as outlines for the child to colour; the cover is in full colour";
     private const string LineArtPictures = "the pages are black outlines on white with no colour or shading; only the cover is in colour";
 
     /// <summary>Gate 1 "New look": writes only a new visual bible (one guarded text call) into a new version. The
@@ -237,6 +247,7 @@ public sealed partial class ColouringGenerator(
         {
             BookType.PictureStory or BookType.StoryCollection => [BookType.PictureStory, BookType.StoryCollection],
             BookType.Comic => [BookType.Comic],
+            BookType.ColourByExample => [BookType.ColourByExample],
             _ => [BookType.Colouring, BookType.HowToDraw, BookType.Activity],
         };
         var approved = await db.Approvals.AsNoTracking()
@@ -323,7 +334,7 @@ public sealed partial class ColouringGenerator(
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
                 await db.SaveChangesAsync(cancellationToken);
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
-                var always = (await prompts.GetAsync("colouring.auto-redraw", cancellationToken)).Text;
+                var always = (await prompts.GetAsync(book.Type == BookType.ColourByExample ? "example.auto-redraw" : "colouring.auto-redraw", cancellationToken)).Text;
                 var fixes = (await prompts.GetAsync("picture.fixes", cancellationToken)).Text;
                 foreach (var page in failed)
                 {
@@ -444,6 +455,8 @@ public sealed partial class ColouringGenerator(
         }
 
         var coverIndex = 0;
+        var examples = book.Type == BookType.ColourByExample ? new List<LayoutExample>() : null;
+        var texts = settings.Texts.For(book.Type);
         var activityBook = book.Type == BookType.Activity;
         var answers = new List<LayoutAnswer>();
         foreach (var page in version.Pages.OrderBy(p => p.Number))
@@ -471,6 +484,15 @@ public sealed partial class ColouringGenerator(
                     continue;
                 }
 
+                if (examples is not null)
+                {
+                    var coloured = await files.ReadAsync(BookFiles.Coloured(asset.FilePath), cancellationToken);
+                    examples.Add(new LayoutExample(
+                        coloured,
+                        settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? texts.ExampleTryHeading.Replace("{name}", page.Name.Trim(), StringComparison.Ordinal) : null,
+                        ColourGuide.From(coloured, texts.GuideNames())));
+                }
+
                 words.Add(new LayoutPage(
                     settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? settings.Texts.For(book.Type).HeadingFor(page.Name.Trim()) : null,
                     settings.ShowFacts && !string.IsNullOrWhiteSpace(page.Fact) ? page.Fact.Trim() : null));
@@ -491,11 +513,11 @@ public sealed partial class ColouringGenerator(
             clock.GetUtcNow().Year,
             listing?.AiDisclosure ?? settings.Disclosure,
             drawings,
-            string.IsNullOrWhiteSpace(version.BackCoverText) ? settings.BackCoverText(drawings.Count, book.Theme, book.AgeRange) : version.BackCoverText,
+            string.IsNullOrWhiteSpace(version.BackCoverText) ? settings.BackCoverText(drawings.Count, book.Theme, book.AgeRange, book.Type) : version.BackCoverText,
             CoverColours.For(version.CoverColour, book.Title),
             await branding.GetLogoAsync(cancellationToken),
             coverIndex,
-            settings.Texts.For(book.Type))
+            texts)
         {
             Pages = words,
             Activity = activityBook,
@@ -503,7 +525,10 @@ public sealed partial class ColouringGenerator(
             Steps = book.Type == BookType.HowToDraw
                 ? new StepLayout(HowToDraw.Steps(book.AgeRange), settings.TraceForYoung && HowToDraw.ForYoungChildren(book.AgeRange))
                 : null,
-            BlankBacks = settings.BlankBacks,
+            Examples = examples ?? [],
+            InteriorPageCount = examples is null ? null : ColourExample.InteriorPages(drawings.Count),
+            SpinePerPage = examples is null ? null : ColourExample.SpinePerPage(ColourExample.InteriorPages(drawings.Count)),
+            BlankBacks = settings.BlankBacks && examples is null,
             CoverArt = coverArt,
             BackBullets = string.IsNullOrWhiteSpace(version.HelpsKids)
                 ? settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange)
@@ -563,13 +588,14 @@ public sealed partial class ColouringGenerator(
         }
 
         var howToDraw = book.Type == BookType.HowToDraw;
-        var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : "colouring.line-art", cancellationToken);
+        var example = book.Type == BookType.ColourByExample;
+        var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : example ? "example.picture" : "colouring.line-art", cancellationToken);
         var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
             // A page without the heroes shows only the theme: no hero line, no hero pictures, no people.
-            ["character"] = page.WithHeroes ? HeroLine(Hero(book)) : HeroPresenceRules.NoPeopleLine,
+            ["character"] = page.WithHeroes ? HeroLine(Hero(book)) : example ? ColourExample.OwnCharacterLine : HeroPresenceRules.NoPeopleLine,
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
             ["VisualBible"] = (page.WithHeroes ? book.CurrentVersion?.VisualBible : book.CurrentVersion?.VisualBible?.WithoutCharacters())?.PromptText(forCover: false) ?? "",
@@ -602,7 +628,7 @@ public sealed partial class ColouringGenerator(
             CreatedAt = clock.GetUtcNow(),
         };
         await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), result.Png, cancellationToken);
-        var cleaned = LineArtProcessor.Clean(result.Png);
+        var cleaned = example ? ColourTrace.Lines(result.Png) : LineArtProcessor.Clean(result.Png);
         asset.Width = cleaned.Width;
         asset.Height = cleaned.Height;
         asset.FilePath = BookFiles.Page(book.Id, asset.Id);
@@ -877,22 +903,24 @@ public sealed partial class ColouringGenerator(
 
         var bytes = await files.ReadAsync(asset.FilePath, cancellationToken);
         var steps = book.Type == BookType.HowToDraw ? HowToDraw.Steps(book.AgeRange) : 1;
-        var checks = PageChecker.CheckImage(GreyBitmap.FromImageBytes(bytes), book.AgeRange, panels: steps);
+        var example = book.Type == BookType.ColourByExample;
+        var preview = GreyBitmap.FromImageBytes(bytes);
+        var coloured = example ? await files.ReadAsync(BookFiles.Coloured(asset.FilePath), cancellationToken) : null;
+        var checks = coloured is null ? PageChecker.CheckImage(preview, book.AgeRange, panels: steps) : PageChecker.CheckExample(coloured, preview, book.AgeRange);
 
-        var template = await prompts.GetAsync(book.Type == BookType.HowToDraw ? "howtodraw.vision-check" : "colouring.vision-check", cancellationToken);
+        var template = await prompts.GetAsync(book.Type == BookType.HowToDraw ? "howtodraw.vision-check" : example ? "example.vision-check" : "colouring.vision-check", cancellationToken);
         var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
-            ["PeopleRule"] = page.WithHeroes ? "" : ", " + HeroPresenceRules.NoPeopleRule,
+            ["PeopleRule"] = page.WithHeroes || example ? "" : ", " + HeroPresenceRules.NoPeopleRule,
             ["CostumeRule"] = CostumeRule(book),
         };
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
-        var preview = GreyBitmap.FromImageBytes(bytes);
-        var small = preview.Resize(preview.Width / 3, preview.Height / 3).ToPng(100);
+        var small = coloured is null ? preview.Resize(preview.Width / 3, preview.Height / 3).ToPng(100) : ColourTrace.SideBySide(coloured, preview);
         var approved = await ApprovedAsync(book, page, template, cancellationToken);
         values["References"] = approved.Words;
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim(), small, approved.Pictures, PictureIssues.ForLineArt), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim(), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
         checks.Add(Verdict(vision));
         return checks;
     }
@@ -942,8 +970,9 @@ public sealed partial class ColouringGenerator(
         }
 
         var clothes = references.EverydayOnly.Count == 0 ? "hairstyle, face and clothes" : "hairstyle and face, because the approved pictures show everyday clothes";
+        var compare = book.Type == BookType.ColourByExample ? $"Compare the {clothes} with the coloured half." : $"They are in colour and the page is black and white, so compare only the {clothes}.";
         return (references.Pictures, $"Picture 1 is the one to check. The others are approved pictures of the characters: {string.Join("; ", references.Shown.Select((s, i) => $"picture {i + 2} is {s}"))}. "
-            + $"They are in colour and the page is black and white, so compare only the {clothes}. A character in the picture must clearly be the same one.");
+            + $"{compare} A character in the picture must clearly be the same one.");
     }
 
     /// <summary>The AI's verdict as a page check, with the kinds of fault it named.</summary>

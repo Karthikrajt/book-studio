@@ -63,7 +63,7 @@
             loaded = true;
             await using var scope = ScopeFactory.CreateAsyncScope();
             var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
-            expectSample = defaults.SampleAtGate1;
+            expectSample = defaults.SampleAtGate1 || Book.Type == BookStudio.Core.Books.BookType.ColourByExample;
             expectCoverArt = defaults.ColourCover;
         }
 

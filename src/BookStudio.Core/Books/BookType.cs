@@ -13,6 +13,9 @@ public enum BookType
 
     /// <summary>A comic story: panels with speech bubbles lettered by the app (see <see cref="BookStudio.Core.Comics.ComicRules"/>).</summary>
     Comic,
+
+    /// <summary>A colouring book with a finished colour picture next to every page to colour (see <see cref="ColourExample"/>).</summary>
+    ColourByExample,
 }
 
 /// <summary>Groups of book types that share a pipeline.</summary>
