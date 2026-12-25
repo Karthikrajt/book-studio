@@ -19,6 +19,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         {
             "ideas.suggest" => SuggestIdeas(),
             "income.plan" => IncomePlan(int.TryParse(Get(v, "count", "2"), out var wanted) ? wanted : 2, Get(v, "titles", "")),
+            "trend.find" => Topics(Get(v, "topics", "")),
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
@@ -41,7 +42,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
 
         var json = JsonSerializer.Serialize(answer, JsonOptions);
         var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
-        return Task.FromResult(new TextResult(json, Model, usage) { Sources = request.WebSearch ? [HistoryPage] : [] });
+        return Task.FromResult(new TextResult(json, Model, usage) { Sources = !request.WebSearch ? [] : request.PromptKey == "trend.find" ? TopicPages : [HistoryPage] });
     }
 
     /// <summary>The asked-for pages with the same lines, slightly changed, so the improvement step can run.</summary>
@@ -182,6 +183,29 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             new { title = "Rainy Day Puzzle Fun", type = "Activity", idea = "Mazes, dot-to-dot and matching games for a day indoors", theme = "rainy day at home", ageRange = "5-7", pageCount = 30, series = "", buyer = "Parents looking for quiet indoor play.", occasion = "", why = "A clear reason to buy, and it works for travel too.", risk = "Puzzles must be checked carefully before release." },
         };
         return new { books = all.Where(b => !titles.Contains(b.title, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(all[0] with { title = $"Everyday Things {titles.Length}" }).Take(count) };
+    }
+
+    private static readonly string[] TopicPages = ["https://example.org/stand-in-topic", "https://example.com/stand-in-topic"];
+
+    /// <summary>Stand-in topics: the first one not used yet.</summary>
+    private static object Topics(string used)
+    {
+        var all = new[]
+        {
+            (Topic: "moon and stars", Title: "Night Sky Fun", Type: "Activity", Idea: "Puzzles about the moon, the stars and the planets"),
+            (Topic: "garden butterflies", Title: "Butterfly Garden Colouring Book", Type: "Colouring", Idea: "Friendly butterflies and the flowers they visit"),
+            (Topic: "little trains", Title: "The Little Hill Train", Type: "PictureStory", Idea: "A small train carries fruit up a green hill"),
+        };
+        return new
+        {
+            topics = all.Where(t => !used.Contains(t.Topic, StringComparison.OrdinalIgnoreCase)).Take(1).Select(t => new
+            {
+                topic = t.Topic, rising = "A stand-in topic: the real AI explains here what is rising.", until = "", search = $"{t.Topic} kids book",
+                title = t.Title, type = t.Type, idea = t.Idea, theme = t.Topic, ageRange = "4-8", buyer = "Parents looking for a small gift.",
+                why = "Stand-in text: the real AI says why it could sell now.", risk = "Many similar books.",
+                pages = TopicPages.Select((url, i) => new { title = $"Stand-in page {i + 1}", url, date = i == 0 ? "20 December 2026" : "" }),
+            }),
+        };
     }
 
     private static readonly string[] Places =

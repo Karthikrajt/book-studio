@@ -1,0 +1,43 @@
+@* One suggested book: what it is, who buys it, the risk and what a copy earns. The page adds its own buttons. *@
+@using BookStudio.Core.Books
+@using BookStudio.Core.Planning
+@using BookStudio.Infrastructure.Planning
+
+<section class="card" aria-labelledby="@($"p-{P.Id}")">
+    <div>
+        <h2 id="@($"p-{P.Id}")">@P.Title</h2>
+        <p class="muted small">@(new Book { Type = P.Type }.TypeLabel) · ages @P.AgeRange · @P.PageCount @(BookTypes.IsStory(P.Type) ? "story pages" : "pages to make")@(P.SeriesName is null ? "" : $" · {P.SeriesName}")</p>
+    </div>
+    <p>@P.Idea</p>
+    @if (P.Occasion is not null && P.OccasionDate is { } date)
+    {
+        <p><span class="chip chip-review">For @P.Occasion, @date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span></p>
+    }
+    @if (TrendTopic.FromJson(P.TrendJson) is { } trend)
+    {
+        <TrendFacts Trend="trend" />
+    }
+    <dl class="summary-list">
+        <dt>Who buys it</dt><dd>@P.Buyer</dd>
+        <dt>Why it could sell</dt><dd>@P.Why</dd>
+        <dt>Risk</dt><dd>@P.Risk</dd>
+        <dt>Based on</dt><dd>@P.Evidence</dd>
+    </dl>
+    <h3>What one copy earns</h3>
+    <ProfitTable Products="View.Products" AiCostInr="View.AiCostInr" />
+    <div class="row">
+        <button type="button" class="button" @onclick="() => OnMake.InvokeAsync(P.Id)" disabled="@Busy" aria-label="@($"Make {P.Title}")">Make this book</button>
+        <a class="button button-secondary" href="ideas/new?suggestion=@P.Id" aria-label="@($"Change {P.Title} first")">Change first</a>
+        <button type="button" class="button button-ghost" @onclick="() => OnSkip.InvokeAsync(P.Id)" disabled="@Busy" aria-label="@($"Skip {P.Title}")">Skip</button>
+    </div>
+    <p class="muted small">"Make this book" writes its plan, a small text cost. No picture is drawn until you approve it at Gate 1.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ProposalView View { get; set; } = null!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<Guid> OnMake { get; set; }
+    [Parameter] public EventCallback<Guid> OnSkip { get; set; }
+
+    private BookProposal P => View.Proposal;
+}

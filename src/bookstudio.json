@@ -185,6 +185,22 @@
   "Backup": {
     "Keep": 14
   },
+  "Trends": {
+    "MaxWaiting": 3,
+    "MinWebsites": 2,
+    "ReviewDays": 7,
+    "SellingWeeks": 4,
+    "RememberDays": 180,
+    "MinProfitInr": 100,
+    "Drawings": 22,
+    "StoryPages": 16,
+    "Types": [
+      "Colouring",
+      "Activity",
+      "PictureStory",
+      "Comic"
+    ]
+  },
   "Planner": {
     "MaxWaiting": 2,
     "FromWeeksAhead": 5,

@@ -1,6 +1,6 @@
 # Implementation Plan: Daily trend books
 
-**Status**: Waiting for the owner's approval, with the spec.
+**Status**: Approved with the spec on 25 December 2026.
 
 ## What is reused
 

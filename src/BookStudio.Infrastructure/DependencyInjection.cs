@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.Configure<BookStudioOptions>(configuration.GetSection("Books"));
         services.Configure<StoreRulesOptions>(o => configuration.GetSection("Stores").Bind(o.Rules));
         services.Configure<PlannerOptions>(configuration.GetSection("Planner"));
+        services.Configure<TrendOptions>(configuration.GetSection("Trends"));
         services.Configure<BookStudio.Core.Stories.HistoryOptions>(configuration.GetSection("History"));
         services.Configure<EtsyOptions>(configuration.GetSection("Etsy"));
         services.Configure<GumroadOptions>(configuration.GetSection("Gumroad"));
@@ -125,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<SalesJobs>();
         services.AddScoped<ProfitCalculator>();
         services.AddScoped<IncomePlanner>();
+        services.AddScoped<TrendFinder>();
         services.AddScoped<PlannerJobs>();
         services.AddHttpClient<EtsyConnection>();
         services.AddScoped<EtsyClient>();

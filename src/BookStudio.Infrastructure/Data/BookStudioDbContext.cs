@@ -34,6 +34,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<BookProposal> BookProposals => Set<BookProposal>();
+    public DbSet<TrendRun> TrendRuns => Set<TrendRun>();
     public DbSet<Alert> Alerts => Set<Alert>();
 
     /// <summary>How small value lists (check results, AI-disclosure answers) are kept as JSON.</summary>
@@ -222,6 +223,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
 
         builder.Entity<BookProposal>(b =>
         {
+            b.Property(x => x.Source).HasDefaultValue(ProposalSource.Planner);
             b.Property(x => x.Title).HasMaxLength(200);
             b.Property(x => x.Theme).HasMaxLength(200);
             b.Property(x => x.SeriesName).HasMaxLength(200);
@@ -236,6 +238,15 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.DecidedBy).HasMaxLength(256);
             b.HasIndex(x => x.Status);
             b.HasOne<Book>().WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<TrendRun>(b =>
+        {
+            b.Property(x => x.Note).HasMaxLength(TrendRun.MaxNoteLength);
+            // The app's own search is paid for once a day, also when a job runs twice.
+            b.HasIndex(x => x.Day).IsUnique().HasFilter("NOT \"ByHand\"");
+            b.HasIndex(x => x.StartedAt);
+            b.HasOne<BookProposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<Alert>(b => b.HasIndex(x => x.At));
