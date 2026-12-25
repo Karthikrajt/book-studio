@@ -76,7 +76,7 @@ public sealed class ListingBuilder(
 
         foreach (var (store, format, price, currency, words) in Products(settings, book.Type, keywords, tags))
         {
-            if (!stores.Value.Rules.Any(r => r.Store == store && (r.Formats.Count == 0 || r.Formats.Contains(format))))
+            if (!stores.Value.Rules.Any(r => r.Store == store && r.Offers(format)))
             {
                 continue;
             }
@@ -159,8 +159,10 @@ public sealed class ListingBuilder(
         }
         else
         {
+            // The Kindle listing is used only once "Ebook" is in the store's formats: the app makes no Kindle file yet.
             yield return (Store.Kdp, BookFormat.Ebook, settings.StoryEbookPriceUsd, "USD", keywords);
             yield return (Store.Kdp, BookFormat.Paperback, settings.StoryPaperbackPriceUsd, "USD", keywords);
+            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
     }
 

@@ -1,13 +1,13 @@
 # Tasks: Automatic release
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Draft, waiting for the owner's approval
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 25 December 2026
 
 ## PR 1 – Every book can finish (US1)
 
-- [ ] T001 Tests: picture story, collection and comic from Gate 3 to Live; an old Kindle slot can be skipped
-- [ ] T002 `ListingBuilder`: stories get the KDP paperback and the Etsy printable, no Kindle listing
-- [ ] T003 "Skip Kindle" cancels the slot and recounts the week
-- [ ] T004 KDP page works on each format's own slot
+- [x] T001 Tests: picture story, collection and comic from Gate 3 to Live; an old Kindle slot can be skipped
+- [x] T002 `ListingBuilder`: stories get the KDP paperback and the Etsy printable, no Kindle listing
+- [x] T003 "Skip Kindle" cancels the slot and recounts the week
+- [x] T004 KDP page works on each format's own slot
 
 ## PR 2 – Safe Etsy uploads (US3)
 
