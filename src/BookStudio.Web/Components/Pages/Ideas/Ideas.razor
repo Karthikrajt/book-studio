@@ -7,6 +7,7 @@
 <div class="page">
     <PageHeader Eyebrow="Step 1 of every book" Title="Ideas" Description="Ideas waiting for your decision at Gate 1. Open one to check its page list and the look of the book.">
         <Actions>
+            <a class="button button-secondary" href="ideas/planner"><Icon Name="sparkles" />Income planner@(suggested > 0 ? $" ({suggested})" : "")</a>
             <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
         </Actions>
     </PageHeader>
@@ -47,6 +48,11 @@
 @code {
     private List<Book>? ideas;
 
-    protected override async Task OnInitializedAsync() =>
+    private int suggested;
+
+    protected override async Task OnInitializedAsync()
+    {
+        suggested = await QueryAsync(db => db.BookProposals.CountAsync(p => p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting));
         ideas = await QueryAsync(db => db.Books.Where(b => b.Status == BookStatus.Idea).OrderByDescending(b => b.CreatedAt).ToListAsync());
+    }
 }

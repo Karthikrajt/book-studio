@@ -23,6 +23,9 @@ public sealed class StoreRule
     /// <summary>Whether the app sells <paramref name="format"/> on this store. No list means every format.</summary>
     public bool Offers(BookFormat format) => Formats.Count == 0 || Formats.Contains(format);
 
+    /// <summary>What the store keeps from a sale, per format. A format without a row has no profit figure.</summary>
+    public List<StoreFees> Fees { get; set; } = [];
+
     /// <summary>The start of the store's week that <paramref name="at"/> falls in, in UTC.</summary>
     public DateTimeOffset WeekStart(DateTimeOffset at)
     {

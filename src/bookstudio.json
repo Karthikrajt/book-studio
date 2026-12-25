@@ -40,6 +40,51 @@
       "Formats": [
         "Paperback"
       ],
+      "Fees": [
+        {
+          "Format": "Paperback",
+          "Royalties": [
+            {
+              "FromPrice": 0,
+              "Share": 0.5
+            },
+            {
+              "FromPrice": 9.99,
+              "Share": 0.6
+            }
+          ],
+          "Printing": [
+            {
+              "Colour": false,
+              "MinPages": 24,
+              "MaxPages": 110,
+              "BaseUsd": 2.84,
+              "PerPageUsd": 0
+            },
+            {
+              "Colour": false,
+              "MinPages": 111,
+              "MaxPages": 828,
+              "BaseUsd": 1.0,
+              "PerPageUsd": 0.017
+            },
+            {
+              "Colour": true,
+              "MinPages": 24,
+              "MaxPages": 40,
+              "BaseUsd": 4.2,
+              "PerPageUsd": 0
+            },
+            {
+              "Colour": true,
+              "MinPages": 41,
+              "MaxPages": 828,
+              "BaseUsd": 1.0,
+              "PerPageUsd": 0.08
+            }
+          ]
+        }
+      ],
       "Listing": {
         "MaxTitleLength": 200,
         "Keywords": 7,
@@ -61,6 +106,14 @@
       "Formats": [
         "PrintablePdf"
       ],
+      "Fees": [
+        {
+          "Format": "PrintablePdf",
+          "PriceShare": 0.1155,
+          "PerSaleUsd": 0.2,
+          "PerSaleInr": 25
+        }
+      ],
       "Listing": {
         "MaxTitleLength": 140,
         "Keywords": 13,
@@ -77,5 +130,90 @@
   },
   "Backup": {
     "Keep": 14
+  },
+  "Planner": {
+    "MaxWaiting": 2,
+    "FromWeeksAhead": 5,
+    "ToWeeksAhead": 14,
+    "GrowAtUnits": 5,
+    "SalesDays": 90,
+    "RememberSkippedDays": 180,
+    "MaxSlotWaitDays": 28,
+    "Types": [
+      "Colouring",
+      "Activity",
+      "PictureStory",
+      "Comic",
+      "HowToDraw"
+    ],
+    "Occasions": [
+      {
+        "Name": "Pongal",
+        "EveryYear": "01-15"
+      },
+      {
+        "Name": "Holi",
+        "Dates": [
+          "2027-03-22"
+        ]
+      },
+      {
+        "Name": "Easter",
+        "Dates": [
+          "2027-03-28",
+          "2028-04-16"
+        ]
+      },
+      {
+        "Name": "Earth Day",
+        "EveryYear": "04-22"
+      },
+      {
+        "Name": "Summer holidays",
+        "EveryYear": "06-15"
+      },
+      {
+        "Name": "Back to school",
+        "EveryYear": "08-15"
+      },
+      {
+        "Name": "Raksha Bandhan",
+        "Dates": [
+          "2027-08-17"
+        ]
+      },
+      {
+        "Name": "Ganesh Chaturthi",
+        "Dates": [
+          "2027-09-04"
+        ]
+      },
+      {
+        "Name": "Onam",
+        "Dates": [
+          "2027-09-12"
+        ]
+      },
+      {
+        "Name": "Dussehra",
+        "Dates": [
+          "2027-10-09"
+        ]
+      },
+      {
+        "Name": "Diwali",
+        "Dates": [
+          "2027-10-29"
+        ]
+      },
+      {
+        "Name": "Children's Day in India",
+        "EveryYear": "11-14"
+      },
+      {
+        "Name": "Christmas",
+        "EveryYear": "12-25"
+      }
+    ]
   }
 }

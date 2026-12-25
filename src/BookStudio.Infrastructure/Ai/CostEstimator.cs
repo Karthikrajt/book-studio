@@ -6,6 +6,17 @@ namespace BookStudio.Infrastructure.Ai;
 /// <summary>Estimates what a book will cost in AI calls, shown at Gate 1 before any money is spent on drawings.</summary>
 public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionModel vision, AiGateway gateway)
 {
+    /// <summary>The estimate for any kind of book.</summary>
+    /// <param name="paidPages">An activity book's picture pages, once they are planned; the usual share before that.</param>
+    public decimal EstimateInr(Book book, int picturesPerStory, int referencesPerPage = 0, int referencesOnCover = 0, int? paidPages = null) => book.Type switch
+    {
+        BookType.StoryCollection => EstimateCollectionInr(book, picturesPerStory, referencesPerPage, referencesOnCover),
+        BookType.Comic => EstimateComicInr(book, referencesPerPage, referencesOnCover),
+        BookType.PictureStory => EstimateStoryBookInr(book, referencesPerPage, referencesOnCover),
+        BookType.Activity => EstimateActivityInr(paidPages ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), referencesPerPage, referencesOnCover),
+        _ => EstimateBookInr(book, referencesPerPage, referencesOnCover),
+    };
+
     /// <summary>Drawings plus checks for every page, a 30% allowance for redraws, the colour cover picture
     /// and its check (counted even when switched off in Settings, so the estimate errs high), the listing text and the visual bible.
     /// <paramref name="referencesPerPage"/> and <paramref name="referencesOnCover"/> are the character reference

@@ -56,6 +56,19 @@
                 }
             </section>
 
+            @if (suggestions.Count > 0)
+            {
+                <section class="card" aria-labelledby="planner-heading">
+                    <h2 id="planner-heading">Books to make next</h2>
+                    <ul class="list">
+                        @foreach (var title in suggestions)
+                        {
+                            <li><a class="list-link" href="ideas/planner"><strong>@title</strong><span class="row-cta">See why<Icon Name="chevron-right" Class="icon-sm" /></span></a></li>
+                        }
+                    </ul>
+                </section>
+            }
+
             @if (packs.Count > 0)
             {
                 <section class="card" aria-labelledby="packs-heading">
@@ -152,6 +165,7 @@
     private List<Book> waiting = [];
     private List<Book> making = [];
     private int live;
+    private List<string> suggestions = [];
     private List<(Guid, string)> packs = [];
     private string? name;
 
@@ -173,6 +187,8 @@
         waiting = books.Where(b => b.Status is BookStatus.Idea or BookStatus.DraftReady or BookStatus.ListingReady).ToList();
         making = books.Where(b => b.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved).ToList();
         live = books.Count(b => b.Status == BookStatus.Live);
+        suggestions = await QueryAsync(db => db.BookProposals.Where(p => p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting)
+            .OrderBy(p => p.CreatedAt).Select(p => p.Title).ToListAsync());
         var packRows = await QueryAsync(db => db.PublishJobs
             .Where(j => j.Status == PublishJobStatus.InProgress && j.Listing!.Store == Store.Kdp)
             .Join(db.Books, j => j.Listing!.BookId, b => b.Id, (j, b) => new { b.Id, b.Title })

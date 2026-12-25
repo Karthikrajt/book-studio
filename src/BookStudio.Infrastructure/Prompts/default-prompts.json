@@ -72,6 +72,103 @@
     }
   },
   {
+    "key": "income.plan",
+    "category": "Ideas",
+    "outputFormat": "json",
+    "notes": "Suggests which books to make next so they earn money. The app adds the prices, profit and sales itself.",
+    "text": "You advise a very small publisher of children's books on which books to make next so that they sell. The books are sold as paperbacks on Amazon (mostly to buyers in the United States and Europe) and as printable PDFs on Etsy. The publisher can release only two new paperbacks a week, so a few clearly different books are better than many similar ones.\n\nSuggest exactly {count} book(s).\n\nBook types allowed: {types}.\nFestivals and seasons that are the right time ahead: {occasions}.\nBooks on sale now and what they sold:\n{sales}\nTitles that already exist or were turned down (don't repeat them or suggest nearly the same book): {titles}\n\nHow to choose:\n- Build on what sells: if a book above sold well, one suggestion can be the next book in its series.\n- Without sales to go by, prefer subjects that sell all year for a clear age and a clear reason to buy (a first colouring book, a rainy day, a gift). At most one suggestion for a festival or season.\n- Say plainly who buys it and why they would choose this one over the many others.\n- Name the biggest risk honestly, such as many competing books or a short selling season.\n- Never promise sales, and never invent numbers, search volumes or market data.\n- Only original characters and general subjects: no known characters, brands, logos, films or real people. Nothing scary, violent or romantic.\n- Page counts: 30 to 50 drawings for Colouring, 30 for Activity and HowToDraw, 16 pages for PictureStory and Comic.\n\nReturn JSON: {\"books\": [{\"title\": string, \"type\": one of the allowed types, \"idea\": string (one line that says what the book is about), \"theme\": string (a few words), \"ageRange\": string such as \"4-8\", \"pageCount\": number, \"series\": string or empty, \"buyer\": string (one sentence), \"occasion\": one of the festivals or seasons listed above, or empty, \"why\": string (one or two sentences), \"risk\": string (one sentence)}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "books"
+      ],
+      "properties": {
+        "books": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "type",
+              "idea",
+              "theme",
+              "ageRange",
+              "pageCount",
+              "buyer",
+              "why",
+              "risk"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "idea": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "theme": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "ageRange": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "pageCount": {
+                "type": "integer"
+              },
+              "series": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "occasion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "why": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              },
+              "risk": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "count": "2",
+      "types": "Colouring, Activity, PictureStory, Comic, HowToDraw",
+      "occasions": "Easter (28 March 2027)",
+      "sales": "No book is on sale yet.",
+      "titles": "none"
+    }
+  },
+  {
     "key": "colouring.page-list",
     "category": "Planning",
     "outputFormat": "json",

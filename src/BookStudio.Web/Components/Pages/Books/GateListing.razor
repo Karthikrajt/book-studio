@@ -6,6 +6,7 @@
 @using Microsoft.Extensions.Options
 @inherits StudioPage
 @inject IOptions<StoreRulesOptions> Stores
+@inject BookStudio.Infrastructure.Planning.ProfitCalculator Profits
 
 <PageTitle>Gate 3 · Book Studio</PageTitle>
 
@@ -91,6 +92,10 @@ else
                         <input type="number" step="0.01" min="0.99" @bind="form.Price" disabled="@(!canDecide)" />
                     </label>
                 </div>
+                @if (form.Currency == "USD")
+                {
+                    <ProfitTable Products="@([new(form.Store, form.Format, form.Price, Profits.Calculate(form.Store, form.Format, form.Price, book.Type, printedPages))])" AiCostInr="aiCost" Spent="true" />
+                }
                 <h3>AI disclosure</h3>
                 <div class="grid">
                     <label class="field"><span>Text</span><select @bind="form.Disclosure.Text" disabled="@(!canDecide)">@AiOptions()</select></label>
@@ -130,6 +135,8 @@ else
     private string BookHref => $"books/{Id}";
     private string? coverPath;
     private List<ListingForm> forms = [];
+    private int? printedPages;
+    private decimal aiCost;
     private string? note;
     private readonly DateTimeOffset opened = DateTimeOffset.UtcNow;
 
@@ -147,6 +154,12 @@ else
         {
             Navigation.NavigateTo("books");
             return;
+        }
+
+        aiCost = await QueryAsync(db => db.Costs.Where(c => c.BookId == Id).SumAsync(c => c.AmountInr));
+        await using (var scope = ScopeFactory.CreateAsyncScope())
+        {
+            printedPages = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Planning.ProfitCalculator>().PrintedPagesAsync(book.CurrentVersion);
         }
 
         coverPath = book.CurrentVersion is { } v ? BookFiles.FrontCover(book.Id, v.Number) : null;

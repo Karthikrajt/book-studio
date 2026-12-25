@@ -144,7 +144,8 @@ public sealed class ListingBuilder(
         return limits.Keywords > 0 ? fitted.Take(limits.Keywords).ToList() : fitted;
     }
 
-    private static IEnumerable<(Store, BookFormat, decimal, string, List<string>)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags)
+    /// <summary>The products a kind of book is sold as, with the prices from Settings.</summary>
+    public static IEnumerable<(Store Store, BookFormat Format, decimal Price, string Currency, List<string> Keywords)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags)
     {
         if (type is BookType.Colouring or BookType.Activity or BookType.HowToDraw)
         {

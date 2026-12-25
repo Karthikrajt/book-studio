@@ -1,6 +1,7 @@
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
+using BookStudio.Core.Planning;
 using BookStudio.Core.Prompts;
 using BookStudio.Core.Publishing;
 using BookStudio.Infrastructure.Identity;
@@ -32,6 +33,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
     public DbSet<Cost> Costs => Set<Cost>();
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<Setting> Settings => Set<Setting>();
+    public DbSet<BookProposal> BookProposals => Set<BookProposal>();
     public DbSet<Alert> Alerts => Set<Alert>();
 
     /// <summary>How small value lists (check results, AI-disclosure answers) are kept as JSON.</summary>
@@ -214,6 +216,24 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.HasKey(x => x.Key);
             b.Property(x => x.Key).HasMaxLength(100);
+        });
+
+        builder.Entity<BookProposal>(b =>
+        {
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.Theme).HasMaxLength(200);
+            b.Property(x => x.SeriesName).HasMaxLength(200);
+            b.Property(x => x.AgeRange).HasMaxLength(20);
+            b.Property(x => x.Occasion).HasMaxLength(100);
+            b.Property(x => x.Evidence).HasMaxLength(300);
+            foreach (var text in new[] { nameof(BookProposal.Idea), nameof(BookProposal.Buyer), nameof(BookProposal.Why), nameof(BookProposal.Risk) })
+            {
+                b.Property<string>(text).HasMaxLength(BookProposal.MaxTextLength);
+            }
+
+            b.Property(x => x.DecidedBy).HasMaxLength(256);
+            b.HasIndex(x => x.Status);
+            b.HasOne<Book>().WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<Alert>(b => b.HasIndex(x => x.At));

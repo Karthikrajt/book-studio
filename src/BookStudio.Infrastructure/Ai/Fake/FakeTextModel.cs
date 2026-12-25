@@ -18,6 +18,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         object answer = request.PromptKey switch
         {
             "ideas.suggest" => SuggestIdeas(),
+            "income.plan" => IncomePlan(int.TryParse(Get(v, "count", "2"), out var wanted) ? wanted : 2, Get(v, "titles", "")),
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8")),
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
@@ -168,6 +169,18 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             new { title = "Things That Go", type = "Colouring", theme = "trucks, trains, boats and planes", ageRange = "3-6", pageCount = 30, series = "Little Colouring Friends", why = "Vehicles are a top search for toddlers." },
         },
     };
+
+    /// <summary>The first suggestions whose titles aren't known yet.</summary>
+    private static object IncomePlan(int count, string titles)
+    {
+        var all = new[]
+        {
+            new { title = "My First Colouring Book: Everyday Things", type = "Colouring", idea = "Big, simple pictures of things a toddler sees every day", theme = "everyday things and animals", ageRange = "2-4", pageCount = 50, series = "My First Colouring", buyer = "Parents of toddlers who want a first colouring book.", occasion = "", why = "It sells all year and has a clear age. Very simple pictures suit first crayons.", risk = "Many similar books, so the cover must stand out." },
+            new { title = "Ocean Friends Colouring Book", type = "Colouring", idea = "Friendly sea animals with Dishu and Ruva", theme = "ocean animals", ageRange = "4-8", pageCount = 30, series = "Dhi-Ruv's Friends", buyer = "Families buying a small gift.", occasion = "", why = "Sea animals are liked by many children and never go out of season.", risk = "A common subject with many competing books." },
+            new { title = "Rainy Day Puzzle Fun", type = "Activity", idea = "Mazes, dot-to-dot and matching games for a day indoors", theme = "rainy day at home", ageRange = "5-7", pageCount = 30, series = "", buyer = "Parents looking for quiet indoor play.", occasion = "", why = "A clear reason to buy, and it works for travel too.", risk = "Puzzles must be checked carefully before release." },
+        };
+        return new { books = all.Where(b => !titles.Contains(b.title, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(all[0] with { title = $"Everyday Things {titles.Length}" }).Take(count) };
+    }
 
     private static readonly string[] Places =
         ["in a meadow", "by a pond", "under a tree", "on a hill", "in the garden", "near a fence", "with flowers", "under the sun", "on a path", "by the river"];
