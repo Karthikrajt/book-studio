@@ -67,11 +67,11 @@ deploy/                        VPS setup script, systemd units, nginx config
    - Every paid call writes a **Cost** row before the result is used.
 3. **Store rules are configuration, not code.** For example, the KDP cap of 2 new titles per format per week resets Sunday 00:00 UTC. The scheduler must never exceed a cap.
 4. **AI disclosure** answers are stored for each book and format, and are always included in the listing and the KDP pack.
-5. **Children's content safety**: no violence, scary or romantic content; no known characters, brands, logos or real people. Text and images are checked before Gate 2.
+5. **Children's content safety**: no violence, scary or romantic content; no known characters, brands, logos or real people. Text and images are checked before Gate 2. A story that fails its safety check can't be approved, whatever its score.
    One exception (the owner's decision of 2026-12-25): a **history book** (a story collection of the kind History) may tell of real people
    who died more than 60 years ago, when the owner approved each name and ticked the facts at Gate 1. They are never on the cover, and
-   names in the Emblems and Names Act (Gandhi, Nehru, Shivaji) are never used. A story is held until its words match the ticked facts or the owner confirms them. A story that fails its safety check can't be approved, whatever its score.
-6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The one exception is the AI service key, which the owner may also enter in Settings: it is stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
+   names in the Emblems and Names Act (Gandhi, Nehru, Shivaji) are never used. A story is held until its words match the ticked facts or the owner confirms them.
+6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
 

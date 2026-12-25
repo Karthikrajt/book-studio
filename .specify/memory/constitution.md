@@ -85,8 +85,9 @@ The existing repository is the source of truth. Work extends what is there; it d
 
 ### VII. Secrets stay secret
 
-- API keys and connection strings come from environment variables or GitHub secrets. The AI service key may also be
-  entered in Settings, where it is encrypted with ASP.NET Core data protection and never shown again.
+- API keys and connection strings come from environment variables or GitHub secrets. The AI service key and the stores'
+  keys and tokens (Etsy, Gumroad) may also be entered in Settings, where they are encrypted with ASP.NET Core data
+  protection and never shown again.
 - Never commit, log or send a secret to the browser. The repository is public.
 
 ## Delivery process (Spec Kit, phase by phase)

@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.Configure<PlannerOptions>(configuration.GetSection("Planner"));
         services.Configure<BookStudio.Core.Stories.HistoryOptions>(configuration.GetSection("History"));
         services.Configure<EtsyOptions>(configuration.GetSection("Etsy"));
+        services.Configure<GumroadOptions>(configuration.GetSection("Gumroad"));
         services.Configure<BackupOptions>(configuration.GetSection("Backup"));
 
         var filesRoot = configuration["Files:Root"];
@@ -130,6 +131,10 @@ public static class DependencyInjection
         services.AddScoped<EtsyRelease>();
         services.AddScoped<IStoreClient>(sp => sp.GetRequiredService<EtsyClient>());
         services.AddScoped<EtsySalesImporter>();
+        // No request log: Gumroad's upload addresses are temporary keys.
+        services.AddHttpClient<GumroadConnection>().RemoveAllLoggers();
+        services.AddScoped<GumroadClient>();
+        services.AddScoped<GumroadUploadTest>();
 
         // Job queue: Hangfire with its tables in PostgreSQL (schema "hangfire").
         var connectionString = ConnectionString(configuration);

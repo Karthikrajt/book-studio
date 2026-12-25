@@ -1,17 +1,17 @@
 # Tasks: Gumroad
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Draft, waits for the owner's approval
+**Input**: [spec.md](spec.md), [plan.md](plan.md) | **Status**: Approved 25 December 2026
 
 ## PR 1 – Connect and test (US1)
 
-- [ ] T001 Tests with a fake Gumroad: wrong token, each upload step failing, the test product always deleted
-- [ ] T002 `GumroadConnection`: encrypted token, admin only, account name
-- [ ] T003 `GumroadClient`: draft, file upload in four calls, pictures, read back, delete
-- [ ] T004 Settings → Gumroad with "Try an upload"
+- [x] T001 Tests with a fake Gumroad: wrong token, each upload step failing, the test product always deleted
+- [x] T002 `GumroadConnection`: encrypted token, admin only, account name
+- [x] T003 `GumroadClient`: draft, file upload in four calls, pictures, read back, delete
+- [x] T004 Settings → Gumroad with "Try an upload"
 - [ ] T005 **Owner:** make the Gumroad account, add PayPal, paste the token, run the test
 - [ ] T006 Write what Gumroad really answered into the spec
 
-## PR 2 – On sale by itself (US2), merged after T005
+## PR 2 – On sale by itself (US2)
 
 - [ ] T007 Tests: switch, older approvals, missing parts, retry at each step, no payout method, Hold, not connected
 - [ ] T008 `StoreRelease` in place of `EtsyRelease`; constitution 1.3.0 and `CLAUDE.md`
