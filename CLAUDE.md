@@ -119,4 +119,6 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
 - Work follows `docs/IMPLEMENTATION-ROADMAP.md` one phase at a time. Each phase has `specs/NNN-name/spec.md`,
   `plan.md` and `tasks.md` (Spec Kit; the `/speckit-*` skills are in `.claude/skills/`).
 - Never start a phase, or the next phase, without the owner's explicit approval in the project thread.
+- The owner's vision is in `docs/VISION.md`. Run the `vision-check` skill before planning a phase and before opening a
+  pull request, and put its verdict in the spec or the pull request. When it says OFF COURSE, stop and ask the owner.
 - After a phase, update the roadmap and the docs under `docs/`.

@@ -49,4 +49,4 @@
 - [x] T079 **Owner:** checked again: 2 of 8 pages of set C fail, both real (Pepper's eye patch); all superhero pages pass
 - [x] T080 "Finer pictures" as the owner's choice for each story book, with both prices at Gate 1 (owner's decision, 25 December 2026)
 - [x] T081 The "how to draw" check allows a rubbed-out guide line: 4 of 4 usable lessons of set B had failed for it (25 December 2026)
-- [ ] T082 **Owner:** check set B again, to see how many lessons still fail
+- [x] T082 Closed without the re-check: on 2026-12-25 the owner said book creation is good enough and moved on
