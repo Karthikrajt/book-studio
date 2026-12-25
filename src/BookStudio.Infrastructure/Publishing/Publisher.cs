@@ -49,6 +49,10 @@ public sealed class Publisher(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>The first time one more new title fits under the store's weekly cap.</summary>
+    public async Task<DateTimeOffset> NextFreeSlotAsync(Store store, BookFormat format, CancellationToken cancellationToken = default) =>
+        PublishScheduler.NextSlot(stores.Value.For(store), format, clock.GetUtcNow(), await TakenSlotsAsync(store, format, cancellationToken));
+
     /// <summary>Runs every slot that is due. Called every 15 minutes by the worker.</summary>
     public async Task RunDueAsync(CancellationToken cancellationToken = default)
     {

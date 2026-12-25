@@ -20,6 +20,9 @@ public sealed class StoreRule
     /// <summary>Formats sold on this store.</summary>
     public List<BookFormat> Formats { get; set; } = [];
 
+    /// <summary>What the store keeps from a sale, per format. A format without a row has no profit figure.</summary>
+    public List<StoreFees> Fees { get; set; } = [];
+
     /// <summary>The start of the store's week that <paramref name="at"/> falls in, in UTC.</summary>
     public DateTimeOffset WeekStart(DateTimeOffset at)
     {

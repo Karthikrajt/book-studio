@@ -1,0 +1,42 @@
+@* What the seller keeps from one copy in each store, and how many copies pay back the book's AI cost. *@
+@using BookStudio.Core.Publishing
+@using BookStudio.Infrastructure.Planning
+
+<ul class="list profit-list">
+    @foreach (var p in Products)
+    {
+        <li>
+            <div><strong>@Ui.StoreName(p.Store)</strong> @Ui.FormatName(p.Format) at @Ui.Money(p.PriceUsd, "USD")</div>
+            @if (p.Profit is not { } profit)
+            {
+                <div class="muted small">Not known yet: @(p.Format == BookFormat.Paperback ? "it depends on the printed page count" : "the app has no fees for it").</div>
+            }
+            else if (profit.KeepInr <= 0)
+            {
+                <div class="form-error">Each copy loses @Ui.Rupees(-profit.KeepInr). Raise the price.</div>
+            }
+            else
+            {
+                <div>You keep about <strong>@Ui.Rupees(profit.KeepInr)</strong> a copy. @PayBack(profit)</div>
+            }
+        </li>
+    }
+</ul>
+<p class="muted small">For a sale in the US at the full price, after the store's fees and printing, before tax. Ads and one-time store fees are not included.</p>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ProductProfit> Products { get; set; } = [];
+    [Parameter] public decimal AiCostInr { get; set; }
+
+    /// <summary>The AI cost is what was spent, not an estimate.</summary>
+    [Parameter] public bool Spent { get; set; }
+
+    private string PayBack(SaleProfit profit) => profit.CopiesToPayBack(AiCostInr) switch
+    {
+        null or 0 => "",
+        1 => $"One copy pays back the {Label}.",
+        var n => $"{n} copies pay back the {Label}.",
+    };
+
+    private string Label => $"AI cost ({(Spent ? "" : "about ")}{Ui.Rupees(AiCostInr)})";
+}

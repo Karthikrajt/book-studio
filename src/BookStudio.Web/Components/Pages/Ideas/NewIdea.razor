@@ -316,6 +316,9 @@
 
 @code {
     private readonly IdeaForm form = new();
+
+    /// <summary>A suggestion from the income planner to start from; it is closed when this book is started.</summary>
+    [SupplyParameterFromQuery(Name = "suggestion")] public Guid? SuggestionId { get; set; }
     private static readonly string[] StepNames = ["Book information", "Book settings", "Series and author"];
     private int step = 1;
     private bool ideaMissing;
@@ -377,6 +380,21 @@
         {
             AgeRanges.Insert(0, defaults.AgeRange);
         }
+
+        if (SuggestionId is { } id && await QueryAsync(db => db.BookProposals.FirstOrDefaultAsync(p => p.Id == id && p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting)) is { } proposal)
+        {
+            form.Type = proposal.Type;
+            form.Title = proposal.Title;
+            form.Idea = proposal.Idea;
+            form.Theme = proposal.Theme;
+            form.AgeRange = proposal.AgeRange;
+            form.PageCount = proposal.PageCount;
+            form.Series = proposal.SeriesName;
+            if (!AgeRanges.Contains(proposal.AgeRange))
+            {
+                AgeRanges.Insert(0, proposal.AgeRange);
+            }
+        }
     }
     private string? hint;
     private bool suggesting;
@@ -426,6 +444,10 @@
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
                 new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures), by);
             id = book.Id;
+            if (SuggestionId is { } suggestion)
+            {
+                await sp.GetRequiredService<BookStudio.Infrastructure.Planning.IncomePlanner>().CloseChangedAsync(suggestion, book.Id, by);
+            }
         });
         if (ok)
         {
