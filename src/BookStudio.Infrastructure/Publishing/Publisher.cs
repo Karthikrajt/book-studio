@@ -85,7 +85,7 @@ public sealed class Publisher(
             {
                 // No API (KDP): the upload pack is ready; the owner pastes it into the store and marks it submitted.
                 job.Status = PublishJobStatus.InProgress;
-                db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = now, Message = $"{StoreName(listing.Store)} upload pack ready: {book.Title}" });
+                db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = now, Message = $"Ready for {StoreName(listing.Store)}: {book.Title}" });
                 await db.SaveChangesAsync(cancellationToken);
                 continue;
             }
@@ -329,6 +329,11 @@ public sealed class Publisher(
             return;
         }
 
+        if (job.ScheduledFor > clock.GetUtcNow())
+        {
+            throw new InvalidOperationException("This book's slot isn't open yet. Publishing now would go over the store's weekly limit.");
+        }
+
         var book = await db.Books.FirstAsync(b => b.Id == job.Listing!.BookId, cancellationToken);
         if (book.Status == BookStatus.Queued)
         {
@@ -343,6 +348,20 @@ public sealed class Publisher(
         }
 
         await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Ticks or unticks one step of the KDP page, so the owner can stop halfway and come back.</summary>
+    public async Task SetStepAsync(Guid jobId, string step, bool done, CancellationToken cancellationToken = default)
+    {
+        if (!KdpSteps.All.Contains(step))
+        {
+            throw new ArgumentException($"There is no step \"{step}\".", nameof(step));
+        }
+
+        var job = await db.PublishJobs.FirstAsync(j => j.Id == jobId, cancellationToken);
+        var ticked = KdpSteps.Done(job);
+        job.StepsDone = string.Join(',', KdpSteps.All.Where(s => s == step ? done : ticked.Contains(s)));
         await db.SaveChangesAsync(cancellationToken);
     }
 

@@ -207,3 +207,7 @@ fees. The festival dates are in the `Planner` section of the same file; add the 
 Weekly caps and week start times are in `src/bookstudio.json` (`Stores`), not in code. KDP: 2 new titles per
 format per week, the week starts Sunday 00:00 UTC (5:30 AM Monday in India). Any value can be overridden on the
 server, for example `Stores__0__WeeklyCaps__Paperback=1`.
+
+**KDP day:** when a slot opens, Today shows the book under "Ready for KDP". Its page has five steps in KDP's order, with
+copy buttons and the files. Tick each step; the ticks stay if you leave. "I published it in KDP" appears once the slot is
+open. The app never signs in to KDP and never asks for your Amazon password.

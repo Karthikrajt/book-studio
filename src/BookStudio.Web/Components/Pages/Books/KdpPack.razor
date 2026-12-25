@@ -27,7 +27,7 @@ else
     var version = book.CurrentVersion;
     var d = listing.AiDisclosure;
     <div class="page">
-        <PageHeader BackHref="@BookHref" BackLabel="@book.Title" Eyebrow="Publish · Amazon KDP" Title="KDP upload pack" Description="Everything KDP asks for, ready to copy. Download the files, paste each field, then press Publish in KDP yourself.">
+        <PageHeader BackHref="@BookHref" BackLabel="@book.Title" Eyebrow="Publish · Amazon KDP" Title="KDP upload pack" Description="Everything KDP asks for, ready to copy. Work down the steps and tick each one. They stay ticked if you leave.">
             <Info>
                 <div class="row">
                     <StatusChip Status="book.Status" />
@@ -46,9 +46,13 @@ else
 
         <section class="card">
             <p>Open <a href="https://kdp.amazon.com/" target="_blank" rel="noopener">kdp.amazon.com</a> (desktop mode on the phone works), create a new Paperback, and copy each field below. You press Publish in KDP yourself.</p>
-            @if (job is not null && job.ScheduledFor > DateTimeOffset.UtcNow)
+            @if (Open)
             {
-                <p class="form-error">This book's KDP slot starts @Ui.When(job.ScheduledFor). Publishing earlier would go over KDP's weekly limit of new titles.</p>
+                <p><strong>@done.Count of @KdpSteps.All.Count steps done</strong></p>
+            }
+            @if (Open && !SlotOpen)
+            {
+                <p class="form-error">This book's KDP slot starts @Ui.When(job!.ScheduledFor). You can fill in KDP now and save it there as a draft, but don't press Publish before the slot: it would go over KDP's weekly limit of new titles.</p>
             }
         </section>
 
@@ -61,8 +65,8 @@ else
             </section>
         }
 
-        <section class="card">
-            <h2>1. Paperback details</h2>
+        <details class="card" @key="@($"Details-{OpenStep}")" open="@IsOpen(KdpSteps.Details)">
+            <summary><h2>1. Paperback details</h2>@DoneMark(KdpSteps.Details)</summary>
             @Field("Language", book.Language)
             @Field("Book title", listing.Title)
             @Field("Subtitle", listing.Subtitle ?? "")
@@ -84,10 +88,11 @@ else
             {
                 @Field($"Category {i + 1}", listing.Categories[i])
             }
-        </section>
+            @Tick(KdpSteps.Details)
+        </details>
 
-        <section class="card">
-            <h2>2. Paperback content</h2>
+        <details class="card" @key="@($"Print-{OpenStep}")" open="@IsOpen(KdpSteps.Print)">
+            <summary><h2>2. Print options</h2>@DoneMark(KdpSteps.Print)</summary>
             @Field("ISBN", "Get a free KDP ISBN")
             @if (book.Type == BookType.Comic)
             {
@@ -108,6 +113,12 @@ else
                 @Field("Bleed settings", "No bleed")
             }
             @Field("Paperback cover finish", "Matte")
+            @Tick(KdpSteps.Print)
+        </details>
+
+        <details class="card" @key="@($"Files-{OpenStep}")" open="@IsOpen(KdpSteps.Files)">
+            <summary><h2>3. Manuscript and cover</h2>@DoneMark(KdpSteps.Files)</summary>
+            <p>Download both files, upload them in KDP, then look through KDP's own preview.</p>
             <div class="row">
                 @if (version?.InteriorPdfPath is { } interior)
                 {
@@ -133,21 +144,28 @@ else
                     <p class="form-error">Fix the failed print checks (lay the book out again from the draft) before uploading to KDP.</p>
                 }
             }
-            <h3>AI-generated content (always answer)</h3>
+            @Tick(KdpSteps.Files)
+        </details>
+
+        <details class="card" @key="@($"Ai-{OpenStep}")" open="@IsOpen(KdpSteps.Ai)">
+            <summary><h2>4. AI-generated content</h2>@DoneMark(KdpSteps.Ai)</summary>
+            <p>Always answer these. KDP asks for them on the content page.</p>
             @Field("Did you use AI tools to create text?", $"{AiDisclosure.Describe(d.Text)}")
             @Field("Did you use AI tools to create images?", $"{AiDisclosure.Describe(d.Images)}")
             @Field("Did you use AI tools to translate?", $"{AiDisclosure.Describe(d.Translation)}")
             @Field("AI tools used", d.Tools)
-        </section>
+            @Tick(KdpSteps.Ai)
+        </details>
 
-        <section class="card">
-            <h2>3. Paperback rights and pricing</h2>
+        <details class="card" @key="@($"Pricing-{OpenStep}")" open="@IsOpen(KdpSteps.Pricing)">
+            <summary><h2>5. Rights and pricing</h2>@DoneMark(KdpSteps.Pricing)</summary>
             @Field("Territories", "All territories (worldwide rights)")
             @Field("Primary marketplace", "Amazon.com")
             @Field("List price (USD)", listing.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))
-        </section>
+            @Tick(KdpSteps.Pricing)
+        </details>
 
-        @if (job is not null && job.Status is PublishJobStatus.Scheduled or PublishJobStatus.InProgress)
+        @if (Open && SlotOpen)
         {
             <section class="card">
                 <h2>After you press Publish in KDP</h2>
@@ -183,6 +201,18 @@ else
     private string? series;
     private string? storeId;
     private string? copied;
+    private List<string> done = [];
+
+    /// <summary>The book still has to be published in KDP.</summary>
+    private bool Open => job?.Status is PublishJobStatus.Scheduled or PublishJobStatus.InProgress;
+
+    private bool SlotOpen => job is not null && job.ScheduledFor <= DateTimeOffset.UtcNow;
+
+    /// <summary>The first step that isn't ticked, which is the one shown open.</summary>
+    private string? OpenStep => KdpSteps.All.FirstOrDefault(s => !done.Contains(s));
+
+    private bool IsOpen(string step) => Open && step == OpenStep;
+
     private List<PageCheck> printChecks = [];
     private string paper = PrintSpec.WhitePaper;
     private List<PublishJob> history = [];
@@ -211,7 +241,34 @@ else
         {
             var listingId = listing.Id;
             job = await QueryAsync(db => db.PublishJobs.Where(j => j.ListingId == listingId).OrderByDescending(j => j.CreatedAt).FirstOrDefaultAsync());
+            done = KdpSteps.Done(job);
         }
+    }
+
+    private RenderFragment DoneMark(string step) => __builder =>
+    {
+        @if (Open && done.Contains(step))
+        {
+            <span class="chip chip-live">Done</span>
+        }
+    };
+
+    private RenderFragment Tick(string step) => __builder =>
+    {
+        @if (Open)
+        {
+            <label class="checkbox step-tick">
+                <input type="checkbox" checked="@done.Contains(step)" @onchange="e => SetStepAsync(step, e.Value is true)" disabled="@Busy" />
+                <span><strong>Done in KDP</strong></span>
+            </label>
+        }
+    };
+
+    private async Task SetStepAsync(string step, bool ticked)
+    {
+        var jobId = job!.Id;
+        await ActAsync(sp => sp.GetRequiredService<Publisher>().SetStepAsync(jobId, step, ticked));
+        await LoadAsync();
     }
 
     private RenderFragment Field(string label, string value) => __builder =>

@@ -72,11 +72,11 @@
             @if (packs.Count > 0)
             {
                 <section class="card" aria-labelledby="packs-heading">
-                    <h2 id="packs-heading">Ready to paste into KDP</h2>
+                    <h2 id="packs-heading">Ready for KDP</h2>
                     <ul class="list">
-                        @foreach (var (bookId, title) in packs)
+                        @foreach (var (bookId, title, steps) in packs)
                         {
-                            <li><a class="list-link" href="books/@bookId/kdp"><strong>@title</strong><span class="chip chip-listing">Upload pack</span></a></li>
+                            <li><a class="list-link" href="books/@bookId/kdp"><strong>@title</strong><span class="chip chip-listing">@(steps == 0 ? "Start" : $"{steps} of {KdpSteps.All.Count} steps done")</span></a></li>
                         }
                     </ul>
                 </section>
@@ -166,7 +166,7 @@
     private List<Book> making = [];
     private int live;
     private List<string> suggestions = [];
-    private List<(Guid, string)> packs = [];
+    private List<(Guid, string, int)> packs = [];
     private string? name;
 
     protected override async Task OnInitializedAsync()
@@ -190,10 +190,10 @@
         suggestions = await QueryAsync(db => db.BookProposals.Where(p => p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting)
             .OrderBy(p => p.CreatedAt).Select(p => p.Title).ToListAsync());
         var packRows = await QueryAsync(db => db.PublishJobs
-            .Where(j => j.Status == PublishJobStatus.InProgress && j.Listing!.Store == Store.Kdp)
-            .Join(db.Books, j => j.Listing!.BookId, b => b.Id, (j, b) => new { b.Id, b.Title })
-            .Distinct().ToListAsync());
-        packs = packRows.Select(p => (p.Id, p.Title)).ToList();
+            .Where(j => j.Status == PublishJobStatus.InProgress && j.Listing!.Store == Store.Kdp).OrderBy(j => j.ScheduledFor)
+            .Join(db.Books, j => j.Listing!.BookId, b => b.Id, (j, b) => new { b.Id, b.Title, Job = j })
+            .ToListAsync());
+        packs = packRows.DistinctBy(p => p.Id).Select(p => (p.Id, p.Title, KdpSteps.Done(p.Job).Count)).ToList();
     }
 
     private static string Greeting()
