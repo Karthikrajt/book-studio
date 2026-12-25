@@ -21,9 +21,9 @@ public sealed class Publisher(
 {
     /// <summary>Gives each of the book's listings a slot. Only books that passed all three gates (status Queued) are scheduled.</summary>
     /// <param name="bookId">The book.</param>
-    /// <param name="etsyGoesLive">The owner's Gate 3 approval said the Etsy listing goes live by itself.</param>
+    /// <param name="goesLive">The stores where the owner's Gate 3 approval said the listing goes live by itself.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public async Task ScheduleAsync(Guid bookId, bool etsyGoesLive = false, CancellationToken cancellationToken = default)
+    public async Task ScheduleAsync(Guid bookId, IReadOnlyCollection<Store>? goesLive = null, CancellationToken cancellationToken = default)
     {
         var book = await db.Books.Include(b => b.Listings).Include(b => b.Approvals).FirstAsync(b => b.Id == bookId, cancellationToken);
         if (book.Status != BookStatus.Queued || !book.HasPassedAllGates())
@@ -49,7 +49,7 @@ public sealed class Publisher(
             var taken = await TakenSlotsAsync(listing.Store, listing.Format, cancellationToken);
             taken.AddRange(planned.Where(p => p.Store == listing.Store && p.Format == listing.Format).Select(p => p.Slot));
             var slot = PublishScheduler.NextSlot(rule, listing.Format, now, taken);
-            db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now, AutoRelease = etsyGoesLive && listing.Store == Store.Etsy });
+            db.PublishJobs.Add(new PublishJob { ListingId = listing.Id, ScheduledFor = slot, CreatedAt = now, AutoRelease = goesLive?.Contains(listing.Store) == true });
             planned.Add((listing.Store, listing.Format, slot));
             await CountQuotaAsync(rule, listing.Format, slot, taken, cancellationToken);
         }
@@ -120,11 +120,17 @@ public sealed class Publisher(
                         listing.StoreListingId = id;
                         await db.SaveChangesAsync(cancellationToken);
                     },
+                    new UploadProgress(job.StepsDone, async done =>
+                    {
+                        job.StepsDone = done;
+                        await db.SaveChangesAsync(cancellationToken);
+                    }),
                     cancellationToken);
+                var store = StoreName(listing.Store);
                 if (!draft.Live && job.AutoRelease)
                 {
                     // Tried again and then reported, so an approved release isn't lost behind a pretend draft.
-                    throw new InvalidOperationException("Etsy isn't connected. Connect it again in Settings → Etsy shop.");
+                    throw new InvalidOperationException($"{store} isn't connected. Connect it again in Settings → {store}.");
                 }
 
                 var storeId = draft.StoreId;
@@ -142,17 +148,17 @@ public sealed class Publisher(
                     var missing = Missing(listing, pdf, cover, previews);
                     if (missing.Count == 0)
                     {
-                        await client.ReleaseAsync(storeId, cancellationToken);
+                        listing.StoreUrl = await client.ReleaseAsync(storeId, cancellationToken) ?? listing.StoreUrl;
                         job.Status = PublishJobStatus.Live;
                         job.Error = null;
-                        db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = now, Message = $"{book.Title} is live on Etsy: {ListingUrl(storeId)}" });
+                        db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = now, Message = $"{book.Title} is live on {store}: {listing.StoreUrl}" });
                     }
                     else
                     {
                         job.Status = PublishJobStatus.Submitted;
                         job.AutoRelease = false;
                         job.Error = $"Left as a draft: {string.Join(", ", missing)} missing.";
-                        db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = now, Message = $"{book.Title} did not go live on Etsy. {job.Error} Fix it in Etsy and press Publish there." });
+                        db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = now, Message = $"{book.Title} did not go live on {store}. {job.Error} Fix it in {store} and press Publish there." });
                     }
 
                     await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
@@ -161,15 +167,15 @@ public sealed class Publisher(
                 }
 
                 job.Status = PublishJobStatus.Submitted;
-                job.Error = draft.Live ? null : "Etsy isn't connected yet, so no real draft was made.";
+                job.Error = draft.Live ? null : $"{store} isn't connected yet, so no real draft was made.";
                 db.Alerts.Add(new Alert
                 {
                     Level = draft.Live ? AlertLevel.Info : AlertLevel.Warning,
                     BookId = book.Id,
                     At = now,
                     Message = draft.Live
-                        ? $"Etsy draft listing created for {book.Title}. Check it and press Publish in Etsy."
-                        : $"Etsy isn't connected yet: no real draft was made for {book.Title}.",
+                        ? $"{store} draft listing created for {book.Title}. Check it and press Publish in {store}."
+                        : $"{store} isn't connected yet: no real draft was made for {book.Title}.",
                 });
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
@@ -241,8 +247,9 @@ public sealed class Publisher(
     public static bool HasAiStatement(Listing listing) =>
         !string.IsNullOrWhiteSpace(listing.AiDisclosure.Statement) && listing.Description.Contains(listing.AiDisclosure.Statement.Trim(), StringComparison.Ordinal);
 
-    /// <summary>The page buyers see on Etsy.</summary>
-    public static string ListingUrl(string storeId) => $"https://www.etsy.com/listing/{storeId}";
+    /// <summary>The page buyers see, or null when the store hasn't given one.</summary>
+    public static string? ListingUrl(Listing listing) =>
+        listing.StoreUrl ?? (listing is { Store: Store.Etsy, StoreListingId: { } id } ? EtsyClient.PageUrl(id) : null);
 
     /// <summary>Stops an automatic release before its slot. The slot stays counted in the week.</summary>
     public async Task HoldAsync(Guid jobId, CancellationToken cancellationToken = default)

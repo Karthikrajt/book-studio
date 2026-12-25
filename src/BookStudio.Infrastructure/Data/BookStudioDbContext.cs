@@ -172,6 +172,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.Title).HasMaxLength(200);
             b.Property(x => x.Subtitle).HasMaxLength(200);
             b.Property(x => x.Currency).HasMaxLength(3);
+            b.Property(x => x.StoreUrl).HasMaxLength(500);
             b.Property(x => x.AiDisclosure).HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, Json),
                 v => JsonSerializer.Deserialize<AiDisclosure>(v, Json) ?? new AiDisclosure(),

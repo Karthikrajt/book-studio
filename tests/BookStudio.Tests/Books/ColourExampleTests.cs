@@ -242,6 +242,6 @@ public sealed class ColourExampleTests : IAsyncLifetime
     public void Its_paperback_and_download_get_their_own_prices()
     {
         var products = BookStudio.Infrastructure.Listings.ListingBuilder.Products(new BookDefaults(), BookType.ColourByExample, [], []).ToList();
-        Assert.Equal([(Store.Kdp, 12.99m), (Store.Etsy, 4.99m)], products.Select(p => (p.Store, p.Price)));
+        Assert.Equal([(Store.Kdp, 12.99m), (Store.Etsy, 4.99m), (Store.Gumroad, 5m)], products.Select(p => (p.Store, p.Price)));
     }
 }

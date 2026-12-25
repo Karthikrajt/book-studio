@@ -203,13 +203,20 @@ Etsy__ShopId=<your shop id>
 
 Without a connection, publishing to Etsy is pretended and the Today screen says so.
 
-## Gumroad (connect and test)
+## Gumroad
 
 1. In Gumroad, open **Settings → Advanced**, create an application (any name, redirect address `http://127.0.0.1`), choose
    **Full access** and press **Generate access token**.
 2. Paste the token in **Settings → Gumroad** and press **Save token**. It is stored encrypted and never shown again.
 3. Press **Try an upload**. The app makes a small test product, adds a PDF and pictures, reads it back and deletes it. It
    is never on sale.
+
+While Gumroad is connected, every book gets a Gumroad listing at Gate 3 (price in Settings → Book defaults, $5 at first).
+After approval the app makes the product with the Letter and A4 PDFs, the cover and up to 4 real inside pages. With
+**Publish on Gumroad by itself after Gate 3** off, it stops as a draft and you press Publish in Gumroad. With it on, Gate 3
+says so and the book goes on sale; **Hold** and **Take off Gumroad** are on the book. The switch can be turned on only after
+the test upload has worked. A failed upload carries on with the same product, 3 tries in all, then **Try again**.
+Fees, limits and the 8 new books a week are in `bookstudio.json`.
 
 Books can be put on sale only after a payout method (PayPal, for new accounts in India) is set in Gumroad.
 

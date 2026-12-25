@@ -44,13 +44,19 @@ public sealed class SaleProfitTests
     public void An_etsy_download_keeps_the_price_less_fees(double price, int rupees) =>
         Assert.Equal(rupees, Math.Round(SaleProfit.For(Rule(Store.Etsy), BookFormat.PrintablePdf, (decimal)price, null, false, 90)!.KeepInr));
 
+    [Theory]
+    [InlineData(3.00, 1.81)]
+    [InlineData(5.00, 3.56)]
+    public void A_gumroad_download_keeps_the_price_less_fees_and_card_costs(double price, double keep) =>
+        Assert.Equal((decimal)keep, SaleProfit.For(Rule(Store.Gumroad), BookFormat.PrintablePdf, (decimal)price, null, false, 90)!.KeepUsd, 2);
+
     [Fact]
     public void Unknown_page_counts_and_formats_have_no_figure()
     {
         Assert.Null(SaleProfit.For(Rule(Store.Kdp), BookFormat.Paperback, 9.99m, null, true, 90));
         Assert.Null(SaleProfit.For(Rule(Store.Kdp), BookFormat.Paperback, 9.99m, 12, true, 90));
         Assert.Null(SaleProfit.For(Rule(Store.Kdp), BookFormat.Ebook, 2.99m, 24, true, 90));
-        Assert.Null(SaleProfit.For(Rule(Store.Gumroad), BookFormat.PrintablePdf, 4.99m, null, false, 90));
+        Assert.Null(SaleProfit.For(Rule(Store.GooglePlay), BookFormat.PrintablePdf, 4.99m, null, false, 90));
     }
 
     [Fact]

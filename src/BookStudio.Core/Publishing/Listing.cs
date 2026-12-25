@@ -43,6 +43,9 @@ public sealed class Listing
     /// <summary>The store's own id once published (ASIN, Etsy listing id).</summary>
     public string? StoreListingId { get; set; }
 
+    /// <summary>The page buyers see, as the store gave it when the listing went live.</summary>
+    public string? StoreUrl { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
@@ -115,7 +118,8 @@ public sealed class PublishJob
     /// null otherwise.</summary>
     public DateTimeOffset? HeldAt { get; set; }
 
-    /// <summary>The steps of the KDP page the owner has ticked, separated by commas.</summary>
+    /// <summary>Finished steps, separated by commas: what the owner ticked on the KDP page, or which uploads to a
+    /// store are done.</summary>
     public string? StepsDone { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

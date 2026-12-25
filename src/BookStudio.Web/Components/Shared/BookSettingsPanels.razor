@@ -65,6 +65,7 @@
         <div class="grid">
             <label class="field"><span>KDP colouring paperback</span><input type="number" min="0.99" step="0.01" @bind="form.KdpPaperbackPriceUsd" /></label>
             <label class="field"><span>Etsy printable PDF</span><input type="number" min="0.99" step="0.01" @bind="form.EtsyPrintablePriceUsd" /></label>
+            <label class="field"><span>Gumroad printable PDF</span><input type="number" min="0.99" step="0.01" @bind="form.GumroadPrintablePriceUsd" /></label>
             <label class="field"><span>KDP story ebook (not sold yet)</span><input type="number" min="0.99" step="0.01" @bind="form.StoryEbookPriceUsd" /></label>
             <label class="field"><span>KDP story paperback</span><input type="number" min="0.99" step="0.01" @bind="form.StoryPaperbackPriceUsd" /></label>
             <label class="field"><span>KDP colouring with example</span><input type="number" min="0.99" step="0.01" @bind="form.ExamplePaperbackPriceUsd" /></label>
@@ -234,7 +235,7 @@
         </div>
         <label class="field"><span>AI tools used</span><input @bind="form.Disclosure.Tools" maxlength="200" /></label>
         <label class="field"><span>Statement (printed in the book and added to listings)</span><textarea rows="2" @bind="form.Disclosure.Statement" maxlength="500"></textarea></label>
-        <label class="field"><span>Etsy download note</span><textarea rows="2" @bind="form.EtsyDownloadNote" maxlength="500"></textarea></label>
+        <label class="field"><span>Etsy and Gumroad download note</span><textarea rows="2" @bind="form.EtsyDownloadNote" maxlength="500"></textarea></label>
     </section>
 
     <section class="card" id="wording" aria-labelledby="wording-heading">

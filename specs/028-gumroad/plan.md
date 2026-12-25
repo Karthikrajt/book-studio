@@ -27,7 +27,7 @@ that name Etsy learn which store they speak about.
 | Principle | How this plan complies |
 | --- | --- |
 | I. Improve, never rebuild | One new client, connection and importer; `EtsyRelease` is widened, not copied |
-| II. Three gates | Gates unchanged. **Needs an amendment** (1.3.0): the sentence on Etsy listings covers "a store with an official API" |
+| II. Three gates | Gates unchanged. **Needs an amendment** (1.4.0): the sentence on Etsy listings covers "a store with an official API" |
 | III. Spending | No AI calls |
 | V. Disclosed | The AI statement is checked again just before publishing |
 | VI. Configuration | Fees, limits and weekly cap in `Stores` |
@@ -42,12 +42,12 @@ that name Etsy learn which store they speak about.
 4. Check what Gumroad now holds against what the book needs.
 5. Publish and read the state back. The job is `Live` only when Gumroad says so.
 
-On a retry the app first asks Gumroad what the product already has, and always sends the complete file list, because
-Gumroad deletes files that are left out.
+On a retry the app first asks Gumroad whether the product still exists and then does only the steps it hasn't finished,
+which it remembers itself. It always sends the complete file list, because Gumroad deletes files that are left out.
 
 ## Database, API and UI changes
 
-- **Database**: none expected. `PublishJob.AutoRelease`, `HeldAt` and `StoreId` are already per listing, and `Store.Gumroad`
+- **Database**: `AddStoreUrl`, one empty-by-default column on `Listings` for the public page Gumroad gives. `PublishJob.AutoRelease`, `HeldAt` and `StoreId` are already per listing, and `Store.Gumroad`
   exists. "Sell on Gumroad too" (part 3) records its approval in the existing `Approval` rows.
 - **Packages, AI prompts, outside API of the app**: none.
 - **UI**: Settings → Gumroad (token, test, switch), the Gumroad card at Gate 3, link and "Take off Gumroad" on Book
@@ -56,7 +56,7 @@ Gumroad deletes files that are left out.
 ## Pull requests
 
 1. **Connect and test**: token, "Try an upload". The owner runs it once. What Gumroad really answers is written into the spec.
-2. **On sale by itself**: listing, Gate 3, upload, publish, Hold, take off, constitution 1.3.0.
+2. **On sale by itself**: listing, Gate 3, upload, publish, Hold, take off, constitution 1.4.0.
 3. **Books I already have, and sales**: "Sell on Gumroad too", the daily import, docs.
 
 The owner asked on 25 December 2026 not to wait between the parts. So the later parts may be merged before the test, and

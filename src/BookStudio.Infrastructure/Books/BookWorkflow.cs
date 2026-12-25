@@ -18,7 +18,7 @@ public sealed class BookWorkflow(
     Publisher publisher,
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     Microsoft.Extensions.Options.IOptions<StoreRulesOptions> stores,
-    EtsyRelease etsyRelease,
+    StoreRelease release,
     HistoryResearcher researcher,
     TimeProvider clock)
 {
@@ -417,7 +417,7 @@ public sealed class BookWorkflow(
     /// <param name="note">An optional note.</param>
     /// <param name="etsyGoesLive">What Gate 3 showed the owner: the Etsy listing goes live by itself, or stays a draft.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public async Task ApproveListingAsync(Guid bookId, string by, string? note, bool etsyGoesLive = false, CancellationToken cancellationToken = default)
+    public async Task ApproveListingAsync(Guid bookId, string by, string? note, IReadOnlyCollection<BookStudio.Core.Publishing.Store>? goesLive = null, CancellationToken cancellationToken = default)
     {
         var book = await LoadAsync(bookId, cancellationToken);
         if (book.Listings.Count == 0)
@@ -431,30 +431,29 @@ public sealed class BookWorkflow(
             throw new InvalidOperationException("Fix the listing first: " + string.Join(" ", problems));
         }
 
-        if (book.Listings.FirstOrDefault(l => l.Store == BookStudio.Core.Publishing.Store.Etsy) is { } etsy)
+        // The approval covers exactly what was on the screen, never more.
+        var shown = goesLive ?? [];
+        if (!(await release.GoesLiveOnAsync(book, cancellationToken)).ToHashSet().SetEquals(shown))
         {
-            // The approval covers exactly what was on the screen, never more.
-            if ((await etsyRelease.PlanAsync(book, cancellationToken)).GoesLive != etsyGoesLive)
-            {
-                throw new InvalidOperationException("What happens on Etsy has changed since this page was opened. Open Gate 3 again and check it before you approve.");
-            }
-
-            if (etsyGoesLive && !Publisher.HasAiStatement(etsy))
-            {
-                throw new InvalidOperationException("Add the AI statement to the Etsy description: every listing that goes live must show it.");
-            }
+            throw new InvalidOperationException("What goes live by itself has changed since this page was opened. Open Gate 3 again and check it before you approve.");
         }
 
-        if (etsyGoesLive)
+        foreach (var store in shown)
         {
-            note = string.IsNullOrWhiteSpace(note) ? "Etsy goes live by itself." : note.Trim() + " Etsy goes live by itself.";
+            var name = Publisher.StoreName(store);
+            if (book.Listings.Any(l => l.Store == store && !Publisher.HasAiStatement(l)))
+            {
+                throw new InvalidOperationException($"Add the AI statement to the {name} description: every listing that goes live must show it.");
+            }
+
+            note = $"{note?.Trim()} {name} goes live by itself.".Trim();
         }
 
         Log(book, 3, ApprovalDecision.Approved, by, note);
         book.MoveTo(BookStatus.ListingApproved);
         book.MoveTo(BookStatus.Queued, "Waiting for a publishing slot");
         await db.SaveChangesAsync(cancellationToken);
-        await publisher.ScheduleAsync(book.Id, etsyGoesLive, cancellationToken);
+        await publisher.ScheduleAsync(book.Id, shown, cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.PublishDue());
     }
 

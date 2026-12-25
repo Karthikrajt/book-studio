@@ -136,6 +136,35 @@
         "MinPrice": 0.2,
         "MaxPrice": 50000
       }
+    },
+    {
+      "Store": "Gumroad",
+      "WeeklyCaps": {
+        "PrintablePdf": 8
+      },
+      "WeekStartsOn": "Monday",
+      "WeekResetsAtUtc": "00:00:00",
+      "HasApi": true,
+      "MaxFileMegabytes": 100,
+      "Formats": [
+        "PrintablePdf"
+      ],
+      "Fees": [
+        {
+          "Format": "PrintablePdf",
+          "PriceShare": 0.129,
+          "PerSaleUsd": 0.8
+        }
+      ],
+      "Listing": {
+        "MaxTitleLength": 200,
+        "Keywords": 10,
+        "ExactKeywords": false,
+        "MaxKeywordLength": 20,
+        "MaxDescriptionLength": 0,
+        "MinPrice": 0.99,
+        "MaxPrice": 5000
+      }
     }
   ],
   "Etsy": {

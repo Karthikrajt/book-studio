@@ -108,7 +108,7 @@
     private EtsyConnectionView? view;
     private bool isAdmin;
     private bool importing;
-    private EtsyReleaseSwitch release = new(false);
+    private ReleaseSwitch release = new(false);
     private string keyString = "";
     private string secret = "";
     private string callback = "";
@@ -127,7 +127,7 @@
         await using var scope = ScopeFactory.CreateAsyncScope();
         view = await scope.ServiceProvider.GetRequiredService<EtsyConnection>().GetAsync();
         isAdmin = await scope.ServiceProvider.GetRequiredService<Admins>().IsAdminAsync(await UserIdAsync());
-        release = await scope.ServiceProvider.GetRequiredService<EtsyRelease>().GetSwitchAsync();
+        release = await scope.ServiceProvider.GetRequiredService<StoreRelease>().GetSwitchAsync(BookStudio.Core.Publishing.Store.Etsy);
         keyString = view.FromServerFile ? "" : view.KeyString ?? "";
         secret = "";
     }
@@ -170,7 +170,7 @@
     {
         var (userId, by, on) = (await UserIdAsync() ?? "", await UserNameAsync(), e.Value is true);
         string? problem = null;
-        await ActAsync(async sp => problem = await sp.GetRequiredService<EtsyRelease>().SetSwitchAsync(on, userId, by),
+        await ActAsync(async sp => problem = await sp.GetRequiredService<StoreRelease>().SetSwitchAsync(BookStudio.Core.Publishing.Store.Etsy, on, userId, by),
             on ? "On. Books you approve at Gate 3 from now on go live on Etsy by themselves." : "Off. New approvals stop as drafts. Books already approved to go live still do: hold them on their own pages.");
         if (problem is not null)
         {

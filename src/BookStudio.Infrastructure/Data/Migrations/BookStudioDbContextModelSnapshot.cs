@@ -945,6 +945,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("StoreListingId")
                         .HasColumnType("text");
 
+                    b.Property<string>("StoreUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Subtitle")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

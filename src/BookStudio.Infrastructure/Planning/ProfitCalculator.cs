@@ -20,6 +20,7 @@ public sealed class ProfitCalculator(
     IOptions<StoreRulesOptions> stores,
     IOptions<AiOptions> ai,
     BookDefaultsStore defaults,
+    BookStudio.Infrastructure.Publishing.GumroadConnection gumroad,
     IFileStore files)
 {
     /// <summary>The products a kind of book is sold as, at the prices in Settings.</summary>
@@ -27,8 +28,10 @@ public sealed class ProfitCalculator(
     {
         var settings = await defaults.GetAsync(cancellationToken);
         var pages = PlannedPages(type, count, settings.BlankBacks);
+        var onGumroad = await gumroad.TokenAsync(cancellationToken) is not null;
         return [.. ListingBuilder.Products(settings, type, [], [])
             .Where(p => stores.Value.Rules.Any(r => r.Store == p.Store && (r.Formats.Count == 0 || r.Formats.Contains(p.Format))))
+            .Where(p => p.Store != Store.Gumroad || onGumroad)
             .Select(p => new ProductProfit(p.Store, p.Format, p.Price, Calculate(p.Store, p.Format, p.Price, type, pages)))];
     }
 

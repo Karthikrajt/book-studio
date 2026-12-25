@@ -260,11 +260,11 @@ public sealed class EtsyUploadTests : IAsyncLifetime
     {
         await using var services = await ConnectedAsync(new StatefulEtsy());
         using var scope = services.Scope();
-        var release = services.Get<EtsyRelease>(scope);
-        Assert.NotNull(await release.SetSwitchAsync(true, "someone-else", "Spouse"));
-        Assert.False((await release.GetSwitchAsync()).On);
+        var release = services.Get<StoreRelease>(scope);
+        Assert.NotNull(await release.SetSwitchAsync(Store.Etsy, true, "someone-else", "Spouse"));
+        Assert.False((await release.GetSwitchAsync(Store.Etsy)).On);
         await SwitchAsync(services, true);
-        var saved = await release.GetSwitchAsync();
+        var saved = await release.GetSwitchAsync(Store.Etsy);
         Assert.True(saved.On);
         Assert.Equal("Owner", saved.By);
         Assert.Equal(services.Clock.GetUtcNow(), saved.At);
@@ -280,19 +280,19 @@ public sealed class EtsyUploadTests : IAsyncLifetime
     {
         using var scope = services.Scope();
         var owner = await services.Db(scope).Users.SingleAsync();
-        Assert.Null(await services.Get<EtsyRelease>(scope).SetSwitchAsync(on, owner.Id, "Owner"));
+        Assert.Null(await services.Get<StoreRelease>(scope).SetSwitchAsync(Store.Etsy, on, owner.Id, "Owner"));
     }
 
-    private static async Task<EtsyReleasePlan> PlanAsync(TestServices services, Guid bookId)
+    private static async Task<ReleasePlan> PlanAsync(TestServices services, Guid bookId)
     {
         using var scope = services.Scope();
-        return await services.Get<EtsyRelease>(scope).PlanAsync(await services.Db(scope).Books.Include(b => b.Versions).SingleAsync(b => b.Id == bookId));
+        return await services.Get<StoreRelease>(scope).PlanAsync(await services.Db(scope).Books.Include(b => b.Versions).SingleAsync(b => b.Id == bookId), Store.Etsy);
     }
 
     private static async Task ApproveAsync(TestServices services, Guid bookId, bool goesLive)
     {
         using var scope = services.Scope();
-        await services.Get<BookWorkflow>(scope).ApproveListingAsync(bookId, "owner", null, goesLive);
+        await services.Get<BookWorkflow>(scope).ApproveListingAsync(bookId, "owner", null, goesLive ? [Store.Etsy] : []);
     }
 
     private static async Task RunAsync(TestServices services)
@@ -336,7 +336,7 @@ public sealed class EtsyUploadTests : IAsyncLifetime
     {
         var bookId = await BookAsync(services, BookStatus.Queued, letter: letter, without: without);
         using var scope = services.Scope();
-        await services.Get<Publisher>(scope).ScheduleAsync(bookId, goesLive);
+        await services.Get<Publisher>(scope).ScheduleAsync(bookId, goesLive ? [Store.Etsy] : []);
         return (await services.Db(scope).PublishJobs.SingleAsync(j => j.Listing!.BookId == bookId)).Id;
     }
 
