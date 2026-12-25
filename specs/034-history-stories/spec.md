@@ -1,6 +1,6 @@
 # Feature Specification: History stories told by Grandpa and Grandma
 
-**Feature folder**: `specs/033-history-stories`
+**Feature folder**: `specs/034-history-stories`
 
 **Created**: 2026-12-25
 

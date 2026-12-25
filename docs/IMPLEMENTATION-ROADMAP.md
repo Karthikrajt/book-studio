@@ -51,7 +51,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 26 | Automatic release (Etsy listings go live by themselves after Gate 3; KDP prepared for the owner, who presses Publish) | **Built** (approved and built 2026-12-25; the owner still connects Etsy and checks a first release) | [`specs/026-automatic-release`](../specs/026-automatic-release/spec.md) | M |
 | 27 | Income planner (books to make next every Monday, profit per copy at Gates 1 and 3, advice from sales) | **Built** (approved and built 2026-12-25) | [`specs/027-income-planner`](../specs/027-income-planner/spec.md) | M |
 | 28 | Gumroad: finished PDFs uploaded and put on sale by the app | **Planned** (chosen 2026-12-25; the spec and plan wait for the owner's approval) | [`specs/028-gumroad`](../specs/028-gumroad/spec.md) | M |
-| 33 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1; numbers 29 to 32 are kept for proposed phases) | **Built** (approved and built 2026-12-25) | [`specs/033-history-stories`](../specs/033-history-stories/spec.md) | M |
+| 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1; numbers 29 to 32 are kept for proposed phases, 33 is colour examples) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
 
 S = a few days of small PRs, M = about a week, L = more than a week. Rough, for ordering only.
 
@@ -404,7 +404,7 @@ production-readiness report.
 - **Known issues:** not tried with the real AI. Demand is a guess until books sell. KDP sales count only when they are
   typed in on Money. Story collections are not proposed. Store fees are configuration and must be updated by hand.
 
-### Phase 33 – History stories
+### Phase 34 – History stories
 
 - **Status:** built 2026-12-25 (the owner chose "Yes, with real people from the past" on a decision card). A story
   collection of the kind History: the owner approves each name and ticks each fact at Gate 1, a grandparent tells the
