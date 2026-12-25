@@ -104,6 +104,10 @@
       "WeekResetsAtUtc": "00:00:00",
       "HasApi": true,
       "MaxFileMegabytes": 20,
+      "ListingFeeUsd": 0.2,
+      "KeepAsDraft": [
+        "HowToDraw"
+      ],
       "Formats": [
         "PrintablePdf"
       ],

@@ -19,12 +19,12 @@
 
 ## PR 3 – Live by itself (US2, US4)
 
-- [ ] T010 Tests: the switch, older approvals stay drafts, draft-only types, missing statement, preview or PDF, hold
-- [ ] T011 Constitution 1.2.0 and `CLAUDE.md`: the owner's decision on Etsy
-- [ ] T012 Switch in Settings → Etsy shop (admin only, logged); `KeepAsDraft` in `bookstudio.json`
-- [ ] T013 Gate 3 shows and records the automatic release
-- [ ] T014 Activate, read the state back, message with the link
-- [ ] T015 Hold, Release and Take off Etsy
+- [x] T010 Tests: the switch, older approvals stay drafts, draft-only types, missing statement, preview or PDF, hold
+- [x] T011 Constitution 1.2.0 and `CLAUDE.md`: the owner's decision on Etsy
+- [x] T012 Switch in Settings → Etsy shop (admin only, logged); `KeepAsDraft` in `bookstudio.json`
+- [x] T013 Gate 3 shows and records the automatic release
+- [x] T014 Activate, read the state back, message with the link
+- [x] T015 Hold, Release and Take off Etsy
 
 ## PR 4 – Short KDP day (US5)
 

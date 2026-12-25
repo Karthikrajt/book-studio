@@ -166,7 +166,14 @@ Connect the shop from the phone, in **Settings → Etsy shop**:
 After that, each approved book's Etsy slot creates a real **draft** listing with the cover, up to 4 real inside
 pages and the Letter and A4 PDFs. A failed upload carries on with the same listing; after three failures, press **Try
 again** on the book. Etsy takes files up to 20 MB. Listings don't renew by themselves, because Etsy charges for each renewal.
-The app never activates a listing: you check each draft and press Publish in Etsy. Paid Etsy orders are imported to
+
+**Automatic release**: the switch "Publish on Etsy by itself after Gate 3" is off at first. While it is off, you check each
+draft and press Publish in Etsy. When it is on, Gate 3 says that the listing goes live by itself, when, and what Etsy
+charges; approving it there is your OK. Before the slot you can press **Hold** on the book, and later **Take off Etsy**.
+A listing with no AI statement, PDF, cover or page previews never goes live. "How to draw" books stay drafts, because
+Etsy bans guides made with AI (`KeepAsDraft` in `bookstudio.json`).
+
+Paid Etsy orders are imported to
 Money every morning at 6:30 AM (India) and with **Import sales now**; each order line is counted once. Revenue is the
 item price times the quantity, before Etsy's fees and taxes.
 

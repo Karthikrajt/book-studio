@@ -111,7 +111,8 @@ public sealed class PublishJob
     /// <summary>The owner's Gate 3 approval said this listing goes live by itself (Phase 26). False means a draft.</summary>
     public bool AutoRelease { get; set; }
 
-    /// <summary>When the owner put the release on hold; null when it isn't held.</summary>
+    /// <summary>When the owner put the release on hold before its slot, or took the live listing off the store;
+    /// null otherwise.</summary>
     public DateTimeOffset? HeldAt { get; set; }
 
     /// <summary>The steps of the KDP page the owner has ticked, separated by commas.</summary>

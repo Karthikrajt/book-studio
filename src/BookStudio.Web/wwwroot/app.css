@@ -3385,3 +3385,7 @@ a.journey-link:hover {
 .blind-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
 .blind-pair img { display: block; width: 100%; margin-bottom: 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; }
 .blind-answers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+/* A store row on the book page: its buttons move under the text when a phone has no room beside it. */
+.publish-row { flex-wrap: wrap; }
+.publish-row .book-row-text { flex: 1 1 200px; }

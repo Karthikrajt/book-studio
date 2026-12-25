@@ -71,6 +71,17 @@ else
         {
             <section class="card">
                 <h2>@Ui.StoreName(form.Store) · @Ui.FormatName(form.Format)</h2>
+                @if (form.Store == Store.Etsy && canDecide && etsyPlan is { } plan)
+                {
+                    @if (plan.GoesLive)
+                    {
+                        <p class="form-ok"><strong>Goes live on Etsy by itself</strong> on @Ui.When(etsySlot) or soon after. Etsy charges $@Stores.Value.For(Store.Etsy).ListingFeeUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) for the listing. You can hold it on the book's page before then.</p>
+                    }
+                    else
+                    {
+                        <p class="muted"><strong>Stops as a draft on Etsy</strong>, and you press Publish there. @plan.WhyDraft</p>
+                    }
+                }
                 <label class="field"><span>Title</span><input @bind="form.Title" disabled="@(!canDecide)" /></label>
                 <label class="field"><span>Subtitle</span><input @bind="form.Subtitle" disabled="@(!canDecide)" /></label>
                 <label class="field">
@@ -122,7 +133,7 @@ else
                 </div>
             </section>
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Approve and schedule</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">@(EtsyGoesLive ? "Approve: Etsy goes live by itself" : "Approve and schedule")</button>
             </div>
         }
     </div>
@@ -134,6 +145,11 @@ else
     private Book? book;
     private string BookHref => $"books/{Id}";
     private string? coverPath;
+    private BookStudio.Infrastructure.Publishing.EtsyReleasePlan? etsyPlan;
+    private DateTimeOffset etsySlot;
+
+    private bool EtsyGoesLive => etsyPlan?.GoesLive == true && forms.Any(f => f.Store == Store.Etsy);
+
     private List<ListingForm> forms = [];
     private int? printedPages;
     private decimal aiCost;
@@ -160,6 +176,13 @@ else
         await using (var scope = ScopeFactory.CreateAsyncScope())
         {
             printedPages = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Planning.ProfitCalculator>().PrintedPagesAsync(book.CurrentVersion);
+        }
+
+        if (book.Status == BookStatus.ListingReady)
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            etsyPlan = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Publishing.EtsyRelease>().PlanAsync(book);
+            etsySlot = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Publishing.Publisher>().NextFreeSlotAsync(Store.Etsy, BookFormat.PrintablePdf);
         }
 
         coverPath = book.CurrentVersion is { } v ? BookFiles.FrontCover(book.Id, v.Number) : null;
@@ -257,7 +280,7 @@ else
         if (await ActAsync(async sp =>
         {
             await SaveCoreAsync(sp);
-            await sp.GetRequiredService<BookWorkflow>().ApproveListingAsync(Id, by, null);
+            await sp.GetRequiredService<BookWorkflow>().ApproveListingAsync(Id, by, null, EtsyGoesLive);
         }))
         {
             Navigation.NavigateTo($"books/{Id}");

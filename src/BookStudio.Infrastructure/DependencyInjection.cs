@@ -123,6 +123,7 @@ public static class DependencyInjection
         services.AddScoped<PlannerJobs>();
         services.AddHttpClient<EtsyConnection>();
         services.AddScoped<EtsyClient>();
+        services.AddScoped<EtsyRelease>();
         services.AddScoped<IStoreClient>(sp => sp.GetRequiredService<EtsyClient>());
         services.AddScoped<EtsySalesImporter>();
 
