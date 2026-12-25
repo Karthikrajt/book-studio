@@ -1,5 +1,6 @@
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Core.Stories;
 
 namespace BookStudio.Infrastructure.Ai;
 
@@ -119,7 +120,8 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
             + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
-        var usd = pictures * (picture + check) * 1.3m + stories * words + chart + cover + plan + listing + bible + AnswerRoom();
+        var history = HistoryRules.IsHistory(book) ? FactsUsd() + 1.5m * FactCheckUsd() : 0m;
+        var usd = pictures * (picture + check) * 1.3m + stories * (words + history) + chart + cover + plan + listing + bible + AnswerRoom();
         return gateway.ToInr(usd);
     }
 
@@ -186,15 +188,23 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
             + text.EstimateCostUsd(new TextRequest("story.page-check", new string('x', 2500), none, MaxOutputTokens: 1000)));
     }
 
-    /// <summary>What "Check this story" costs: the safety check and the review, without any rewrite.</summary>
-    public decimal EstimateStoryCheckInr() => gateway.ToInr(OneCheckUsd());
+    /// <summary>What "Check this story" costs: the safety check and the review, without any rewrite; in a history book the
+    /// fact check too.</summary>
+    public decimal EstimateStoryCheckInr(bool history = false) => gateway.ToInr(OneCheckUsd() + (history ? FactCheckUsd() : 0m));
+
+    /// <summary>What looking up one history story's facts costs, web searches included.</summary>
+    public decimal EstimateFactsInr() => gateway.ToInr(FactsUsd());
+
+    private decimal FactsUsd() => text.EstimateCostUsd(new TextRequest("history.facts", new string('x', 3500), new Dictionary<string, string>()) { WebSearch = true });
+
+    private decimal FactCheckUsd() => text.EstimateCostUsd(new TextRequest("history.fact-check", new string('x', 9000), new Dictionary<string, string>(), MaxOutputTokens: 1500));
 
     /// <summary>What writing one collection story again costs: the outline, the words, the kind check and the story checks.</summary>
-    public decimal EstimateCollectionStoryInr()
+    public decimal EstimateCollectionStoryInr(bool history = false)
     {
         var none = new Dictionary<string, string>();
         return gateway.ToInr(OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("collection.write-story", new string('x', 5000), none))
-            + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none)));
+            + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none)) + (history ? 1.5m * FactCheckUsd() : 0m));
     }
 
     /// <summary>What writing a story again at Gate 1 costs: the outline and the story or script (for a collection,

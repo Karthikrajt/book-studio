@@ -21,7 +21,8 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     string IVisionModel.Model => Settings.VisionModel;
 
     public decimal EstimateCostUsd(TextRequest request) =>
-        TokenCost((request.Prompt.Length + (request.JsonSchema?.Length ?? 0)) / 3 + 50, request.MaxOutputTokens);
+        TokenCost((request.Prompt.Length + (request.JsonSchema?.Length ?? 0)) / 3 + 50 + (request.WebSearch ? Settings.WebSearchesPerCall * Settings.WebSearchTokens : 0), request.MaxOutputTokens)
+        + (request.WebSearch ? Settings.WebSearchesPerCall * Settings.WebSearchUsd : 0);
 
     public ImageCapabilities Capabilities => Settings.ImageFacts?.Capabilities ?? ImageCapabilities.Unknown;
 
@@ -45,6 +46,11 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
 
     public async Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.WebSearch)
+        {
+            return await SearchAsync(request, cancellationToken);
+        }
+
         var body = new JsonObject
         {
             ["model"] = Settings.TextModel,
@@ -92,6 +98,70 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var text = choice?["message"]?["content"]?.GetValue<string>() ?? "";
         var cutOff = choice?["finish_reason"]?.GetValue<string>() == "length";
         return new TextResult(text, Settings.TextModel, ChatUsage(json, timedOut), cutOff);
+    }
+
+    /// <summary>A text call that may search the web first: only the newer "responses" endpoint can. The pages the model
+    /// saw are asked for, so the caller can refuse a source the model made up.</summary>
+    private async Task<TextResult> SearchAsync(TextRequest request, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = Settings.TextModel,
+            ["input"] = request.Prompt,
+            ["max_output_tokens"] = request.MaxOutputTokens,
+            ["tools"] = new JsonArray(new JsonObject { ["type"] = "web_search" }),
+            ["tool_choice"] = "required",
+            ["max_tool_calls"] = Settings.WebSearchesPerCall,
+            ["include"] = new JsonArray("web_search_call.action.sources"),
+        };
+        if (!string.IsNullOrWhiteSpace(request.System))
+        {
+            body["instructions"] = request.System;
+        }
+
+        if (request.Temperature is { } temperature)
+        {
+            body["temperature"] = temperature;
+        }
+
+        var exact = request.Json ? StrictSchema.From(request.JsonSchema) : null;
+        if (exact is not null)
+        {
+            body["text"] = new JsonObject
+            {
+                ["format"] = new JsonObject { ["type"] = "json_schema", ["name"] = "answer", ["strict"] = true, ["schema"] = exact },
+            };
+        }
+
+        JsonNode json;
+        int timedOut;
+        try
+        {
+            (json, timedOut) = await PostAsync("responses", body, cancellationToken);
+        }
+        catch (AiServiceException ex) when (exact is not null && ex.FormatRefused)
+        {
+            // The prompt asks for JSON too, and the answer is checked before it is used.
+            body.Remove("text");
+            (json, timedOut) = await PostAsync("responses", body, cancellationToken);
+            timedOut += ex.TimedOutCalls;
+        }
+
+        var output = (json["output"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        var searches = output.Where(o => (string?)o["type"] == "web_search_call").ToList();
+        var parts = output.Where(o => (string?)o["type"] == "message").SelectMany(o => o["content"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        var sources = searches.SelectMany(s => (s["action"]?["sources"] as JsonArray ?? []).Select(x => x?["url"]).Append(s["action"]?["url"]))
+            .Concat(parts.SelectMany(p => p["annotations"] as JsonArray ?? []).Select(a => a?["url"]))
+            .Select(u => u is JsonValue v && v.TryGetValue<string>(out var url) ? url : "").Where(u => u.Length > 0).Distinct().ToList();
+        var input = json["usage"]?["input_tokens"]?.GetValue<int>() ?? 0;
+        var answer = json["usage"]?["output_tokens"]?.GetValue<int>() ?? 0;
+
+        // Every search step is counted, also opening a page: the record may be a little high, never low.
+        return new TextResult(
+            string.Concat(parts.Where(p => (string?)p["type"] == "output_text").Select(p => (string?)p["text"])),
+            Settings.TextModel,
+            new AiUsage(input, answer, 0, TokenCost(input, answer) + searches.Count * Settings.WebSearchUsd, timedOut),
+            (string?)json["incomplete_details"]?["reason"] == "max_output_tokens") { Sources = sources };
     }
 
     private static JsonObject AnyJson() => new() { ["type"] = "json_object" };
@@ -343,7 +413,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
 
     /// <summary>True when the service says it can't use the exact answer format that was sent.</summary>
     internal static bool RefusesFormat(int status, string body) => status is 400 or 404 or 422 or 501
-        && (body.Contains("response_format", StringComparison.OrdinalIgnoreCase) || body.Contains("json_schema", StringComparison.OrdinalIgnoreCase));
+        && (body.Contains("response_format", StringComparison.OrdinalIgnoreCase) || body.Contains("text.format", StringComparison.OrdinalIgnoreCase) || body.Contains("json_schema", StringComparison.OrdinalIgnoreCase));
 
     private static TimeSpan? RetryAfter(HttpResponseMessage response)
     {

@@ -26,6 +26,7 @@ public sealed class StoryImprover(
     StoryGenerator stories,
     StoryReviewer reviewer,
     StoryEditor editor,
+    HistoryGuide history,
     PromptLibrary prompts,
     ContentSafety safety,
     AppSettings settings,
@@ -113,11 +114,23 @@ public sealed class StoryImprover(
         await stories.ApplyWordChecksAsync(book, next, cancellationToken, page.Number);
         var unsafeWords = changed.SafetyFailed
             ? changed.Checks.First(c => c is { Name: "Safe subject", Failed: true }).Detail
-            : await UnsafeAsync(book, changed, cancellationToken);
+            : await UnsafeAsync(book, next, changed, cancellationToken);
         if (unsafeWords is not null)
         {
             await GiveBackAsync(book.Id, page.Number, $"The new words failed the children's safety check ({unsafeWords}), so they were not used.", paid: true, cancellationToken);
             return;
+        }
+
+        if (HistoryRules.IsHistory(book))
+        {
+            var checkedFacts = await reviewer.CheckFactsAsync(book, next, page.StoryNumber, next.StoryReviews.For(page.StoryNumber) ?? new StoryReview { StoryNumber = page.StoryNumber }, cancellationToken);
+            if (checkedFacts.FactsOk != true && checkedFacts.FactProblems.Where(p => p.Page is null || p.Page == page.Number).ToList() is var untrue && (untrue.Count > 0 || checkedFacts.FactProblems.Count == 0))
+            {
+                await GiveBackAsync(book.Id, page.Number, $"The new words say something that is not in the facts ({string.Join("; ", untrue.Select(p => p.Text).DefaultIfEmpty("the check gave no reason"))}), so they were not used.", paid: true, cancellationToken);
+                return;
+            }
+
+            next.StoryReviewJson = next.StoryReviews.With(checkedFacts).ToJson();
         }
 
         await CompareAsync(book, next, changed, cancellationToken);
@@ -225,14 +238,14 @@ public sealed class StoryImprover(
         : null;
 
     /// <summary>What the AI safety check found in the new words, or null when they are safe.</summary>
-    private async Task<string?> UnsafeAsync(Book book, Page page, CancellationToken cancellationToken)
+    private async Task<string?> UnsafeAsync(Book book, BookVersion version, Page page, CancellationToken cancellationToken)
     {
         var template = await prompts.GetAsync("check.text-safety", cancellationToken);
         var answer = await editor.AskAsync(book, $"page {page.Number} words safety check", template, new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
             ["text"] = StoryWords.Describe(page),
-        }, extra: null, _ => [], cancellationToken);
+        }, await history.PeopleTextAsync(book, version, page.StoryNumber, cancellationToken), _ => [], cancellationToken);
         var review = new StoryReview().WithSafety(answer.Text, [page.Number]);
         return review.Safe == true ? null : string.Join("; ", review.SafetyIssues.DefaultIfEmpty("not safe for children"));
     }

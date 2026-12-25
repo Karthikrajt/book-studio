@@ -38,6 +38,15 @@ public sealed class OpenAiOptions
     public decimal TextInputUsdPerMillion { get; set; } = 1.00m;
     public decimal TextOutputUsdPerMillion { get; set; } = 5.00m;
 
+    /// <summary>List price of one web search (Dec 2026: $10 per 1,000). The pages it finds are charged as input tokens.</summary>
+    public decimal WebSearchUsd { get; set; } = 0.01m;
+
+    /// <summary>The most searches one request may make.</summary>
+    public int WebSearchesPerCall { get; set; } = 2;
+
+    /// <summary>Input tokens to expect from the pages one search finds, for the spending guards.</summary>
+    public int WebSearchTokens { get; set; } = 10000;
+
     /// <summary>Price per portrait image in US dollars, by quality. Rounded up from published estimates for
     /// gpt-image-2.6-flare (about $0.025 low, $0.043 medium, $0.053 high at 1024 × 1024), so the spending guards stop early rather than late.</summary>
     public decimal ImageLowUsd { get; set; } = 0.03m;

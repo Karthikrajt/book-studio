@@ -27,6 +27,7 @@ public sealed class EditionMaker(
     PromptLibrary prompts,
     StoryGenerator stories,
     ColouringGenerator colouring,
+    HistoryGuide history,
     TimeProvider clock)
 {
     /// <summary>The prompt and model of the last translation call, kept with the edition's version.</summary>
@@ -175,7 +176,7 @@ public sealed class EditionMaker(
             version.BackCoverText,
             Lines(version.HelpsKids),
             [],
-            [.. parts.Select(s => s.Title.Length > 0 ? s.Title : s.Concept)]), cancellationToken);
+            [.. parts.Select(s => s.Title.Length > 0 ? s.Title : s.Concept)]), cancellationToken, await history.PeopleTextAsync(book, version, null, cancellationToken));
         for (var i = 0; i < parts.Count; i++)
         {
             parts[i].Title = ColouringGenerator.Truncate(titles.Texts[i], 120);
@@ -192,10 +193,17 @@ public sealed class EditionMaker(
 
             book.StatusNote = $"Translating story {part.Number} of {parts.Count}";
             await db.SaveChangesAsync(cancellationToken);
-            var story = await TranslateAsync(book, new Words(null, null, null, [], [], [.. pages.Select(p => p.Text)]), cancellationToken);
+            // A history story's "What is true" page is part of the book.
+            var facts = part.History?.Ticked ?? [];
+            var story = await TranslateAsync(book, new Words(null, null, null, [], [], [.. pages.Select(p => p.Text), .. facts.Select(f => f.Text)]), cancellationToken, await history.PeopleTextAsync(book, version, part.Number, cancellationToken));
             for (var i = 0; i < pages.Count; i++)
             {
                 pages[i].Text = story.Texts[i];
+            }
+
+            if (part.History is { } sheet)
+            {
+                part.HistoryJson = (sheet with { Facts = [.. facts.Select((f, i) => f with { Text = story.Texts[pages.Count + i] })] }).ToJson();
             }
         }
 
@@ -223,7 +231,7 @@ public sealed class EditionMaker(
 
     /// <summary>One <c>story.translate</c> call. Every text must come back, in order; anything else stops the book with
     /// the reason, so a page is never left in the wrong language.</summary>
-    private async Task<Words> TranslateAsync(Book book, Words source, CancellationToken cancellationToken)
+    private async Task<Words> TranslateAsync(Book book, Words source, CancellationToken cancellationToken, string extra = "")
     {
         var template = await prompts.GetAsync("story.translate", cancellationToken);
         var values = new Dictionary<string, string>
@@ -233,7 +241,7 @@ public sealed class EditionMaker(
             ["count"] = source.Texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["source"] = JsonSerializer.Serialize(new { title = source.Title, subtitle = source.Subtitle, blurb = source.Blurb, helps = source.Helps, talk = source.Talk, texts = source.Texts }, JsonOptions),
         };
-        var result = await ai.PromptJsonAsync(book.Id, "translation", template, values, cancellationToken: cancellationToken);
+        var result = await ai.PromptJsonAsync(book.Id, "translation", template, values, extra, cancellationToken);
         var answer = Parse(result.Text);
         if (answer.Texts.Count != source.Texts.Count || answer.Texts.Any(t => t.Length == 0))
         {

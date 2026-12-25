@@ -34,6 +34,8 @@ public sealed class CollectionGenerator(
     ColouringGenerator colouring,
     StoryEditor editor,
     StoryReviewer reviewer,
+    HistoryGuide history,
+    HistoryResearcher researcher,
     TimeProvider clock,
     ILogger<CollectionGenerator> logger)
 {
@@ -66,7 +68,7 @@ public sealed class CollectionGenerator(
                 ["concepts"] = string.Join("\n", owner.Select((c, i) => $"{i + 1}. {(c.Length > 0 ? c : "EMPTY")}")),
                 ["Language"] = book.Language,
             };
-            var result = await ai.PromptJsonAsync(book.Id, "story collection plan", template, values, options.SuperheroTextFor(book), cancellationToken);
+            var result = await ai.PromptJsonAsync(book.Id, "story collection plan", template, values, options.SuperheroTextFor(book) + await history.PlanTextAsync(book, cancellationToken), cancellationToken);
             var plan = ParsePlan(result.Text);
             var concepts = owner.Select((c, i) => c.Length > 0 ? c : i < plan.Concepts.Count ? plan.Concepts[i] : "").ToList();
             if (concepts.Any(c => c.Length == 0))
@@ -85,9 +87,11 @@ public sealed class CollectionGenerator(
             }
 
             var planned = new ColouringGenerator.PlannedBook(book.Title, book.Subtitle, heroes, plan.Blurb,
-                concepts.Select(c => new ColouringGenerator.PlannedPage(c, null, null)).ToList());
+                (HistoryRules.IsHistory(book) ? [HistoryRules.CoverScene] : concepts).Select(c => new ColouringGenerator.PlannedPage(c, null, null)).ToList());
             var bible = await colouring.VisualBibleForAsync(book, planned, heroes, note, cancellationToken);
 
+            // A story whose idea stayed keeps its facts and the owner's ticks: they are paid for.
+            var known = HistoryRules.IsHistory(book) ? book.CurrentVersion?.StoryParts.Where(p => p.HistoryJson is not null).DistinctBy(p => p.Concept).ToDictionary(p => p.Concept, p => p.HistoryJson) : null;
             var version = new BookVersion
             {
                 BookId = book.Id,
@@ -102,6 +106,7 @@ public sealed class CollectionGenerator(
                 {
                     Number = i + 1,
                     Concept = ColouringGenerator.Truncate(c, StoryPart.MaxConceptLength),
+                    HistoryJson = known?.GetValueOrDefault(ColouringGenerator.Truncate(c, StoryPart.MaxConceptLength)),
                 }).ToList(),
             };
             version.RecordPrompt(new StoryPromptUse(template.Key, template.Version, result.Model));
@@ -109,6 +114,10 @@ public sealed class CollectionGenerator(
             book.Versions.Add(version);
             book.StatusNote = null;
             await db.SaveChangesAsync(cancellationToken);
+            if (HistoryRules.IsHistory(book))
+            {
+                await researcher.LookUpMissingAsync(book, version, cancellationToken);
+            }
         }
         catch (SpendLimitException ex)
         {
@@ -159,6 +168,9 @@ public sealed class CollectionGenerator(
                 case null:
                     await FinishAsync(book, version, cancellationToken);
                     return;
+                case StoryPartState.Waiting when HistoryRules.IsHistory(book) && researcher.NotReady(part) is not null:
+                    await WaitForFactsAsync(book, version, part, cancellationToken);
+                    return;
                 case StoryPartState.Waiting or StoryPartState.WritingWords:
                     await WriteStoryAsync(book, version, part, note: null, cancellationToken);
                     return;
@@ -178,6 +190,71 @@ public sealed class CollectionGenerator(
         catch (AiServiceException ex)
         {
             await colouring.StopAsync(book, ex, cancellationToken);
+        }
+    }
+
+    /// <summary>A history story whose idea was changed after Gate 1: its new facts are looked up, and wait for the owner.</summary>
+    private async Task WaitForFactsAsync(Book book, BookVersion version, StoryPart part, CancellationToken cancellationToken)
+    {
+        if (part.HistoryJson is null)
+        {
+            await researcher.LookUpMissingAsync(book, version, cancellationToken);
+            if (part.HistoryJson is null)
+            {
+                // Stopped by a limit or the AI service; the note says why.
+                return;
+            }
+        }
+
+        book.StatusNote = HistoryRules.FactsWaitingNote(part.Number);
+        db.Alerts.Add(new Alert
+        {
+            Level = AlertLevel.Info,
+            BookId = book.Id,
+            At = clock.GetUtcNow(),
+            Message = $"The facts for story {part.Number} of \"{book.Title}\" are ready. Tick them before the story is written.",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The owner asked for one history story's facts again, or for those still missing.</summary>
+    public async Task LookUpHistoryAsync(Guid bookId, int? number, string? note, CancellationToken cancellationToken = default)
+    {
+        var book = await stories.LoadAsync(bookId, cancellationToken);
+        if (!HistoryRules.IsLookingUp(book) || book.CurrentVersion is not { } version)
+        {
+            return;
+        }
+
+        var resting = book.Status == BookStatus.Generating && StoryPartRules.Current(version.StoryParts) is { } current ? HistoryRules.FactsWaitingNote(current.Number) : null;
+        if (version.StoryParts.FirstOrDefault(p => p.Number == number && p.State == StoryPartState.Waiting) is not { } part)
+        {
+            await researcher.LookUpMissingAsync(book, version, cancellationToken);
+            book.StatusNote ??= resting;
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        try
+        {
+            await researcher.LookUpAsync(book, part, note, cancellationToken);
+            book.StatusNote = resting;
+        }
+        catch (Exception ex) when (ex is AiServiceException or SpendLimitException)
+        {
+            // The facts the story had stay, with the owner's ticks.
+            logger.LogWarning("The facts of story {Story} of book {BookId} were not looked up: {Reason}", number, bookId, ex.Message);
+            book.StatusNote = resting;
+            db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Story {number}'s facts were not looked up: {ex.Message}" });
+        }
+        finally
+        {
+            if (HistoryRules.IsLookingUp(book))
+            {
+                book.StatusNote = resting;
+            }
+
+            await db.SaveChangesAsync(CancellationToken.None);
         }
     }
 
@@ -266,14 +343,15 @@ public sealed class CollectionGenerator(
             "short story in a collection",
             part.Concept + (string.IsNullOrWhiteSpace(note) ? "" : $" The owner asks for: {note.Trim()}"),
             string.IsNullOrWhiteSpace(version.Hero) ? "none" : version.Hero,
-            kind, StoryPartRules.ClampPictures(options.CollectionPicturesPerStory), "Part", part.Number, Earlier(version, part)), cancellationToken);
+            kind, StoryPartRules.ClampPictures(options.CollectionPicturesPerStory), "Part", part.Number, Earlier(version, part),
+            await history.WriterTextAsync(book, version, part.Number, cancellationToken)), cancellationToken);
         var written = await WriteAsync(book, version, part, kind, options.CollectionPicturesPerStory, note, outline.ForWriter, cancellationToken);
-        var check = await KindCheckAsync(book, part, kind, written, cancellationToken);
+        var check = await KindCheckAsync(book, version, part, kind, written, cancellationToken);
         if (check is { Passed: false })
         {
             logger.LogInformation("Story {Story} of book {BookId} failed its kind check; writing it once more", part.Number, book.Id);
             written = await WriteAsync(book, version, part, kind, options.CollectionPicturesPerStory, $"The last try did not fit the book: {check.Detail}. Fix that.", outline.ForWriter, cancellationToken);
-            check = await KindCheckAsync(book, part, kind, written, cancellationToken);
+            check = await KindCheckAsync(book, version, part, kind, written, cancellationToken);
         }
 
         foreach (var old in version.Pages.Where(p => p.StoryNumber >= part.Number).ToList())
@@ -369,7 +447,7 @@ public sealed class CollectionGenerator(
     }
 
     /// <summary>The kind's extra check on a story's words. Null when the kind has no extra check.</summary>
-    private async Task<PageCheck?> KindCheckAsync(Book book, StoryPart part, StoryKind kind, WrittenCollectionStory story, CancellationToken cancellationToken)
+    private async Task<PageCheck?> KindCheckAsync(Book book, BookVersion version, StoryPart part, StoryKind kind, WrittenCollectionStory story, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(kind.Check))
         {
@@ -384,7 +462,7 @@ public sealed class CollectionGenerator(
             ["check"] = kind.Check,
             ["story"] = ColouringGenerator.Truncate(string.Join("\n\n", story.Parts.SelectMany(p => p.Paragraphs)), 8000),
         };
-        var result = await ai.PromptJsonAsync(book.Id, $"story {part.Number} kind check", template, values, cancellationToken: cancellationToken);
+        var result = await ai.PromptJsonAsync(book.Id, $"story {part.Number} kind check", template, values, await history.PeopleTextAsync(book, version, part.Number, cancellationToken), cancellationToken);
         var node = JsonNode.Parse(result.Text);
         var passed = node?["passed"] is JsonValue v && v.TryGetValue<bool>(out var p) && p;
         var notes = node?["notes"] is JsonValue n && n.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : passed ? "Fits the kind" : "Does not fit the kind";

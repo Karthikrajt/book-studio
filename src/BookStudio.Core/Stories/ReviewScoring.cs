@@ -46,7 +46,8 @@ public sealed record ReviewScoring
         var outOfDate = review is not null && review.Words != StoryReview.Fingerprint(pages);
         var score = Score(review);
         var safetyFailed = unsafeWords || review?.Safe == false;
-        var result = safetyFailed || findings.Any(f => f.Name is StoryChecks.MissingWords or StoryChecks.PageOrder) || (!outOfDate && score < FailBelow) ? StoryResult.Failed
+        var factsFailed = !outOfDate && review is { FactsOk: false, FactsByOwner: false };
+        var result = safetyFailed || factsFailed || findings.Any(f => f.Name is StoryChecks.MissingWords or StoryChecks.PageOrder) || (!outOfDate && score < FailBelow) ? StoryResult.Failed
             : outOfDate || review is not { Complete: true } ? StoryResult.ManualReview
             : score < PassFrom || review.Spelling.Count > 0 || findings.Any(f => f.Warning) ? StoryResult.PassedWithWarnings
             : StoryResult.Passed;

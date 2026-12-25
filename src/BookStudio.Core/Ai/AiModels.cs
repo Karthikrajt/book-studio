@@ -22,11 +22,19 @@ public sealed record TextRequest(
     int MaxOutputTokens = 4000,
     string? System = null,
     decimal? Temperature = null,
-    string? JsonSchema = null);
+    string? JsonSchema = null)
+{
+    /// <summary>Let the model search the web before it answers. The pages it saw come back in <see cref="TextResult.Sources"/>.</summary>
+    public bool WebSearch { get; init; }
+}
 
 /// <param name="CutOff">The answer stopped because it reached <see cref="TextRequest.MaxOutputTokens"/> (some models
 /// spend part of that limit thinking before they write), so it is unfinished.</param>
-public sealed record TextResult(string Text, string Model, AiUsage Usage, bool CutOff = false);
+public sealed record TextResult(string Text, string Model, AiUsage Usage, bool CutOff = false)
+{
+    /// <summary>The web pages the model saw, after a <see cref="TextRequest.WebSearch"/>.</summary>
+    public IReadOnlyList<string> Sources { get; init; } = [];
+}
 
 public enum ImageQuality
 {

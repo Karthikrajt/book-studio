@@ -90,6 +90,17 @@ and long answers, so the real cost is likely lower, but such a book may stop and
 costs about ₹3, and "Improve these words" about ₹3 a page, at most 3 times a page. Free: the app's own story checks,
 comparing words, bringing earlier words back and editing by hand. The checks use the same text model as the writing.
 
+### History books
+
+A story collection of the kind **History** is told by Grandpa or Grandma and may name real people who died more than 60
+years ago. At Gate 1 you approve each name and tick the facts; every fact has a link to its page. The words are checked
+against your ticked facts, and each story ends with "What is true in this story". Estimates: about ₹217 for 6 stories,
+of which up to ₹5.50 a story looks up the facts on the web (OpenAI's web search, $0.01 a search plus tokens).
+
+The years, the number of facts and the names never used (Gandhi, Nehru, Shivaji) are in the `History` section of
+`src/bookstudio.json`. The prompts are `history.facts`, `history.people`, `history.rules`, `history.pictures` and
+`history.fact-check`. The search price is `Ai__OpenAi__WebSearchUsd`; check it when OpenAI changes its prices.
+
 ## Changing, trying and comparing prompts
 
 Settings → AI prompts holds every prompt the app sends, grouped by step (Ideas, Planning, Drawing, Covers, Checks,
