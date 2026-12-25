@@ -21,6 +21,7 @@ public sealed class ListingBuilder(
     PromptLibrary prompts,
     BookStudio.Infrastructure.Settings.BookDefaultsStore defaults,
     IOptions<StoreRulesOptions> stores,
+    BookStudio.Infrastructure.Publishing.GumroadConnection gumroad,
     TimeProvider clock)
 {
     public async Task BuildAsync(Guid bookId, string? note = null, CancellationToken cancellationToken = default)
@@ -73,10 +74,11 @@ public sealed class ListingBuilder(
         var tags = Strings(answer["etsyTags"]).Select(t => t.Length > 20 ? t[..20] : t).Take(13).ToList();
         var settings = await defaults.GetAsync(cancellationToken);
         var disclosure = settings.Disclosure;
+        var onGumroad = await gumroad.TokenAsync(cancellationToken) is not null;
 
         foreach (var (store, format, price, currency, words) in Products(settings, book.Type, keywords, tags))
         {
-            if (!stores.Value.Rules.Any(r => r.Store == store && r.Offers(format)))
+            if (!stores.Value.Rules.Any(r => r.Store == store && r.Offers(format)) || (store == Store.Gumroad && !onGumroad))
             {
                 continue;
             }
@@ -91,7 +93,7 @@ public sealed class ListingBuilder(
 
             listing.Title = book.Title;
             listing.Subtitle = book.Subtitle;
-            listing.Description = store == Store.Etsy
+            listing.Description = format == BookFormat.PrintablePdf
                 ? description + "\n\n" + settings.EtsyDownloadNote + "\n\n" + disclosure.Statement
                 : description;
             listing.Keywords = FitKeywords(words, stores.Value.For(store).Listing);
@@ -150,21 +152,23 @@ public sealed class ListingBuilder(
         if (type is BookType.Colouring or BookType.Activity or BookType.HowToDraw)
         {
             yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
-            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
         else if (type == BookType.Comic)
         {
-            // A comic: the colour paperback and the Etsy printable (Letter and A4); no Kindle edition yet.
+            // A comic has no Kindle edition yet.
             yield return (Store.Kdp, BookFormat.Paperback, settings.StoryPaperbackPriceUsd, "USD", keywords);
-            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
         else
         {
             // The Kindle listing is used only once "Ebook" is in the store's formats: the app makes no Kindle file yet.
             yield return (Store.Kdp, BookFormat.Ebook, settings.StoryEbookPriceUsd, "USD", keywords);
             yield return (Store.Kdp, BookFormat.Paperback, settings.StoryPaperbackPriceUsd, "USD", keywords);
-            yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", tags.Count > 0 ? tags : keywords);
         }
+
+        // Every kind of book is also a printable (Letter and A4). The Gumroad one is used only when Gumroad is connected.
+        var words = tags.Count > 0 ? tags : keywords;
+        yield return (Store.Etsy, BookFormat.PrintablePdf, settings.EtsyPrintablePriceUsd, "USD", words);
+        yield return (Store.Gumroad, BookFormat.PrintablePdf, settings.GumroadPrintablePriceUsd, "USD", words);
     }
 
     private static IEnumerable<string> Strings(JsonNode? node) =>

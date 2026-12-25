@@ -9,7 +9,7 @@ Book Studio is a private web app that turns a one-line idea into a sale-ready ch
 3. **Generation** – overnight jobs write the text, make the images, run the quality checks and lay out the files.
 4. **Gate 2: draft review** – the owner goes through the book page by page. They can redo one page with a note, edit text or lock a page. Flagged pages are highlighted.
 5. **Gate 3: listing approval** – cover, description, 7 keywords, categories, prices per store, AI-disclosure answers and the publish slot.
-6. **Publishing** – KDP has no API: the app builds a "KDP upload pack" (copy-ready fields plus files) and the owner pastes it into KDP. Etsy listings are made through the Etsy Open API v3: as drafts, or live in their slot when the owner turned on automatic release and approved that at Gate 3.
+6. **Publishing** – KDP has no API: the app builds a "KDP upload pack" (copy-ready fields plus files) and the owner pastes it into KDP. Etsy listings are made through the Etsy Open API v3 and Gumroad products through the Gumroad API v2 (only when Gumroad is connected): as drafts, or live in their slot when the owner turned on automatic release for that store and approved that at Gate 3.
 7. **Tracking** – sales, AI cost per book, the publishing calendar and the spending guards.
 
 ## Tech stack

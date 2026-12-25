@@ -71,15 +71,15 @@ else
         {
             <section class="card">
                 <h2>@Ui.StoreName(form.Store) · @Ui.FormatName(form.Format)</h2>
-                @if (form.Store == Store.Etsy && canDecide && etsyPlan is { } plan)
+                @if (canDecide && plans.TryGetValue(form.Store, out var plan))
                 {
-                    @if (plan.GoesLive)
+                    @if (plan.Plan.GoesLive)
                     {
-                        <p class="form-ok"><strong>Goes live on Etsy by itself</strong> on @Ui.When(etsySlot) or soon after. Etsy charges $@Stores.Value.For(Store.Etsy).ListingFeeUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) for the listing. You can hold it on the book's page before then.</p>
+                        <p class="form-ok"><strong>Goes live on @Ui.StoreName(form.Store) by itself</strong> on @Ui.When(plan.Slot) or soon after. @ListingFee(form.Store) You can hold it on the book's page before then.</p>
                     }
                     else
                     {
-                        <p class="muted"><strong>Stops as a draft on Etsy</strong>, and you press Publish there. @plan.WhyDraft</p>
+                        <p class="muted"><strong>Stops as a draft on @Ui.StoreName(form.Store)</strong>, and you press Publish there. @plan.Plan.WhyDraft</p>
                     }
                 }
                 <label class="field"><span>Title</span><input @bind="form.Title" disabled="@(!canDecide)" /></label>
@@ -133,7 +133,7 @@ else
                 </div>
             </section>
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">@(EtsyGoesLive ? "Approve: Etsy goes live by itself" : "Approve and schedule")</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">@(GoesLive.Count > 0 ? $"Approve: {string.Join(" and ", GoesLive.Select(Ui.StoreName))} {(GoesLive.Count == 1 ? "goes" : "go")} live" : "Approve and schedule")</button>
             </div>
         }
     </div>
@@ -145,10 +145,14 @@ else
     private Book? book;
     private string BookHref => $"books/{Id}";
     private string? coverPath;
-    private BookStudio.Infrastructure.Publishing.EtsyReleasePlan? etsyPlan;
-    private DateTimeOffset etsySlot;
+    private readonly Dictionary<Store, (BookStudio.Infrastructure.Publishing.ReleasePlan Plan, DateTimeOffset Slot)> plans = [];
 
-    private bool EtsyGoesLive => etsyPlan?.GoesLive == true && forms.Any(f => f.Store == Store.Etsy);
+    /// <summary>The stores where approving puts the book on sale by itself, as shown on the page.</summary>
+    private List<Store> GoesLive => forms.Select(f => f.Store).Distinct().Where(s => plans.TryGetValue(s, out var plan) && plan.Plan.GoesLive).ToList();
+
+    private string ListingFee(Store store) => Stores.Value.For(store).ListingFeeUsd is > 0 and var fee
+        ? $"{Ui.StoreName(store)} charges ${fee.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} for the listing."
+        : $"Listing on {Ui.StoreName(store)} is free.";
 
     private List<ListingForm> forms = [];
     private int? printedPages;
@@ -181,8 +185,13 @@ else
         if (book.Status == BookStatus.ListingReady)
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
-            etsyPlan = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Publishing.EtsyRelease>().PlanAsync(book);
-            etsySlot = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Publishing.Publisher>().NextFreeSlotAsync(Store.Etsy, BookFormat.PrintablePdf);
+            var release = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Publishing.StoreRelease>();
+            var publisher = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Publishing.Publisher>();
+            plans.Clear();
+            foreach (var store in BookStudio.Infrastructure.Publishing.StoreRelease.Stores.Where(s => book.Listings.Any(l => l.Store == s)))
+            {
+                plans[store] = (await release.PlanAsync(book, store), await publisher.NextFreeSlotAsync(store, BookFormat.PrintablePdf));
+            }
         }
 
         coverPath = book.CurrentVersion is { } v ? BookFiles.FrontCover(book.Id, v.Number) : null;
@@ -264,7 +273,7 @@ else
     private string KeywordLabel(Store store)
     {
         var limits = Stores.Value.For(store).Listing;
-        var noun = store == Store.Etsy ? "Tags" : "Keywords";
+        var noun = store is Store.Etsy or Store.Gumroad ? "Tags" : "Keywords";
         var length = limits.MaxKeywordLength > 0 ? $", up to {limits.MaxKeywordLength} letters each" : "";
         return $"{noun} ({(limits.ExactKeywords ? "exactly" : "up to")} {limits.Keywords}, one per line{length})";
     }
@@ -280,7 +289,7 @@ else
         if (await ActAsync(async sp =>
         {
             await SaveCoreAsync(sp);
-            await sp.GetRequiredService<BookWorkflow>().ApproveListingAsync(Id, by, null, EtsyGoesLive);
+            await sp.GetRequiredService<BookWorkflow>().ApproveListingAsync(Id, by, null, GoesLive);
         }))
         {
             Navigation.NavigateTo($"books/{Id}");

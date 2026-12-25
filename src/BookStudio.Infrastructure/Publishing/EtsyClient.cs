@@ -41,6 +41,27 @@ public sealed record ListingFiles(byte[]? Pdf, string PdfName, byte[]? CoverPng)
 /// <summary>A draft listing made on a store: its id, and whether it was real.</summary>
 public sealed record StoreDraft(string StoreId, bool Live);
 
+/// <summary>The uploads of one listing that are finished, kept so that a later try doesn't repeat them.</summary>
+public sealed class UploadProgress(string? done, Func<string?, Task> save)
+{
+    private readonly List<string> steps = [.. (done ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)];
+
+    public bool Has(string step) => steps.Contains(step);
+
+    public Task AddAsync(string step)
+    {
+        steps.Add(step);
+        return save(string.Join(',', steps));
+    }
+
+    /// <summary>Forgets everything, for a listing that has to be made again.</summary>
+    public Task ResetAsync()
+    {
+        steps.Clear();
+        return save(null);
+    }
+}
+
 /// <summary>Creates draft listings on a store that has an API.</summary>
 public interface IStoreClient
 {
@@ -49,11 +70,13 @@ public interface IStoreClient
     /// <summary>Creates a draft listing with its pictures and files, and returns the store's id for it. When an
     /// earlier try already made one (<paramref name="existingId"/>), that listing is finished instead of making a
     /// second. <paramref name="created"/> is called with a new listing's id before anything is uploaded to it. When
-    /// the store isn't connected the client only pretends and says so (<see cref="StoreDraft.Live"/> is false).</summary>
-    Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, CancellationToken cancellationToken = default);
+    /// the store isn't connected the client only pretends and says so (<see cref="StoreDraft.Live"/> is false).
+    /// <paramref name="progress"/> remembers finished uploads for a store that can't say which ones it has.</summary>
+    Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, UploadProgress? progress = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Puts a finished draft on sale and checks with the store that it is. Safe to call again.</summary>
-    Task ReleaseAsync(string storeId, CancellationToken cancellationToken = default);
+    /// <summary>Puts a finished draft on sale and checks with the store that it is. Safe to call again. Returns the
+    /// page buyers see, when the store gives one.</summary>
+    Task<string?> ReleaseAsync(string storeId, CancellationToken cancellationToken = default);
 
     /// <summary>Takes a listing off sale without deleting it.</summary>
     Task TakeOffAsync(string storeId, CancellationToken cancellationToken = default);
@@ -64,7 +87,7 @@ public sealed class EtsyClient(EtsyConnection etsy, IOptions<EtsyOptions> option
 {
     public Store Store => Store.Etsy;
 
-    public async Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, CancellationToken cancellationToken = default)
+    public async Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, UploadProgress? progress = null, CancellationToken cancellationToken = default)
     {
         if (await etsy.CredentialsAsync(cancellationToken) is not { } credentials)
         {
@@ -158,7 +181,14 @@ public sealed class EtsyClient(EtsyConnection etsy, IOptions<EtsyOptions> option
         return new StoreDraft(listingId, Live: true);
     }
 
-    public Task ReleaseAsync(string storeId, CancellationToken cancellationToken = default) => SetStateAsync(storeId, "active", cancellationToken);
+    /// <summary>The page buyers see on Etsy.</summary>
+    public static string PageUrl(string storeId) => $"https://www.etsy.com/listing/{storeId}";
+
+    public async Task<string?> ReleaseAsync(string storeId, CancellationToken cancellationToken = default)
+    {
+        await SetStateAsync(storeId, "active", cancellationToken);
+        return PageUrl(storeId);
+    }
 
     public Task TakeOffAsync(string storeId, CancellationToken cancellationToken = default) => SetStateAsync(storeId, "inactive", cancellationToken);
 

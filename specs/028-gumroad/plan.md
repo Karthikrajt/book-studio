@@ -42,12 +42,12 @@ that name Etsy learn which store they speak about.
 4. Check what Gumroad now holds against what the book needs.
 5. Publish and read the state back. The job is `Live` only when Gumroad says so.
 
-On a retry the app first asks Gumroad what the product already has, and always sends the complete file list, because
-Gumroad deletes files that are left out.
+On a retry the app first asks Gumroad whether the product still exists and then does only the steps it hasn't finished,
+which it remembers itself. It always sends the complete file list, because Gumroad deletes files that are left out.
 
 ## Database, API and UI changes
 
-- **Database**: none expected. `PublishJob.AutoRelease`, `HeldAt` and `StoreId` are already per listing, and `Store.Gumroad`
+- **Database**: `AddStoreUrl`, one empty-by-default column on `Listings` for the public page Gumroad gives. `PublishJob.AutoRelease`, `HeldAt` and `StoreId` are already per listing, and `Store.Gumroad`
   exists. "Sell on Gumroad too" (part 3) records its approval in the existing `Approval` rows.
 - **Packages, AI prompts, outside API of the app**: none.
 - **UI**: Settings → Gumroad (token, test, switch), the Gumroad card at Gate 3, link and "Take off Gumroad" on Book

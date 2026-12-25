@@ -229,10 +229,14 @@ else
                             {
                                 <button type="button" class="button button-secondary button-small" @onclick="() => ReleaseHoldAsync(job.Id)" disabled="@Busy">Release</button>
                             }
-                            else if (job is { Status: PublishJobStatus.Live, AutoRelease: true, HeldAt: null, StoreId: { } listingId })
+                            else if (job is { Status: PublishJobStatus.Live, AutoRelease: true, HeldAt: null })
                             {
-                                <a class="button button-secondary button-small" href="@Publisher.ListingUrl(listingId)" target="_blank" rel="noopener">See it on Etsy</a>
-                                <ConfirmButton Label="Take off Etsy" Question="Take this book off sale on Etsy? The listing isn't deleted: you can put it back on sale in Etsy." ConfirmLabel="Yes, take it off" Disabled="@Busy" OnConfirm="() => TakeOffAsync(job.Id)" />
+                                var store = Ui.StoreName(job.Listing.Store);
+                                if (Publisher.ListingUrl(job.Listing) is { } link)
+                                {
+                                    <a class="button button-secondary button-small" href="@link" target="_blank" rel="noopener">See it on @store</a>
+                                }
+                                <ConfirmButton Label="@($"Take off {store}")" Question="@($"Take this book off sale on {store}? The listing isn't deleted: you can put it back on sale in {store}.")" ConfirmLabel="Yes, take it off" Disabled="@Busy" OnConfirm="() => TakeOffAsync(job.Id)" />
                             }
                         </li>
                     }
@@ -428,7 +432,7 @@ else
 
     private Task ReleaseHoldAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().ReleaseHoldAsync(jobId), "Released. It goes live in its slot.");
 
-    private Task TakeOffAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().TakeOffAsync(jobId), "Taken off Etsy.");
+    private Task TakeOffAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().TakeOffAsync(jobId), "Taken off sale.");
 
     private Task RetryAsync(Guid jobId) => Do(sp => sp.GetRequiredService<Publisher>().RetryAsync(jobId), "It will be tried again in its new slot.");
 

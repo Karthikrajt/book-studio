@@ -93,12 +93,15 @@ public sealed record BookDefaults
 
     public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
     public decimal EtsyPrintablePriceUsd { get; set; } = 3.00m;
+
+    /// <summary>Higher than on Etsy: Gumroad's fixed fees take $0.80 from every sale.</summary>
+    public decimal GumroadPrintablePriceUsd { get; set; } = 5.00m;
     public decimal StoryEbookPriceUsd { get; set; } = 2.99m;
     public decimal StoryPaperbackPriceUsd { get; set; } = 9.99m;
 
     public AiDisclosure Disclosure { get; set; } = new();
 
-    /// <summary>Added to every Etsy description, before the AI statement.</summary>
+    /// <summary>Added to every Etsy and Gumroad description, before the AI statement.</summary>
     public string EtsyDownloadNote { get; set; } = "This is a digital download (PDF). No physical item will be shipped.";
 
     /// <summary>The back-cover text new books start with. {count}, {theme} and {ageRange} are filled in.</summary>
@@ -227,7 +230,7 @@ public sealed record BookDefaults
             return "The page count must be between 10 and 80.";
         }
 
-        if (new[] { KdpPaperbackPriceUsd, EtsyPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd }.Any(p => p is <= 0 or > 1000))
+        if (new[] { KdpPaperbackPriceUsd, EtsyPrintablePriceUsd, GumroadPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd }.Any(p => p is <= 0 or > 1000))
         {
             return "Prices must be more than $0 and at most $1,000.";
         }

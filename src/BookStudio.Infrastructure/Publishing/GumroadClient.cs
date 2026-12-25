@@ -1,12 +1,147 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using BookStudio.Core.Publishing;
+using BookStudio.Infrastructure.Imaging;
 
 namespace BookStudio.Infrastructure.Publishing;
 
-/// <summary>The Gumroad API v2 calls the app needs: a draft product, its files and its pictures.</summary>
-public sealed class GumroadClient(GumroadConnection gumroad)
+/// <summary>The Gumroad API v2: a draft product with its files and pictures, and putting it on or off sale.</summary>
+public sealed class GumroadClient(GumroadConnection gumroad) : IStoreClient
 {
+    /// <summary>Starts the made-up ids given while Gumroad isn't connected.</summary>
+    private const string PretendPrefix = "fake-gumroad-";
+
+    /// <summary>The biggest picture Gumroad takes.</summary>
+    private const int MaxPictureBytes = 10 * 1024 * 1024;
+
+    public Store Store => Store.Gumroad;
+
+    public async Task<StoreDraft> CreateDraftAsync(Listing listing, ListingFiles files, string? existingId = null, Func<string, Task>? created = null, UploadProgress? progress = null, CancellationToken cancellationToken = default)
+    {
+        if (await gumroad.TokenAsync(cancellationToken) is null)
+        {
+            return new StoreDraft($"{PretendPrefix}{listing.Id:N}"[..28], Live: false);
+        }
+
+        progress ??= new UploadProgress(null, _ => Task.CompletedTask);
+        var id = existingId is null || existingId.StartsWith(PretendPrefix, StringComparison.Ordinal) ? null : existingId;
+        if (id is not null && !await ExistsAsync(id, cancellationToken))
+        {
+            id = null; // The owner deleted that draft in Gumroad: start again.
+        }
+
+        if (id is null)
+        {
+            await progress.ResetAsync();
+            id = await CreateAsync(listing.Title, Html(listing.Description), listing.Price, listing.Keywords, cancellationToken);
+            if (created is not null)
+            {
+                await created(id);
+            }
+        }
+
+        async Task OnceAsync(string step, Func<Task> work)
+        {
+            if (!progress.Has(step))
+            {
+                await work();
+                await progress.AddAsync(step);
+            }
+        }
+
+        var pdfs = files.Pdf is { } main ? [(Pdf: main, Name: files.PdfName), .. files.ExtraPdfs] : files.ExtraPdfs;
+        if (pdfs.Count > 0)
+        {
+            await OnceAsync("files", async () =>
+            {
+                var urls = new List<(string Url, string Name)>();
+                foreach (var (pdf, name) in pdfs)
+                {
+                    urls.Add((await UploadFileAsync(name, pdf, cancellationToken), Path.GetFileNameWithoutExtension(name)));
+                }
+
+                await SetFilesAsync(id, urls, cancellationToken);
+            });
+        }
+
+        if (files.CoverPng is { } cover)
+        {
+            await OnceAsync("cover", () => AddCoverAsync(id, "cover.png", cover, cancellationToken));
+        }
+
+        foreach (var (page, index) in files.Previews.Select((p, i) => (p, i)))
+        {
+            await OnceAsync($"page-{index + 1}", () => AddCoverAsync(id, $"page-{index + 1}.png", page, cancellationToken));
+        }
+
+        if (files.CoverPng is { } square)
+        {
+            await OnceAsync("square", () => SetThumbnailAsync(id, "cover-square.png", SquarePicture.From(square), cancellationToken));
+        }
+
+        return new StoreDraft(id, Live: true);
+    }
+
+    public async Task<string?> ReleaseAsync(string storeId, CancellationToken cancellationToken = default)
+    {
+        // Gumroad is asked first: an earlier answer may have been lost.
+        var product = await GetAsync(storeId, cancellationToken);
+        if (!OnSale(product))
+        {
+            try
+            {
+                await CallAsync(HttpMethod.Put, Product(storeId) + "/enable", null, cancellationToken);
+            }
+            catch (HttpRequestException ex) when (ex.Message.Contains("payment method", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Gumroad needs to know where to pay you. Add PayPal in Gumroad → Settings → Payments, then press Try again on the book.", ex);
+            }
+
+            product = await GetAsync(storeId, cancellationToken);
+            if (!OnSale(product))
+            {
+                throw new InvalidOperationException("Gumroad didn't put the book on sale. Look at the product in Gumroad.");
+            }
+        }
+
+        return Text(product["short_url"]) is { Length: <= 500 } url && url.StartsWith("https://", StringComparison.Ordinal) ? url : null;
+    }
+
+    public async Task TakeOffAsync(string storeId, CancellationToken cancellationToken = default)
+    {
+        if (!OnSale(await GetAsync(storeId, cancellationToken)))
+        {
+            return;
+        }
+
+        await CallAsync(HttpMethod.Put, Product(storeId) + "/disable", null, cancellationToken);
+        if (OnSale(await GetAsync(storeId, cancellationToken)))
+        {
+            throw new InvalidOperationException("Gumroad says the book is still on sale. Unpublish it in Gumroad.");
+        }
+    }
+
+    private static bool OnSale(JsonObject product) => Text(product["published"]) == "true";
+
+    private async Task<bool> ExistsAsync(string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await GetAsync(id, cancellationToken);
+            return true;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound || ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Gumroad shows descriptions as HTML, so the text is made safe and its paragraphs are kept.</summary>
+    public static string Html(string text) => string.Concat(text.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(p => $"<p>{WebUtility.HtmlEncode(p).Replace("\n", "<br>", StringComparison.Ordinal)}</p>"));
+
     /// <summary>Gumroad asks for files in parts of 100 MB. Printables are far smaller, so the app sends one part.</summary>
     public const int MaxFileBytes = 100 * 1024 * 1024;
 
@@ -80,6 +215,11 @@ public sealed class GumroadClient(GumroadConnection gumroad)
 
     private async Task<string> UploadPictureAsync(string fileName, byte[] png, CancellationToken cancellationToken)
     {
+        if (png.Length > MaxPictureBytes)
+        {
+            throw new InvalidOperationException($"{fileName} is bigger than 10 MB, the most Gumroad takes for a picture.");
+        }
+
         // MD5 is what the storage uses to check that the picture arrived whole; it protects nothing.
 #pragma warning disable CA5351
         var checksum = Convert.ToBase64String(MD5.HashData(png));
