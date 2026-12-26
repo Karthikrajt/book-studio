@@ -11,9 +11,9 @@ function backCover(logo) {
   c.width = 772;
   c.height = 1100;
   const g = c.getContext('2d');
-  g.fillStyle = '#1d2f4e';
+  g.fillStyle = '#a3123f';
   g.fillRect(0, 0, 772, 1100);
-  g.strokeStyle = '#d9a441';
+  g.strokeStyle = '#ffcb2e';
   g.lineWidth = 5;
   g.strokeRect(44, 44, 684, 1012);
   g.fillStyle = '#fff';
@@ -64,7 +64,7 @@ function Book({ target, front, logo }) {
       </mesh>
       {[[T / 2, cover, 0], [-T / 2, back, Math.PI]].map(([z, map, turn]) => (
         <group key={turn} position={[0, 0, z]} rotation={[0, turn, 0]}>
-          <mesh><boxGeometry args={[W, H, 0.024]} /><meshStandardMaterial color="#1d2f4e" roughness={0.6} /></mesh>
+          <mesh><boxGeometry args={[W, H, 0.024]} /><meshStandardMaterial color="#a3123f" roughness={0.6} /></mesh>
           <mesh position={[0, 0, 0.0135]}>
             <planeGeometry args={[W - 0.01, H - 0.01]} />
             <meshPhysicalMaterial map={map} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.3} />
@@ -73,7 +73,7 @@ function Book({ target, front, logo }) {
       ))}
       <mesh position={[-W / 2, 0, 0]}>
         <boxGeometry args={[0.03, H, T + 0.024]} />
-        <meshStandardMaterial color="#1d2f4e" roughness={0.6} />
+        <meshStandardMaterial color="#a3123f" roughness={0.6} />
       </mesh>
     </group>
   );
@@ -91,7 +91,7 @@ export default function Book3D({ target, front, logo, onLost }) {
     >
       <ambientLight intensity={1.1} />
       <directionalLight position={[2.5, 3, 5]} intensity={2.4} color="#fff1dc" />
-      <directionalLight position={[-4, 1, 2]} intensity={0.8} color="#bfe0d6" />
+      <directionalLight position={[-4, 1, 2]} intensity={0.8} color="#cfd8ff" />
       <Book target={target} front={front} logo={logo} />
     </Canvas>
   );

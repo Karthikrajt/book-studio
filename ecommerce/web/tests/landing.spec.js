@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { END, STOPS, SETS, frameAt, loadOrder, nearestLoaded, placeAt } from '../src/walk.js';
+import { END, STOPS, SETS, TIMES, frameAt, loadOrder, nearestLoaded, placeAt } from '../src/walk.js';
+import { AGES, BUDGETS, CHILDREN, matches, sum } from '../src/products.js';
 
-const film = page => page.locator('[data-walk=film]');
+const film = page => page.locator("[data-walk=film]");
 const frame = page => page.locator('canvas[data-frame]').getAttribute('data-frame').then(Number);
 const loaded = (page, set) =>
-  expect.poll(() => page.locator('.stage canvas').getAttribute('data-loaded').then(Number), { timeout: 30_000 }).toBe(set.count);
+  expect.poll(() => page.locator('.walk canvas').getAttribute('data-loaded').then(Number), { timeout: 30_000 }).toBe(set.count);
 // The scroll stops on whole pixels, so the picture may be one away from the exact sum.
 const showsFrame = (page, n) => expect.poll(async () => Math.abs((await frame(page)) - n)).toBeLessThanOrEqual(1);
 const setFor = page => (page.viewportSize().width >= page.viewportSize().height ? SETS.wide : SETS.phone);
@@ -14,6 +15,8 @@ const goTo = (page, time) =>
     const walk = document.querySelector('[data-walk]');
     window.scrollTo({ top: walk.offsetTop + ((walk.offsetHeight - innerHeight) * t) / end, behavior: 'instant' });
   }, [time, END]);
+
+const INK = 0.0125; // how light the ink colour #1f1650 is
 
 function watchErrors(page) {
   const errors = [];
@@ -28,7 +31,7 @@ test('A. nothing is wider than the screen and no words are cut', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const cut = await page.evaluate(() =>
     [...document.querySelectorAll('h1,h2,h3,p,dt,dd,a,button,legend,.choice span')]
-      .filter(e => e.offsetParent && !e.closest('.skip,dialog'))
+      .filter(e => e.offsetParent && !e.closest('.skip,dialog,.stop:not(.on)'))
       .filter(e => {
         const r = e.getBoundingClientRect();
         return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2);
@@ -58,7 +61,7 @@ test('B. every button and link has a name and is at least 48 px high', async ({ 
   const bad = await page.evaluate(() =>
     [...document.querySelectorAll('a[href],button,.choice label')]
       .filter(e => e.offsetParent || getComputedStyle(e).position === 'fixed')
-      .filter(e => e.getBoundingClientRect().height < 48 || !(e.getAttribute('aria-label') || e.textContent.trim()))
+      .filter(e => e.offsetHeight < 48 || !(e.getAttribute('aria-label') || e.textContent.trim()))
       .map(e => e.outerHTML.slice(0, 90)));
   expect(bad).toEqual([]);
 });
@@ -77,6 +80,11 @@ test('B. the menu goes to the toys, by touch or click', async ({ page }) => {
   await expect(page.locator('.stop.on').getByRole('heading')).toHaveText('Toys', { timeout: 10_000 });
 });
 
+test('B. a link to one part opens the page there', async ({ page }) => {
+  await page.goto('/#toys');
+  await expect(page.locator('.stop.on').getByRole('heading')).toHaveText('Toys', { timeout: 10_000 });
+});
+
 test('B. the page works with the keyboard alone', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -90,7 +98,7 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
       return e.value && e.name ? e.name : e.getAttribute('aria-label') || e.textContent.trim();
     }));
   }
-  for (const name of ['Cart', 'Open the gift', 'Shop now', 'Front', 'Back', 'children', 'budget', 'Show 20 gifts', 'Contact']) expect(names).toContain(name);
+  for (const name of ['Cart', 'Open the doors', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'Choose Silk potli gift bags', 'Contact']) expect(names).toContain(name);
   // Words that can't be seen must not take the focus.
   expect(names).not.toContain('See toys');
 });
@@ -105,25 +113,25 @@ test('B. the cart opens a message that closes with Escape', async ({ page }) => 
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('C. every mix of children and budget gives the right words', async ({ page }) => {
+test('C. every mix of age, children and budget shows the gifts that fit', async ({ page }) => {
   await page.goto('/');
-  const button = page.locator('.finder button');
-  const total = page.locator('.total');
-  const totals = {
-    '10|Under ₹50': 'In all: under ₹500', '10|₹50 to ₹100': 'In all: ₹500 to ₹1,000', '10|₹100 to ₹200': 'In all: ₹1,000 to ₹2,000',
-    '20|Under ₹50': 'In all: under ₹1,000', '20|₹50 to ₹100': 'In all: ₹1,000 to ₹2,000', '20|₹100 to ₹200': 'In all: ₹2,000 to ₹4,000',
-    '30|Under ₹50': 'In all: under ₹1,500', '30|₹50 to ₹100': 'In all: ₹1,500 to ₹3,000', '30|₹100 to ₹200': 'In all: ₹3,000 to ₹6,000',
-    '50 or more|Under ₹50': 'For 50 children: under ₹2,500', '50 or more|₹50 to ₹100': 'For 50 children: ₹2,500 to ₹5,000', '50 or more|₹100 to ₹200': 'For 50 children: ₹5,000 to ₹10,000',
-  };
-  for (const [mix, words] of Object.entries(totals)) {
-    const [children, budget] = mix.split('|');
-    await page.getByRole('radio', { name: children, exact: true }).check();
-    await page.getByRole('radio', { name: budget, exact: true }).check();
-    await expect(button).toHaveText(`Show ${children} gifts`);
-    await expect(total).toHaveText(words);
-  }
-  await button.click();
-  await expect(page.getByRole('dialog')).toContainText('50 or more return gifts, ₹100 to ₹200 each');
+  const cards = page.locator('.finder li');
+  for (const age of AGES)
+    for (const budget of BUDGETS) {
+      await page.getByRole('radio', { name: age.label, exact: true }).check();
+      await page.getByRole('radio', { name: budget.label, exact: true }).check();
+      const found = matches(age, budget);
+      expect(found.length).toBeGreaterThan(0);
+      for (const p of found) expect(p.price <= budget.to && p.ages.includes(age.id)).toBe(true);
+      await expect(cards.getByRole('heading')).toHaveText(found.map(p => p.name));
+      for (const children of CHILDREN) {
+        await page.getByRole('radio', { name: children.label, exact: true }).check();
+        await expect(cards.first().locator('p')).toHaveText(sum(found[0], children));
+      }
+    }
+  expect(sum({ price: 199 }, { count: 50 })).toBe('₹199 × 50 = ₹9,950');
+  await cards.first().getByRole('button').click();
+  await expect(page.getByRole('dialog')).toContainText('50 × Brown teddy');
 });
 
 test('D. no accessibility problems are found', async ({ page }) => {
@@ -133,14 +141,14 @@ test('D. no accessibility problems are found', async ({ page }) => {
   expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
 });
 
-test('D. white words on the pictures have a contrast of at least 4.5', async ({ page }) => {
+test('D. dark words on the pictures have a contrast of at least 4.5', async ({ page }) => {
   await page.goto('/');
   await loaded(page, setFor(page));
   await page.addStyleTag({ content: '.words *{color:transparent!important}.stop{transition:none!important}' });
   for (const stop of STOPS)
     for (const time of [stop.from < 0 ? 0 : stop.from + 1, stop.at, Math.min(END, stop.to - 1)]) {
       await goTo(page, time);
-      await showsFrame(page, frameAt(setFor(page), time));
+      await showsFrame(page, frameAt(time));
       const boxes = await page.locator('.stop.on .words > *').evaluateAll(all =>
         all.map(e => {
           const r = document.createRange();
@@ -150,7 +158,7 @@ test('D. white words on the pictures have a contrast of at least 4.5', async ({ 
         }));
       for (const clip of boxes) {
         const shot = (await page.screenshot({ clip })).toString('base64');
-        const lightest = await page.evaluate(async data => {
+        const darkest = await page.evaluate(async data => {
           const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
           const c = new OffscreenCanvas(image.width, image.height);
           const g = c.getContext('2d');
@@ -160,21 +168,21 @@ test('D. white words on the pictures have a contrast of at least 4.5', async ({ 
           const all = [];
           for (let i = 0; i < d.length; i += 4) all.push(0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]));
           all.sort((a, b) => a - b);
-          return all[Math.floor(all.length * 0.98)];
+          return all[Math.floor(all.length * 0.02)];
         }, shot);
-        expect.soft(1.05 / (lightest + 0.05), `${stop.title} at ${time}`).toBeGreaterThanOrEqual(4.5);
+        expect.soft((darkest + 0.05) / (INK + 0.05), `${stop.title} at ${time}`).toBeGreaterThanOrEqual(4.5);
       }
     }
 });
 
-test('E. the walk shows the right picture, forwards and backwards', async ({ page }) => {
+test('E. the doors show the right picture, forwards and backwards', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   const set = setFor(page);
   await loaded(page, set);
-  for (const time of [0, 20, 65, 90, 113, 158, 113, 65, 0]) {
+  for (const time of [0, 20, 44, 76, 108, 125, 76, 44, 0]) {
     await goTo(page, time);
-    await showsFrame(page, frameAt(set, time));
+    await showsFrame(page, frameAt(time));
   }
   expect(errors).toEqual([]);
 });
@@ -184,13 +192,32 @@ test('E. a slow scroll glides: the picture changes with every small step', async
   const set = setFor(page);
   await loaded(page, set);
   await expect(page.locator('canvas[data-smooth=true]')).toBeVisible();
-  const places = new Set();
-  for (let time = 60; time < 61; time += 0.2) {
+  const place = async () => (await page.locator('canvas[data-place]').getAttribute('data-place')).split('+').reduce((a, b) => +a + +b);
+  const looks = new Set();
+  let last = 0;
+  for (let time = 38; time < 39.4; time += 0.3) {
     await goTo(page, time);
-    await expect.poll(async () => Math.abs(Number((await page.locator('canvas[data-place]').getAttribute('data-place')).split('+').reduce((a, b) => +a + +b)) - placeAt(set, time))).toBeLessThan(0.1);
-    places.add((await page.locator('.stage').screenshot()).toString('base64'));
+    await expect.poll(async () => Math.abs((await place()) - placeAt(time))).toBeLessThan(0.4);
+    await page.waitForTimeout(500); // the picture follows the scroll softly
+    const now = await place();
+    if (last) {
+      // Two pictures for one step of time here, so 0.3 of time is 0.6 of a picture.
+      expect(now - last).toBeGreaterThan(0.45);
+      expect(now - last).toBeLessThan(0.75);
+    }
+    last = now;
+    looks.add((await page.locator('.walk .stage').screenshot()).toString('base64'));
   }
-  expect(places.size).toBeGreaterThanOrEqual(5);
+  expect(looks.size).toBe(5);
+});
+
+test('F. where fetch is refused, the doors still glide', async ({ page }) => {
+  await page.addInitScript(() => { window.fetch = () => Promise.reject(new TypeError('refused')); });
+  await page.goto('/');
+  await loaded(page, setFor(page));
+  await expect(page.locator('canvas[data-smooth=true]')).toBeVisible();
+  await goTo(page, 76);
+  await showsFrame(page, frameAt(76));
 });
 
 test('F. without WebGL the walk still shows its pictures', async ({ page }) => {
@@ -201,24 +228,36 @@ test('F. without WebGL the walk still shows its pictures', async ({ page }) => {
   await page.goto('/');
   const set = setFor(page);
   await loaded(page, set);
-  await goTo(page, 90);
-  await showsFrame(page, frameAt(set, 90));
+  await goTo(page, 76);
+  await showsFrame(page, frameAt(76));
 });
 
-test('E. "Open the gift" walks to the books, and a touch or wheel stops it', async ({ page }) => {
+test('E. the children\'s film plays, then goes on in a loop, and rests out of sight', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Open the gift' }).click();
-  await expect(page.locator('.stop.on').getByRole('heading')).toHaveText('Books', { timeout: 15_000 });
-  await page.waitForTimeout(3500); // the walk goes on a little after the words appear
-  await goTo(page, 0);
-  await expect(page.locator('.stop.on').getByRole('heading')).toHaveText(STOPS[0].title);
-  await page.getByRole('button', { name: 'Open the gift' }).click();
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => window.dispatchEvent(new Event('touchstart')));
-  await page.waitForTimeout(300);
-  const at = await page.evaluate(() => scrollY);
-  await page.waitForTimeout(700);
-  expect(Math.abs((await page.evaluate(() => scrollY)) - at)).toBeLessThan(5);
+  const [loop, first] = [page.locator('.film video').first(), page.locator('.film video').last()];
+  await expect.poll(() => first.evaluate(v => v.currentTime)).toBeGreaterThan(0.3);
+  await expect.poll(() => loop.evaluate(v => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+  await expect(first).toBeHidden();
+  await goTo(page, 60);
+  await expect.poll(() => loop.evaluate(v => v.paused)).toBe(true);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await expect.poll(() => loop.evaluate(v => v.paused)).toBe(false);
+});
+
+test('E. "Open the doors" leads to the doors, and a door button to its room', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Open the doors' }).click();
+  const heading = page.locator('.stop.on').getByRole('heading');
+  await expect(heading).toHaveText(STOPS[0].title, { timeout: 15_000 });
+  await page.locator('.stop.on').getByRole('link', { name: 'Return gifts' }).click();
+  await expect(heading).toHaveText('Return gifts', { timeout: 15_000 });
+});
+
+test('F. if the children\'s film can\'t load, its still picture shows', async ({ page }) => {
+  await page.route(/film\/.*\.mp4/, r => r.abort());
+  await page.goto('/');
+  await expect(page.locator('[data-opening=still] img')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 test('E. the book turns to its back and front, and by dragging', async ({ page }) => {
@@ -254,7 +293,7 @@ async function expectStills(page) {
 }
 
 test('F. if the film pictures are blocked, still pages take over', async ({ page }) => {
-  await page.route(/walk\/.*\.webp/, r => r.abort());
+  await page.route(/doors\/.*\.webp/, r => r.abort());
   await page.goto('/');
   await expectStills(page);
 });
@@ -262,7 +301,7 @@ test('F. if the film pictures are blocked, still pages take over', async ({ page
 test('F. with the data saver on, the film is never fetched', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
   const fetched = new Set();
-  page.on('request', r => /walk\//.test(r.url()) && fetched.add(r.url()));
+  page.on('request', r => /doors\/|\.mp4/.test(r.url()) && fetched.add(r.url()));
   await page.goto('/');
   await expectStills(page);
   expect(fetched.size).toBeLessThanOrEqual(STOPS.length);
@@ -290,21 +329,17 @@ test('G. with reduced motion nothing moves', async ({ page }) => {
   expect((await page.screenshot()).equals(one)).toBe(true);
 });
 
-test('H. the first screen is under 1 MB and the film is within its limit', async ({ page }) => {
-  let first = 0;
-  let walk = 0;
-  let done = false;
+test('H. the page and both films stay within their limits', async ({ page }) => {
+  const sizes = { page: 0, film: 0, doors: 0 };
   page.on('response', async r => {
-    const isWalk = /walk\/.*\.webp/.test(r.url()) && !/000\.webp/.test(r.url());
     const size = (await r.request().sizes().catch(() => null))?.responseBodySize ?? 0;
-    if (isWalk) walk += size;
-    else if (!done) first += size;
+    sizes[/\.mp4/.test(r.url()) ? 'film' : /doors\//.test(r.url()) ? 'doors' : 'page'] += size;
   });
   await page.goto('/', { waitUntil: 'load' });
   await loaded(page, setFor(page));
-  done = true;
-  expect(first).toBeLessThan(1_000_000);
-  expect(walk).toBeLessThan(setFor(page) === SETS.phone ? 4_000_000 : 8_000_000);
+  expect(sizes.page).toBeLessThan(1_000_000);
+  expect(sizes.film).toBeLessThan(3_200_000);
+  expect(sizes.doors).toBeLessThan(setFor(page) === SETS.phone ? 4_000_000 : 6_000_000);
 });
 
 test('the page loads nothing from other sites and stays out of search engines', async ({ page }) => {
@@ -320,15 +355,16 @@ test('the page loads nothing from other sites and stays out of search engines', 
 
 test('the walk rules: loading order and nearest picture', () => {
   for (const set of Object.values(SETS)) {
+    expect(TIMES).toHaveLength(set.count);
     const order = loadOrder(set.count);
     expect([...order].sort((a, b) => a - b)).toEqual([...Array(set.count).keys()]);
-    expect(frameAt(set, 0)).toBe(0);
-    expect(frameAt(set, END)).toBe(set.count - 1);
+    expect(frameAt(0)).toBe(0);
+    expect(frameAt(END)).toBe(set.count - 1);
     // The places never jump or go back.
     for (let t = 0; t < END; t += 0.1) {
-      const step = placeAt(set, t + 0.1) - placeAt(set, t);
+      const step = placeAt(t + 0.1) - placeAt(t);
       expect(step).toBeGreaterThanOrEqual(0);
-      expect(step).toBeLessThan(0.31);
+      expect(step).toBeLessThan(0.21);
     }
   }
   const some = new Array(10);

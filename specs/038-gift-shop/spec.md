@@ -13,8 +13,12 @@ job is only the layout: a polished landing page with 3D animation, as a static p
 
 **Change** (the owner, 2026-12-26, after the first pictures of a toy-like world): not like a site for very small children. It should
 look realistic and different. Two calm realistic still looks were turned down too. The owner then asked for more creativity and
-better animation, and asked Claude to compare the free tools on GitHub and suggest the best. The answer is the ribbon walk below,
+better animation, and asked Claude to compare the free tools on GitHub and suggest the best. The answer was the ribbon walk,
 which the owner approved for building on 2026-12-27.
+
+**Change** (the owner, 2026-12-27, after trying the ribbon walk on their phone): it was not smooth. They made a short film of their four
+children characters with Google Flow, and asked: "Now you have both computer phone video.. it time static page.. with max animation
+website with 3d effect... Complete it". So the page now opens with the children, and three doors take the place of the walk.
 
 ## Two products in one repository
 
@@ -27,20 +31,19 @@ which the owner approved for building on 2026-12-27.
 
 ## Phase A (this approval): the static landing page
 
-Stills from the moving sample: [the walk on a phone](pictures/ribbon-walk-phone.jpg). The sample film itself is in the project's files
-(`gift-shop/ribbon-walk/ribbon-walk.mp4`). Its 152 pictures weigh 2.6 MB at 432 x 768.
+The first page, the ribbon walk, is in the Git history and in the project's files (`gift-shop/ribbon-walk`).
 
-### User Story 1 – The gift opens (P1)
+### User Story 1 – The children open the gift (P1)
 
-1. **Given** the page opens, **then** the heading, the text, "Shop now" and a sharp still picture show before the film has loaded.
-2. **Given** I scroll or tap "Open the gift", **then** the bow unties, the ribbon flies up, the lid lifts and I go inside the gift.
+1. **Given** the page opens, **then** clouds part, the four children open a gift, and the film goes on in a loop. Heading and button show at once.
+2. **Given** I scroll, **then** I fly into the picture and clouds close around me.
 
-### User Story 2 – I follow the ribbon through the shop (P1)
+### User Story 2 – Three doors (P1)
 
-1. **Given** I scroll, **then** I walk through a real-looking gift shop: books, toys, return gifts. Scrolling back walks me back.
-2. **Given** I reach the end, **then** the ribbon ties itself into a bow on a gift, with "Shop now".
-3. **Given** I stop anywhere, **then** the picture stands still and can be read.
-4. **Given** I tap "Books" in the menu, **then** I go straight to that part.
+1. **Given** the clouds open again, **then** I see three doors and can choose Books, Toys or Return gifts.
+2. **Given** I scroll, **then** I go from door to door, each swings open and its things hop in. Scrolling back plays it backwards.
+3. **Given** I scroll slowly, **then** the picture glides, also between two drawn pictures.
+4. **Given** I tap "Toys" in the menu, **then** I go straight to that door.
 
 ### User Story 2a – I turn a book with my finger (P2)
 
@@ -48,8 +51,8 @@ Stills from the moving sample: [the walk on a phone](pictures/ribbon-walk-phone.
 
 ### User Story 3 – I find return gifts quickly (P1)
 
-1. **Given** I choose the number of children and a budget for each child, **then** the button names my choice ("Show 20 gifts").
-   In Phase A it opens a "Coming soon" message.
+1. **Given** I choose the age, the number of children and a budget for each child, **then** the gifts that fit show at once, each with its
+   total in rupees. In Phase A "Choose" opens a "Coming soon" message.
 
 ### User Story 4 – It works on every phone (P1)
 
@@ -62,6 +65,8 @@ Stills from the moving sample: [the walk on a phone](pictures/ribbon-walk-phone.
   shown to search engines.
 - **FR-002**: The owner's logo is used as it is, never redrawn or cut.
 - **FR-003**: All 3D objects are our own, made in Blender. No downloaded models, known characters or brands.
+- **FR-003b**: The children's film is the owner's, made with Google Flow. Google's mark in it is not cut off or covered on purpose. Whether
+  its terms allow use in a shop is **not confirmed**: the owner settles that before the shop opens.
 - **FR-003a**: The scenes are display pictures. A product for sale is always shown with a true picture of that product.
 - **FR-004**: No accounts, forms with personal details, ads, tracking or cookies.
 - **FR-005**: No sound. Nothing flashes more than three times a second.

@@ -7,7 +7,6 @@ from PIL import Image
 
 folder = sys.argv[1]
 COLUMNS, LONG, SHORT, RANGE = 16, 96, 54, .2      # the same numbers are in web/src/film.js
-STILL = range(110, 114)                           # the glow melts into the shop here: a plain blend, no movement
 files = sorted(f for f in glob(folder + '/*.webp') if 'flow' not in f)
 grey = [cv2.imread(f, 0) for f in files]
 h, w = grey[0].shape
@@ -15,7 +14,6 @@ tw, th = (LONG, SHORT) if w > h else (SHORT, LONG)
 Y, X = np.mgrid[0:h, 0:w].astype('f4')
 
 def between(n):
-    if n in STILL: return np.zeros((th, tw, 2), 'f4')
     dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
     a, b = dis.calc(grey[n], grey[n + 1], None), dis.calc(grey[n + 1], grey[n], None)
     m = a / 2 - b / 2

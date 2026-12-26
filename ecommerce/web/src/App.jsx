@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Walk from './Walk.jsx';
+import Opening from './Opening.jsx';
+import Doors from './Doors.jsx';
+import Card from './Card.jsx';
 import TurnBook from './TurnBook.jsx';
 import SplitText from './reactbits/SplitText.jsx';
-import TiltedCard from './reactbits/TiltedCard.jsx';
-import { BUDGETS, CHILDREN, buttonText, totalText } from './finder.js';
+import { wantsStills } from './calm.js';
+import { AGES, BUDGETS, CHILDREN, PRODUCTS, matches, rupees, sum } from './products.js';
 
 const LINKS = [['Books', '#books'], ['Toys', '#toys'], ['Return gifts', '#return-gifts'], ['For parents', '#parents']];
-const PRODUCTS = [
-  { name: 'Silk potli gift bags', price: '₹60 a child', picture: './pictures/potli.webp' },
-  { name: 'Kaanum Pongal colouring book', price: 'PDF, ₹79', picture: './pictures/book.webp' },
-  { name: 'Brown teddy', price: '₹199', picture: './pictures/teddy.webp' },
-];
 
 function useSoftWheel() {
   // Lenis softens a mouse wheel on computers. Phones keep their own scrolling.
@@ -37,17 +34,9 @@ function useSoftWheel() {
 
 function Header({ onCart }) {
   const [open, setOpen] = useState(false);
-  const [solid, setSolid] = useState(false);
   const button = useRef(null);
-  useEffect(() => {
-    const walk = document.querySelector('[data-walk]');
-    const look = () => setSolid(walk.getBoundingClientRect().bottom < window.innerHeight * 0.6);
-    look();
-    window.addEventListener('scroll', look, { passive: true });
-    return () => window.removeEventListener('scroll', look);
-  }, []);
   return (
-    <header className={solid || open ? 'solid' : ''} onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
+    <header onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
       <a className="logo" href="#top" aria-label="Home"><img src="./pictures/logo.webp" alt="" width="192" height="210" /></a>
       <nav id="menu" className={open ? 'open' : ''} aria-label="Shop">
         {LINKS.map(([name, to]) => <a key={to} href={to} onClick={() => setOpen(false)}>{name}</a>)}
@@ -56,6 +45,17 @@ function Header({ onCart }) {
       <button className="plain menu" ref={button} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}</button>
     </header>
   );
+}
+
+/** A cut-out thing that floats beside the text and drifts with the scroll. Only for looks. */
+function Floating({ id, className, by }) {
+  const box = useRef(null);
+  useEffect(() => {
+    if (wantsStills()) return undefined;
+    const drift = gsap.fromTo(box.current, { y: by }, { y: -by, ease: 'none', scrollTrigger: { trigger: box.current.parentElement, start: 'top bottom', end: 'bottom top', scrub: 0.5 } });
+    return () => { drift.scrollTrigger?.kill(); drift.kill(); };
+  }, [by]);
+  return <div className={`floating ${className}`} ref={box} aria-hidden="true"><img src={`./pictures/${id}.webp`} alt="" width="640" height="640" loading="lazy" /></div>;
 }
 
 function Choice({ legend, name, options, value, onChange }) {
@@ -75,20 +75,38 @@ function Choice({ legend, name, options, value, onChange }) {
 }
 
 function Finder({ onShop }) {
+  const [age, setAge] = useState(AGES[1]);
   const [children, setChildren] = useState(CHILDREN[1]);
   const [budget, setBudget] = useState(BUDGETS[1]);
+  const found = matches(age, budget);
   return (
     <section className="finder" id="finder">
-      <div>
+      <Floating id="gift" className="f-gift" by={90} />
+      <Floating id="mini-potli" className="f-potli" by={-70} />
+      <div className="finder-ask">
         <SplitText tag="h2" text="Return gifts for the whole party" splitType="words" delay={60} duration={0.7} textAlign="left" />
-        <p>Choose the number of children and what you want to spend on each.</p>
+        <p>Tell us about the party. The gifts that fit show up at once.</p>
+        <form onSubmit={e => e.preventDefault()}>
+          <Choice legend="Age of the children" name="age" options={AGES} value={age} onChange={setAge} />
+          <Choice legend="Number of children" name="children" options={CHILDREN} value={children} onChange={setChildren} />
+          <Choice legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
+        </form>
       </div>
-      <form onSubmit={e => { e.preventDefault(); onShop(`${children.label} return gifts, ${budget.label} each`); }}>
-        <Choice legend="Children" name="children" options={CHILDREN} value={children} onChange={setChildren} />
-        <Choice legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
-        <p className="total" role="status">{totalText(children, budget)}</p>
-        <button className="button light" type="submit">{buttonText(children)}</button>
-      </form>
+      <div className="finder-found">
+        <p className="total" role="status">{found.length === 1 ? '1 gift fits' : `${found.length} gifts fit`} {children.count} children</p>
+        <ul>
+          {found.map(p => (
+            <li key={`${p.id}-${age.id}-${budget.id}`}>
+              <span className="mini" style={{ background: p.tile }}><img src={`./pictures/${p.id}.webp`} alt="" width="640" height="640" loading="lazy" /></span>
+              <div>
+                <h3>{p.name}</h3>
+                <p>{sum(p, children)}</p>
+              </div>
+              <button className="button small" aria-label={`Choose ${p.name}`} onClick={() => onShop(`${children.count} × ${p.name}`)}>Choose</button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -111,29 +129,39 @@ function ComingSoon({ item, onClose }) {
 export default function App() {
   const [item, setItem] = useState(null);
   useSoftWheel();
+  // A link such as /#toys: the parts are drawn after the browser looked for them, so go there once all is measured.
+  useEffect(() => {
+    const go = () => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+    if (!window.location.hash) return undefined;
+    const wait = setTimeout(go, 60);
+    window.addEventListener('load', go, { once: true });
+    return () => { clearTimeout(wait); window.removeEventListener('load', go); };
+  }, []);
   return (
     <>
       <a className="skip" href="#new">Skip to the products</a>
       <Header onCart={() => setItem('Your cart is empty.')} />
       <main>
-        <Walk onShop={setItem} />
-        <TurnBook />
-        <Finder onShop={setItem} />
+        <Opening />
+        <Doors />
         <section className="new" id="new">
           <SplitText tag="h2" text="New in the shop" splitType="words" delay={60} duration={0.7} textAlign="left" />
           <p>Sample products and prices, to show the layout.</p>
           <ul>
             {PRODUCTS.map(p => (
-              <li key={p.name}>
-                <TiltedCard containerHeight="auto" imageWidth="100%" imageHeight="auto" radius={6} rotateAmplitude={7} scaleOnHover={1.02} showTooltip={false} gyroscope={false} intro={false} imageSrc={p.picture} altText={p.name} />
+              <li key={p.id}>
+                <Card product={p} />
                 <h3>{p.name}</h3>
-                <p>{p.price}</p>
+                <p><b>{rupees(p.price)}</b> {p.unit}</p>
                 <button className="button line" aria-label={`Add to cart: ${p.name}`} onClick={() => setItem(p.name)}>Add to cart</button>
               </li>
             ))}
           </ul>
         </section>
+        <TurnBook />
+        <Finder onShop={setItem} />
         <section className="parents" id="parents">
+          <Floating id="teddy" className="f-teddy" by={50} />
           <h2>For parents</h2>
           <dl>
             <div><dt>Pay your way</dt><dd>UPI, cards and net banking.</dd></div>

@@ -479,7 +479,7 @@ production-readiness report.
 ### Phase 38 – Kids' gift shop
 
 - **Status:** Phase A approved and built (2026-12-27). A separate shop for customers in the same repository (`ecommerce/`), to be linked to
-  Book Studio. Phase A is a static landing page: a realistic 3D walk through a gift shop, led by a ribbon. Selling is not approved yet.
+  Book Studio. Phase A is a static landing page: the owner's four children in a short film, then three 3D doors that open to books, toys and return gifts. Selling is not approved yet.
 
 ## Dependencies
 

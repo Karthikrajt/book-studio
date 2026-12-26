@@ -1,6 +1,6 @@
-import { FLOW, frameUrl, loadOrder, nearestLoaded } from './walk.js';
+import { FLOW, flowUrl, frameUrl, loadOrder, nearestLoaded } from './walk.js';
 
-// Draws the walk on a canvas. Between two pictures it moves every part of them along its own path (the map in
+// Draws the doors' film on a canvas. Between two pictures it moves every part of them along its own path (the map in
 // flow.webp says where), so a slow scroll glides and doesn't step. Without WebGL it shows the nearest picture.
 
 const POINTS = 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, 1.0 - p.y); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }';
@@ -159,7 +159,18 @@ export function playFilm(canvas, set, onFail) {
     }
   };
 
-  const fetchFile = url => fetch(url, { signal: stopped.signal }).then(r => (r.ok ? r.blob() : Promise.reject(r.status)));
+  // Some places that show the page inside a frame refuse fetch, but still allow pictures.
+  const asPicture = url => new Promise((done, fail) => {
+    const picture = new Image();
+    picture.crossOrigin = 'anonymous';
+    picture.onload = () => done(picture);
+    picture.onerror = fail;
+    picture.src = url;
+  });
+  const fetchFile = url =>
+    fetch(url, { signal: stopped.signal, priority: 'low' })
+      .then(r => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .catch(e => (e instanceof TypeError ? asPicture(url) : Promise.reject(e)));
   const order = loadOrder(set.count);
   const next = () => {
     const n = order.shift();
@@ -180,8 +191,8 @@ export function playFilm(canvas, set, onFail) {
   canvas.dataset.loaded = 0;
   const start = () => {
     for (let i = 0; i < 6; i++) next();
-    // Without the map the walk still works, only less smoothly.
-    fetchFile(`./walk/${set.folder}/flow.webp`)
+    // Without the map the film still works, only less smoothly.
+    fetchFile(flowUrl(set))
       .then(file => createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
       .then(sheet => {
         if (!alive) return;
