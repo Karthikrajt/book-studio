@@ -33,6 +33,7 @@ src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
 data/character-library          2,000+ classic characters: source lines, build script and the files it makes
+ecommerce/                     the owner's gift shop: a separate website, not part of the app or its deploy
 deploy/                        VPS setup script, systemd units, nginx config
 .github/workflows/             ci.yml (PR build and test), deploy.yml (main → VPS)
 ```

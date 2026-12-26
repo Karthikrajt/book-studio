@@ -57,7 +57,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 35 | Sky Kite Squad: an anime-style team for comics and colouring books | **Built** (approved and built 2026-12-25) | [`specs/035-anime-team`](../specs/035-anime-team/spec.md) | S |
 | 36 | Half-price pictures (a choice for each book: the pages are drawn within 24 hours at half price) | **Built** (approved and built 2026-12-26; not tried with real orders) | [`specs/036-half-price-pictures`](../specs/036-half-price-pictures/spec.md) | S |
 | 37 | Classic character library (characters of old tales, with their sources, to star in story books and comics) | **Built** (approved and built 2026-12-26; not tried with a real book) | [`specs/037-character-library`](../specs/037-character-library/spec.md) | M |
-| 38 | Kids' gift shop (books, return gifts, toys) in `ecommerce/`, landing page first | **Planned** (waiting for the owner's approval) | [`specs/038-gift-shop`](../specs/038-gift-shop/spec.md) | L |
+| 38 | Kids' gift shop (books, return gifts, toys) in `ecommerce/`, landing page first | **Phase A built** (landing page); selling not approved | [`specs/038-gift-shop`](../specs/038-gift-shop/spec.md) | L |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -478,8 +478,8 @@ production-readiness report.
 
 ### Phase 38 – Kids' gift shop
 
-- **Status:** plan only (2026-12-26). A separate shop for customers in the same repository, linked to Book Studio. The first part is a
-  static landing page: a realistic 3D walk through a gift shop, led by a ribbon. Nothing is built.
+- **Status:** Phase A approved and built (2026-12-27). A separate shop for customers in the same repository (`ecommerce/`), to be linked to
+  Book Studio. Phase A is a static landing page: a realistic 3D walk through a gift shop, led by a ribbon. Selling is not approved yet.
 
 ## Dependencies
 

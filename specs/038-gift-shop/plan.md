@@ -1,6 +1,6 @@
 # Implementation Plan: Gift shop landing page (Phase A)
 
-**Status**: Draft, waiting for approval with the spec.
+**Status**: Approved by the owner on 2026-12-27 (Phase A only).
 
 ## The page, top to bottom
 
@@ -35,8 +35,8 @@ because video stuttered on phones. The visitor can't leave the path of the walk;
 | Blender (`bpy`) | 5.3.1 | GPL; the pictures it makes are ours | Use: draws the walk. It never runs on the website |
 | GSAP with ScrollTrigger | 3.15.1 | Free for commercial sites, own licence | Use: ties the walk to the scroll |
 | React | 19.3.1 | MIT | Use: builds the page. React Bits and 3D React need it |
-| React Bits | copied, commit noted | MIT with a rule against reselling the parts | Use two or three: heading words, product cards |
-| React Three Fiber and drei (3D React) | 9.8.2, 10.7.9 | MIT | Use only for the book you can turn, loaded when the visitor gets there |
+| React Bits | copied, commit noted | MIT with a rule against reselling the parts | Use two: heading words, product cards |
+| React Three Fiber (3D React) | 9.8.2 | MIT | Use only for the book you can turn, loaded when the visitor gets there |
 | three.js | 0.188.0 | MIT | Comes with React Three Fiber |
 | Lenis | 1.3.32 | MIT | Use on computers only, for a soft mouse wheel. Phones keep their own scrolling |
 | Playwright | pinned at build | Apache 2.0 | Tests |
@@ -54,7 +54,7 @@ and left out: [claudedesignskills](https://github.com/freshtechbro/claudedesigns
 ecommerce/README.md          what the shop is and how it stays apart from Book Studio
 ecommerce/web/               the React page, made into plain files; fonts, still pictures, film pictures
 ecommerce/scenes/            the Blender scripts that draw them
-ecommerce/tests/             Playwright tests
+ecommerce/web/tests/         Playwright tests
 .github/workflows/shop.yml   builds and tests the shop when ecommerce/ changes
 ```
 

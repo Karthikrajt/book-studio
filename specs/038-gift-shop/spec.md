@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Draft. Waiting for the owner's approval. Nothing is built.
+**Status**: Phase A approved by the owner on 2026-12-27 and built. Phases B to D are not approved.
 
 **Input** (the owner, 2026-12-26, in Tamil): a separate online shop for customers, not a book website. Books are one category
 beside return gifts and toys. It lives in this repository in its own e-commerce folder, linked to Book Studio, on its own domain.
@@ -13,7 +13,8 @@ job is only the layout: a polished landing page with 3D animation, as a static p
 
 **Change** (the owner, 2026-12-26, after the first pictures of a toy-like world): not like a site for very small children. It should
 look realistic and different. Two calm realistic still looks were turned down too. The owner then asked for more creativity and
-better animation, and asked Claude to compare the free tools on GitHub and suggest the best. The answer is the ribbon walk below.
+better animation, and asked Claude to compare the free tools on GitHub and suggest the best. The answer is the ribbon walk below,
+which the owner approved for building on 2026-12-27.
 
 ## Two products in one repository
 

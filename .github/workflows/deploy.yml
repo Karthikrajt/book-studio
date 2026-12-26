@@ -5,6 +5,8 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # The gift shop is a separate site: a change to it alone doesn't redeploy Book Studio.
+    paths-ignore: ['ecommerce/**', '.github/workflows/shop.yml']
   workflow_dispatch:
 
 permissions:

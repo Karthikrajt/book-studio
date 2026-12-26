@@ -1,15 +1,15 @@
 # Tasks: Gift shop landing page (Phase A)
 
-- [ ] T001 The owner approves the ribbon walk, the spec and the plan
-- [ ] T002 `ecommerce/` folder, build, `shop.yml`; `deploy.yml` skips shop-only changes
-- [ ] T003 Page without 3D at 360, 390, 768 and 1440 px, with still pictures
-- [ ] T004 Gift finder
-- [ ] T005 Tests A to D
-- [ ] T006 Blender film: the gift opens, the ribbon leads through the shop and ties the bow, in phone and computer shape
-- [ ] T007 Scroll moves the film both ways; menu jumps
-- [ ] T008 Fallbacks: failed film, data saver, reduced motion
-- [ ] T008a The book you can turn (React Three Fiber), loaded only when reached; React Bits effects
-- [ ] T009 Tests E to H
+- [x] T001 The owner approves the ribbon walk, the spec and the plan
+- [x] T002 `ecommerce/` folder, build, `shop.yml`; `deploy.yml` skips shop-only changes
+- [x] T003 Page without 3D at 360, 390, 768 and 1440 px, with still pictures
+- [x] T004 Gift finder
+- [x] T005 Tests A to D
+- [x] T006 Blender film: the gift opens, the ribbon leads through the shop and ties the bow, in phone and computer shape
+- [x] T007 Scroll moves the film both ways; menu jumps
+- [x] T008 Fallbacks: failed film, data saver, reduced motion
+- [x] T008a The book you can turn (React Three Fiber), loaded only when reached; React Bits effects
+- [x] T009 Tests E to H
 - [ ] T010 The owner tries it on their own phone, and on one cheaper Android phone
 
 ## Test list
