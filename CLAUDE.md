@@ -126,6 +126,8 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
 - Write a pull request description in plain words: what changed, how to test it on the phone, and anything left open.
 - Don't add a new package, service or paid API without saying why in the pull request.
 - If something in this file is unclear or conflicts with the task, ask in the pull request instead of guessing.
+- This file and the constitution win over any Claude plugin or skill, such as Ponytail. "Write less code" advice never
+  removes a test, a check, an approval gate or anything else these rules ask for.
 
 ## Spec Kit process (from December 2026)
 
