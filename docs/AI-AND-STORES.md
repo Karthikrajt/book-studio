@@ -90,6 +90,11 @@ and long answers, so the real cost is likely lower, but such a book may stop and
 costs about ₹3, and "Improve these words" about ₹3 a page, at most 3 times a page. Free: the app's own story checks,
 comparing words, bringing earlier words back and editing by hand. The checks use the same text model as the writing.
 
+### Sky Kite Squad
+
+The anime-style team for comics and colouring books. The children's names and looks are in Settings → Characters; the prompts are
+`squad.style`, `squad.page-plan` and `squad.story-rules`. A comic page can carry up to six of their pictures, which adds to its cost.
+
 ### History books
 
 A story collection of the kind **History** is told by Grandpa or Grandma and may name real people who died more than 60

@@ -33,6 +33,7 @@ public sealed partial class ColouringGenerator(
     Branding branding,
     BookDefaultsStore defaults,
     CharacterReferences characters,
+    KiteSquadCast squad,
     AppSettings settings,
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
@@ -63,9 +64,11 @@ public sealed partial class ColouringGenerator(
             var settings = await defaults.GetAsync(cancellationToken);
             // The brand's heroes, with their superhero outfits in a superhero book.
             var brandHeroes = settings.HeroesFor(book);
+            var team = book.KiteSquad ? await squad.MembersAsync(cancellationToken) : [];
+            var stars = team.Count > 0 ? KiteSquadCast.Describe(team) : brandHeroes;
             var values = new Dictionary<string, string>
             {
-                ["heroes"] = brandHeroes.Length > 0 ? brandHeroes : "none",
+                ["heroes"] = stars.Length > 0 ? stars : "none",
                 ["theme"] = book.Theme,
                 ["idea"] = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}"),
                 ["ageRange"] = book.AgeRange,
@@ -81,6 +84,11 @@ public sealed partial class ColouringGenerator(
                 values["HeroPlan"] = ColourExample.PlanText(book.HeroPresence, book.PageCount);
             }
 
+            if (book.KiteSquad)
+            {
+                values["HeroPlan"] = await squad.PagePlanAsync(cancellationToken);
+            }
+
             if (book.Type == BookType.HowToDraw)
             {
                 // What each subject of a "how to draw" book must be: one simple thing, drawn in steps.
@@ -91,7 +99,10 @@ public sealed partial class ColouringGenerator(
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = ParsePageList(result.Text, book.PageCount);
             // Without brand heroes every page is a "hero" page (an invented hero, or none at all, is planned by the AI).
-            var withHeroes = brandHeroes.Length > 0
+            // A page of the team shows the members its subject names; one that names nobody shows only the theme.
+            var withHeroes = book.KiteSquad
+                ? plan.Pages.Select(p => KiteSquad.On(team, p.Subject).Count > 0).ToList()
+                : brandHeroes.Length > 0
                 ? HeroPresenceRules.Assign(book.HeroPresence, plan.Pages.Count, plan.Pages.Select(p => p.WithHeroes).ToList())
                 : Enumerable.Repeat(true, plan.Pages.Count).ToList();
 
@@ -106,7 +117,7 @@ public sealed partial class ColouringGenerator(
             }
 
             // The look of the book, made before anything is saved, so a bad answer leaves nothing half-made.
-            var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken);
+            var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, cast: team.Count > 0 ? team : null);
 
             var version = new BookVersion
             {
@@ -116,7 +127,7 @@ public sealed partial class ColouringGenerator(
                 Notes = string.IsNullOrWhiteSpace(note) ? "Page list for Gate 1" : $"New page list: {note}",
                 ManuscriptJson = result.Text,
                 // The brand's own heroes, word for word, so every picture is drawn from the same description.
-                Hero = brandHeroes.Length > 0 ? Truncate(brandHeroes, BookVersion.MaxHeroLength) : plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
+                Hero = stars.Length > 0 ? Truncate(stars, BookVersion.MaxHeroLength) : plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
                 HelpsKids = plan.Helps.Count == 0 ? null : Truncate(string.Join('\n', plan.Helps), BookVersion.MaxHelpsKidsLength),
                 BackCoverText = plan.Blurb is null ? null : Truncate(plan.Blurb, 1000),
                 Pages = plan.Pages.Select((p, i) => new Page
@@ -160,9 +171,10 @@ public sealed partial class ColouringGenerator(
     /// the characters, word for word.</summary>
     internal async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false, IReadOnlyList<BibleCharacter>? cast = null)
     {
+        var style = book.KiteSquad ? await squad.StyleAsync(cancellationToken) : "";
         if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
-            return copied.WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
+            return KiteSquad.InStyle(copied, style).WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
         }
 
         var template = await prompts.GetAsync("book.visual-bible", cancellationToken);
@@ -176,12 +188,12 @@ public sealed partial class ColouringGenerator(
             ["title"] = string.IsNullOrWhiteSpace(book.Title) ? plan.Title ?? "" : book.Title,
             ["heroes"] = MainCharacters(brandHeroes, plan.Hero, cast),
             ["subjects"] = string.Join("; ", plan.Pages.Take(12).Select(p => p.Subject)),
-            ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Owner's note for this try: {note}",
+            ["note"] = $"{(style.Length == 0 ? "" : $"The book's art style is fixed, and everything you write must fit it: {style}")} {(string.IsNullOrWhiteSpace(note) ? "" : $"Owner's note for this try: {note}")}".Trim(),
         };
         var result = await ai.PromptJsonAsync(book.Id, "visual bible", template, values, cancellationToken: cancellationToken);
         var bible = VisualBible.Parse(result.Text)
             ?? throw new AiServiceException("The AI's look of the book couldn't be read.", badAnswer: true);
-        return bible.WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
+        return KiteSquad.InStyle(bible, style).WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
     }
 
     private static bool ColourPages(BookType type) => BookTypes.IsStory(type) || type == BookType.ColourByExample;
@@ -214,7 +226,7 @@ public sealed partial class ColouringGenerator(
             var plan = new PlannedBook(book.Title, book.Subtitle, current.Hero, null,
                 current.Pages.OrderBy(p => p.Number).Select(p => new PlannedPage(p.Subject, p.Name, p.Fact, p.WithHeroes)).ToList());
             var bible = await VisualBibleForAsync(book, plan, brandHeroes, note, cancellationToken, alwaysNew: true,
-                cast: BookTypes.IsStory(book.Type) ? current.VisualBible?.OwnCast : null);
+                cast: BookTypes.IsStory(book.Type) || book.KiteSquad ? current.VisualBible?.OwnCast : null);
             var next = current.CopyAsNext(string.IsNullOrWhiteSpace(note) ? "New look of the book" : $"New look of the book: {Truncate(note.Trim(), 300)}");
             next.VisualBibleJson = bible.ToJson();
             db.BookVersions.Add(next);
@@ -587,15 +599,18 @@ public sealed partial class ColouringGenerator(
         var howToDraw = book.Type == BookType.HowToDraw;
         var example = book.Type == BookType.ColourByExample;
         var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : example ? "example.picture" : "colouring.line-art", cancellationToken);
+        var onPage = SquadOn(book, page);
+        var withHeroes = HasHeroes(book, page);
+        var bible = book.CurrentVersion?.VisualBible;
         var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
             // A page without the heroes shows only the theme: no hero line, no hero pictures, no people.
-            ["character"] = page.WithHeroes ? HeroLine(Hero(book)) : example ? ColourExample.OwnCharacterLine : HeroPresenceRules.NoPeopleLine,
+            ["character"] = withHeroes ? HeroLine(book.KiteSquad ? KiteSquadCast.Describe(onPage) : Hero(book)) : example ? ColourExample.OwnCharacterLine : HeroPresenceRules.NoPeopleLine,
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
-            ["VisualBible"] = (page.WithHeroes ? book.CurrentVersion?.VisualBible : book.CurrentVersion?.VisualBible?.WithoutCharacters())?.PromptText(forCover: false) ?? "",
+            ["VisualBible"] = (!withHeroes ? bible?.WithoutCharacters() : book.KiteSquad ? bible! with { Characters = [.. onPage] } : bible)?.PromptText(forCover: false) ?? "",
         };
         if (activity is not null)
         {
@@ -604,7 +619,7 @@ public sealed partial class ColouringGenerator(
         }
 
         // The locked characters' pictures (none for a book without them: the request is then as before).
-        var references = page.WithHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken) : BookReferences.None;
+        var references = withHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken, book.KiteSquad ? page.Subject : null) : BookReferences.None;
         values["References"] = references.WhoIsWho;
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), example ? ColourExample.PictureSize : ImageWidth, example ? ColourExample.PictureSize : ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
@@ -833,6 +848,13 @@ public sealed partial class ColouringGenerator(
             ? [await files.ReadAsync(chart.FilePath, cancellationToken)]
             : null;
 
+    /// <summary>In a book with the anime-style team: the members the page names, with their looks. The page's words
+    /// decide, so a subject changed at Gate 2 brings the right children along.</summary>
+    private static IReadOnlyList<BibleCharacter> SquadOn(Book book, Page page) =>
+        book.KiteSquad ? KiteSquad.On(book.CurrentVersion?.VisualBible?.OwnCast ?? [], page.Subject) : [];
+
+    private static bool HasHeroes(Book book, Page page) => book.KiteSquad ? SquadOn(book, page).Count > 0 : page.WithHeroes;
+
     private string? Hero(Book book) => book.CurrentVersion?.Hero;
 
     /// <summary>The step-sheet grid of a "how to draw" book, for its drawing and check prompts (none otherwise).</summary>
@@ -848,8 +870,9 @@ public sealed partial class ColouringGenerator(
         return new() { ["Steps"] = steps.ToString(), ["Columns"] = columns.ToString(), ["Rows"] = rows.ToString() };
     }
 
-    /// <summary>For the picture checks: a superhero book must not look like a known superhero.</summary>
-    internal static string CostumeRule(Book book) => book.Superheroes ? ", " + Superheroes.CheckRule : "";
+    /// <summary>For the picture checks: a superhero book must not look like a known superhero, nor the anime-style team
+    /// like a known anime.</summary>
+    internal static string CostumeRule(Book book) => book.Superheroes ? ", " + Superheroes.CheckRule : book.KiteSquad ? ", " + KiteSquad.CheckRule : "";
 
     /// <summary>The line-art prompt's character line: the same look on every page, so the children recognise
     /// the heroes from page to page (the owner saw one boy's hair change between pages).</summary>
@@ -910,7 +933,7 @@ public sealed partial class ColouringGenerator(
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
-            ["PeopleRule"] = page.WithHeroes || example ? "" : ", " + HeroPresenceRules.NoPeopleRule,
+            ["PeopleRule"] = HasHeroes(book, page) || example ? "" : ", " + HeroPresenceRules.NoPeopleRule,
             ["CostumeRule"] = CostumeRule(book),
         };
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
@@ -955,12 +978,12 @@ public sealed partial class ColouringGenerator(
     /// page without the heroes, or when the owner's own wording of the check has no place for them.</summary>
     private async Task<(IReadOnlyList<byte[]>? Pictures, string Words)> ApprovedAsync(Book book, Page page, PromptTemplate template, CancellationToken cancellationToken)
     {
-        if (!page.WithHeroes || !PromptTemplate.Placeholders(template.Text).Contains("References", StringComparer.OrdinalIgnoreCase))
+        if (!HasHeroes(book, page) || !PromptTemplate.Placeholders(template.Text).Contains("References", StringComparer.OrdinalIgnoreCase))
         {
             return (null, "");
         }
 
-        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken);
+        var references = await characters.ForBookAsync(book, forCover: false, cancellationToken, book.KiteSquad ? page.Subject : null);
         if (references.Pictures.Count == 0)
         {
             return (null, "");

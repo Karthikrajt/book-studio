@@ -54,6 +54,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 30 | Daily trend books (one rising topic a day becomes a book idea at Gate 1) | **In progress** (approved 2026-12-25; part 1 of 3 built) | [`specs/030-daily-trends`](../specs/030-daily-trends/spec.md) | M |
 | 33 | Colouring books with a coloured example (small finished picture and colour guide at the top of each page, the same picture large below it to colour) | **Built** (approved and built 2026-12-25; not tried with the real AI) | [`specs/033-colouring-with-example`](../specs/033-colouring-with-example/spec.md) | M |
 | 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
+| 35 | Sky Kite Squad: an anime-style team for comics and colouring books | **Built** (approved and built 2026-12-25) | [`specs/035-anime-team`](../specs/035-anime-team/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -447,6 +448,15 @@ production-readiness report.
 - **Known issues:** not tried with the real AI. The owner still makes and locks Grandpa's and Grandma's pictures.
   Characters from novels are not approved and not built.
 
+### Phase 35 – Sky Kite Squad, an anime-style team
+
+- **Status:** built 2026-12-25 (the owner chose "Yes, the new team stars alone" on a decision card). Five original children
+  with kites and a squirrel, for colouring books, colouring with example and comics. Added in Settings → Characters, ticked in New
+  book. Dishu and Ruva are not in these books; the logo stays on the cover.
+- **Database changes:** `AddKiteSquad`: `Books.KiteSquad`. **AI cost (estimate):** ₹90 to ₹120 once for the team's pictures.
+- **Known issues:** not tried with the real AI. The name needs a trademark check before the first cover. The income planner
+  doesn't suggest the team yet.
+
 ## Dependencies
 
 ```
@@ -468,7 +478,7 @@ production-readiness report.
 ## Owner decisions (20 December 2026)
 
 1. **Phase order:** approved as listed above.
-2. **Dishu and Ruva:** locked brand characters in every book (Phase 4 makes them the first locked characters;
+2. **Dishu and Ruva:** (since 25 December 2026 not in Sky Kite Squad books) locked brand characters in every book (Phase 4 makes them the first locked characters;
    Phase 3's visual bible always includes them).
 3. **Language:** English is the default for every book. The owner can choose another language (Tamil first) for a
    book when needed. Phase 2 adds the language choice and `{{Language}}` prompt variable; Phases 6–7 add the Tamil font

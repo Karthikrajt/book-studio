@@ -122,7 +122,14 @@ else
                                 <text><a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
-                        @if (!story && !string.IsNullOrWhiteSpace(version.Hero))
+                        @if (book.KiteSquad)
+                        {
+                            <p class="small"><strong>Sky Kite Squad:</strong> the anime-style team stars in this book, without Dishu and Ruva.@(story ? "" : $" {SquadPages()}")@if (squadMissing)
+                            {
+                                <text> Some of the children have no locked pictures yet, so they may look different from page to page. <a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
+                            }</p>
+                        }
+                        @if (!story && !book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
                                 <span>Dishu and Ruva inside the book</span>
@@ -225,7 +232,7 @@ else
                                         {
                                             <br /><small class="muted">Did you know? @item.Fact</small>
                                         }
-                                        @if (!string.IsNullOrWhiteSpace(version.Hero))
+                                        @if (!book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
                                         {
                                             var number = item.Number;
                                             <br />
@@ -368,6 +375,7 @@ else
 
     /// <summary>A superhero book whose outfit pictures are not locked yet.</summary>
     private bool outfitsMissing;
+    private bool squadMissing;
     private decimal bookLimit;
 
     /// <summary>How often the owner asked for the story again at Gate 1, and about what one more time costs.</summary>
@@ -417,6 +425,7 @@ else
         // Character reference pictures sent with each drawing add a little to every page and the cover.
         var characters = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>();
         var references = await characters.CountAsync(book);
+        squadMissing = await characters.SquadPicturesMissingAsync(book);
         outfitsMissing = await characters.OutfitsMissingAsync(book);
         collection = book.Type == BookType.StoryCollection;
         story = BookTypes.IsStory(book.Type);
@@ -464,6 +473,15 @@ else
         // A sample is expected if Settings asks for one, unless the spending guard stopped it (the note says why).
         expectSample = !story && book.Type != BookType.Activity && (book.Type == BookType.ColourByExample || (await scope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync()).SampleAtGate1)
             && book.StatusNote?.StartsWith("Waiting:", StringComparison.Ordinal) != true;
+    }
+
+    /// <summary>How many pages each member of the anime-style team is on, so an unfair share shows at Gate 1.</summary>
+    private string SquadPages()
+    {
+        var cast = version?.VisualBible?.OwnCast ?? [];
+        var on = version?.Pages.Select(p => KiteSquad.On(cast, p.Subject)).ToList() ?? [];
+        var none = on.Count(p => p.Count == 0);
+        return "Pages: " + string.Join(", ", cast.Select(c => $"{c.Name} {on.Count(p => p.Contains(c))}")) + (none > 0 ? $", nobody {none}." : ".");
     }
 
     private async Task SetHeroPresenceAsync(ChangeEventArgs e)

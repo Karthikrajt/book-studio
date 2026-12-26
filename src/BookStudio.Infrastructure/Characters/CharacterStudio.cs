@@ -19,6 +19,7 @@ public sealed class CharacterStudio(
     PromptLibrary prompts,
     IFileStore files,
     AppSettings settings,
+    KiteSquadCast squad,
     TimeProvider clock)
 {
     /// <summary>The reference views, in the order they are shown, with what each picture shows.</summary>
@@ -41,6 +42,10 @@ public sealed class CharacterStudio(
     /// <summary>Adds Grandpa and Grandma, the storytellers of history books, as drafts, once.</summary>
     public Task<int> AddGrandparentsAsync(CancellationToken cancellationToken = default) =>
         AddStartersAsync(HistoryRules.Starters, HistoryRules.SeriesName, cancellationToken);
+
+    /// <summary>Adds the five children of the anime-style team as drafts, once.</summary>
+    public Task<int> AddKiteSquadAsync(CancellationToken cancellationToken = default) =>
+        AddStartersAsync(KiteSquad.Starters, KiteSquad.SeriesName, cancellationToken);
 
     private async Task<int> AddStartersAsync((string Name, string Description)[] starters, string series, CancellationToken cancellationToken)
     {
@@ -285,12 +290,14 @@ public sealed class CharacterStudio(
     private async Task DrawAsync(Character character, string view, string? note, int redoCount, CancellationToken cancellationToken)
     {
         var shows = Views.Single(v => v.Key == view).Shows;
+        var inSquad = character.SeriesId is { } seriesId && await db.Series.AnyAsync(s => s.Id == seriesId && s.Name == KiteSquad.SeriesName, cancellationToken);
+        var style = inSquad ? $"Use this drawing style instead of the one above: {await squad.StyleAsync(cancellationToken)} " : "";
         var values = new Dictionary<string, string>
         {
             ["Name"] = character.Name,
             ["Description"] = character.Description.EndsWith('.') ? character.Description : character.Description + ".",
             ["View"] = shows,
-            ["Note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note.Trim()}",
+            ["Note"] = $"{style}{(string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note.Trim()}")}".Trim(),
         };
         var template = await prompts.GetAsync("character.sheet", cancellationToken);
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), PictureSize, PictureSize, ImageQuality.Medium);
@@ -322,7 +329,7 @@ public sealed class CharacterStudio(
 
             var checkTemplate = await prompts.GetAsync("character.sheet-check", cancellationToken);
             var check = await ai.VisionAsync(null, $"character {character.Name} v{character.Version}: {view} check",
-                new VisionRequest(checkTemplate.Key, checkTemplate.Render(values).Trim(), result.Png), cancellationToken);
+                new VisionRequest(checkTemplate.Key, checkTemplate.Render(values).Trim() + (inSquad ? $" It must also pass this: {KiteSquad.CheckRule}." : ""), result.Png), cancellationToken);
             asset.CheckPassed = check.Passed;
             asset.CheckNotes = check.Notes.Length > 500 ? check.Notes[..500] : check.Notes;
             await db.SaveChangesAsync(cancellationToken);

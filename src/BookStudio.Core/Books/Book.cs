@@ -49,6 +49,9 @@ public sealed class Book
     /// <summary>A superhero book: the heroes wear their own superhero outfits (see <see cref="Books.Superheroes"/>).</summary>
     public bool Superheroes { get; set; }
 
+    /// <summary>A book with the anime-style team instead of Dishu and Ruva (see <see cref="Books.KiteSquad"/>).</summary>
+    public bool KiteSquad { get; set; }
+
     /// <summary>A story book whose pictures (chart, pages and cover) are drawn by the finer, dearer drawing model in a
     /// bigger size. The owner's choice, until the idea is approved.</summary>
     public bool FinerPictures { get; set; }

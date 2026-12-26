@@ -27,6 +27,7 @@ public sealed class BookWorkflow(
         var language = BookLanguages.Normalise(idea.Language)
             ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
         var settings = await defaults.GetAsync(cancellationToken);
+        var kiteSquad = idea.KiteSquad && KiteSquad.CanBe(idea.Type);
         var book = new Book
         {
             Type = idea.Type,
@@ -42,13 +43,16 @@ public sealed class BookWorkflow(
             // so the boys are on its cover only.
             HeroPresence = idea.Type switch
             {
+                // The anime-style team stars alone, without Dishu and Ruva (Phase 35).
+                _ when kiteSquad => HeroPresence.None,
                 BookType.PictureStory or BookType.StoryCollection => HeroPresence.EveryPage,
                 // A comic stars Dishu and Ruva, or has its own characters and no Dishu and Ruva at all (Phase 22).
                 BookType.Comic => idea.HeroPresence == HeroPresence.None ? HeroPresence.None : HeroPresence.EveryPage,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
-            Superheroes = idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
+            KiteSquad = kiteSquad,
+            Superheroes = !kiteSquad && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             FinerPictures = idea.FinerPictures && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
@@ -62,9 +66,10 @@ public sealed class BookWorkflow(
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
-        // Superhero and history books join their own series, so they share a look and their characters' reference pictures.
+        // Superhero, team and history books join their own series, so they share a look and their characters' reference pictures.
         var seriesName = !string.IsNullOrWhiteSpace(idea.SeriesName) ? idea.SeriesName
             : book.Superheroes ? Superheroes.SeriesName
+            : book.KiteSquad ? KiteSquad.SeriesName
             : HistoryRules.IsHistory(book) ? HistoryRules.SeriesName : null;
         if (!string.IsNullOrWhiteSpace(seriesName))
         {
@@ -137,6 +142,7 @@ public sealed class BookWorkflow(
             PageCount = source.PageCount,
             HeroPresence = source.HeroPresence,
             Superheroes = source.Superheroes,
+            KiteSquad = source.KiteSquad,
             FinerPictures = source.FinerPictures,
             StoryKind = source.StoryKind,
             StoryConcepts = source.StoryConcepts,
@@ -238,6 +244,7 @@ public sealed class BookWorkflow(
     {
         var book = await LoadAsync(bookId, cancellationToken);
         var current = AtGateOne(book);
+        NotForTheSquad(book);
         var pages = current.Pages.OrderBy(p => p.Number).ToList();
         var flags = HeroPresenceRules.Assign(presence, pages.Count, pages.Select(p => (bool?)p.WithHeroes).ToList());
         if (book.HeroPresence == presence && flags.SequenceEqual(pages.Select(p => p.WithHeroes)))
@@ -275,11 +282,20 @@ public sealed class BookWorkflow(
     {
         var book = await LoadAsync(bookId, cancellationToken);
         var current = AtGateOne(book);
+        NotForTheSquad(book);
         var was = current.Pages.FirstOrDefault(p => p.Number == pageNumber)?.WithHeroes
             ?? throw new InvalidOperationException("Page not found.");
         var next = current.CopyAsNext(was ? $"Page {pageNumber} without Dishu and Ruva" : $"Page {pageNumber} with Dishu and Ruva");
         next.Pages.First(p => p.Number == pageNumber).WithHeroes = !was;
         await SaveHeroEditAsync(book, next, $"Page {pageNumber}: {(was ? "with" : "without")} heroes", $"Page {pageNumber}: {(was ? "without" : "with")} heroes", by, cancellationToken);
+    }
+
+    private static void NotForTheSquad(Book book)
+    {
+        if (book.KiteSquad)
+        {
+            throw new InvalidOperationException($"Dishu and Ruva are not in a {KiteSquad.SeriesName} book.");
+        }
     }
 
     private async Task SaveHeroEditAsync(Book book, BookVersion next, string before, string after, string by, CancellationToken cancellationToken)
@@ -569,4 +585,5 @@ public sealed record NewIdea(
     bool Superheroes = false,
     string? StoryKind = null,
     string? StoryConcepts = null,
-    bool FinerPictures = false);
+    bool FinerPictures = false,
+    bool KiteSquad = false);
