@@ -4,8 +4,8 @@
 - [x] T002 Copyright position for each character from its author, year and evidence
 - [x] T003 Online check of the characters, recorded for each one
 - [x] T004 Constitution 1.5.0, `CLAUDE.md`, roadmap
-- [ ] T005 Library read and searched in memory, with tests
-- [ ] T006 Character library page and character page, at phone and desktop widths
+- [x] T005 Library read and searched in memory, with tests
+- [x] T006 Character library page and character page, at phone and desktop widths
 - [ ] T007 Book remembers its characters (migration), with tests
 - [ ] T008 New book filled in from a character, up to three more
 - [ ] T009 Story and comic writer, look and checks use the chosen characters, with tests

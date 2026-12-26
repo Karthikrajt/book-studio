@@ -108,6 +108,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - New idea
   - Income planner (books to make next)
   - Daily ideas (books from rising topics)
+  - Character library (characters of old tales, search and filters) and the page of one character
   - Gate 1 idea
   - Gate 2 draft review (colouring): a grid of the cover and every page
   - Gate 2 page editor: redraw one page with the owner's prompt, upload their own drawing, lock it

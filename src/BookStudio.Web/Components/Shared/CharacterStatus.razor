@@ -1,0 +1,7 @@
+@using BookStudio.Core.Characters
+@* Whether a library character may star in a book. *@
+<span class="chip @(Character.ReadyToUse ? "chip-live" : "chip-idle")">@(Character.ReadyToUse ? "Ready" : "Not cleared")</span>
+
+@code {
+    [Parameter, EditorRequired] public ClassicCharacter Character { get; set; } = default!;
+}
