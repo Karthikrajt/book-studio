@@ -479,7 +479,7 @@ production-readiness report.
 ### Phase 38 – Kids' gift shop
 
 - **Status:** plan only (2026-12-26). A separate shop for customers in the same repository, linked to Book Studio. The first part is a
-  static landing page with a 3D gift box and train. Nothing is built.
+  static landing page with realistic 3D scenes drawn in Blender. Nothing is built.
 
 ## Dependencies
 

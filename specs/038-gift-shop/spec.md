@@ -9,7 +9,10 @@
 **Input** (the owner, 2026-12-26, in Tamil): a separate online shop for customers, not a book website. Books are one category
 beside return gifts and toys. It lives in this repository in its own e-commerce folder, linked to Book Studio, on its own domain.
 Books start as PDF only. Indian customers come first, with prices in rupees: about ₹50, ₹80 and ₹100, up to about ₹200. The first
-job is only the layout: a polished landing page with 3D animation in a children's style, as a static page.
+job is only the layout: a polished landing page with 3D animation, as a static page.
+
+**Change** (the owner, 2026-12-26, after the first pictures of a toy-like world): not like a site for very small children. It should
+look realistic and different. The page now speaks to parents, with real-looking materials and light.
 
 ## Two products in one repository
 
@@ -22,20 +25,19 @@ job is only the layout: a polished landing page with 3D animation in a children'
 
 ## Phase A (this approval): the static landing page
 
-Pictures: [computer](pictures/landing-page-computer.jpg), [phone](pictures/landing-page-phone.jpg).
+Pictures: [both looks on a phone](pictures/two-looks-phone.jpg), [look A on a phone](pictures/look-a-phone.jpg),
+[look A on a computer](pictures/look-a-computer.jpg), [look B on a computer](pictures/look-b-computer.jpg).
 
-### User Story 1 – The gift box opens (P1)
+### User Story 1 – The gift opens (P1)
 
-1. **Given** the page opens, **then** the heading, the text and the "Shop now" button can be read and tapped before any 3D has loaded.
-2. **Given** the 3D has loaded, **then** the lid lifts once, the toys rise and the train leaves the box. It lasts under 4 seconds and
-   does not repeat.
+1. **Given** the page opens, **then** the heading, the text, "Shop now" and a sharp still picture show before any film has loaded.
+2. **Given** I scroll or tap "Open the gift", **then** the ribbon loosens and the lid lifts, as in a real close-up film.
 
-### User Story 2 – The gift train shows what we sell (P1)
+### User Story 2 – The camera shows what we sell (P1)
 
-1. **Given** I scroll, **then** the train and camera move along the track to three stops: Books, Toys, Return gifts. Scrolling back
-   takes the train back.
+1. **Given** I scroll, **then** the camera glides to books, then toys, then return gifts. Scrolling back takes it back.
 2. **Given** I stop anywhere, **then** the picture stands still and can be read.
-3. **Given** I tap "Books" in the menu, **then** I go straight to that stop.
+3. **Given** I tap "Books" in the menu, **then** I go straight to that part.
 
 ### User Story 3 – I find return gifts quickly (P1)
 
@@ -44,7 +46,7 @@ Pictures: [computer](pictures/landing-page-computer.jpg), [phone](pictures/landi
 
 ### User Story 4 – It works on every phone (P1)
 
-1. **Given** no WebGL, a failed 3D file or the phone's data saver, **then** each scene is a still picture and every button works.
+1. **Given** the film can't load or the phone's data saver is on, **then** each scene is a still picture and every button works.
 2. **Given** "reduce motion" is on, **then** nothing moves by itself or with the scroll.
 
 ## Requirements
@@ -52,7 +54,8 @@ Pictures: [computer](pictures/landing-page-computer.jpg), [phone](pictures/landi
 - **FR-001**: Prices are in rupees. Until there are real products, prices and products are marked as samples and the page is not
   shown to search engines.
 - **FR-002**: The owner's logo is used as it is, never redrawn or cut.
-- **FR-003**: All 3D objects are our own simple shapes made in code. No downloaded models, known characters or brands.
+- **FR-003**: All 3D objects are our own, made in Blender. No downloaded models, known characters or brands.
+- **FR-003a**: The scenes are display pictures. A product for sale is always shown with a true picture of that product.
 - **FR-004**: No accounts, forms with personal details, ads, tracking or cookies.
 - **FR-005**: No sound. Nothing flashes more than three times a second.
 - **FR-006**: Everything the page loads comes from our own site, with fixed versions.
@@ -63,7 +66,8 @@ Pictures: [computer](pictures/landing-page-computer.jpg), [phone](pictures/landi
 | What | Target |
 | --- | --- |
 | Heading and button readable on a mid-range Android phone on 4G | within 2.5 seconds |
-| Everything the first screen loads, compressed | under 1 MB (three.js and GSAP are about 185 KB of it) |
+| Everything the first screen loads, compressed | under 1 MB |
+| The film, loaded after the first screen | under 4 MB on a phone; not loaded with data saver on |
 | Movement on the owner's phone | smooth, at least 30 pictures a second |
 | Lighthouse, phone | accessibility at least 95, performance at least 80 |
 
@@ -82,7 +86,7 @@ Pictures: [computer](pictures/landing-page-computer.jpg), [phone](pictures/landi
 
 ## AI cost
 
-None. The page makes no AI calls and its objects are made in code.
+None. The page makes no AI calls and its objects are drawn in Blender, which is free.
 
 ## Vision check
 

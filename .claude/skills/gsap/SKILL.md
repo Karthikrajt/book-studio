@@ -1,6 +1,6 @@
 ---
 name: gsap
-description: Animate web pages with GSAP (timelines, scroll-driven scenes, reduced motion). Use for the gift shop's landing page and other shop animation, together with the threejs skill for the 3D scene.
+description: Animate web pages with GSAP (timelines, scroll-driven scenes, reduced motion). Use for the gift shop's landing page and other shop animation, such as the film that follows the scroll.
 ---
 
 # Web animation with GSAP
@@ -11,7 +11,7 @@ For the gift shop (`ecommerce/`, spec `specs/038-gift-shop`). Book Studio's own 
 |---|---|
 | Moving something, easing, reduced motion | `references/core.md` |
 | Several moves in order, such as the gift box opening | `references/timeline.md` |
-| Movement that follows the scroll, such as the train ride | `references/scrolltrigger.md` |
+| Movement that follows the scroll, such as the opening film | `references/scrolltrigger.md` |
 | Slow or jumpy pages | `references/performance.md` |
 
 A reference may point to `gsap-NAME`. That is `references/NAME.md` here. The React, framework, plugin and utility files
@@ -21,7 +21,7 @@ were left out.
 
 - `CLAUDE.md`, the constitution and the shop's spec win over the references. The references advise GSAP for every animation;
   use plain CSS when a simple hover or fade does the job.
-- With three.js, let GSAP change plain numbers (train position, camera, lid angle) and draw a frame only when one changed.
+- The landing page's film is a row of pictures: let GSAP change one number (the frame) and draw only when it changed.
 - Never take over the scroll: no scroll locking, no smooth-scroll library, no snapping. The page keeps the phone's own scrolling.
 - `prefers-reduced-motion`: show each scene's final picture, without movement.
 - Host `gsap` 3.15.1 and ScrollTrigger yourself, pinned. GSAP itself is free for commercial websites under its own
