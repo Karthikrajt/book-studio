@@ -22,7 +22,7 @@ were left out.
 - `CLAUDE.md`, the constitution and the shop's spec win over the references. The references advise GSAP for every animation;
   use plain CSS when a simple hover or fade does the job.
 - The landing page's film is a row of pictures: let GSAP change one number (the frame) and draw only when it changed.
-- Never take over the scroll: no scroll locking, no smooth-scroll library, no snapping. The page keeps the phone's own scrolling.
+- Never take over the scroll: no scroll locking, no snapping. Phones keep their own scrolling; Lenis is allowed on computers only.
 - `prefers-reduced-motion`: show each scene's final picture, without movement.
 - Host `gsap` 3.15.1 and ScrollTrigger yourself, pinned. GSAP itself is free for commercial websites under its own
   ["no charge" licence](https://gsap.com/standard-license), which is not MIT: keep its notice in the file.

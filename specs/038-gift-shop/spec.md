@@ -12,7 +12,8 @@ Books start as PDF only. Indian customers come first, with prices in rupees: abo
 job is only the layout: a polished landing page with 3D animation, as a static page.
 
 **Change** (the owner, 2026-12-26, after the first pictures of a toy-like world): not like a site for very small children. It should
-look realistic and different. The page now speaks to parents, with real-looking materials and light.
+look realistic and different. Two calm realistic still looks were turned down too. The owner then asked for more creativity and
+better animation, and asked Claude to compare the free tools on GitHub and suggest the best. The answer is the ribbon walk below.
 
 ## Two products in one repository
 
@@ -25,19 +26,24 @@ look realistic and different. The page now speaks to parents, with real-looking 
 
 ## Phase A (this approval): the static landing page
 
-Pictures: [both looks on a phone](pictures/two-looks-phone.jpg), [look A on a phone](pictures/look-a-phone.jpg),
-[look A on a computer](pictures/look-a-computer.jpg), [look B on a computer](pictures/look-b-computer.jpg).
+Stills from the moving sample: [the walk on a phone](pictures/ribbon-walk-phone.jpg). The sample film itself is in the project's files
+(`gift-shop/ribbon-walk/ribbon-walk.mp4`). Its 152 pictures weigh 2.6 MB at 432 x 768.
 
 ### User Story 1 – The gift opens (P1)
 
-1. **Given** the page opens, **then** the heading, the text, "Shop now" and a sharp still picture show before any film has loaded.
-2. **Given** I scroll or tap "Open the gift", **then** the ribbon loosens and the lid lifts, as in a real close-up film.
+1. **Given** the page opens, **then** the heading, the text, "Shop now" and a sharp still picture show before the film has loaded.
+2. **Given** I scroll or tap "Open the gift", **then** the bow unties, the ribbon flies up, the lid lifts and I go inside the gift.
 
-### User Story 2 – The camera shows what we sell (P1)
+### User Story 2 – I follow the ribbon through the shop (P1)
 
-1. **Given** I scroll, **then** the camera glides to books, then toys, then return gifts. Scrolling back takes it back.
-2. **Given** I stop anywhere, **then** the picture stands still and can be read.
-3. **Given** I tap "Books" in the menu, **then** I go straight to that part.
+1. **Given** I scroll, **then** I walk through a real-looking gift shop: books, toys, return gifts. Scrolling back walks me back.
+2. **Given** I reach the end, **then** the ribbon ties itself into a bow on a gift, with "Shop now".
+3. **Given** I stop anywhere, **then** the picture stands still and can be read.
+4. **Given** I tap "Books" in the menu, **then** I go straight to that part.
+
+### User Story 2a – I turn a book with my finger (P2)
+
+1. **Given** I drag the book, **then** it turns in 3D and shows its front and back. Without WebGL I see a still picture.
 
 ### User Story 3 – I find return gifts quickly (P1)
 

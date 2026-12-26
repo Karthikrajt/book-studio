@@ -6,41 +6,53 @@
 
 | Part | What it does | Movement |
 | --- | --- | --- |
-| 1. Gift | Heading, "Shop now", "Open the gift" | The ribbon loosens and the lid lifts |
-| 2. Books | PDF books, "See books" | The camera glides with the scroll |
-| 3. Toys | "See toys" | The same film goes on |
-| 4. Return gifts | "Find return gifts" | The same film goes on |
-| 5. Gift finder | Number of children, budget for each child | None |
-| 6. New in the shop | Three sample products | None |
-| 7. For parents, footer | Payment, PDF, safety, policies | None |
+| 1. Gift | Heading, "Shop now", "Open the gift" | The bow unties, the ribbon flies up, the lid lifts, and you go inside |
+| 2. Books | PDF books, "See books" | You are in a real-looking shop. The ribbon leads you to the book shelf |
+| 3. Toys | "See toys" | The camera turns to the toy shelf |
+| 4. Return gifts | "Find return gifts" | The camera turns to the return gifts |
+| 5. Your gift | "Shop now" | The ribbon ties itself into a bow on a gift |
+| 6. Turn a book | A book you can turn with a finger | Live 3D, follows the finger |
+| 7. Gift finder, new products | Children, budget, three sample products | Small effects only |
+| 8. For parents, footer | Payment, PDF, safety, policies | None |
 
 ## How it looks real on a cheap phone
 
-Live 3D on a phone can't draw fur, satin and soft window light like the pictures. So the 3D scenes are drawn in advance in Blender, as
-a film of still frames, and the scroll moves through the frames. The phone only shows pictures. The visitor can't turn the camera
-freely; that is the price. Live 3D (three.js) can come later on a product page, to turn a book.
+A cheap phone can't draw a shop full of fur, silk and warm light live. So the walk is drawn in advance in Blender, as a row of still
+pictures, and the scroll moves through them. A published project moved [from video to such pictures](https://tympanus.net/codrops/2025/10/16/creating-smooth-scroll-synchronized-animation-for-optikka-from-html5-video-to-frame-sequences/)
+because video stuttered on phones. The visitor can't leave the path of the walk; the book in part 6 is the live 3D part.
 
 ## Look
 
-- The owner chooses between two looks: **A, gifts at home** (wood, window light) and **B, colour studio** (deep teal, red ribbon).
+- **The one bold idea is the ribbon.** One red ribbon runs through the whole walk, from the opened gift to the bow at the end.
+- **Colours**: deep green walls, warm oak shelves with small lights, red satin, cream.
 - **Font**: Catamaran for headings and text (SIL OFL, hosted by us). It also has Tamil letters.
-- **The one bold idea is the film.** Everything below it stays flat and quiet, so prices and buttons are easy to find.
+- Below the walk the page stays flat and quiet, so prices and buttons are easy to find.
 
-## Tools
+## Tools (all free, checked 2026-12-26)
 
-| Tool | Version | Licence | Why |
+| Tool | Version | Licence | Decision |
 | --- | --- | --- | --- |
-| Blender (`bpy`) | 5.3.1 | GPL; the pictures it makes are ours | Draws the scenes. It never runs on the website |
-| GSAP with ScrollTrigger | 3.15.1 | Free for commercial sites, own licence | Moves the film with the scroll |
-| Playwright | pinned at build | Apache 2.0 | Tests on phone and computer sizes |
+| Blender (`bpy`) | 5.3.1 | GPL; the pictures it makes are ours | Use: draws the walk. It never runs on the website |
+| GSAP with ScrollTrigger | 3.15.1 | Free for commercial sites, own licence | Use: ties the walk to the scroll |
+| React | 19.3.1 | MIT | Use: builds the page. React Bits and 3D React need it |
+| React Bits | copied, commit noted | MIT with a rule against reselling the parts | Use two or three: heading words, product cards |
+| React Three Fiber and drei (3D React) | 9.8.2, 10.7.9 | MIT | Use only for the book you can turn, loaded when the visitor gets there |
+| three.js | 0.188.0 | MIT | Comes with React Three Fiber |
+| Lenis | 1.3.32 | MIT | Use on computers only, for a soft mouse wheel. Phones keep their own scrolling |
+| Playwright | pinned at build | Apache 2.0 | Tests |
 
-Skills: `gsap` and `frontend-design` (added with this plan, read in full, text only). `threejs` is here for later product pages.
+A developer reported [slower scrolling on phones](https://github.com/darkroomengineering/lenis/discussions/431) with 3D React, GSAP and
+Lenis running together. That is why the walk is not live 3D, and why Lenis stays off on phones.
+
+Skills: `threejs` (already here), `gsap` and `frontend-design` (added with this plan, read in full, text only). Two more were looked at
+and left out: [claudedesignskills](https://github.com/freshtechbro/claudedesignskills), which repeats what these cover, and
+[awwwards-3d](https://github.com/tsogjavklann/awwwards-3d), which is made for older versions of three.js and GSAP.
 
 ## Files
 
 ```
 ecommerce/README.md          what the shop is and how it stays apart from Book Studio
-ecommerce/web/               index.html, css, js, fonts, still pictures, film frames
+ecommerce/web/               the React page, made into plain files; fonts, still pictures, film pictures
 ecommerce/scenes/            the Blender scripts that draw them
 ecommerce/tests/             Playwright tests
 .github/workflows/shop.yml   builds and tests the shop when ecommerce/ changes
@@ -65,4 +77,5 @@ Phase A goes to a private preview link for the owner. The public site needs a do
 
 1. This plan, the skills and the pictures.
 2. The page without 3D: layout, still pictures, gift finder, tests.
-3. The film: opening, camera glide, fallbacks, tests.
+3. The walk: opening, ribbon, shelves, fallbacks, tests.
+4. The book you can turn, and the small effects.
