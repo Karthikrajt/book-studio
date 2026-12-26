@@ -1,7 +1,13 @@
+@using BookStudio.Core.Books
 @using BookStudio.Core.Characters
+@inject ContentSafety Safety
 @* Whether a library character may star in a book. *@
-<span class="chip @(Character.ReadyToUse ? "chip-live" : "chip-idle")">@(Character.ReadyToUse ? "Ready" : "Not cleared")</span>
+<span class="chip @(ready ? "chip-live" : "chip-idle")">@(ready ? "Ready" : "Not cleared")</span>
 
 @code {
     [Parameter, EditorRequired] public ClassicCharacter Character { get; set; } = default!;
+
+    private bool ready;
+
+    protected override void OnParametersSet() => ready = LibraryStars.WhyNot(Character, Safety) is null;
 }

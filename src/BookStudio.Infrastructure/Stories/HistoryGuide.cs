@@ -1,15 +1,16 @@
 using System.Globalization;
 using BookStudio.Core.Books;
 using BookStudio.Core.Stories;
+using BookStudio.Infrastructure.Characters;
 using BookStudio.Infrastructure.Prompts;
 using Microsoft.Extensions.Options;
 
 namespace BookStudio.Infrastructure.Stories;
 
 /// <summary>What the AI is told in a history book, on top of the usual prompts: which real people are allowed, how the
-/// story is told, and the facts the owner ticked. Sent as extra text, so prompts the owner edited get it too. Every text
-/// is empty in other books.</summary>
-public sealed class HistoryGuide(PromptLibrary prompts, IOptions<HistoryOptions> options)
+/// story is told, and the facts the owner ticked. A book with characters of old tales gets the character library's rules in
+/// the same places. Sent as extra text, so prompts the owner edited get it too. Every text is empty in other books.</summary>
+public sealed class HistoryGuide(PromptLibrary prompts, IOptions<HistoryOptions> options, LibraryCast library)
 {
     /// <summary>For the plan of the book, before any person or fact is known.</summary>
     public Task<string> PlanTextAsync(Book book, CancellationToken cancellationToken) =>
@@ -17,16 +18,16 @@ public sealed class HistoryGuide(PromptLibrary prompts, IOptions<HistoryOptions>
 
     /// <summary>For planning, writing and improving one story.</summary>
     public Task<string> WriterTextAsync(Book book, BookVersion version, int? story, CancellationToken cancellationToken) =>
-        !HistoryRules.IsHistory(book) ? Nothing : TextAsync(People(version, story), Facts(version, story), ["history.people", "history.rules"], cancellationToken);
+        !HistoryRules.IsHistory(book) ? library.StoryRulesAsync(book, cancellationToken) : TextAsync(People(version, story), Facts(version, story), ["history.people", "history.rules"], cancellationToken);
 
     /// <summary>For the safety checks and the translation: only which real people are allowed. Without a story, those of the
     /// whole book.</summary>
     public Task<string> PeopleTextAsync(Book book, BookVersion version, int? story, CancellationToken cancellationToken) =>
-        !HistoryRules.IsHistory(book) ? Nothing : TextAsync(People(version, story), "", ["history.people"], cancellationToken);
+        !HistoryRules.IsHistory(book) ? library.AllowedAsync(book, cancellationToken) : TextAsync(People(version, story), "", ["history.people"], cancellationToken);
 
     /// <summary>For drawing and checking one story's pictures.</summary>
     public Task<string> PictureTextAsync(Book book, BookVersion version, int? story, CancellationToken cancellationToken) =>
-        !HistoryRules.IsHistory(book) ? Nothing : TextAsync(People(version, story), "", ["history.people", "history.pictures"], cancellationToken);
+        !HistoryRules.IsHistory(book) ? library.AllowedAsync(book, cancellationToken) : TextAsync(People(version, story), "", ["history.people", "history.pictures"], cancellationToken);
 
     /// <summary>The names the owner approved.</summary>
     public static string People(BookVersion version, int? story) =>

@@ -1,7 +1,9 @@
 @page "/ideas/characters/{Id}"
 @using BookStudio.Core.Characters
 @inherits StudioPage
+@using BookStudio.Core.Books
 @inject ClassicCharacters Library
+@inject ContentSafety Safety
 
 <PageTitle>@(character?.Name ?? "Character") · Book Studio</PageTitle>
 
@@ -22,9 +24,9 @@
             <Info><div class="row"><CharacterStatus Character="character" /></div></Info>
         </PageHeader>
 
-        @if (!character.ReadyToUse)
+        @if (whyNot is not null)
         {
-            <p class="form-error notice"><Icon Name="alert" Class="icon-sm" /><span class="notice-body">You can read about this character, but it can't star in a book: @Reason(character).</span></p>
+            <p class="form-error notice"><Icon Name="alert" Class="icon-sm" /><span class="notice-body">You can read about this character, but it can't star in a book: @whyNot.</span></p>
         }
 
         <section class="card" aria-labelledby="story-heading">
@@ -84,6 +86,17 @@
             <p class="small">@character.Checked.</p>
             <p class="muted small">Research notes, not legal advice.</p>
         </section>
+
+        <div class="action-bar">
+            @if (whyNot is null)
+            {
+                <a class="button" href="ideas/new?character=@character.Id"><Icon Name="sparkles" />Make a story</a>
+            }
+            else
+            {
+                <button type="button" class="button" disabled>Make a story</button>
+            }
+        </div>
     }
 </div>
 
@@ -92,10 +105,10 @@
 
     private ClassicCharacter? character;
 
-    protected override void OnParametersSet() => character = Library.Find(Id);
+    /// <summary>Why the character can't star in a book, or null when it can.</summary>
+    private string? whyNot;
 
-    /// <summary>The library's own words, without the "No:" or "Not yet:" in front.</summary>
-    private static string Reason(ClassicCharacter character) => character.Eligibility[(character.Eligibility.IndexOf(':') + 1)..].Trim();
+    protected override void OnParametersSet() => whyNot = (character = Library.Find(Id)) is null ? null : LibraryStars.WhyNot(character, Safety);
 
     private static string Words(IReadOnlyList<string> parts) => string.Join(", ", parts) is { Length: > 0 } text ? char.ToUpperInvariant(text[0]) + text[1..] : "";
 }

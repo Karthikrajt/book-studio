@@ -95,6 +95,13 @@ comparing words, bringing earlier words back and editing by hand. The checks use
 The anime-style team for comics and colouring books. The children's names and looks are in Settings → Characters; the prompts are
 `squad.style`, `squad.page-plan` and `squad.story-rules`. A comic page can carry up to six of their pictures, which adds to its cost.
 
+### Character library
+
+Picture story books and comics can star up to four characters of old tales, chosen under Ideas → Character library. Only
+characters marked ready to use can be chosen. The writer, the pictures and the checks are told who they are with the prompts
+`library.story-rules` and `library.allowed`; a drawing that copies a film's or studio's design still fails the picture check.
+The characters are in `data/character-library`, where the README says how to correct one.
+
 ### History books
 
 A story collection of the kind **History** is told by Grandpa or Grandma and may name real people who died more than 60

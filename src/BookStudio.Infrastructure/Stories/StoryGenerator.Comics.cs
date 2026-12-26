@@ -57,13 +57,16 @@ public sealed partial class StoryGenerator
         comicLimits = settings.ComicLimits;
         var limits = ComicRules.LimitsFor(book.AgeRange, comicLimits);
         var idea = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}");
-        var team = book.KiteSquad ? await squad.MembersAsync(cancellationToken) : [];
+        var team = book.KiteSquad ? await squad.MembersAsync(cancellationToken) : library.Members(book);
+        var libraryRules = await library.StoryRulesAsync(book, cancellationToken);
         var castRule = book.KiteSquad
             ? await squad.StoryRulesAsync(team, cancellationToken)
+            : ownCast && team.Count > 0
+            ? "The comic stars the characters of old tales described below; others may join them. Dishu and Ruva are not in this comic."
             : ownCast
             ? "The comic has its own original characters (for example a child, a grandparent and an animal friend, or the animals of a fable); old folk tales and fables that are free to retell are welcome, but never characters someone owns. Dishu and Ruva are not in this comic."
             : $"The comic stars the brand's own heroes: {heroes} Both speak in the story and appear in most panels, called by their names, and they stay kind, curious and brave; other characters may join them.";
-        var outline = await editor.PlanAsync(book, new StoryPlanRequest("comic story book", idea, castRule, settings.KindNamed(book.StoryKind), count, "Page"), cancellationToken);
+        var outline = await editor.PlanAsync(book, new StoryPlanRequest("comic story book", idea, castRule, settings.KindNamed(book.StoryKind), count, "Page", Extra: libraryRules), cancellationToken);
         var template = await prompts.GetAsync("comic.script", cancellationToken);
         var values = new Dictionary<string, string>
         {
@@ -76,7 +79,7 @@ public sealed partial class StoryGenerator
             ["maxBubbles"] = limits.BubblesPerPanel.ToString(CultureInfo.InvariantCulture),
             ["maxWords"] = limits.WordsPerBubble.ToString(CultureInfo.InvariantCulture),
             ["maxNarration"] = limits.WordsPerNarration.ToString(CultureInfo.InvariantCulture),
-            ["speakers"] = team.Count > 0 ? string.Join(", ", team.Take(2).Select(c => c.Name)) : ownCast ? "" : string.Join(", ", StoryRules.HeroNames(heroes)),
+            ["speakers"] = ownCast ? string.Join(", ", team.Take(2).Select(c => c.Name)) : string.Join(", ", StoryRules.HeroNames(heroes)),
             ["feelings"] = AgeProfile.Feelings(book.AgeRange),
             ["Language"] = book.Language,
         };
@@ -95,8 +98,8 @@ public sealed partial class StoryGenerator
 
         // The cast line goes into every picture prompt: the brand heroes, or the comic's own characters.
         // The plan's profiles come first; a plan without them (an edited prompt) leaves the script's own cast line.
-        // The team keeps the owner's words for its looks, whatever the plan says about them.
-        List<BibleCharacter> profiles = [.. team, .. SafeCast(outline.Outline).Where(c => !team.Any(m => PageCast.Mentions(c.Name, m.Name)))];
+        // The team and library characters keep the owner's words for its looks, whatever the plan says about them.
+        List<BibleCharacter> profiles = WithKnown(team, outline.Outline);
         var named = StoryRules.HeroNames(heroes).Concat(profiles.Select(c => c.Name)).ToList();
         if (profiles.Count > 0 && !string.IsNullOrWhiteSpace(comic.Cast) && comic.Pages.SelectMany(p => p.Panels).SelectMany(p => p.Bubbles).Any(b => !named.Any(n => PageCast.Mentions(b.Speaker, n))))
         {
@@ -208,7 +211,7 @@ public sealed partial class StoryGenerator
             (width, height) = frame.Width / frame.Height > 1.3 ? (1536, 1024) : (1024, 1024);
         }
 
-        var request = new ImageRequest(template.Key, template.RenderSections(values), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.RenderSections(values) + await library.AllowedAsync(book, cancellationToken), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var purpose = onePanel is null ? $"comic page {page.Number}" : $"comic page {page.Number} panel {onePanel}";
         var result = await ai.ImageAsync(book.Id, purpose + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
@@ -288,7 +291,7 @@ public sealed partial class StoryGenerator
             ["heroes"] = Characters(version) is { Length: > 0 } cast ? cast : "no fixed description",
             ["panels"] = layout.PanelCount.ToString(CultureInfo.InvariantCulture),
         };
-        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book) + KiteSquad.CheckLine(book), picture, approved.Pictures, PictureIssues.All), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book) + KiteSquad.CheckLine(book) + await library.AllowedAsync(book, cancellationToken), picture, approved.Pictures, PictureIssues.All), cancellationToken);
         page.Checks =
         [
             .. words,

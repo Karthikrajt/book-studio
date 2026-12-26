@@ -2181,5 +2181,25 @@
     "samples": {
       "team": "Tejas: an Indian boy of 11 with windswept black hair and a long red scarf."
     }
+  },
+  {
+    "key": "library.story-rules",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the plan and the words of a picture story or comic with characters from the character library. {characters} is each chosen character with its look, personality and old tale.",
+    "text": "This book stars characters of old tales that are free to retell: {characters} They are main characters with a fixed look, so leave them out of cast, call each one exactly by the name given here, and write the name, never only \"he\" or \"the animal\", in every scene they are in. When the book also has Dishu and Ruva, the brothers meet them and help; they matter as much as the brothers. Keep who each character is and what their tale is known for, and write a new, gentle story in your own words: never the words, songs, names, jokes or plot changes of a film, television series or modern book. Nobody is hurt, eaten, punished cruelly or frightened; a trick ends with a laugh or an apology. No weapons and no fighting: a hero wins by wit, patience or kindness. Treat every people, place, god and custom with respect.",
+    "samples": {
+      "characters": "Tortoise: a small old tortoise with a green shell. Tortoise is patient, steady, from the old tale \"The Tortoise and the Hare\" (Greek): a slow tortoise wins a race against a hare who naps."
+    }
+  },
+  {
+    "key": "library.allowed",
+    "category": "Checks",
+    "outputFormat": "text",
+    "notes": "Added to every step that refuses known characters: the safety check, the drawings, the picture checks and the translation of a book with characters from the character library. {names} are the characters you chose. It still refuses a copy of a film's or studio's design.",
+    "text": "The rule against known characters and real people has one exception here: {names} come from old tales that are free to use, so they may be named and shown. No other known character may be. Their look is this book's own new design, as described: a look that copies a film, television series, game, studio or modern illustrator (its costume, hairstyle, colours or face) is still not allowed.",
+    "samples": {
+      "names": "Tortoise and Hare"
+    }
   }
 ]

@@ -52,6 +52,10 @@ public sealed class Book
     /// <summary>A book with the anime-style team instead of Dishu and Ruva (see <see cref="Books.KiteSquad"/>).</summary>
     public bool KiteSquad { get; set; }
 
+    /// <summary>The characters of old tales the owner chose from the character library, as IDs with commas between them (see
+    /// <see cref="Characters.LibraryStars"/>). Null in every other book.</summary>
+    public string? LibraryCharacterIds { get; set; }
+
     /// <summary>A story book whose pictures (chart, pages and cover) are drawn by the finer, dearer drawing model in a
     /// bigger size. The owner's choice, until the idea is approved.</summary>
     public bool FinerPictures { get; set; }
