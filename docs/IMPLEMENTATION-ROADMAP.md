@@ -57,6 +57,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 35 | Sky Kite Squad: an anime-style team for comics and colouring books | **Built** (approved and built 2026-12-25) | [`specs/035-anime-team`](../specs/035-anime-team/spec.md) | S |
 | 36 | Half-price pictures (a choice for each book: the pages are drawn within 24 hours at half price) | **Built** (approved and built 2026-12-26; not tried with real orders) | [`specs/036-half-price-pictures`](../specs/036-half-price-pictures/spec.md) | S |
 | 37 | Classic character library (characters of old tales, with their sources, to star in story books and comics) | **Built** (approved and built 2026-12-26; not tried with a real book) | [`specs/037-character-library`](../specs/037-character-library/spec.md) | M |
+| 38 | Kids' gift shop (books, return gifts, toys) in `ecommerce/`, landing page first | **Planned** (waiting for the owner's approval) | [`specs/038-gift-shop`](../specs/038-gift-shop/spec.md) | L |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -474,6 +475,11 @@ production-readiness report.
 - **Database changes:** `AddLibraryCharacters`: `Books.LibraryCharacterIds`. **AI cost:** none for the library; the rules add
   well under ₹1 to a book (estimate).
 - **Known issues:** see [`data/character-library/README.md`](../data/character-library/README.md) for what was checked and what was not.
+
+### Phase 38 – Kids' gift shop
+
+- **Status:** plan only (2026-12-26). A separate shop for customers in the same repository, linked to Book Studio. The first part is a
+  static landing page with a 3D gift box and train. Nothing is built.
 
 ## Dependencies
 
