@@ -19,7 +19,9 @@
 
 A cheap phone can't draw a shop full of fur, silk and warm light live. So the walk is drawn in advance in Blender, as a row of still
 pictures, and the scroll moves through them. A published project moved [from video to such pictures](https://tympanus.net/codrops/2025/10/16/creating-smooth-scroll-synchronized-animation-for-optikka-from-html5-video-to-frame-sequences/)
-because video stuttered on phones. The visitor can't leave the path of the walk; the book in part 6 is the live 3D part.
+because video stuttered on phones. A first version stepped visibly on the owner's phone, because things moved up to a tenth of the
+screen from one picture to the next. Now a small map of the movement comes with each pair, and the phone's graphics chip draws every
+position in between. The visitor can't leave the path of the walk; the book in part 6 is the live 3D part.
 
 ## Look
 

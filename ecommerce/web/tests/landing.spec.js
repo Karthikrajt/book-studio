@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { END, STOPS, SETS, frameAt, loadOrder, nearestLoaded } from '../src/walk.js';
+import { END, STOPS, SETS, frameAt, loadOrder, nearestLoaded, placeAt } from '../src/walk.js';
 
 const film = page => page.locator('[data-walk=film]');
 const frame = page => page.locator('canvas[data-frame]').getAttribute('data-frame').then(Number);
@@ -179,11 +179,37 @@ test('E. the walk shows the right picture, forwards and backwards', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('E. a slow scroll glides: the picture changes with every small step', async ({ page }) => {
+  await page.goto('/');
+  const set = setFor(page);
+  await loaded(page, set);
+  await expect(page.locator('canvas[data-smooth=true]')).toBeVisible();
+  const places = new Set();
+  for (let time = 60; time < 61; time += 0.2) {
+    await goTo(page, time);
+    await expect.poll(async () => Math.abs(Number((await page.locator('canvas[data-place]').getAttribute('data-place')).split('+').reduce((a, b) => +a + +b)) - placeAt(set, time))).toBeLessThan(0.1);
+    places.add((await page.locator('.stage').screenshot()).toString('base64'));
+  }
+  expect(places.size).toBeGreaterThanOrEqual(5);
+});
+
+test('F. without WebGL the walk still shows its pictures', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
+  });
+  await page.goto('/');
+  const set = setFor(page);
+  await loaded(page, set);
+  await goTo(page, 90);
+  await showsFrame(page, frameAt(set, 90));
+});
+
 test('E. "Open the gift" walks to the books, and a touch or wheel stops it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open the gift' }).click();
   await expect(page.locator('.stop.on').getByRole('heading')).toHaveText('Books', { timeout: 15_000 });
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3500); // the walk goes on a little after the words appear
   await goTo(page, 0);
   await expect(page.locator('.stop.on').getByRole('heading')).toHaveText(STOPS[0].title);
   await page.getByRole('button', { name: 'Open the gift' }).click();
@@ -298,6 +324,12 @@ test('the walk rules: loading order and nearest picture', () => {
     expect([...order].sort((a, b) => a - b)).toEqual([...Array(set.count).keys()]);
     expect(frameAt(set, 0)).toBe(0);
     expect(frameAt(set, END)).toBe(set.count - 1);
+    // The places never jump or go back.
+    for (let t = 0; t < END; t += 0.1) {
+      const step = placeAt(set, t + 0.1) - placeAt(set, t);
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(0.31);
+    }
   }
   const some = new Array(10);
   some[2] = some[8] = {};

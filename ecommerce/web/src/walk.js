@@ -4,14 +4,23 @@ export const END = 162;
 const SHOP = 42;
 
 export const SETS = {
-  phone: { folder: 'phone', width: 480, height: 854, step: 0.8, count: 182 },
-  wide: { folder: 'wide', width: 1120, height: 630, step: 1, count: 154 },
+  phone: { folder: 'phone', width: 480, height: 854, step: 0.8, count: 254 },
+  wide: { folder: 'wide', width: 1120, height: 630, step: 1, count: 226 },
 };
 
-export const frameAt = (set, time) => {
-  const n = time < SHOP ? time : SHOP + (time - SHOP) / set.step;
-  return Math.max(0, Math.min(set.count - 1, Math.round(n)));
+// flow.webp: one small map of the movement for each pair of pictures (made by ecommerce/scenes/flow.py).
+export const FLOW = { columns: 16, tile: [96, 54], range: 0.2 };
+
+/** The place in the row of pictures at a time, such as 12.4: 0.4 of the way from picture 12 to 13. */
+export const placeAt = (set, time) => {
+  let n;
+  if (time < 2) n = time;
+  else if (time < 38) n = 2 + (time - 2) * 3; // the gift opens fast, so it has three times the pictures
+  else if (time < SHOP) n = 110 + time - 38;
+  else n = 114 + (time - SHOP) / set.step;
+  return Math.max(0, Math.min(set.count - 1, n));
 };
+export const frameAt = (set, time) => Math.round(placeAt(set, time));
 
 export const frameUrl = (set, n) => `./walk/${set.folder}/${String(n).padStart(3, '0')}.webp`;
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { END, SETS, STOPS, frameAt, frameUrl, loadOrder, nearestLoaded } from './walk.js';
+import { playFilm } from './film.js';
+import { END, SETS, STOPS, frameAt, frameUrl, placeAt } from './walk.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -78,56 +79,19 @@ export default function Walk({ onShop }) {
 
   useEffect(() => {
     if (stills) return undefined;
-    const pen = canvas.current.getContext('2d');
-    if (!pen) {
+    const film = playFilm(canvas.current, set, () => setStills(true));
+    if (!film) {
       setStills(true);
       return undefined;
     }
-    let alive = true;
-    let failed = 0;
-    let shown = -1;
-    let time = 0;
-    const pictures = new Array(set.count);
-
-    const draw = () => {
-      const n = nearestLoaded(pictures, frameAt(set, time));
-      if (n < 0 || n === shown) return;
-      shown = n;
-      pen.drawImage(pictures[n], 0, 0, set.width, set.height);
-      canvas.current.dataset.frame = n;
-    };
-    const speak = () =>
+    const speak = time =>
       STOPS.forEach((stop, i) => {
         const on = time >= stop.from && time <= stop.to;
-        words.current[i]?.classList.toggle('on', on);
-        if (words.current[i]) words.current[i].inert = !on;
+        const part = words.current[i];
+        if (!part || part.inert === !on) return;
+        part.classList.toggle('on', on);
+        part.inert = !on;
       });
-
-    const order = loadOrder(set.count);
-    const next = () => {
-      const n = order.shift();
-      if (n === undefined || !alive) return;
-      const picture = new Image();
-      picture.onload = () => {
-        if (!alive) return;
-        pictures[n] = picture;
-        shown = -1;
-        draw();
-        canvas.current.dataset.loaded = Number(canvas.current.dataset.loaded || 0) + 1;
-        next();
-      };
-      picture.onerror = () => {
-        failed += 1;
-        // The film can't be fetched: show the still pictures instead.
-        if (alive && failed >= 4) setStills(true);
-        else next();
-      };
-      picture.src = frameUrl(set, n);
-    };
-    canvas.current.dataset.loaded = 0;
-    const start = () => { for (let i = 0; i < 6; i++) next(); };
-    if (document.readyState === 'complete') start();
-    else window.addEventListener('load', start, { once: true });
 
     const follow = { time: 0 };
     const move = gsap.to(follow, {
@@ -135,15 +99,14 @@ export default function Walk({ onShop }) {
       ease: 'none',
       scrollTrigger: { trigger: root.current, start: 'top top', end: 'bottom bottom', scrub: 0.35 },
       onUpdate: () => {
-        time = follow.time;
-        draw();
-        speak();
+        film.show(placeAt(set, follow.time));
+        speak(follow.time);
       },
     });
-    speak();
+    film.show(0);
+    speak(0);
     return () => {
-      alive = false;
-      window.removeEventListener('load', start);
+      film.stop();
       move.scrollTrigger?.kill();
       move.kill();
     };
@@ -164,7 +127,7 @@ export default function Walk({ onShop }) {
   const open = () => {
     const box = root.current;
     const length = box.offsetHeight - window.innerHeight;
-    playTo(box.offsetTop + (length * STOPS[1].at) / END, 5);
+    playTo(box.offsetTop + (length * STOPS[1].at) / END, 7);
   };
 
   return (

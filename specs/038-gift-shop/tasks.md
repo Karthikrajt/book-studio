@@ -10,6 +10,7 @@
 - [x] T008 Fallbacks: failed film, data saver, reduced motion
 - [x] T008a The book you can turn (React Three Fiber), loaded only when reached; React Bits effects
 - [x] T009 Tests E to H
+- [x] T009a Movement between the pictures, after the owner's first try ("not smooth")
 - [ ] T010 The owner tries it on their own phone, and on one cheaper Android phone
 
 ## Test list
