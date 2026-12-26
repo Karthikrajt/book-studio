@@ -1,5 +1,6 @@
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Core.Money;
 using BookStudio.Infrastructure.Ai;
 using BookStudio.Infrastructure.Ai.Fake;
 using BookStudio.Infrastructure.Books;
@@ -162,7 +163,12 @@ public sealed class HalfPricePicturesTests : IAsyncLifetime
         Assert.InRange(studio.DrawnNow.Count - before, 0, 1);
         using var scope = services.Scope();
         var costs = await services.Db(scope).Costs.Where(c => c.BookId == id && c.Purpose.EndsWith(AiGateway.HalfPriceMark)).ToListAsync();
-        Assert.Equal(ordered, costs.Count);
+        // Each page is ordered once. An activity book's puzzles come from its random id, so now and then the stand-in drawing
+        // makes a puzzle that fails its check: the app orders that one redraw, and it is counted on the page.
+        var redraws = costs.Count(c => c.Purpose.Contains(CostReport.AutomaticRedraw));
+        Assert.Equal(ordered, costs.Count - redraws);
+        Assert.Equal(book.CurrentVersion!.Pages.Sum(p => p.RedoCount), redraws);
+        Assert.Equal(studio.Ordered.Count, costs.Count);
         Assert.All(costs, c => Assert.Equal(Price / 2, c.AmountUsd));
         Assert.False(await services.Db(scope).Costs.AnyAsync(c => c.Purpose.EndsWith(AiGateway.ReservedMark)));
         Assert.False(await services.Db(scope).PictureOrders.AnyAsync(o => o.UsedAt == null));
