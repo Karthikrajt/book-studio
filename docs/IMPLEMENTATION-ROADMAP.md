@@ -56,6 +56,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
 | 35 | Sky Kite Squad: an anime-style team for comics and colouring books | **Built** (approved and built 2026-12-25) | [`specs/035-anime-team`](../specs/035-anime-team/spec.md) | S |
 | 36 | Half-price pictures (a choice for each book: the pages are drawn within 24 hours at half price) | **Built** (approved and built 2026-12-26; not tried with real orders) | [`specs/036-half-price-pictures`](../specs/036-half-price-pictures/spec.md) | S |
+| 37 | Classic character library (characters of old tales, with their sources, to star in story books and comics) | **Being built** (approved 2026-12-26) | [`specs/037-character-library`](../specs/037-character-library/spec.md) | M |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -465,6 +466,13 @@ production-readiness report.
   and the owner is told.
 - **Database changes:** `AddHalfPricePictures`: `Books.HalfPricePictures`, table `PictureOrders`. **AI cost:** half for page pictures.
 - **Known issues:** not tried with real orders. OpenAI's own pages disagree on whether 2.6 Flare is covered.
+
+### Phase 37 – Classic character library
+
+- **Status:** being built since 2026-12-26, in three pull requests: the character files and the safety rule, the library page,
+  and "Make a story".
+- **Database changes:** none so far. **AI cost:** none for the library.
+- **Known issues:** see [`data/character-library/README.md`](../data/character-library/README.md) for what was checked and what was not.
 
 ## Dependencies
 

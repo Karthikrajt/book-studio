@@ -74,6 +74,11 @@ The existing repository is the source of truth. Work extends what is there; it d
   owner confirms them, on record; real people are never on the cover; pictures are new drawings, never copies of known
   photos or paintings; no community, religion or country is the villain. Names protected by the Emblems and Names
   (Prevention of Improper Use) Act, 1950 are never used, and neither is the national flag.
+- Another exception, chosen by the owner on 2026-12-26: a story book or comic may star characters of old tales from the
+  app's character library, and only those marked ready to use there (public domain or traditional folklore, with the source
+  on record). Folk-tale heroes who were real people, such as Birbal and Tenali Raman, are allowed; Gandhi, Nehru and
+  Shivaji are not. Every drawing is a new design: a copy of a film, studio or modern illustrator's design still fails the
+  picture check. Gods and sacred figures are told with respect.
 - AI-disclosure answers are stored per book and format and always included in listings and the KDP pack.
 - The owner's edits are recorded as `HumanEdit` rows: they are the evidence of human creative input.
 
@@ -115,4 +120,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-25
+**Version**: 1.5.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-26
