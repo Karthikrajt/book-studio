@@ -55,6 +55,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 33 | Colouring books with a coloured example (small finished picture and colour guide at the top of each page, the same picture large below it to colour) | **Built** (approved and built 2026-12-25; not tried with the real AI) | [`specs/033-colouring-with-example`](../specs/033-colouring-with-example/spec.md) | M |
 | 34 | History stories told by Grandpa and Grandma (real people of the past, facts ticked at Gate 1) | **Built** (approved and built 2026-12-25) | [`specs/034-history-stories`](../specs/034-history-stories/spec.md) | M |
 | 35 | Sky Kite Squad: an anime-style team for comics and colouring books | **Built** (approved and built 2026-12-25) | [`specs/035-anime-team`](../specs/035-anime-team/spec.md) | S |
+| 36 | Half-price pictures (a choice for each book: the pages are drawn within 24 hours at half price) | **Built** (approved and built 2026-12-26; not tried with real orders) | [`specs/036-half-price-pictures`](../specs/036-half-price-pictures/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -456,6 +457,14 @@ production-readiness report.
 - **Database changes:** `AddKiteSquad`: `Books.KiteSquad`. **AI cost (estimate):** ₹90 to ₹120 once for the team's pictures.
 - **Known issues:** not tried with the real AI. The name needs a trademark check before the first cover. The income planner
   doesn't suggest the team yet.
+
+### Phase 36 – Half-price pictures
+
+- **Status:** built 2026-12-26. A box at Gate 1, off at first, for every kind of book except story collections. The pages are
+  ordered through OpenAI's Batch API; the book waits and goes on by itself. If OpenAI refuses, the pages are drawn at the normal price
+  and the owner is told.
+- **Database changes:** `AddHalfPricePictures`: `Books.HalfPricePictures`, table `PictureOrders`. **AI cost:** half for page pictures.
+- **Known issues:** not tried with real orders. OpenAI's own pages disagree on whether 2.6 Flare is covered.
 
 ## Dependencies
 

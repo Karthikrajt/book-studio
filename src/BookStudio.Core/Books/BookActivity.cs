@@ -114,6 +114,7 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         var drawn = pages.Count(p => p.ImageAssetId is not null);
         var allDrawn = total > 0 && drawn == total;
         var note = book.StatusNote ?? "";
+        var ordered = note.Contains(Ai.PictureOrder.WaitingWords, StringComparison.Ordinal);
         var wantsCover = expectCoverArt || version?.CoverArtAssetId is not null;
         var coverDone = version?.CoverArtAssetId is not null;
         var redrawing = book.Status == BookStatus.ChecksFailed || note.Contains("redraw", StringComparison.OrdinalIgnoreCase);
@@ -164,7 +165,7 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         [
             new("Drawing the pages",
                 book.Status == BookStatus.IdeaApproved && drawn == 0 ? StepState.Working : allDrawn ? StepState.Done : StepState.Working,
-                allDrawn ? $"{total} drawings" : book.Status == BookStatus.IdeaApproved && drawn == 0 ? "Starting shortly" : $"Drawing page {drawn + 1} of {total}",
+                allDrawn ? $"{total} drawings" : book.Status == BookStatus.IdeaApproved && drawn == 0 ? "Starting shortly" : ordered ? note : $"Drawing page {drawn + 1} of {total}",
                 drawn, total),
         ]);
 
@@ -179,7 +180,7 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         {
             var failedPages = pages.Count(p => p.Flagged);
             stages.Add(new("Checking every page", StepState.Done));
-            stages.Add(new("Redrawing pages that failed a check", StepState.Working, failedPages > 0 ? $"{failedPages} page(s) failed a check" : null));
+            stages.Add(new("Redrawing pages that failed a check", StepState.Working, ordered ? note : failedPages > 0 ? $"{failedPages} page(s) failed a check" : null));
             stages.Add(new("Checking again and laying out the print files", StepState.Pending));
         }
         else

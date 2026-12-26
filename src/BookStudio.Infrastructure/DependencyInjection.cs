@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<BookStudio.Infrastructure.Publishing.PublishingPackage>();
         services.AddScoped<DrawingChoice>();
         services.AddScoped<AiGateway>();
+        services.AddScoped<PictureOrders>();
         services.AddScoped<AiServiceTester>();
         services.AddScoped<CostEstimator>();
         services.AddScoped<PromptLibrary>();

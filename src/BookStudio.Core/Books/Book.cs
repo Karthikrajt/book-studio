@@ -56,6 +56,15 @@ public sealed class Book
     /// bigger size. The owner's choice, until the idea is approved.</summary>
     public bool FinerPictures { get; set; }
 
+    /// <summary>The pages are drawn at the drawing service's half price, which can take up to a day. The chart, the
+    /// cover and the redraws the owner asks for are drawn at once at the normal price. The owner's choice, until the
+    /// idea is approved.</summary>
+    public bool HalfPricePictures { get; set; }
+
+    /// <summary>Whether this kind of book can wait for its pictures. A story collection can't: the owner approves
+    /// it story by story, so each story would wait a day.</summary>
+    public static bool CanWaitForPictures(BookType type) => type != BookType.StoryCollection;
+
     public BookStatus Status { get; private set; } = BookStatus.Idea;
     public DateTimeOffset StatusChangedAt { get; private set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

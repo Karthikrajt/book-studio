@@ -309,11 +309,27 @@ public sealed partial class ColouringGenerator(
                 await EnsureStickerSheetAsync(book, version, cancellationToken);
             }
 
+            var waiting = 0;
             foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
             {
-                await DrawPageAsync(book, page, note: null, cancellationToken, AssetOrigins.First);
+                try
+                {
+                    await DrawPageAsync(book, page, note: null, cancellationToken, AssetOrigins.First);
+                }
+                catch (PictureWaitingException)
+                {
+                    waiting++;
+                    continue;
+                }
+
                 book.StatusNote = $"Drew page {page.Number} of {version.Pages.Count}";
                 await db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (waiting > 0)
+            {
+                await WaitForPicturesAsync(book, waiting, redrawing: false, cancellationToken);
+                return;
             }
 
             if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
@@ -350,12 +366,28 @@ public sealed partial class ColouringGenerator(
                 var fixes = (await prompts.GetAsync("picture.fixes", cancellationToken)).Text;
                 foreach (var page in failed)
                 {
-                    page.RedoCount += RedoCost(book, page);
                     var before = ReplacedPicture.Of(page);
                     var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !c.Unanswered && !SubjectChecks.Contains(c.Name)).Select(c => (c, (IReadOnlyList<string>)(c.Issues ?? [])))], fixes, always);
-                    await DrawPageAsync(book, page, correction.Note, cancellationToken, AssetOrigins.Automatic, correction.Reason);
+                    page.RedoCount += RedoCost(book, page);
+                    try
+                    {
+                        await DrawPageAsync(book, page, correction.Note, cancellationToken, AssetOrigins.Automatic, correction.Reason);
+                    }
+                    catch (PictureWaitingException)
+                    {
+                        page.RedoCount -= RedoCost(book, page);
+                        waiting++;
+                        continue;
+                    }
+
                     ReplacedPicture.Remember(page, before);
                     await db.SaveChangesAsync(cancellationToken);
+                }
+
+                if (waiting > 0)
+                {
+                    await WaitForPicturesAsync(book, waiting, redrawing: true, cancellationToken);
+                    return;
                 }
 
                 await CheckAllAsync(book, version, cancellationToken);
@@ -375,6 +407,14 @@ public sealed partial class ColouringGenerator(
         {
             await StopAsync(book, ex, cancellationToken);
         }
+    }
+
+    /// <summary>The book's half-price pictures are ordered but not all ready: <c>PictureOrders</c> starts the work again
+    /// when they are. The note must not start with "Waiting:", which means that the book needs the owner.</summary>
+    internal async Task WaitForPicturesAsync(Book book, int count, bool redrawing, CancellationToken cancellationToken)
+    {
+        book.StatusNote = $"{(redrawing ? "Redrawing" : "Drawing")} {count} {(count == 1 ? "picture" : "pictures")}{PictureOrder.WaitingWords} This can take up to 24 hours, and the book goes on by itself";
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>After a Gate 2 redo: makes a new version and redraws the pages the owner asked for, using their notes.</summary>
@@ -622,7 +662,7 @@ public sealed partial class ColouringGenerator(
         var references = withHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken, book.KiteSquad ? page.Subject : null) : BookReferences.None;
         values["References"] = references.WhoIsWho;
         var request = new ImageRequest(template.Key, template.Render(values).Trim(), example ? ColourExample.PictureSize : ImageWidth, example ? ColourExample.PictureSize : ImageHeight, ImageQuality.Medium, References: references.ForRequest);
-        var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
+        var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
         var asset = new Asset
         {

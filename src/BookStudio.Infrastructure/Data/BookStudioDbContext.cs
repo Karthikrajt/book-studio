@@ -31,6 +31,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
     public DbSet<PlatformQuota> PlatformQuotas => Set<PlatformQuota>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<Cost> Costs => Set<Cost>();
+    public DbSet<BookStudio.Core.Ai.PictureOrder> PictureOrders => Set<BookStudio.Core.Ai.PictureOrder>();
     public DbSet<PromptTemplate> PromptTemplates => Set<PromptTemplate>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<BookProposal> BookProposals => Set<BookProposal>();
@@ -204,6 +205,15 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
         {
             b.HasIndex(x => x.At);
             b.HasIndex(x => x.BookId);
+        });
+
+        builder.Entity<BookStudio.Core.Ai.PictureOrder>(b =>
+        {
+            b.Property(x => x.Purpose).HasMaxLength(BookStudio.Core.Ai.PictureOrder.MaxPurposeLength);
+            b.Property(x => x.RemoteId).HasMaxLength(200);
+            b.Property(x => x.Problem).HasMaxLength(BookStudio.Core.Ai.PictureOrder.MaxProblemLength);
+            b.HasIndex(x => new { x.BookId, x.Purpose }).IsUnique().HasFilter("\"UsedAt\" IS NULL");
+            b.HasOne<Book>().WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<PromptTemplate>(b =>

@@ -49,12 +49,160 @@ public sealed class AiGateway(
             ? new DrawingChoice { Model = options.Value.OpenAi.FinerImageModel, LongEdge = options.Value.OpenAi.FinerImageEdge }.Apply(request)
             : drawing.Apply(request);
 
-    public async Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default)
+    /// <summary>Whether pictures can be drawn at half price, when they may take up to a day.</summary>
+    public bool OffersHalfPrice => imageModel.OvernightPriceShare < 1m;
+
+    /// <summary>The share of the usual price that a book's page pictures cost.</summary>
+    public decimal PageShare(Book book) => book.HalfPricePictures && Book.CanWaitForPictures(book.Type) ? imageModel.OvernightPriceShare : 1m;
+
+    /// <param name="mayWait">The picture can come later. In a book with half-price pictures it is then ordered, and
+    /// <see cref="PictureWaitingException"/> says that it is not ready yet.</param>
+    public async Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default, bool mayWait = false)
     {
-        var finer = bookId is { } id && await db.Books.Where(b => b.Id == id).Select(b => b.FinerPictures).FirstOrDefaultAsync(cancellationToken);
-        var chosen = Drawn(request, finer);
-        return await CallAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose, imageModel.EstimateCostUsd(chosen),
+        var book = bookId is { } id ? await db.Books.Where(b => b.Id == id).Select(b => new { b.FinerPictures, b.HalfPricePictures, b.Status, b.Type }).FirstOrDefaultAsync(cancellationToken) : null;
+        var chosen = Drawn(request, book?.FinerPictures == true);
+        if (mayWait && book is { HalfPricePictures: true, Status: BookStatus.Generating or BookStatus.ChecksFailed } && Book.CanWaitForPictures(book.Type) && OffersHalfPrice && drawing.Model is null)
+        {
+            return await OvernightAsync(bookId!.Value, purpose, chosen, cancellationToken);
+        }
+
+        return await DrawNowAsync(bookId, purpose, chosen, cancellationToken);
+    }
+
+    private Task<ImageResult> DrawNowAsync(Guid? bookId, string purpose, ImageRequest chosen, CancellationToken cancellationToken) =>
+        CallAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose, imageModel.EstimateCostUsd(chosen),
             () => TimedAsync(chosen, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+
+    /// <summary>A picture at half price: ordered the first time, collected when it is ready. When the service won't draw
+    /// it at that price, it is drawn at the normal one and the owner is told.</summary>
+    private async Task<ImageResult> OvernightAsync(Guid bookId, string purpose, ImageRequest chosen, CancellationToken cancellationToken)
+    {
+        var name = Purpose(purpose);
+        var order = await db.PictureOrders.FirstOrDefaultAsync(o => o.BookId == bookId && o.Purpose == name && o.UsedAt == null, cancellationToken);
+        if (order is { RemoteId: null, State: PictureOrderState.Waiting })
+        {
+            // The app stopped while it was ordering. The service may have the order, so its cost stays on record.
+            order.UsedAt = clock.GetUtcNow();
+            if (await db.Costs.FindAsync([order.CostId], cancellationToken) is { } unknown)
+            {
+                SetTimedOut(unknown, purpose, unknown.AmountUsd, 1);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            order = null;
+        }
+
+        order ??= await OrderAsync(bookId, name, chosen, cancellationToken);
+        if (order.State == PictureOrderState.Waiting)
+        {
+            await CheckOrderAsync(order, cancellationToken);
+        }
+
+        switch (order.State)
+        {
+            case PictureOrderState.Waiting:
+                throw new PictureWaitingException();
+
+            case PictureOrderState.Ready:
+                var result = await imageModel.CollectAsync(order.RemoteId!, chosen, cancellationToken);
+                if (await db.Costs.FindAsync([order.CostId], cancellationToken) is { } cost && cost.Purpose.EndsWith(ReservedMark, StringComparison.Ordinal))
+                {
+                    Settle(cost, purpose + HalfPriceMark, result.Model, result.Usage);
+                    await db.SaveChangesAsync(CancellationToken.None);
+                }
+
+                // Saved together with the page that gets the picture: if the app stops before that, the picture is
+                // collected again, and it is not paid for again.
+                order.UsedAt = clock.GetUtcNow();
+                return result with { Seconds = 0 };
+
+            default:
+                await RaiseAlertOnceAsync(AlertLevel.Warning, $"The AI service did not draw some pictures at half price ({order.Problem}). They are drawn at the normal price.", bookId, cancellationToken);
+                var now = await DrawNowAsync(bookId, purpose, chosen, cancellationToken);
+                order.UsedAt = clock.GetUtcNow();
+                return now;
+        }
+    }
+
+    private async Task<PictureOrder> OrderAsync(Guid bookId, string purpose, ImageRequest chosen, CancellationToken cancellationToken)
+    {
+        var estimateUsd = imageModel.EstimateCostUsd(chosen) * imageModel.OvernightPriceShare;
+        var cost = await ReserveAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose + HalfPriceMark, estimateUsd, cancellationToken);
+        var order = new PictureOrder { BookId = bookId, Purpose = purpose, CostId = cost.Id, OrderedAt = clock.GetUtcNow() };
+        db.PictureOrders.Add(order);
+        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            order.RemoteId = await imageModel.OrderAsync(chosen, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            if (ex.TimedOutCalls > 0)
+            {
+                SetTimedOut(cost, purpose + HalfPriceMark, estimateUsd, ex.TimedOutCalls);
+            }
+            else
+            {
+                db.Costs.Remove(cost);
+            }
+
+            if (ex.Transient)
+            {
+                db.PictureOrders.Remove(order);
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
+
+            Refuse(order, ex.Message);
+        }
+
+        await db.SaveChangesAsync(CancellationToken.None);
+        return order;
+    }
+
+    /// <summary>Asks the service how an order is doing and saves the answer. A refused order costs nothing.</summary>
+    public async Task CheckOrderAsync(PictureOrder order, CancellationToken cancellationToken = default)
+    {
+        ImageOrderCheck check;
+        try
+        {
+            check = await imageModel.CheckOrderAsync(order.RemoteId!, cancellationToken);
+        }
+        catch (AiServiceException ex) when (ex.Status == 404)
+        {
+            // Another key was entered since: the order can't be reached any more, but it may have been charged.
+            Refuse(order, "the order is not on this AI key");
+            if (await db.Costs.FindAsync([order.CostId], cancellationToken) is { } lost)
+            {
+                SetTimedOut(lost, order.Purpose, lost.AmountUsd, 1);
+            }
+
+            await db.SaveChangesAsync(CancellationToken.None);
+            return;
+        }
+
+        if (check.State == PictureOrderState.Waiting)
+        {
+            return;
+        }
+
+        order.State = check.State;
+        if (check.State == PictureOrderState.Refused)
+        {
+            Refuse(order, check.Problem ?? "no reason given");
+            if (await db.Costs.FindAsync([order.CostId], cancellationToken) is { } cost)
+            {
+                db.Costs.Remove(cost);
+            }
+        }
+
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    private static void Refuse(PictureOrder order, string problem)
+    {
+        order.State = PictureOrderState.Refused;
+        order.Problem = problem.Length > PictureOrder.MaxProblemLength ? problem[..PictureOrder.MaxProblemLength] : problem;
     }
 
     private async Task<ImageResult> TimedAsync(ImageRequest request, CancellationToken cancellationToken)
@@ -169,6 +317,9 @@ public sealed class AiGateway(
     /// <summary>Marks a cost row whose call is still running (or whose app stopped during the call).</summary>
     public const string ReservedMark = " (reserved)";
 
+    /// <summary>Marks the cost of a picture drawn at half price.</summary>
+    public const string HalfPriceMark = " (half price)";
+
     /// <summary>Marks a cost row for tries that got no answer in time. It holds the most they could have cost.</summary>
     public const string TimedOutMark = " (timed out, may have been charged)";
 
@@ -205,13 +356,7 @@ public sealed class AiGateway(
         }
 
         var (usedModel, usage) = describe(result);
-        cost.Model = usedModel;
-        cost.Purpose = Purpose(purpose);
-        cost.InputTokens = usage.InputTokens;
-        cost.OutputTokens = usage.OutputTokens;
-        cost.Images = usage.Images;
-        cost.AmountUsd = usage.CostUsd;
-        cost.AmountInr = ToInr(usage.CostUsd);
+        Settle(cost, purpose, usedModel, usage);
         if (usage.TimedOutCalls > 0)
         {
             // Earlier tries got no answer in time; they are a line of their own, so this call's cost stays exact.
@@ -222,6 +367,18 @@ public sealed class AiGateway(
 
         await db.SaveChangesAsync(CancellationToken.None);
         return result;
+    }
+
+    /// <summary>Replaces a reservation with what the call really cost.</summary>
+    private void Settle(Cost cost, string purpose, string model, AiUsage usage)
+    {
+        cost.Model = model;
+        cost.Purpose = Purpose(purpose);
+        cost.InputTokens = usage.InputTokens;
+        cost.OutputTokens = usage.OutputTokens;
+        cost.Images = usage.Images;
+        cost.AmountUsd = usage.CostUsd;
+        cost.AmountInr = ToInr(usage.CostUsd);
     }
 
     /// <summary>Records <paramref name="calls"/> tries without an answer at the most they could have cost.</summary>

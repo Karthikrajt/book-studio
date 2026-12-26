@@ -166,7 +166,78 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
 
     private static JsonObject AnyJson() => new() { ["type"] = "json_object" };
 
+    /// <summary>OpenAI's Batch API: half the price, answered within 24 hours. Other services with the same API may not have it.</summary>
+    public decimal OvernightPriceShare =>
+        Uri.TryCreate(Settings.BaseUrl, UriKind.Absolute, out var address) && address.Host.Equals("api.openai.com", StringComparison.OrdinalIgnoreCase) ? 0.5m : 1m;
+
+    /// <summary>One batch for each picture, so every page can be followed, collected and paid for on its own.</summary>
+    public async Task<string> OrderAsync(ImageRequest request, CancellationToken cancellationToken = default)
+    {
+        var (path, body) = Drawing(request);
+        var line = new JsonObject { ["custom_id"] = "picture", ["method"] = "POST", ["url"] = "/v1/" + path, ["body"] = body }.ToJsonString();
+        var (file, _) = await SendAsync(() => new MultipartFormDataContent
+        {
+            { new StringContent("batch"), "purpose" },
+            { new StringContent(line), "file", "picture.jsonl" },
+        }, HttpMethod.Post, "files", cancellationToken);
+        var (batch, _) = await PostAsync("batches", new JsonObject
+        {
+            ["input_file_id"] = (string?)file["id"],
+            ["endpoint"] = "/v1/" + path,
+            ["completion_window"] = "24h",
+        }, cancellationToken);
+        return (string?)batch["id"] ?? throw new AiServiceException("The AI service gave no number for the picture order.");
+    }
+
+    public async Task<ImageOrderCheck> CheckOrderAsync(string orderId, CancellationToken cancellationToken = default)
+    {
+        var (batch, _) = await SendAsync(HttpMethod.Get, "batches/" + orderId, null, cancellationToken);
+        var status = (string?)batch["status"];
+        if (status is not ("completed" or "failed" or "expired" or "cancelled"))
+        {
+            return new ImageOrderCheck(PictureOrderState.Waiting);
+        }
+
+        if (batch["output_file_id"] is not null)
+        {
+            return new ImageOrderCheck(PictureOrderState.Ready);
+        }
+
+        var problem = (string?)batch["errors"]?["data"]?[0]?["message"];
+        if (problem is null && (string?)batch["error_file_id"] is { } errors)
+        {
+            var (answer, _) = await SendAsync(HttpMethod.Get, $"files/{errors}/content", null, cancellationToken);
+            problem = (string?)answer["response"]?["body"]?["error"]?["message"] ?? (string?)answer["error"]?["message"];
+        }
+
+        return new ImageOrderCheck(PictureOrderState.Refused, Truncate(problem ?? (status == "expired" ? "it was not drawn within 24 hours" : $"the order {status}"), 300));
+    }
+
+    public async Task<ImageResult> CollectAsync(string orderId, ImageRequest request, CancellationToken cancellationToken = default)
+    {
+        var (batch, _) = await SendAsync(HttpMethod.Get, "batches/" + orderId, null, cancellationToken);
+        var (answer, _) = await SendAsync(HttpMethod.Get, $"files/{(string?)batch["output_file_id"]}/content", null, cancellationToken);
+        var json = answer["response"]?["body"] ?? throw new AiServiceException("The half-price picture order came back empty.");
+        var picture = Picture(json, request, 0);
+        return picture with { Usage = picture.Usage with { CostUsd = picture.Usage.CostUsd * OvernightPriceShare } };
+    }
+
     public async Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
+    {
+        var (path, body) = Drawing(request);
+        var (json, timedOut) = await PostAsync(path, body, cancellationToken);
+        return Picture(json, request, timedOut);
+    }
+
+    private ImageResult Picture(JsonNode json, ImageRequest request, int timedOut)
+    {
+        var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
+            ?? throw new AiServiceException("The image service returned no image.");
+        return new ImageResult(Convert.FromBase64String(b64), request.Model ?? Settings.ImageModel, request.Seed, ImageUsage(json, request, timedOut));
+    }
+
+    /// <summary>Where a drawing is asked for, and the request itself.</summary>
+    private (string Path, JsonObject Body) Drawing(ImageRequest request)
     {
         var model = request.Model ?? Settings.ImageModel;
         var capabilities = Settings.FactsFor(model)?.Capabilities ?? ImageCapabilities.Unknown;
@@ -202,11 +273,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             path = "images/edits";
         }
 
-        var (json, timedOut) = await PostAsync(path, body, cancellationToken);
-        var b64 = json["data"]?[0]?["b64_json"]?.GetValue<string>()
-            ?? throw new AiServiceException("The image service returned no image.");
-        return new ImageResult(Convert.FromBase64String(b64), model, request.Seed,
-            ImageUsage(json, request, timedOut));
+        return (path, body);
     }
 
     public async Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
@@ -322,7 +389,10 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     /// <summary>Sends one call, trying again after short-lived errors (busy, server error, time-out, no connection)
     /// as set in <see cref="OpenAiOptions.Retries"/>. Refusals that need a fix fail at once.
     /// Tries that got no answer in time are counted, because the provider may still charge for them.</summary>
-    private async Task<(JsonNode Json, int TimedOut)> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
+    private Task<(JsonNode Json, int TimedOut)> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken) =>
+        SendAsync(() => body is null ? null : JsonContent.Create(body), method, path, cancellationToken);
+
+    private async Task<(JsonNode Json, int TimedOut)> SendAsync(Func<HttpContent?> content, HttpMethod method, string path, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(Settings.ApiKey))
         {
@@ -334,7 +404,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
         var timedOut = 0;
         for (var attempt = 0; ; attempt++)
         {
-            var (json, error, retryAfter) = await SendOnceAsync(settings, method, path, body, cancellationToken);
+            var (json, error, retryAfter) = await SendOnceAsync(settings, method, path, content(), cancellationToken);
             if (json is not null)
             {
                 return (json, timedOut);
@@ -343,7 +413,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             timedOut += error!.TimedOutCalls;
             if (!error.Transient)
             {
-                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut, FormatRefused = error.FormatRefused };
+                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut, FormatRefused = error.FormatRefused, Status = error.Status };
             }
 
             if (attempt >= retries)
@@ -358,11 +428,11 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
     }
 
     private async Task<(JsonNode? Json, AiServiceException? Error, TimeSpan? RetryAfter)> SendOnceAsync(
-        OpenAiOptions settings, HttpMethod method, string path, JsonObject? body, CancellationToken cancellationToken)
+        OpenAiOptions settings, HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(method, new Uri(new Uri(settings.BaseUrl), path))
         {
-            Content = body is null ? null : JsonContent.Create(body),
+            Content = content,
         };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
         HttpResponseMessage response;
@@ -387,7 +457,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
                 // The body holds the provider's error message; it never contains our key.
                 var error = new AiServiceException(
                     $"The AI service answered {(int)response.StatusCode} for {path}: {ErrorMessage(text)}",
-                    transient: IsTransient((int)response.StatusCode, text)) { FormatRefused = RefusesFormat((int)response.StatusCode, text) };
+                    transient: IsTransient((int)response.StatusCode, text)) { FormatRefused = RefusesFormat((int)response.StatusCode, text), Status = (int)response.StatusCode };
                 return (null, error, RetryAfter(response));
             }
 

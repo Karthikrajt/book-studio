@@ -277,6 +277,20 @@ public sealed class BookWorkflow(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Gate 1: pages drawn at half price (up to a day) or at once.</summary>
+    public async Task SetHalfPriceAsync(Guid bookId, bool halfPrice, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        AtGateOne(book);
+        if (!Book.CanWaitForPictures(book.Type))
+        {
+            throw new InvalidOperationException("Half-price pictures are not for story collections: every story would wait up to a day.");
+        }
+
+        book.HalfPricePictures = halfPrice;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Gate 1: puts the heroes on one page, or takes them off it, in a new version.</summary>
     public async Task ToggleHeroesAsync(Guid bookId, int pageNumber, string by, CancellationToken cancellationToken = default)
     {

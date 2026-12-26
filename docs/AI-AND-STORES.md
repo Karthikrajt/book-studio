@@ -154,6 +154,14 @@ token prices the list price from Settings is recorded. The check before a call s
 are rounded up; pictures bigger than 1024 × 1536 are estimated higher. Settings → AI service also says what the drawing
 model can do (reference pictures and sizes). Each picture keeps its size, quality, cost and time.
 
+## Half-price pictures
+
+Gate 1 has a box "Half-price pictures" (not for story collections). The book's pages are then ordered through OpenAI's Batch
+API: half the price, drawn within 24 hours. The worker asks every 10 minutes, for free, and the book goes on by itself when all
+pages are drawn. An automatic redraw is ordered too. The chart, the cover and your own redraws are drawn at once at the normal
+price. If OpenAI refuses an order, nothing is charged for it, the page is drawn at the normal price, and Today shows why. Ordered
+pictures are kept in the table `PictureOrders`, so a restart never orders one twice.
+
 ## Characters and their reference pictures
 
 Settings → Characters lists the brand's and each series' characters. A draft can be changed; **Make reference

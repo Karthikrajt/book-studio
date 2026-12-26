@@ -23,6 +23,7 @@ GlobalJobFilters.Filters.Add(new FailedJobAlertFilter(host.Services.GetRequiredS
 // Regular jobs. Times are UTC; India is UTC+5:30.
 var recurring = host.Services.GetRequiredService<IRecurringJobManager>();
 recurring.AddOrUpdate<BookJobs>("publish-due", j => j.PublishDue(), "*/15 * * * *");
+recurring.AddOrUpdate<PictureJobs>("half-price-pictures", j => j.CheckOrders(CancellationToken.None), "*/10 * * * *");
 recurring.AddOrUpdate<BookJobs>("nightly-backup", j => j.NightlyBackup(), "30 20 * * *");        // 2:00 AM India
 recurring.AddOrUpdate<BookJobs>("weekly-files-backup", j => j.WeeklyFilesBackup(), "30 21 * * 6"); // Sunday 3:00 AM India
 recurring.AddOrUpdate<BookJobs>("morning-summary", j => j.MorningSummary(), "30 1 * * *");       // 7:00 AM India
