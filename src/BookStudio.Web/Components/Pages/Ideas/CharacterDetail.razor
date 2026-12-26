@@ -1,0 +1,101 @@
+@page "/ideas/characters/{Id}"
+@using BookStudio.Core.Characters
+@inherits StudioPage
+@inject ClassicCharacters Library
+
+<PageTitle>@(character?.Name ?? "Character") · Book Studio</PageTitle>
+
+<div class="page page-narrow">
+    @if (character is null)
+    {
+        <PageHeader BackHref="ideas/characters" BackLabel="Character library" Title="Character not found" />
+        <section class="card">
+            <EmptyState IconName="books" Title="This character isn't in the library" Text="It may have been taken out when a mistake was corrected.">
+                <a class="button" href="ideas/characters">Open the library</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        <PageHeader BackHref="ideas/characters" BackLabel="Character library" Eyebrow="@character.Category" Title="@character.Name"
+                    Description="@(character.OtherNames.Count == 0 ? null : $"Also called {string.Join(", ", character.OtherNames)}")">
+            <Info><div class="row"><CharacterStatus Character="character" /></div></Info>
+        </PageHeader>
+
+        @if (!character.ReadyToUse)
+        {
+            <p class="form-error notice"><Icon Name="alert" Class="icon-sm" /><span class="notice-body">You can read about this character, but it can't star in a book: @Reason(character).</span></p>
+        }
+
+        <section class="card" aria-labelledby="story-heading">
+            <h2 id="story-heading">The story</h2>
+            <p>@character.Summary</p>
+            <dl class="summary-list">
+                <dt>From</dt><dd>@character.Story</dd>
+                <dt>Author</dt><dd>@character.Author, @character.Year</dd>
+                <dt>Country</dt><dd>@character.Country (@character.Culture)</dd>
+                <dt>In the story</dt><dd>@character.Role</dd>
+                @if (character.Relationships.Count > 0)
+                {
+                    <dt>Close to</dt><dd>@string.Join(", ", character.Relationships)</dd>
+                }
+                <dt>Teaches</dt><dd>@character.Lesson</dd>
+                <dt>For ages</dt><dd>@character.AgeRange@(character.NeedsGentleRetelling ? ". Needs a gentle retelling, because the old tale has parts that are too dark for small children" : "")</dd>
+                @if (character.Sacred)
+                {
+                    <dt>Sacred</dt><dd>A god or sacred figure. Tell the story with respect.</dd>
+                }
+                @if (character.RealPerson)
+                {
+                    <dt>Real person</dt><dd>Lived long ago. The tales are folk tales, not history.</dd>
+                }
+            </dl>
+        </section>
+
+        <section class="card" aria-labelledby="look-heading">
+            <h2 id="look-heading">Character and look</h2>
+            <dl class="summary-list">
+                <dt>Is</dt><dd>@(character.Species == character.Kind ? character.Kind : $"{character.Kind}: {character.Species}")</dd>
+                <dt>Personality</dt><dd>@Words(character.Personality)</dd>
+                <dt>Looks</dt><dd>@character.Look</dd>
+                @if (character.Clothing is not ("" or "None"))
+                {
+                    <dt>Wears</dt><dd>@Words([character.Clothing])</dd>
+                }
+                @if (character.Accessories.Count > 0)
+                {
+                    <dt>Carries</dt><dd>@Words(character.Accessories)</dd>
+                }
+                @if (character.Abilities is not ([] or ["None recorded"]))
+                {
+                    <dt>Good at</dt><dd>@Words(character.Abilities)</dd>
+                }
+            </dl>
+            <details>
+                <summary>Words for the drawing</summary>
+                <p class="small">@character.DrawingWords</p>
+            </details>
+        </section>
+
+        <section class="card" aria-labelledby="rights-heading">
+            <h2 id="rights-heading">Copyright and source</h2>
+            <p><strong>@character.Copyright.</strong> @character.CopyrightNotes</p>
+            <p class="small">Source: @character.Source</p>
+            <p class="small">@character.Checked.</p>
+            <p class="muted small">Research notes, not legal advice.</p>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private ClassicCharacter? character;
+
+    protected override void OnParametersSet() => character = Library.Find(Id);
+
+    /// <summary>The library's own words, without the "No:" or "Not yet:" in front.</summary>
+    private static string Reason(ClassicCharacter character) => character.Eligibility[(character.Eligibility.IndexOf(':') + 1)..].Trim();
+
+    private static string Words(IReadOnlyList<string> parts) => string.Join(", ", parts) is { Length: > 0 } text ? char.ToUpperInvariant(text[0]) + text[1..] : "";
+}

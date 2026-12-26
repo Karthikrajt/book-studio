@@ -192,7 +192,7 @@ def main():
                 "suitable_age_range": flags.get("age", "7-12" if scary else "3-8"), "popularity_level": POP[pop],
                 "source_reference": f"{src['title']}. {src['author']}. {src['year']}." + (f" Checked: {check['url']}" if check else ""),
                 "copyright_status": status, "copyright_notes": notes, "commercial_usage_eligibility": eligible,
-                "verification_status": check["result"] if check else "Not checked online: written from the researcher's knowledge of the source",
+                "verification_status": check["result"] if check else "Looked up online, but no page was found: written from the researcher's knowledge of the source",
                 "illustration_prompt": prompt,
                 "ready_to_use": ready, "gentle_retelling": scary, "real_person": real, "sacred_figure": sacred, "_at": at, "_pop": int(pop),
                 "_evidence": evidence_of(check), "_languages": int(check["languages"] or 0) if check else 0,
