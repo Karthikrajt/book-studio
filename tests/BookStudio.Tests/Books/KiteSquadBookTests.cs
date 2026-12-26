@@ -53,48 +53,7 @@ public class KiteSquadBookTests(TestDatabase database) : IClassFixture<TestDatab
 {
     private static readonly string[] Children = [.. KiteSquad.Starters.Select(s => s.Name)];
 
-    private sealed class Recording : IImageModel, IVisionModel, ITextModel
-    {
-        private readonly FakeImageModel images = new();
-        private readonly FakeVisionModel vision = new();
-        private readonly FakeTextModel text = new();
-
-        public string Provider => "fake";
-
-        public string Model => "recording";
-
-        public List<ImageRequest> Images { get; } = [];
-
-        public List<VisionRequest> Checks { get; } = [];
-
-        public List<TextRequest> Texts { get; } = [];
-
-        public decimal EstimateCostUsd(ImageRequest request) => 0m;
-
-        public decimal EstimateCostUsd(VisionRequest request) => 0m;
-
-        public decimal EstimateCostUsd(TextRequest request) => 0m;
-
-        public Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default)
-        {
-            Images.Add(request);
-            return images.GenerateAsync(request, cancellationToken);
-        }
-
-        public Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default)
-        {
-            Checks.Add(request);
-            return vision.ReviewAsync(request, cancellationToken);
-        }
-
-        public Task<TextResult> CompleteAsync(TextRequest request, CancellationToken cancellationToken = default)
-        {
-            Texts.Add(request);
-            return text.CompleteAsync(request, cancellationToken);
-        }
-    }
-
-    private TestServices Services(Recording models) =>
+    private TestServices Services(RecordingModels models) =>
         new(database, new() { ["Spending:ColouringBookLimitInr"] = "1000", ["Spending:StoryBookLimitInr"] = "1000" }, s =>
         {
             s.AddScoped<IImageModel>(_ => models);
@@ -140,7 +99,7 @@ public class KiteSquadBookTests(TestDatabase database) : IClassFixture<TestDatab
     [InlineData(BookType.ColourByExample, "example.picture")]
     public async Task A_colouring_page_is_drawn_from_the_children_it_names_only(BookType type, string prompt)
     {
-        var models = new Recording();
+        var models = new RecordingModels();
         await using var services = Services(models);
         await LockTeamAsync(services);
         models.Images.Clear();
@@ -185,7 +144,7 @@ public class KiteSquadBookTests(TestDatabase database) : IClassFixture<TestDatab
     [Fact]
     public async Task A_comic_stars_the_team_without_Dishu_and_Ruva()
     {
-        var models = new Recording();
+        var models = new RecordingModels();
         await using var services = Services(models);
         await LockTeamAsync(services);
         models.Images.Clear();
@@ -223,7 +182,7 @@ public class KiteSquadBookTests(TestDatabase database) : IClassFixture<TestDatab
     [Fact]
     public async Task The_team_is_added_once_as_drafts_and_the_owners_names_and_looks_are_used()
     {
-        var models = new Recording();
+        var models = new RecordingModels();
         await using var services = Services(models);
         await ClearAsync(services);
         using (var scope = services.Scope())

@@ -6,7 +6,7 @@
 - [x] T004 Constitution 1.5.0, `CLAUDE.md`, roadmap
 - [x] T005 Library read and searched in memory, with tests
 - [x] T006 Character library page and character page, at phone and desktop widths
-- [ ] T007 Book remembers its characters (migration), with tests
-- [ ] T008 New book filled in from a character, up to three more
-- [ ] T009 Story and comic writer, look and checks use the chosen characters, with tests
+- [x] T007 Book remembers its characters (migration), with tests
+- [x] T008 New book filled in from a character, up to three more
+- [x] T009 Story and comic writer, look and checks use the chosen characters, with tests
 - [ ] T010 The owner makes the first real book with a library character

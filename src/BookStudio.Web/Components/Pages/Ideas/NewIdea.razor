@@ -4,12 +4,15 @@
 @using System.Text.Json.Nodes
 @using BookStudio.Core.Ai
 @using BookStudio.Core.Books
+@using BookStudio.Core.Characters
 @using BookStudio.Core.Comics
 @using BookStudio.Core.Money
 @using BookStudio.Infrastructure.Ai
 @using BookStudio.Infrastructure.Books
 @using BookStudio.Infrastructure.Prompts
 @inherits StudioPage
+@inject ClassicCharacters Library
+@inject ContentSafety Safety
 
 <PageTitle>New idea · Book Studio</PageTitle>
 
@@ -89,6 +92,51 @@
                         </InputSelect>
                         <span class="field-hint" id="activity-hint">@ActivityHint()</span>
                     </label>
+                }
+                @if (stars.Count > 0)
+                {
+                    <div class="field">
+                        <span>Characters from the library</span>
+                        @if (LibraryStars.CanBe(form.Type))
+                        {
+                            <ul class="list">
+                                @foreach (var star in stars)
+                                {
+                                    <li class="row" @key="star.Id">
+                                        <span class="book-row-text"><strong>@star.Name</strong><span class="muted small">@star.Story</span></span>
+                                        <button type="button" class="button button-secondary button-small" aria-label="@($"Take out {star.Name}")" @onclick="() => stars.Remove(star)"><Icon Name="x" Class="icon-sm" /></button>
+                                    </li>
+                                }
+                            </ul>
+                            @if (stars.Count < LibraryStars.Max)
+                            {
+                                <input type="search" @bind="starSearch" @bind:event="oninput" placeholder="Add another by name (up to @LibraryStars.Max in all)" aria-label="Add another character from the library" />
+                                @if (!string.IsNullOrWhiteSpace(starSearch))
+                                {
+                                    var matches = Matches();
+                                    <ul class="list">
+                                        @foreach (var match in matches)
+                                        {
+                                            <li @key="match.Id">
+                                                <button type="button" class="list-link tab-reset" @onclick="() => AddStar(match)">
+                                                    <span class="book-row-text"><strong>@match.Name</strong><span class="muted small">@match.Story · @match.Country</span></span>
+                                                    <span class="row-cta">Add<Icon Name="plus" Class="icon-sm" /></span>
+                                                </button>
+                                            </li>
+                                        }
+                                    </ul>
+                                    @if (matches.Count == 0)
+                                    {
+                                        <span class="field-hint">No character with this name is ready to use.</span>
+                                    }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            <span class="field-hint">Characters from the library can star in picture stories and comics only. This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
+                        }
+                    </div>
                 }
                 @if (form.Type is BookType.PictureStory or BookType.Comic)
                 {
@@ -209,7 +257,7 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
-                @if (KiteSquad.CanBe(form.Type))
+                @if (KiteSquad.CanBe(form.Type) && !HasStars)
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.KiteSquad" @bind:after="SquadChanged" />
@@ -222,11 +270,11 @@
                         <legend>Who is in the comic</legend>
                         <label class="checkbox">
                             <input type="radio" name="cast" checked="@(!form.OwnCast)" @onchange="() => form.OwnCast = false" />
-                            <span><strong>Dishu and Ruva</strong><br /><span class="muted small">The brothers star, with their locked pictures; other characters can join them.</span></span>
+                            <span><strong>@(HasStars ? "The old-tale characters with Dishu and Ruva" : "Dishu and Ruva")</strong><br /><span class="muted small">The brothers star, with their locked pictures; other characters can join them.</span></span>
                         </label>
                         <label class="checkbox">
                             <input type="radio" name="cast" checked="@form.OwnCast" @onchange="() => form.OwnCast = true" />
-                            <span><strong>Its own characters</strong><br /><span class="muted small">For a folk tale or fable: the story makes up its own original characters, and Dishu and Ruva are not in the book. Characters someone owns are never used. A little cheaper (about ₹5.6 a page).</span></span>
+                            <span><strong>@(HasStars ? "The old-tale characters alone" : "Its own characters")</strong><br /><span class="muted small">@(HasStars ? "The story is about the characters you chose. Dishu and Ruva are not in the book." : "For a folk tale or fable: the story makes up its own original characters, and Dishu and Ruva are not in the book. Characters someone owns are never used. A little cheaper (about ₹5.6 a page).")</span></span>
                         </label>
                     </fieldset>
                 }
@@ -287,6 +335,10 @@
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
+                    @if (HasStars)
+                    {
+                        <dt>From old tales</dt><dd>@string.Join(", ", stars.Select(s => s.Name))</dd>
+                    }
                     @if (Squad)
                     {
                         <dt>Stars</dt><dd>The Sky Kite Squad, without Dishu and Ruva</dd>
@@ -339,6 +391,24 @@
 
     /// <summary>A suggestion from the income planner to start from; it is closed when this book is started.</summary>
     [SupplyParameterFromQuery(Name = "suggestion")] public Guid? SuggestionId { get; set; }
+
+    /// <summary>A character from the library to start from ("Make a story").</summary>
+    [SupplyParameterFromQuery(Name = "character")] public string? CharacterId { get; set; }
+
+    private readonly List<ClassicCharacter> stars = [];
+    private string? starSearch;
+
+    private bool HasStars => stars.Count > 0 && LibraryStars.CanBe(form.Type);
+
+    private List<ClassicCharacter> Matches() =>
+        [.. Library.Search(new CharacterSearch(starSearch, ReadyOnly: true)).Where(c => !stars.Contains(c) && LibraryStars.WhyNot(c, Safety) is null).Take(5)];
+
+    private void AddStar(ClassicCharacter character)
+    {
+        stars.Add(character);
+        starSearch = null;
+    }
+
     private static readonly string[] StepNames = ["Book information", "Book settings", "Series and author"];
     private int step = 1;
     private bool ideaMissing;
@@ -350,7 +420,7 @@
         if (!ideaMissing)
         {
             step++;
-            if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad)
+            if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad && !HasStars)
             {
                 form.KiteSquad = true;
                 SquadChanged();
@@ -378,7 +448,7 @@
     private string? ageBeforeSquad;
 
     /// <summary>The book stars the anime-style team, so nothing about Dishu and Ruva is asked.</summary>
-    private bool Squad => form.KiteSquad && KiteSquad.CanBe(form.Type);
+    private bool Squad => form.KiteSquad && !HasStars && KiteSquad.CanBe(form.Type);
 
     /// <summary>The team is for older children: the age range follows, and comes back when the team is taken out.</summary>
     private void SquadChanged()
@@ -396,7 +466,7 @@
     }
 
     /// <summary>The book has Dishu and Ruva in it and can dress them as superheroes.</summary>
-    private bool CanBeSuperheroes => hasHeroes && !Squad && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
+    private bool CanBeSuperheroes => hasHeroes && !Squad && !HasStars && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private void SuperheroesChanged()
     {
@@ -429,6 +499,16 @@
         if (!AgeRanges.Contains(defaults.AgeRange))
         {
             AgeRanges.Insert(0, defaults.AgeRange);
+        }
+
+        if (Library.Find(CharacterId) is { } character && LibraryStars.WhyNot(character, Safety) is null)
+        {
+            stars.Add(character);
+            form.Type = BookType.PictureStory;
+            form.PageCount = StoryRules.DefaultStoryPages;
+            form.Idea = LibraryStars.Idea(character);
+            form.Theme = character.Lesson;
+            form.AgeRange = character.AgeRange == "3-8" ? "4-8" : character.AgeRange;
         }
 
         if (SuggestionId is { } id && await QueryAsync(db => db.BookProposals.FirstOrDefaultAsync(p => p.Id == id && p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting)) is { } proposal)
@@ -492,7 +572,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad, HasStars ? [.. stars.Select(s => s.Id)] : null), by);
             id = book.Id;
             if (SuggestionId is { } suggestion)
             {

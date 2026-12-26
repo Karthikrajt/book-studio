@@ -42,6 +42,7 @@ public sealed partial class StoryGenerator(
     StoryEditor editor,
     HistoryGuide history,
     KiteSquadCast squad,
+    LibraryCast library,
     StoryReviewer reviewer,
     TimeProvider clock,
     ILogger<StoryGenerator> logger)
@@ -89,7 +90,7 @@ public sealed partial class StoryGenerator(
             var heroes = options.HeroesFor(book);
             var idea = book.Idea + (string.IsNullOrWhiteSpace(note) ? "" : $" Owner's note for this try: {note}");
             var outline = await editor.PlanAsync(book, new StoryPlanRequest("picture story book", idea, heroes.Length > 0 ? heroes : "none",
-                options.KindNamed(book.StoryKind), count, "Page"), cancellationToken);
+                options.KindNamed(book.StoryKind), count, "Page", Extra: await library.StoryRulesAsync(book, cancellationToken)), cancellationToken);
             var template = await prompts.GetAsync("story.write", cancellationToken);
             var values = new Dictionary<string, string>
             {
@@ -117,7 +118,7 @@ public sealed partial class StoryGenerator(
 
             var plan = new ColouringGenerator.PlannedBook(book.Title, book.Subtitle, heroes, story.Blurb,
                 story.Pages.Select(p => new ColouringGenerator.PlannedPage(p.Scene, null, null)).ToList());
-            var bible = await colouring.VisualBibleForAsync(book, plan, heroes, note, cancellationToken, cast: SafeCast(outline.Outline));
+            var bible = await colouring.VisualBibleForAsync(book, plan, heroes, note, cancellationToken, cast: WithKnown(library.Members(book), outline.Outline));
 
             var version = new BookVersion
             {
@@ -663,7 +664,7 @@ public sealed partial class StoryGenerator(
         };
         var references = await characters.ForBookAsync(book, forCover: true, cancellationToken);
         values["References"] = references.WhoIsWho;
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), ChartWidth, ChartHeight, ImageQuality.Medium, References: references.ForRequest);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim() + await library.AllowedAsync(book, cancellationToken), ChartWidth, ChartHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, "story picture chart", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -690,7 +691,7 @@ public sealed partial class StoryGenerator(
 
         var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
         var checkValues = new Dictionary<string, string> { ["ageRange"] = book.AgeRange, ["theme"] = book.Theme, ["TextRule"] = "no text or letters", ["CostumeRule"] = ColouringGenerator.CostumeRule(book) };
-        var vision = await ai.VisionAsync(book.Id, "story chart check", new VisionRequest(check.Key, check.Render(checkValues), result.Png), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, "story chart check", new VisionRequest(check.Key, check.Render(checkValues) + await library.AllowedAsync(book, cancellationToken), result.Png), cancellationToken);
         asset.CheckPassed = vision.Passed;
         asset.CheckNotes = ColouringGenerator.Truncate(vision.Notes, 300);
 
@@ -710,6 +711,10 @@ public sealed partial class StoryGenerator(
 
     /// <summary>The story's own characters from its plan. One whose words fail the safety word list is left out.</summary>
     internal List<BibleCharacter> SafeCast(StoryOutline outline) => [.. outline.Cast.Where(c => safety.Check(c.Describe()).Count == 0)];
+
+    /// <summary>The characters whose looks are fixed before the plan (the team, or old-tale characters), then the plan's own.</summary>
+    private List<BibleCharacter> WithKnown(IReadOnlyList<BibleCharacter> known, StoryOutline outline) =>
+        [.. known, .. SafeCast(outline).Where(c => !known.Any(m => PageCast.Mentions(c.Name, m.Name)))];
 
     /// <summary>Every character's look, for the chart and for comic pages. The look of the book has them (and the owner's
     /// edits of them); the stories of a collection keep theirs in their plans, because they are written after it.</summary>

@@ -1,5 +1,6 @@
 using BookStudio.Core.Books;
 using BookStudio.Core.Stories;
+using BookStudio.Infrastructure.Characters;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Publishing;
@@ -20,6 +21,7 @@ public sealed class BookWorkflow(
     Microsoft.Extensions.Options.IOptions<StoreRulesOptions> stores,
     StoreRelease release,
     HistoryResearcher researcher,
+    LibraryCast library,
     TimeProvider clock)
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
@@ -27,7 +29,8 @@ public sealed class BookWorkflow(
         var language = BookLanguages.Normalise(idea.Language)
             ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
         var settings = await defaults.GetAsync(cancellationToken);
-        var kiteSquad = idea.KiteSquad && KiteSquad.CanBe(idea.Type);
+        var stars = library.Choose(idea.Type, idea.LibraryCharacters);
+        var kiteSquad = stars is null && idea.KiteSquad && KiteSquad.CanBe(idea.Type);
         var book = new Book
         {
             Type = idea.Type,
@@ -52,7 +55,8 @@ public sealed class BookWorkflow(
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
             KiteSquad = kiteSquad,
-            Superheroes = !kiteSquad && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
+            LibraryCharacterIds = stars,
+            Superheroes = !kiteSquad && stars is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             FinerPictures = idea.FinerPictures && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
@@ -143,6 +147,7 @@ public sealed class BookWorkflow(
             HeroPresence = source.HeroPresence,
             Superheroes = source.Superheroes,
             KiteSquad = source.KiteSquad,
+            LibraryCharacterIds = source.LibraryCharacterIds,
             FinerPictures = source.FinerPictures,
             StoryKind = source.StoryKind,
             StoryConcepts = source.StoryConcepts,
@@ -600,4 +605,5 @@ public sealed record NewIdea(
     string? StoryKind = null,
     string? StoryConcepts = null,
     bool FinerPictures = false,
-    bool KiteSquad = false);
+    bool KiteSquad = false,
+    IReadOnlyList<string>? LibraryCharacters = null);

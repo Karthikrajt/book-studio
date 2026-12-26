@@ -34,6 +34,7 @@ public sealed partial class ColouringGenerator(
     BookDefaultsStore defaults,
     CharacterReferences characters,
     KiteSquadCast squad,
+    LibraryCast library,
     AppSettings settings,
     TimeProvider clock,
     ILogger<ColouringGenerator> logger)
@@ -807,7 +808,7 @@ public sealed partial class ColouringGenerator(
             }
         }
 
-        var request = new ImageRequest(template.Key, template.Render(values).Trim(), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim() + await library.AllowedAsync(book, cancellationToken), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -847,7 +848,7 @@ public sealed partial class ColouringGenerator(
             ["TextRule"] = CoverLayoutPrompt.TextRule(paintedWords),
             ["CostumeRule"] = CostumeRule(book),
         };
-        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues), png), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues) + await library.AllowedAsync(book, cancellationToken), png), cancellationToken);
         var size = ColourPicture.Size(png);
         var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
         asset.CheckPassed = vision.Passed && sharpEnough;

@@ -129,6 +129,13 @@ else
                                 <text> Some of the children have no locked pictures yet, so they may look different from page to page. <a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
+                        @if (stars.Count > 0)
+                        {
+                            <p class="small"><strong>From old tales:</strong> @for (var i = 0; i < stars.Count; i++)
+                            {
+                                <text>@(i > 0 ? ", " : "")<a href="ideas/characters/@stars[i].Id">@stars[i].Name</a></text>
+                            }. They have a fixed look that is this book's own.</p>
+                        }
                         @if (!story && !book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
@@ -385,6 +392,7 @@ else
     /// <summary>A superhero book whose outfit pictures are not locked yet.</summary>
     private bool outfitsMissing;
     private bool squadMissing;
+    private IReadOnlyList<BookStudio.Core.Characters.ClassicCharacter> stars = [];
     private decimal bookLimit;
 
     /// <summary>How often the owner asked for the story again at Gate 1, and about what one more time costs.</summary>
@@ -434,6 +442,7 @@ else
         // Character reference pictures sent with each drawing add a little to every page and the cover.
         var characters = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>();
         var references = await characters.CountAsync(book);
+        stars = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.LibraryCast>().Chosen(book);
         squadMissing = await characters.SquadPicturesMissingAsync(book);
         outfitsMissing = await characters.OutfitsMissingAsync(book);
         collection = book.Type == BookType.StoryCollection;

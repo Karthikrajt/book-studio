@@ -54,6 +54,8 @@ deploy/                        VPS setup script, systemd units, nginx config
   `ColourGuide`).
 - **Sky Kite Squad** (`Book.KiteSquad`, rules in `KiteSquad`): the brand's own anime-style team, for colouring books, colouring
   with example and comics. It stars without Dishu and Ruva; its names and looks are the owner's characters in that series.
+- **Characters of old tales** (`Book.LibraryCharacterIds`, rules in `LibraryStars`): up to four ready characters of the character
+  library, chosen by the owner, who star in a picture story book or comic.
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.
