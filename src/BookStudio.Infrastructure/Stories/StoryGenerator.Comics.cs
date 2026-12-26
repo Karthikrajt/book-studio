@@ -210,7 +210,7 @@ public sealed partial class StoryGenerator
 
         var request = new ImageRequest(template.Key, template.RenderSections(values), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var purpose = onePanel is null ? $"comic page {page.Number}" : $"comic page {page.Number} panel {onePanel}";
-        var result = await ai.ImageAsync(book.Id, purpose + CostReport.RedrawMark(origin), request, cancellationToken);
+        var result = await ai.ImageAsync(book.Id, purpose + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
         var size = ColourPicture.Size(result.Png);
         var asset = new Asset

@@ -268,6 +268,13 @@ else
                                 <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures. About @Ui.Rupees(book.FinerPictures ? estimate : otherEstimate) with finer pictures, @Ui.Rupees(book.FinerPictures ? otherEstimate : estimate) with normal ones. You can't change this after you approve the idea.</span></span>
                             </label>
                         }
+                        @if (offersHalfPrice)
+                        {
+                            <label class="checkbox">
+                                <input type="checkbox" checked="@book.HalfPricePictures" @onchange="SetHalfPriceAsync" disabled="@Busy" />
+                                <span><strong>Half-price pictures</strong><br /><span class="muted small">The AI service draws the pages at half price, but it can take up to 24 hours, and redrawing a faulty page can add another day. About @Ui.Rupees(book.HalfPricePictures ? estimate : otherSpeedEstimate) at half price, @Ui.Rupees(book.HalfPricePictures ? otherSpeedEstimate : estimate) at the normal price. If the service refuses, the app draws at the normal price and tells you. You can't change this after you approve the idea.</span></span>
+                            </label>
+                        }
                         @if (estimate > bookLimit)
                         {
                             <p class="form-error">The estimate is above this book's limit. Make the book smaller, or OK the extra spend on the book page.</p>
@@ -372,6 +379,8 @@ else
     /// <summary>The estimate with the other choice of pictures (finer or normal), for a story book.</summary>
     private decimal otherEstimate;
     private bool offersFiner;
+    private decimal otherSpeedEstimate;
+    private bool offersHalfPrice;
 
     /// <summary>A superhero book whose outfit pictures are not locked yet.</summary>
     private bool outfitsMissing;
@@ -451,6 +460,14 @@ else
             book.FinerPictures = !book.FinerPictures;
         }
 
+        offersHalfPrice = Book.CanWaitForPictures(book.Type) && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersHalfPrice;
+        if (offersHalfPrice)
+        {
+            book.HalfPricePictures = !book.HalfPricePictures;
+            otherSpeedEstimate = Estimate();
+            book.HalfPricePictures = !book.HalfPricePictures;
+        }
+
         decimal Estimate() => estimator.EstimateInr(book, picturesPerStory, references.PerPage, references.Cover,
             version?.Pages.Count(p => BookStudio.Core.Activities.ActivitySpec.Parse(p.Text) is { } a && BookStudio.Core.Activities.ActivityRules.NeedsPicture(a.Kind)));
         products = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Planning.ProfitCalculator>()
@@ -500,6 +517,13 @@ else
     {
         var finer = e.Value is true;
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetFinerPicturesAsync(Id, finer), finer ? "Finer pictures for this book." : "Normal pictures for this book.");
+        await LoadAsync();
+    }
+
+    private async Task SetHalfPriceAsync(ChangeEventArgs e)
+    {
+        var half = e.Value is true;
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetHalfPriceAsync(Id, half), half ? "Half-price pictures for this book." : "Normal price and speed for this book.");
         await LoadAsync();
     }
 

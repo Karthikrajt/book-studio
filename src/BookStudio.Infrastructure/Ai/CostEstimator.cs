@@ -14,7 +14,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         BookType.StoryCollection => EstimateCollectionInr(book, picturesPerStory, referencesPerPage, referencesOnCover),
         BookType.Comic => EstimateComicInr(book, referencesPerPage, referencesOnCover),
         BookType.PictureStory => EstimateStoryBookInr(book, referencesPerPage, referencesOnCover),
-        BookType.Activity => EstimateActivityInr(paidPages ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), referencesPerPage, referencesOnCover),
+        BookType.Activity => EstimateActivityInr(paidPages ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), referencesPerPage, referencesOnCover, gateway.PageShare(book)),
         _ => EstimateBookInr(book, referencesPerPage, referencesOnCover),
     };
 
@@ -32,7 +32,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
         var cover = image.EstimateCostUsd(new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover)))
             + vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 300), []));
-        var usd = pages * (drawing + check) * 1.3m + cover + listing + bible;
+        var usd = pages * (drawing * gateway.PageShare(book) + check) * 1.3m + cover + listing + bible;
         return gateway.ToInr(usd);
     }
 
@@ -40,7 +40,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     /// one check each, with a 30% redraw allowance); the app makes the other puzzles free. Plus the sticker sheet and
     /// its check, the colour cover and its check, the plan, the listing and the visual bible.
     /// <paramref name="paidPages"/> is the number of picture-activity pages in the plan.</summary>
-    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0)
+    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0, decimal pageShare = 1m)
     {
         var none = new Dictionary<string, string>();
         var drawing = image.EstimateCostUsd(new ImageRequest("activity.picture", new string('x', 600), 1024, 1536, References: Pictures(referencesPerPage)));
@@ -51,7 +51,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var plan = text.EstimateCostUsd(new TextRequest("activity.page-list", new string('x', 4000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
-        var usd = Math.Max(0, paidPages) * (drawing + check) * 1.3m + stickers + cover + plan + listing + bible;
+        var usd = Math.Max(0, paidPages) * (drawing * pageShare + check) * 1.3m + stickers + cover + plan + listing + bible;
         return gateway.ToInr(usd);
     }
 
@@ -70,7 +70,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var story = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("story.write", new string('x', 3000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
-        var usd = pages * (picture + check) * 1.3m + chart + cover + story + listing + bible + AnswerRoom();
+        var usd = pages * (picture * gateway.PageShare(book) + check) * 1.3m + chart + cover + story + listing + bible + AnswerRoom();
         return gateway.ToInr(usd);
     }
 
@@ -89,7 +89,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var script = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("comic.script", new string('x', 6000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
-        var usd = pages * (picture + check) * 1.3m + chart + cover + script + listing + bible + AnswerRoom();
+        var usd = pages * (picture * gateway.PageShare(book) + check) * 1.3m + chart + cover + script + listing + bible + AnswerRoom();
         return gateway.ToInr(usd);
     }
 

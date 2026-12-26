@@ -211,11 +211,27 @@ public sealed partial class StoryGenerator(
             }
 
             var chart = await ChartAsync(version, cancellationToken);
+            var waiting = 0;
             foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
             {
-                await DrawPageAsync(book, version, page, chart, note: null, AssetOrigins.First, cancellationToken);
+                try
+                {
+                    await DrawPageAsync(book, version, page, chart, note: null, AssetOrigins.First, cancellationToken);
+                }
+                catch (PictureWaitingException)
+                {
+                    waiting++;
+                    continue;
+                }
+
                 book.StatusNote = $"Drew page {page.Number} of {version.Pages.Count}";
                 await db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (waiting > 0)
+            {
+                await colouring.WaitForPicturesAsync(book, waiting, redrawing: false, cancellationToken);
+                return;
             }
 
             if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
@@ -251,9 +267,25 @@ public sealed partial class StoryGenerator(
                 {
                     page.RedoCount++;
                     var before = ReplacedPicture.Of(page);
-                    await CorrectPageAsync(book, version, page, chart, cancellationToken);
+                    try
+                    {
+                        await CorrectPageAsync(book, version, page, chart, cancellationToken);
+                    }
+                    catch (PictureWaitingException)
+                    {
+                        page.RedoCount--;
+                        waiting++;
+                        continue;
+                    }
+
                     ReplacedPicture.Remember(page, before);
                     await db.SaveChangesAsync(cancellationToken);
+                }
+
+                if (waiting > 0)
+                {
+                    await colouring.WaitForPicturesAsync(book, waiting, redrawing: true, cancellationToken);
+                    return;
                 }
 
                 await CheckAllAsync(book, version, cancellationToken);
@@ -824,7 +856,7 @@ public sealed partial class StoryGenerator(
         var (pictures, whoIsWho, shown) = WithOthers(references, chart, lastTry);
         values["References"] = whoIsWho;
         var request = new ImageRequest(template.Key, template.RenderSections(values) + await history.PictureTextAsync(book, version, page.StoryNumber, cancellationToken), PictureSize, PictureSize, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
-        var result = await ai.ImageAsync(book.Id, $"story picture page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken);
+        var result = await ai.ImageAsync(book.Id, $"story picture page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
         var size = ColourPicture.Size(result.Png);
         var asset = new Asset

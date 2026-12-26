@@ -406,4 +406,73 @@ public sealed class OpenAiClientTests
         var wait = options.RetryDelay(retry, retryAfterSeconds is { } s ? TimeSpan.FromSeconds(s) : null);
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), wait);
     }
+
+    /// <summary>Answers by address, and keeps what was sent.</summary>
+    private sealed class Routes(Dictionary<string, string> answers) : HttpMessageHandler
+    {
+        public Dictionary<string, string> Sent { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            Sent[path] = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            return answers.TryGetValue(path, out var body)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") }
+                : new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") };
+        }
+    }
+
+    private static IImageModel Client(Routes routes, string address = "https://api.openai.com/v1/") =>
+        new OpenAiClient(new HttpClient(routes), new AiServiceCache(Options.Create(new AiOptions { Provider = "OpenAi", OpenAi = new OpenAiOptions { ApiKey = "k", BaseUrl = address } })));
+
+    [Fact]
+    public async Task A_half_price_picture_is_ordered_with_its_reference_pictures()
+    {
+        var routes = new Routes(new() { ["/v1/files"] = """{"id":"file-in"}""", ["/v1/batches"] = """{"id":"batch_7","status":"validating"}""" });
+        Assert.Equal("batch_7", await Client(routes).OrderAsync(new ImageRequest("k", "a cow", 1024, 1024, References: [[1]])));
+
+        var file = routes.Sent["/v1/files"];
+        Assert.Contains("batch", file);
+        Assert.Contains("\"url\":\"/v1/images/edits\"", file);
+        Assert.Contains("data:image/png;base64,AQ==", file);
+        var batch = System.Text.Json.Nodes.JsonNode.Parse(routes.Sent["/v1/batches"])!;
+        Assert.Equal(("file-in", "/v1/images/edits", "24h"), ((string?)batch["input_file_id"], (string?)batch["endpoint"], (string?)batch["completion_window"]));
+    }
+
+    [Theory]
+    [InlineData("""{"status":"in_progress"}""", PictureOrderState.Waiting, null)]
+    [InlineData("""{"status":"completed","output_file_id":"file-out"}""", PictureOrderState.Ready, null)]
+    [InlineData("""{"status":"failed","errors":{"data":[{"message":"No batch for this model"}]}}""", PictureOrderState.Refused, "No batch for this model")]
+    [InlineData("""{"status":"completed","output_file_id":null,"error_file_id":"file-err"}""", PictureOrderState.Refused, "Not allowed")]
+    [InlineData("""{"status":"expired"}""", PictureOrderState.Refused, "it was not drawn within 24 hours")]
+    public async Task An_order_is_waiting_ready_or_refused(string batch, PictureOrderState state, string? problem)
+    {
+        var routes = new Routes(new()
+        {
+            ["/v1/batches/b1"] = batch,
+            ["/v1/files/file-err/content"] = """{"custom_id":"picture","response":{"status_code":400,"body":{"error":{"message":"Not allowed"}}}}""" + "\n",
+        });
+        Assert.Equal(new ImageOrderCheck(state, problem), await Client(routes).CheckOrderAsync("b1"));
+        Assert.Equal(404, (await Assert.ThrowsAsync<AiServiceException>(() => Client(routes).CheckOrderAsync("other"))).Status);
+    }
+
+    [Fact]
+    public async Task A_collected_picture_costs_half()
+    {
+        var routes = new Routes(new()
+        {
+            ["/v1/batches/b1"] = """{"status":"completed","output_file_id":"file-out"}""",
+            ["/v1/files/file-out/content"] = """{"custom_id":"picture","response":{"status_code":200,"body":{"data":[{"b64_json":"AQID"}],"usage":{"input_tokens":100,"output_tokens":1000,"input_tokens_details":{"text_tokens":100}}}}}""",
+        });
+        var result = await Client(routes).CollectAsync("b1", new ImageRequest("k", "a cow", 1024, 1024));
+        Assert.Equal([1, 2, 3], result.Png);
+        Assert.Equal((100 * 5m + 1000 * 30m) / 1_000_000m / 2, result.Usage.CostUsd);
+    }
+
+    [Fact]
+    public void Only_openai_itself_offers_half_price()
+    {
+        Assert.Equal(0.5m, Client(new Routes([])).OvernightPriceShare);
+        Assert.Equal(1m, Client(new Routes([]), "https://ai.example.com/v1/").OvernightPriceShare);
+    }
 }

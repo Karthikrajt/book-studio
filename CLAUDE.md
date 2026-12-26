@@ -61,6 +61,7 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **PublishJob** and **PlatformQuota**: the scheduled slot, the status, and the weekly cap used.
 - **BookProposal**: a book the income planner or the daily topic search suggests (Waiting, Made or Skipped). It is not a book until the owner chooses it.
 - **TrendRun**: one daily topic search: the day, what came of it and its cost.
+- **PictureOrder**: one page picture ordered at half price, drawn within a day (`Book.HalfPricePictures`, the owner's choice at Gate 1).
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
 
 ## Hard rules (never break these)

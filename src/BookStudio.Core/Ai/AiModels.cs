@@ -111,7 +111,26 @@ public interface IImageModel
     decimal EstimateCostUsd(ImageRequest request);
 
     Task<ImageResult> GenerateAsync(ImageRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>The share of the usual price that a picture costs when it may take up to a day. 1 means the service
+    /// has no such offer.</summary>
+    decimal OvernightPriceShare => 1m;
+
+    /// <summary>Orders a picture at that price and gives back the service's id for the order.</summary>
+    Task<string> OrderAsync(ImageRequest request, CancellationToken cancellationToken = default) =>
+        throw new AiServiceException("This drawing service has no half-price pictures.");
+
+    /// <summary>How an order is doing, and the service's reason when it was refused.</summary>
+    Task<ImageOrderCheck> CheckOrderAsync(string orderId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ImageOrderCheck(PictureOrderState.Refused, "This drawing service doesn't know the order."));
+
+    /// <summary>The picture of an order that is ready, at what it really cost. Can be called again for the same order.</summary>
+    Task<ImageResult> CollectAsync(string orderId, ImageRequest request, CancellationToken cancellationToken = default) =>
+        throw new AiServiceException("This drawing service has no half-price pictures.");
 }
+
+/// <summary>The answer to <see cref="IImageModel.CheckOrderAsync"/>.</summary>
+public sealed record ImageOrderCheck(PictureOrderState State, string? Problem = null);
 
 /// <summary>Looks at an image and answers a check question.</summary>
 public interface IVisionModel
