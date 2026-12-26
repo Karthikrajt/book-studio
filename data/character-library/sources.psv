@@ -1,0 +1,303 @@
+key|basis|title|author|died|year|country|culture
+grimm|trad|Kinder- und Hausmärchen (Children's and Household Tales)|Collected by Jacob and Wilhelm Grimm|1863|1812|Germany|German
+grimmsagen|trad|Deutsche Sagen (German Legends)|Collected by Jacob and Wilhelm Grimm|1863|1816|Germany|German
+andersen|lit|Eventyr, fortalte for Børn (Fairy Tales Told for Children) and later collections|Hans Christian Andersen|1875|1835|Denmark|Danish
+perrault|trad|Histoires ou contes du temps passé|Charles Perrault|1703|1697|France|French
+beaumont|lit|Magasin des enfants (Beauty and the Beast)|Jeanne-Marie Leprince de Beaumont, after Gabrielle-Suzanne de Villeneuve (1740)|1780|1756|France|French
+aulnoy|lit|Les Contes des fées and Contes nouveaux|Marie-Catherine d'Aulnoy|1705|1697|France|French
+langfairy|trad|The Fairy Books of Many Colours|Edited by Andrew Lang|1912|1889|United Kingdom|European
+basile|trad|Lo cunto de li cunti (Pentamerone)|Giambattista Basile|1632|1634|Italy|Italian (Neapolitan)
+straparola|trad|Le piacevoli notti (The Facetious Nights)|Giovanni Francesco Straparola|1558|1550|Italy|Italian
+pitre|trad|Fiabe, novelle e racconti popolari siciliani|Collected by Giuseppe Pitrè|1916|1875|Italy|Italian (Sicilian)
+crane|trad|Italian Popular Tales|Collected by Thomas Frederick Crane|1927|1885|Italy|Italian
+afanasyev|trad|Narodnye russkie skazki (Russian Folk Tales)|Collected by Alexander Afanasyev|1871|1855|Russia|Russian
+bylina|trad|Russian byliny (heroic songs)|Anonymous; early printed collection attributed to Kirsha Danilov||1804|Russia|Russian
+pushkin|lit|Verse fairy tales|Alexander Pushkin|1837|1831|Russia|Russian
+ershov|lit|Konyok-Gorbunok (The Little Humpbacked Horse)|Pyotr Yershov|1869|1834|Russia|Russian
+bazhov|lit|Malachitovaya shkatulka (The Malachite Box)|Pavel Bazhov|1950|1939|Russia|Russian (Ural)
+ostrovsky|lit|Snegurochka (The Snow Maiden), play|Alexander Ostrovsky|1886|1873|Russia|Russian
+ransome|trad|Old Peter's Russian Tales|Retold by Arthur Ransome|1967|1916|Russia|Russian
+slavic|trad|Slavic folk belief and legend|Traditional||oral tradition|Russia|East Slavic
+asbj|trad|Norske folkeeventyr (Norwegian Folktales)|Collected by Peter Christen Asbjørnsen and Jørgen Moe|1885|1841|Norway|Norwegian
+scandi|trad|Scandinavian folk belief and legend|Traditional||oral tradition|Sweden|Scandinavian
+topelius|lit|Läsning för barn (Reading for Children)|Zachris Topelius|1898|1865|Finland|Finnish-Swedish
+kalevala|trad|Kalevala|Compiled by Elias Lönnrot from oral poetry|1884|1835|Finland|Finnish and Karelian
+jacobs|trad|English Fairy Tales and More English Fairy Tales|Collected by Joseph Jacobs|1916|1890|United Kingdom|English
+southey|lit|The Doctor (The Story of the Three Bears)|Robert Southey|1843|1837|United Kingdom|English
+british|trad|British folklore and legend|Traditional||oral tradition|United Kingdom|British
+nursery|trad|English nursery rhymes (The Nursery Rhymes of England)|Collected by James Orchard Halliwell|1889|1842|United Kingdom|English
+celtjac|trad|Celtic Fairy Tales and More Celtic Fairy Tales|Collected by Joseph Jacobs|1916|1892|Ireland|Celtic
+croker|trad|Fairy Legends and Traditions of the South of Ireland|Collected by Thomas Crofton Croker|1854|1825|Ireland|Irish
+yeats|trad|Fairy and Folk Tales of the Irish Peasantry|Edited by W. B. Yeats|1939|1888|Ireland|Irish
+irishmyth|myth|Medieval Irish tales (Mythological, Ulster and Fenian cycles)|Anonymous; preserved in medieval manuscripts||8th–15th century|Ireland|Irish
+campbell|trad|Popular Tales of the West Highlands|Collected by John Francis Campbell|1885|1860|United Kingdom|Scottish Gaelic
+scots|trad|Popular Rhymes of Scotland and Scottish folk tradition|Collected by Robert Chambers|1871|1826|United Kingdom|Scottish
+mabinogi|myth|Mabinogion (medieval Welsh tales)|Anonymous; first full English version by Lady Charlotte Guest|1895|11th–14th century; English 1838|United Kingdom|Welsh
+welsh|trad|British Goblins and Celtic Folklore|Collected by Wirt Sikes and John Rhys|1915|1880|United Kingdom|Welsh
+arthur|myth|Le Morte d'Arthur|Sir Thomas Malory, from older French and English romances|1471|1485|United Kingdom|British
+geoffrey|myth|Historia Regum Britanniae|Geoffrey of Monmouth|1155|c. 1136|United Kingdom|British
+robinhood|trad|A Gest of Robyn Hode and the Robin Hood ballads (Child 117–154)|Anonymous||c. 1500|United Kingdom|English
+kosciuk|trad|Polish folk tales and legends|Traditional; early collection by Kazimierz Władysław Wójcicki|1879|1837|Poland|Polish
+erben|trad|Czech and Slovak folk tales (collections of Erben and Němcová)|Collected by Karel Jaromír Erben and Božena Němcová|1870|1845|Czechia|Czech
+hungarian|trad|Hungarian folk tales (The Folk-Tales of the Magyars)|Collected by János Kriza, János Erdélyi and others; translated by W. Henry Jones and Lewis Kropf|1892|1889|Hungary|Hungarian
+ispirescu|trad|Legende sau basmele românilor (Romanian Fairy Tales)|Collected by Petre Ispirescu|1887|1872|Romania|Romanian
+creanga|lit|Povești (Tales)|Ion Creangă|1889|1875|Romania|Romanian
+balkan|trad|South Slavic folk tales and epic songs|Collected by Vuk Stefanović Karadžić|1864|1814|Serbia|South Slavic
+bulgar|trad|Bulgarian folk tales and legends|Traditional||oral tradition|Bulgaria|Bulgarian
+ukraine|trad|Cossack Fairy Tales and Folk-Tales|Selected and translated by Robert Nisbet Bain|1909|1894|Ukraine|Ukrainian
+baltic|trad|Baltic folk tales and legends|Traditional||oral tradition|Lithuania|Baltic
+kalevipoeg|trad|Kalevipoeg|Compiled by Friedrich Reinhold Kreutzwald|1882|1857|Estonia|Estonian
+lacplesis|lit|Lāčplēsis|Andrejs Pumpurs|1902|1888|Latvia|Latvian
+webster|trad|Basque Legends|Collected by Wentworth Webster|1907|1877|Spain|Basque
+spain|trad|Spanish folk tales and legends|Traditional; early collection by Fernán Caballero|1877|1859|Spain|Spanish
+portugal|trad|Contos tradicionais do povo português (Portuguese traditional tales)|Collected by Teófilo Braga|1924|1883|Portugal|Portuguese
+dutch|trad|Dutch and Flemish legends|Traditional||oral tradition|Netherlands|Dutch and Flemish
+reynard|myth|Roman de Renart and Reynard the Fox|Anonymous; several medieval authors||c. 1170–1250|France|French and Flemish
+alpine|trad|Alpine and Swiss legends|Traditional||oral tradition|Switzerland|Alpine
+greekfolk|trad|Modern Greek folk tales|Traditional; early collection by Johann Georg von Hahn|1869|1864|Greece|Greek
+albania|trad|Albanian folk tales and legends|Traditional||oral tradition|Albania|Albanian
+aesop|trad|Aesop's Fables|Attributed to Aesop; Greek and Latin collections||antiquity; Caxton's English edition 1484|Greece|Ancient Greek
+lafontaine|lit|Fables|Jean de La Fontaine|1695|1668|France|French
+krylov|lit|Basni (Fables)|Ivan Krylov|1844|1809|Russia|Russian
+pancha|trad|Panchatantra|Attributed to Vishnu Sharma||c. 300 BCE–500 CE|India|Indian (Sanskrit)
+hito|trad|Hitopadesha|Narayana||c. 9th–14th century|India|Indian (Sanskrit)
+jataka|trad|Jataka Tales|Anonymous; Pali canon and commentary||c. 4th century BCE–5th century CE|India|Indian Buddhist (Pali)
+kathasarit|myth|Kathasaritsagara (Ocean of the Streams of Story)|Somadeva||11th century|India|Indian (Sanskrit)
+vetala|trad|Vetala Panchavimshati (Vikram and Betal)|Anonymous; retold by Somadeva and Shivadasa||11th century or earlier|India|Indian (Sanskrit)
+simhasana|trad|Simhasana Dvatrimsika (Thirty-Two Tales of the Throne)|Anonymous||c. 11th–14th century|India|Indian (Sanskrit)
+suka|trad|Shukasaptati (Seventy Tales of the Parrot)|Anonymous||c. 12th century or earlier|India|Indian (Sanskrit)
+birbal|trad|Akbar and Birbal folk tales|Traditional||oral tradition; 19th-century printed collections|India|Indian (Hindi and Urdu)
+tenali|trad|Tenali Raman folk tales|Traditional||oral tradition|India|Indian (Telugu and Tamil)
+jacobsind|trad|Indian Fairy Tales|Collected by Joseph Jacobs|1916|1892|India|Indian
+frere|trad|Old Deccan Days; or Hindoo Fairy Legends|Collected by Mary Frere|1911|1868|India|Indian (Deccan)
+steel|trad|Tales of the Punjab (Wide-Awake Stories)|Collected by Flora Annie Steel|1929|1884|India|Indian (Punjabi)
+templepunjab|trad|The Legends of the Panjab|Collected by Richard Carnac Temple|1931|1884|India|Indian (Punjabi)
+stokes|trad|Indian Fairy Tales|Collected by Maive Stokes|1961|1879|India|Indian
+knowles|trad|Folk-Tales of Kashmir|Collected by James Hinton Knowles|1943|1888|India|Indian (Kashmiri)
+daybengal|trad|Folk-Tales of Bengal|Collected by Lal Behari Day|1892|1883|India|Indian (Bengali)
+thakurmar|trad|Thakurmar Jhuli (Grandmother's Bag of Tales)|Collected by Dakshinaranjan Mitra Majumder|1957|1907|India|Indian (Bengali)
+upendra|lit|Tuntunir Boi and children's tales|Upendrakishore Ray Chowdhury|1915|1910|India|Indian (Bengali)
+bengalfolk|trad|Bengali folk belief and Mangal-Kavya|Traditional||oral tradition and medieval poems|India|Indian (Bengali)
+santal|trad|Folklore of the Santal Parganas|Collected by Cecil Henry Bompas|1956|1909|India|Indian (Santal)
+tribalind|trad|Tribal traditional stories of India|Traditional||oral tradition|India|Indian (tribal communities)
+kingscote|trad|Tales of the Sun; or, Folklore of Southern India|Collected by Georgiana Kingscote and Natesa Sastri|1908|1890|India|Indian (Tamil)
+paramartha|lit|Paramartha Guruvin Kathai (The Guru Simple)|Constantine Joseph Beschi (Veeramamunivar)|1747|c. 1744; printed 1822|India|Indian (Tamil)
+tamilepic|myth|Classical Tamil epics and poems|Traditional attribution: Ilango Adigal, Sathanar and others||c. 2nd–12th century|India|Indian (Tamil)
+tamilfolk|trad|Tamil folk ballads and legends|Traditional||oral tradition|India|Indian (Tamil)
+kerala|lit|Aithihyamala (Garland of Legends)|Collected by Kottarathil Sankunni|1937|1909|India|Indian (Malayalam)
+keralafolk|trad|Kerala folk ballads (Vadakkan Pattukal) and legends|Traditional||oral tradition|India|Indian (Malayalam)
+kannada|trad|Karnataka folk tales and ballads|Traditional||oral tradition|India|Indian (Kannada)
+telugu|trad|Telugu folk tales and ballads|Traditional||oral tradition|India|Indian (Telugu)
+rajasthan|trad|Rajasthani folk epics and ballads|Traditional||oral tradition|India|Indian (Rajasthani)
+gujarat|trad|Gujarati folk tales and legends|Traditional||oral tradition|India|Indian (Gujarati)
+marathi|trad|Marathi folk tales and legends|Traditional||oral tradition|India|Indian (Marathi)
+assam|lit|Burhi Aair Sadhu (Grandmother's Tales)|Collected by Lakshminath Bezbaroa|1938|1911|India|Indian (Assamese)
+odisha|trad|Odia folk tales and legends|Traditional||oral tradition|India|Indian (Odia)
+northeast|trad|Folk tales of North-East India|Traditional||oral tradition|India|Indian (North-East)
+bihar|trad|Folk ballads of Bihar and the Hindi belt|Traditional||oral tradition|India|Indian (Hindi belt)
+panjabiq|trad|Punjabi and Sindhi folk romances (qissa)|Traditional; poets such as Waris Shah and Shah Abdul Latif||17th–18th century|India|Punjabi and Sindhi
+ramayana|myth|Ramayana|Attributed to Valmiki||c. 5th century BCE–3rd century CE|India|Indian (Hindu)
+mahabharata|myth|Mahabharata|Attributed to Vyasa||c. 4th century BCE–4th century CE|India|Indian (Hindu)
+bhagavata|myth|Bhagavata Purana|Attributed to Vyasa||c. 9th–10th century|India|Indian (Hindu)
+purana|myth|The Puranas|Attributed to Vyasa||c. 3rd–16th century|India|Indian (Hindu)
+veda|myth|Rigveda and later Vedic texts|Anonymous seers||c. 1500–500 BCE|India|Indian (Vedic)
+ganesha|myth|Ganesha Purana, Mudgala Purana and Shiva Purana|Attributed to Vyasa||medieval|India|Indian (Hindu)
+skanda|myth|Skanda Purana and Kandha Puranam|Attributed to Vyasa; Tamil version by Kachiappa Sivachariar||medieval|India|Indian (Hindu, Tamil)
+periya|myth|Periya Puranam|Sekkizhar||12th century|India|Indian (Tamil Shaiva)
+kalidasa|lit|Plays and poems of Kalidasa|Kalidasa||c. 4th–5th century|India|Indian (Sanskrit)
+ozaki|trad|Japanese Fairy Tales (The Japanese Fairy Book)|Retold by Yei Theodora Ozaki|1932|1903|Japan|Japanese
+otogi|trad|Otogizōshi and Japanese folk tales|Anonymous||14th–17th century and oral tradition|Japan|Japanese
+kojiki|myth|Kojiki and Nihon Shoki|Compiled by Ō no Yasumaro and others|723|712|Japan|Japanese
+yokai|trad|Gazu Hyakki Yagyō and Japanese yōkai tradition|Toriyama Sekien, from older tradition|1788|1776|Japan|Japanese
+hearn|trad|Kwaidan and other retellings|Retold by Lafcadio Hearn|1904|1904|Japan|Japanese
+genji|lit|Genji Monogatari and other Heian and medieval tales|Various classical authors||10th–14th century|Japan|Japanese
+xiyou|lit|Journey to the West (Xiyou ji)|Attributed to Wu Cheng'en|1582|1592|China|Chinese
+fengshen|lit|Investiture of the Gods (Fengshen Yanyi)|Attributed to Xu Zhonglin||16th century|China|Chinese
+shanhai|myth|Classic of Mountains and Seas and early Chinese myth|Anonymous||c. 4th century BCE–2nd century CE|China|Chinese
+chinafolk|trad|Chinese folk tales and legends|Traditional||oral tradition|China|Chinese
+pusongling|lit|Strange Tales from a Chinese Studio (Liaozhai Zhiyi)|Pu Songling|1715|1766|China|Chinese
+korea|trad|Korean folk tales and pansori|Traditional||oral tradition; Joseon period|Korea|Korean
+samguk|myth|Samguk Yusa|Iryeon|1289|c. 1281|Korea|Korean
+gesar|trad|Epic of King Gesar|Anonymous||oral tradition; printed 1716|China|Tibetan and Mongolian
+tibet|trad|Tibetan Tales and Tibetan Folk Tales|Collected by A. L. Shelton and others|1922|1925|China|Tibetan
+siddhikur|trad|Tales of the Bewitched Corpse (Siddhi Kur)|Anonymous||medieval; printed 1866|Mongolia|Tibetan and Mongolian
+mongol|trad|Mongolian folk tales and epics|Traditional||oral tradition|Mongolia|Mongolian
+thai|trad|Thai folk tales and literature|Traditional||oral tradition; Ayutthaya and Rattanakosin periods|Thailand|Thai
+sunthorn|lit|Phra Aphai Mani|Sunthorn Phu|1855|c. 1822–1844|Thailand|Thai
+indonesia|trad|Indonesian folk tales (cerita rakyat)|Traditional||oral tradition|Indonesia|Indonesian
+panji|trad|Panji tales of Java and Bali|Anonymous||c. 14th century|Indonesia|Javanese and Balinese
+malay|trad|Malay folk tales (Fables and Folk-Tales from an Eastern Forest)|Collected by Walter William Skeat|1953|1901|Malaysia|Malay
+hangtuah|trad|Hikayat Hang Tuah and Malay Annals|Anonymous||17th century|Malaysia|Malay
+fansler|trad|Filipino Popular Tales|Collected by Dean S. Fansler|1945|1921|Philippines|Filipino
+colephil|trad|Philippine Folk Tales|Collected by Mabel Cook Cole|1977|1916|Philippines|Filipino
+phil|trad|Philippine epics, legends and folk belief|Traditional||oral tradition|Philippines|Filipino
+vietnam|trad|Vietnamese folk tales (Lĩnh Nam chích quái)|Compiled by Trần Thế Pháp and others||14th–15th century|Vietnam|Vietnamese
+burma|trad|Burmese folk tales and legends|Traditional||oral tradition|Myanmar|Burmese
+cambodia|trad|Khmer and Lao folk tales|Traditional||oral tradition|Cambodia|Khmer and Lao
+srilanka|trad|Village Folk-Tales of Ceylon|Collected by Henry Parker|1925|1910|Sri Lanka|Sinhalese
+nepal|trad|Himalayan folk tales and legends|Traditional||oral tradition|Nepal|Nepali and Bhutanese
+nights|trad|One Thousand and One Nights (Arabian Nights)|Anonymous; compiled over centuries||9th–14th century|Iraq|Arabic
+galland|trad|Les Mille et une nuits (tales added by Galland from Hanna Diyab)|Antoine Galland, from the storyteller Hanna Diyab|1715|1704|Syria|Arabic and French
+shahnameh|myth|Shahnameh (Book of Kings)|Ferdowsi|1020|c. 1010|Iran|Persian
+nizami|lit|Khamsa (Haft Peykar, Khosrow and Shirin, Layla and Majnun)|Nizami Ganjavi|1209|c. 1175–1200|Iran|Persian
+attar|lit|The Conference of the Birds|Farid ud-Din Attar|1221|c. 1177|Iran|Persian
+rumi|lit|Masnavi|Jalal ad-Din Rumi|1273|c. 1258–1273|Iran|Persian
+persfolk|trad|Persian Tales and Persian folk tradition|Collected by D. L. R. and E. O. Lorimer|1962|1919|Iran|Persian
+kalila|trad|Kalila wa-Dimna|Ibn al-Muqaffa, from the Panchatantra|759|c. 750|Iraq|Arabic and Persian
+hamza|trad|Hamzanama and Dastan-e Amir Hamza|Anonymous||oral tradition; 16th-century manuscripts|Iran|Persian and Urdu
+chardarvesh|lit|Bagh-o-Bahar (Tale of the Four Dervishes)|Mir Amman, from a Persian tale|1837|1804|India|Persian and Urdu
+arabfolk|trad|Arab legends and romances|Traditional||oral tradition|Saudi Arabia|Arabic
+nasreddin|trad|Nasreddin Hodja stories|Traditional||oral tradition; manuscripts from the 16th century|Turkey|Turkish and wider Middle Eastern
+turkish|trad|Turkish Fairy Tales and Folk Tales|Collected by Ignác Kúnos|1945|1896|Turkey|Turkish
+dede|trad|Book of Dede Korkut|Anonymous||15th–16th century|Turkey|Oghuz Turkic
+avesta|myth|Avesta and Bundahishn|Anonymous||c. 1500 BCE–9th century CE|Iran|Zoroastrian Persian
+rattray|trad|Akan-Ashanti Folk-Tales|Collected by R. S. Rattray|1938|1930|Ghana|Akan (Ashanti)
+barker|trad|West African Folk-Tales|Collected by W. H. Barker and Cecilia Sinclair|1929|1917|Ghana|West African
+dayrell|trad|Folk Stories from Southern Nigeria|Collected by Elphinstone Dayrell|1917|1910|Nigeria|Nigerian (Efik and Ibibio)
+yoruba|myth|Yoruba oral tradition|Traditional||oral tradition|Nigeria|Yoruba
+nigeria|trad|Nigerian traditional stories|Traditional||oral tradition|Nigeria|Nigerian
+mande|trad|Mande epics (Epic of Sundiata)|Oral tradition of the griots||oral tradition, 13th century onward|Mali|Mande
+wafrica|trad|West African folk tales and belief|Traditional||oral tradition|Ghana|West African
+callaway|trad|Nursery Tales, Traditions and Histories of the Zulus|Collected by Henry Callaway|1890|1868|South Africa|Zulu
+theal|trad|Kaffir Folk-Lore (Xhosa tales)|Collected by George McCall Theal|1919|1882|South Africa|Xhosa
+bleek|trad|Specimens of Bushman Folklore and The Mantis and His Friends|Collected by Wilhelm Bleek and Lucy Lloyd|1914|1911|South Africa|San (ǀXam)
+hottentot|trad|South-African Folk-Tales|Collected by James A. Honeÿ||1910|South Africa|Khoikhoi and Southern African
+safrica|trad|Southern African folk tales|Traditional||oral tradition|South Africa|Southern African
+bateman|trad|Zambian and Central African folk tales|Traditional||oral tradition|Zambia|Central African
+eafrica|trad|East African folk tales (Myths and Legends of the Bantu)|Collected by Alice Werner|1935|1933|Kenya|East African
+swahili|trad|Swahili Tales and Zanzibar Tales|Collected by Edward Steere and George W. Bateman|1882|1870|Tanzania|Swahili
+buganda|trad|Baganda legends|Traditional||oral tradition; printed 1902|Uganda|Ganda
+ethiopia|trad|Ethiopian and Eritrean folk tales; Kebra Nagast|Traditional||14th century and oral tradition|Ethiopia|Ethiopian
+somali|trad|Somali folk tales|Traditional||oral tradition|Somalia|Somali
+nafrica|trad|North African folk tales|Traditional||oral tradition|Morocco|Amazigh and Arab
+madagascar|trad|Malagasy folk tales|Traditional||oral tradition|Madagascar|Malagasy
+egypt|myth|Ancient Egyptian religious texts and tales|Anonymous||c. 2400 BCE–2nd century CE|Egypt|Ancient Egyptian
+native|trad|Native American traditional tales|Traditional; held by the named nation||oral tradition|United States|Native American
+curtin|trad|Myths of the Cherokee|Collected by James Mooney|1921|1900|United States|Cherokee
+hiawatha|lit|The Song of Hiawatha|Henry Wadsworth Longfellow, from Ojibwe stories in Schoolcraft|1882|1855|United States|American, after Ojibwe tradition
+inuit|trad|Tales and Traditions of the Eskimo|Collected by Hinrich Rink|1893|1875|Greenland|Inuit
+harris|trad|Uncle Remus: His Songs and His Sayings|Retold by Joel Chandler Harris from African American tellers|1908|1880|United States|African American
+tall|trad|American tall tales and folk songs|Traditional||oral tradition; 19th–20th century print|United States|American
+irving|lit|The Sketch Book of Geoffrey Crayon|Washington Irving|1859|1819|United States|American
+aztec|myth|Aztec traditions (Florentine Codex and others)|Recorded by Bernardino de Sahagún and Nahua scholars|1590|16th century|Mexico|Aztec (Nahua)
+popolvuh|myth|Popol Vuh|Anonymous K'iche' Maya authors||c. 1550s|Guatemala|Maya (K'iche')
+mexico|trad|Mexican folk tales and legends|Traditional||oral tradition|Mexico|Mexican
+brazil|trad|Brazilian folklore|Traditional||oral tradition|Brazil|Brazilian
+lobato|lit|A Menina do Narizinho Arrebitado and other Sítio do Picapau Amarelo books|Monteiro Lobato|1948|1920|Brazil|Brazilian
+caribbean|trad|Caribbean folk tales (Jamaica Anansi Stories)|Collected by Martha Warren Beckwith|1959|1924|Jamaica|Caribbean
+andes|myth|Inca and Andean traditions (Royal Commentaries, Huarochirí Manuscript)|Recorded by Garcilaso de la Vega and others|1616|1609|Peru|Andean (Quechua)
+latin|trad|Latin American legends|Traditional||oral tradition|Colombia|Latin American
+quiroga|lit|Cuentos de la selva (Jungle Tales)|Horacio Quiroga|1937|1918|Uruguay|Uruguayan and Argentine
+greek|myth|Greek mythology (Homer, Hesiod, Apollodorus)|Homer, Hesiod, Pseudo-Apollodorus and others||c. 8th century BCE–2nd century CE|Greece|Ancient Greek
+iliad|myth|Iliad|Attributed to Homer||c. 8th century BCE|Greece|Ancient Greek
+odyssey|myth|Odyssey|Attributed to Homer||c. 8th century BCE|Greece|Ancient Greek
+argo|myth|Argonautica|Apollonius of Rhodes||3rd century BCE|Greece|Ancient Greek
+ovid|myth|Metamorphoses|Ovid|18|c. 8 CE|Italy|Roman
+aeneid|myth|Aeneid|Virgil||19 BCE|Italy|Roman
+roman|myth|Roman legend and religion (Livy, Ovid's Fasti)|Livy, Ovid and others|18|1st century BCE–1st century CE|Italy|Roman
+apuleius|lit|Metamorphoses (The Golden Ass)|Apuleius||2nd century|Italy|Roman
+bestiary|myth|Physiologus, Pliny and medieval bestiaries|Various||1st–13th century|Greece|Classical and medieval European
+norse|myth|Poetic Edda and Prose Edda|Anonymous poets; Snorri Sturluson|1241|13th century|Iceland|Norse
+saga|myth|Icelandic and legendary sagas|Anonymous||13th–14th century|Iceland|Norse
+nibelung|myth|Nibelungenlied and German heroic legend|Anonymous||c. 1200|Germany|German
+beowulf|myth|Beowulf|Anonymous||c. 8th–11th century|United Kingdom|Anglo-Saxon
+mesop|myth|Epic of Gilgamesh and other Mesopotamian texts|Anonymous; standard version attributed to Sîn-lēqi-unninni||c. 2100–1100 BCE|Iraq|Mesopotamian
+canaan|myth|Ugaritic and Hittite myths|Anonymous||c. 14th–13th century BCE|Syria|Ancient Near Eastern
+hebrew|trad|Jewish folk tales and legend|Traditional||medieval and oral tradition|Israel and diaspora|Jewish
+armenia|trad|Armenian and Georgian epics and tales|Traditional||oral tradition; medieval|Armenia|Armenian and Georgian
+caucasus|trad|Nart sagas of the Caucasus|Traditional||oral tradition|Russia|Caucasian (Ossetian and Circassian)
+centralasia|trad|Central Asian epics and folk tales|Traditional||oral tradition|Kazakhstan|Turkic Central Asian
+siberia|trad|Siberian folk tales|Traditional||oral tradition|Russia|Indigenous Siberian
+maori|myth|Polynesian Mythology and Ancient Traditional History|Collected by Sir George Grey from Māori tellers|1898|1854|New Zealand|Māori
+hawaii|myth|Hawaiian Mythology and legends|Traditional; early collection by King Kalākaua|1891|1888|United States|Hawaiian
+polynesia|myth|Polynesian and Pacific oral tradition|Traditional||oral tradition|Samoa|Polynesian and Pacific
+aussie|trad|Australian Legendary Tales|Collected by K. Langloh Parker from Aboriginal tellers|1940|1896|Australia|Aboriginal Australian
+gypsy|trad|Romani folk tales (Gypsy Folk-Tales)|Collected by Francis Hindes Groome|1902|1899|United Kingdom|Romani
+alice|lit|Alice's Adventures in Wonderland|Lewis Carroll|1898|1865|United Kingdom|English
+glass|lit|Through the Looking-Glass|Lewis Carroll|1898|1871|United Kingdom|English
+oz|lit|The Wonderful Wizard of Oz|L. Frank Baum|1919|1900|United States|American
+oz2|lit|Later Oz books|L. Frank Baum|1919|1904|United States|American
+jungle|lit|The Jungle Book and The Second Jungle Book|Rudyard Kipling|1936|1894|United Kingdom|British, set in India
+justso|lit|Just So Stories|Rudyard Kipling|1936|1902|United Kingdom|British
+peterpan|lit|Peter Pan (play 1904) and Peter and Wendy|J. M. Barrie|1937|1911|United Kingdom|Scottish and English
+pinocchio|lit|Le avventure di Pinocchio|Carlo Collodi|1890|1883|Italy|Italian
+treasure|lit|Treasure Island|Robert Louis Stevenson|1894|1883|United Kingdom|Scottish
+gulliver|lit|Gulliver's Travels|Jonathan Swift|1745|1726|Ireland|Anglo-Irish
+willows|lit|The Wind in the Willows|Kenneth Grahame|1932|1908|United Kingdom|English
+garden|lit|The Secret Garden|Frances Hodgson Burnett|1924|1911|United Kingdom|English
+princess|lit|A Little Princess|Frances Hodgson Burnett|1924|1905|United Kingdom|English
+fauntleroy|lit|Little Lord Fauntleroy|Frances Hodgson Burnett|1924|1886|United States|Anglo-American
+heidi|lit|Heidi|Johanna Spyri|1901|1880|Switzerland|Swiss
+women|lit|Little Women|Louisa May Alcott|1888|1868|United States|American
+nils|lit|The Wonderful Adventures of Nils|Selma Lagerlöf|1940|1906|Sweden|Swedish
+potter|lit|The Tale of Peter Rabbit and later tales|Beatrix Potter|1943|1902|United Kingdom|English
+anne|lit|Anne of Green Gables|L. M. Montgomery|1942|1908|Canada|Canadian
+twain|lit|The Adventures of Tom Sawyer and Adventures of Huckleberry Finn|Mark Twain|1910|1876|United States|American
+prince|lit|The Prince and the Pauper|Mark Twain|1910|1881|United States|American
+dickens|lit|A Christmas Carol|Charles Dickens|1870|1843|United Kingdom|English
+twist|lit|Oliver Twist|Charles Dickens|1870|1838|United Kingdom|English
+wilde|lit|The Happy Prince and Other Tales|Oscar Wilde|1900|1888|Ireland|Irish
+sewell|lit|Black Beauty|Anna Sewell|1878|1877|United Kingdom|English
+london|lit|The Call of the Wild and White Fang|Jack London|1916|1903|United States|American
+nesbit|lit|Five Children and It and The Railway Children|E. Nesbit|1924|1902|United Kingdom|English
+macdonald|lit|The Princess and the Goblin and other fairy stories|George MacDonald|1905|1872|United Kingdom|Scottish
+waterbabies|lit|The Water-Babies|Charles Kingsley|1875|1863|United Kingdom|English
+lear|lit|Nonsense Songs, Stories, Botany and Alphabets|Edward Lear|1888|1871|United Kingdom|English
+hoffmann|lit|The Nutcracker and the Mouse King and other tales|E. T. A. Hoffmann|1822|1816|Germany|German
+pollyanna|lit|Pollyanna|Eleanor H. Porter|1920|1913|United States|American
+porter|lit|Rebecca of Sunnybrook Farm|Kate Douglas Wiggin|1923|1903|United States|American
+katy|lit|What Katy Did|Susan Coolidge|1905|1872|United States|American
+velveteen|lit|The Velveteen Rabbit|Margery Williams|1944|1922|United Kingdom|Anglo-American
+pooh|lit|Winnie-the-Pooh and The House at Pooh Corner|A. A. Milne|1956|1926|United Kingdom|English
+bambi|lit|Bambi, a Life in the Woods|Felix Salten|1945|1923|Austria|Austrian
+hoffman2|lit|Struwwelpeter|Heinrich Hoffmann|1894|1845|Germany|German
+busch|lit|Max und Moritz|Wilhelm Busch|1908|1865|Germany|German
+dodge|lit|Hans Brinker, or The Silver Skates|Mary Mapes Dodge|1905|1865|United States|American, set in the Netherlands
+hecmalot|lit|Sans Famille (Nobody's Boy)|Hector Malot|1907|1878|France|French
+maeterlinck|lit|The Blue Bird|Maurice Maeterlinck|1949|1908|Belgium|Belgian
+lofting|lit|The Story of Doctor Dolittle|Hugh Lofting|1947|1920|United Kingdom|Anglo-American
+seton|lit|Wild Animals I Have Known|Ernest Thompson Seton|1946|1898|Canada|Canadian
+burgess|lit|Old Mother West Wind and later animal stories|Thornton W. Burgess|1965|1910|United States|American
+kim|lit|Kim|Rudyard Kipling|1936|1901|United Kingdom|British, set in India
+doyle|lit|Sherlock Holmes stories|Arthur Conan Doyle|1930|1887|United Kingdom|British
+lostworld|lit|The Lost World|Arthur Conan Doyle|1930|1912|United Kingdom|British
+verne|lit|Voyages extraordinaires|Jules Verne|1905|1863|France|French
+dumas|lit|The Three Musketeers|Alexandre Dumas|1870|1844|France|French
+monte|lit|The Count of Monte Cristo|Alexandre Dumas|1870|1844|France|French
+hugo|lit|Notre-Dame de Paris and Les Misérables|Victor Hugo|1885|1831|France|French
+quixote|lit|Don Quixote|Miguel de Cervantes|1616|1605|Spain|Spanish
+crusoe|lit|Robinson Crusoe|Daniel Defoe|1731|1719|United Kingdom|English
+swiss|lit|The Swiss Family Robinson|Johann David Wyss|1818|1812|Switzerland|Swiss
+munch|lit|Baron Munchausen's Narrative|Rudolf Erich Raspe|1794|1785|Germany|German
+wells|lit|Scientific romances|H. G. Wells|1946|1895|United Kingdom|English
+haggard|lit|King Solomon's Mines|H. Rider Haggard|1925|1885|United Kingdom|English
+burroughs|lit|Tarzan of the Apes|Edgar Rice Burroughs|1950|1912|United States|American
+mars|lit|A Princess of Mars|Edgar Rice Burroughs|1950|1912|United States|American
+zorro|lit|The Curse of Capistrano|Johnston McCulley|1958|1919|United States|American
+orczy|lit|The Scarlet Pimpernel|Baroness Orczy|1947|1905|United Kingdom|British
+leblanc|lit|Arsène Lupin stories|Maurice Leblanc|1941|1905|France|French
+scott|lit|Ivanhoe and other novels|Walter Scott|1832|1819|United Kingdom|Scottish
+kidnapped|lit|Kidnapped|Robert Louis Stevenson|1894|1886|United Kingdom|Scottish
+shakes|lit|A Midsummer Night's Dream and The Tempest|William Shakespeare|1616|1600|United Kingdom|English
+hope|lit|The Prisoner of Zenda|Anthony Hope|1933|1894|United Kingdom|English
+stockton|lit|The Bee-Man of Orn and other fanciful tales|Frank R. Stockton|1902|1887|United States|American
+melville|lit|Moby-Dick|Herman Melville|1891|1851|United States|American
+cooper|lit|The Last of the Mohicans|James Fenimore Cooper|1851|1826|United States|American
+carolroland|myth|Song of Roland and the Charlemagne romances|Anonymous; later Ludovico Ariosto|1533|c. 1100–1516|France|French and Italian
+romance|myth|Medieval European romances|Anonymous||12th–15th century|France|European
+moore|lit|A Visit from St. Nicholas and Christmas tradition|Clement Clarke Moore (attributed)|1863|1823|United States|Dutch-American
+rossetti|lit|Goblin Market|Christina Rossetti|1894|1862|United Kingdom|English
+ruskin|lit|The King of the Golden River|John Ruskin|1900|1851|United Kingdom|English
+thackeray|lit|The Rose and the Ring|William Makepeace Thackeray|1863|1854|United Kingdom|English
+mulock|lit|The Little Lame Prince|Dinah Mulock Craik|1887|1875|United Kingdom|English
+ewing|lit|The Brownies and Other Tales|Juliana Horatia Ewing|1885|1870|United Kingdom|English
+palmer|lit|The Brownies: Their Book|Palmer Cox|1924|1887|Canada|Canadian-American
+baumclaus|lit|The Life and Adventures of Santa Claus|L. Frank Baum|1919|1902|United States|American
+fouque|lit|Undine|Friedrich de la Motte Fouqué|1843|1811|Germany|German
+chamisso|lit|Peter Schlemihl|Adelbert von Chamisso|1838|1814|Germany|German
+hauff|lit|Märchen-Almanach (Fairy Tales)|Wilhelm Hauff|1827|1825|Germany|German
+musaus|trad|Volksmärchen der Deutschen|Johann Karl August Musäus|1787|1782|Germany|German
+bechstein|trad|Deutsches Märchenbuch|Ludwig Bechstein|1860|1845|Germany|German
+tagore|lit|Kabuliwala and other works|Rabindranath Tagore|1941|1892|India|Indian (Bengali)
+sukumar|lit|HaJaBaRaLa and Abol Tabol|Sukumar Ray|1923|1921|India|Indian (Bengali)
+segur|lit|Les Malheurs de Sophie and other stories|Comtesse de Ségur|1874|1858|France|French

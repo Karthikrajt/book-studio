@@ -1,0 +1,253 @@
+[
+  {
+    "category": "Fairy Tale Characters",
+    "target": 300,
+    "count": 300,
+    "ready_to_use": 285,
+    "subcategories": {
+      "Perrault and French tales": 20,
+      "French literary tales": 11,
+      "Brothers Grimm": 66,
+      "Hans Christian Andersen": 46,
+      "Norwegian and Nordic fairy tales": 22,
+      "Russian fairy tales": 37,
+      "Italian fairy tales": 16,
+      "Italian classics": 2,
+      "English fairy tales": 35,
+      "Scottish and Irish wonder tales": 11,
+      "Literary fairy tales": 26,
+      "Central and Eastern European fairy tales": 8
+    }
+  },
+  {
+    "category": "Animal Story Characters",
+    "target": 250,
+    "count": 250,
+    "ready_to_use": 195,
+    "subcategories": {
+      "Aesop's Fables": 66,
+      "La Fontaine and European animal fables": 10,
+      "Reynard the Fox": 12,
+      "Panchatantra": 36,
+      "Hitopadesha": 8,
+      "Jataka Tales": 24,
+      "Beatrix Potter": 12,
+      "Classic animal novels": 26,
+      "Uncle Remus and Southern animal tales": 4,
+      "Animals of nursery rhymes": 15,
+      "Legendary and faithful animals": 3,
+      "Animals in folk tales": 10,
+      "Magical and wonder animals": 1,
+      "Farm and forest tales": 3,
+      "Animal fables and legends": 20
+    }
+  },
+  {
+    "category": "Indian Folklore Characters",
+    "target": 200,
+    "count": 202,
+    "ready_to_use": 151,
+    "subcategories": {
+      "Vikram and Betal": 7,
+      "Tales of the Throne and the Parrot": 4,
+      "Akbar and Birbal": 4,
+      "Tenali Raman": 4,
+      "Tamil folk tales": 13,
+      "Tamil epics and legends": 14,
+      "Kerala legends and ballads": 17,
+      "Folk heroes of Karnataka and Andhra": 15,
+      "Bengali folk tales": 28,
+      "Punjab and Kashmir": 27,
+      "Rajasthan, Gujarat and Maharashtra": 18,
+      "Assam, Odisha and Bihar": 19,
+      "Tribal and North-East stories": 25,
+      "Classical story cycles": 7
+    }
+  },
+  {
+    "category": "Indian Mythology Characters",
+    "target": 200,
+    "count": 205,
+    "ready_to_use": 204,
+    "subcategories": {
+      "Ramayana": 43,
+      "Mahabharata": 48,
+      "Krishna stories": 25,
+      "Avatars and devotees": 24,
+      "Shiva, Parvati and Ganesha": 20,
+      "Goddesses": 12,
+      "Vishnu, Brahma and other gods": 33
+    }
+  },
+  {
+    "category": "Greek and Roman Mythology",
+    "target": 200,
+    "count": 200,
+    "ready_to_use": 200,
+    "subcategories": {
+      "Gods and goddesses": 41,
+      "Titans and first beings": 10,
+      "Heroes": 30,
+      "Trojan War": 17,
+      "The Odyssey": 16,
+      "Creatures and monsters": 32,
+      "Tales of changing": 26,
+      "Roman legends": 23,
+      "Roman tales of adventure": 1,
+      "Nymphs and lesser gods": 4
+    }
+  },
+  {
+    "category": "Asian Folklore",
+    "target": 150,
+    "count": 182,
+    "ready_to_use": 166,
+    "subcategories": {
+      "Japanese folk tales": 26,
+      "Japanese spirits and heroes": 14,
+      "Japanese gods and myths": 10,
+      "Chinese classics": 12,
+      "Chinese myths and folk tales": 30,
+      "Korean folk tales": 24,
+      "Mongolian and Tibetan tales": 5,
+      "Himalayan legends": 2,
+      "Vietnamese folk tales": 12,
+      "Indonesian and Malay tales": 22,
+      "Philippine tales": 10,
+      "Thai, Burmese, Khmer and Lao tales": 13,
+      "Sri Lankan tales": 2
+    }
+  },
+  {
+    "category": "Arabian and Persian Stories",
+    "target": 100,
+    "count": 114,
+    "ready_to_use": 101,
+    "subcategories": {
+      "The Arabian Nights": 52,
+      "Persian epic heroes": 24,
+      "Persian love stories and fables": 9,
+      "Persian folk tales": 10,
+      "Arab legends and fables": 7,
+      "Turkish and Middle Eastern tales": 12
+    }
+  },
+  {
+    "category": "African Folklore",
+    "target": 100,
+    "count": 121,
+    "ready_to_use": 86,
+    "subcategories": {
+      "West African tales": 15,
+      "Epic of Sundiata": 4,
+      "Yoruba and Nigerian tales": 16,
+      "Hausa, Igbo and Edo tales": 6,
+      "Senegal, Sierra Leone and Liberia": 3,
+      "Zulu, Xhosa and Sotho tales": 14,
+      "Zimbabwean, Venda and Swazi tales": 4,
+      "San and Khoikhoi tales": 8,
+      "Central African tales": 5,
+      "East African tales": 14,
+      "Horn of Africa tales": 6,
+      "North African and Egyptian tales": 25,
+      "Malagasy tales": 1
+    }
+  },
+  {
+    "category": "European Folklore",
+    "target": 150,
+    "count": 184,
+    "ready_to_use": 178,
+    "subcategories": {
+      "Irish legends": 28,
+      "Irish fairies": 7,
+      "Scottish folklore": 10,
+      "Welsh legends": 13,
+      "English folklore": 13,
+      "Legendary kings of Britain": 4,
+      "Nordic folklore": 6,
+      "Finnish Kalevala": 8,
+      "Baltic legends": 10,
+      "Polish legends": 9,
+      "Czech and Slovak legends": 8,
+      "Hungarian and Romanian tales": 11,
+      "Balkan legends": 11,
+      "Spanish, Basque and Portuguese tales": 13,
+      "Dutch, Belgian and Swiss legends": 9,
+      "German legends": 9,
+      "Modern Greek, Albanian and Maltese tales": 4,
+      "Slavic house and forest spirits": 11
+    }
+  },
+  {
+    "category": "Classic Children's Literature",
+    "target": 150,
+    "count": 171,
+    "ready_to_use": 156,
+    "subcategories": {
+      "Wonderland and Looking-Glass": 23,
+      "The land of Oz": 23,
+      "The jungle": 32,
+      "Neverland": 10,
+      "Pinocchio": 8,
+      "The riverbank": 5,
+      "Gulliver and toys": 4,
+      "Gardens, orphans and schoolrooms": 39,
+      "Santa and the toys": 3,
+      "More classic children": 24
+    }
+  },
+  {
+    "category": "Adventure and Fantasy",
+    "target": 100,
+    "count": 104,
+    "ready_to_use": 101,
+    "subcategories": {
+      "Robin Hood": 9,
+      "King Arthur": 21,
+      "Verne's extraordinary voyages": 11,
+      "Treasure and islands": 10,
+      "Musketeers and heroes": 18,
+      "Detectives and masks": 12,
+      "Shakespeare's magic": 16,
+      "Sea, forest and faraway lands": 7
+    }
+  },
+  {
+    "category": "American and Latin American Folklore",
+    "target": 100,
+    "count": 105,
+    "ready_to_use": 63,
+    "subcategories": {
+      "American tall tales": 16,
+      "Hudson Valley tales": 4,
+      "Native American stories": 26,
+      "Aztec and Mexican tales": 11,
+      "Maya stories": 6,
+      "Brazilian folklore": 15,
+      "Caribbean tales": 5,
+      "Andean and South American tales": 22
+    }
+  },
+  {
+    "category": "Other World Traditional Stories",
+    "target": 100,
+    "count": 118,
+    "ready_to_use": 100,
+    "subcategories": {
+      "Norse myths": 30,
+      "Sagas and heroes": 14,
+      "Mesopotamian and Near Eastern myths": 14,
+      "Jewish folk tales": 6,
+      "Armenian and Georgian tales": 9,
+      "Nart sagas": 3,
+      "Central Asian epics": 8,
+      "Siberian and Arctic tales": 5,
+      "Māori traditions": 10,
+      "Hawaiian legends": 5,
+      "Pacific island stories": 5,
+      "Aboriginal Australian stories": 7,
+      "Romani tales": 2
+    }
+  }
+]

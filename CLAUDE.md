@@ -32,6 +32,7 @@ src/BookStudio.Infrastructure  EF Core, AI clients, file store, PDF/EPUB/image c
 src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
+data/character-library          2,000+ classic characters: source lines, build script and the files it makes
 deploy/                        VPS setup script, systemd units, nginx config
 .github/workflows/             ci.yml (PR build and test), deploy.yml (main → VPS)
 ```
@@ -78,6 +79,9 @@ deploy/                        VPS setup script, systemd units, nginx config
    One exception (the owner's decision of 2026-12-25): a **history book** (a story collection of the kind History) may tell of real people
    who died more than 60 years ago, when the owner approved each name and ticked the facts at Gate 1. They are never on the cover, and
    names in the Emblems and Names Act (Gandhi, Nehru, Shivaji) are never used. A story is held until its words match the ticked facts or the owner confirms them.
+   A second exception (the owner's decision of 2026-12-26): a story book or comic may star **characters of old tales** from the character
+   library (`data/character-library`), only those marked ready to use. Folk-tale heroes who were real people (Birbal, Tenali Raman) are allowed.
+   Every drawing is a new design, never a copy of a film's or studio's look.
 6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
