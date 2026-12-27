@@ -122,6 +122,13 @@ else
                                 <text><a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
+                        @if (book.FriendsLook is not null)
+                        {
+                            <p class="small"><strong>With their friends:</strong> @string.Join(", ", Friends.Names(book.FriendsLook)) join Dishu and Ruva.@if (friendsMissing)
+                            {
+                                <text> Some of them are not locked yet, so they may look different from page to page. <a href="settings#characters">Check and lock them in Settings → Characters</a> before you approve.</text>
+                            }</p>
+                        }
                         @if (book.KiteSquad)
                         {
                             <p class="small"><strong>Sky Kite Squad:</strong> the anime-style team stars in this book, without Dishu and Ruva.@(story ? "" : $" {SquadPages()}")@if (squadMissing)
@@ -392,6 +399,7 @@ else
     /// <summary>A superhero book whose outfit pictures are not locked yet.</summary>
     private bool outfitsMissing;
     private bool squadMissing;
+    private bool friendsMissing;
     private IReadOnlyList<BookStudio.Core.Characters.ClassicCharacter> stars = [];
     private decimal bookLimit;
 
@@ -444,6 +452,7 @@ else
         var references = await characters.CountAsync(book);
         stars = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.LibraryCast>().Chosen(book);
         squadMissing = await characters.SquadPicturesMissingAsync(book);
+        friendsMissing = await characters.FriendsPicturesMissingAsync(book);
         outfitsMissing = await characters.OutfitsMissingAsync(book);
         collection = book.Type == BookType.StoryCollection;
         story = BookTypes.IsStory(book.Type);

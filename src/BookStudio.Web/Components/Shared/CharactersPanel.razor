@@ -24,7 +24,7 @@
                 {
                     <div class="form" style="margin-top:12px">
                         <div class="view-grid">
-                            @foreach (var view in CharacterStudio.Views)
+                            @foreach (var view in CharacterStudio.Needed(pictures))
                             {
                                 var picture = pictures.GetValueOrDefault(view.Key);
                                 <figure class="view-cell">
@@ -40,8 +40,8 @@
                                         <strong>@view.Label</strong>
                                         @if (picture is not null)
                                         {
-                                            <p class="small @(picture.CheckPassed == true ? "muted" : "form-error")">@(picture.CheckPassed != true ? "Check failed: " + picture.CheckNotes : picture.CheckNotes?.StartsWith(CharacterStudio.AcceptedStart, StringComparison.Ordinal) == true ? picture.CheckNotes : "Check passed")</p>
-                                            @if (c.CanChange)
+                                            <p class="small @(picture.CheckPassed == true ? "muted" : "form-error")">@(picture.CheckPassed != true ? "Check failed: " + picture.CheckNotes : picture.Origin == AssetOrigins.Upload || picture.CheckNotes?.StartsWith(CharacterStudio.AcceptedStart, StringComparison.Ordinal) == true ? picture.CheckNotes : "Check passed")</p>
+                                            @if (c.CanChange && picture.Origin != AssetOrigins.Upload)
                                             {
                                                 <input aria-label="What to change in the @view.Label.ToLowerInvariant() view" placeholder="what to change" @bind="redrawNotes[view.Key]" />
                                                 <button type="button" class="button button-secondary button-small" @onclick="() => RedrawAsync(c, view.Key)" disabled="@Busy">Redraw (@picture.RedoCount/@maxRedos)</button>
@@ -60,13 +60,21 @@
                                                 }
                                             }
                                         }
+                                        @if (c.CanChange)
+                                        {
+                                            <label class="upload">
+                                                <InputFile OnChange="e => UploadAsync(c, view.Key, e)" accept="image/png,image/jpeg" disabled="@Busy" aria-label="@($"Your own {view.Label.ToLowerInvariant()} picture of {c.Name}")" />
+                                                <span>@(Busy ? "Saving…" : "Use your own picture")</span>
+                                                <small>PNG or JPEG, free</small>
+                                            </label>
+                                        }
                                     </figcaption>
                                 </figure>
                             }
                         </div>
                         @if (c.CanChange)
                         {
-                            @if (CharacterStudio.Views.Any(v => !pictures.ContainsKey(v.Key)))
+                            @if (CharacterStudio.Needed(pictures).Any(v => !pictures.ContainsKey(v.Key)))
                             {
                                 @if (estimate is null)
                                 {
@@ -135,6 +143,14 @@
         <div class="card card-soft">
             <p><strong>Grandpa and Grandma</strong><br /><span class="small">Add Dishu and Ruva's grandparents, who tell the stories in history books. They start as drafts: nothing is drawn until you open one and tap "Make reference pictures".</span></p>
             <button type="button" class="button button-secondary" @onclick="AddGrandparentsAsync" disabled="@Busy">Add Grandpa and Grandma</button>
+        </div>
+    }
+
+    @if (Friends.Starters.Any(h => characters.All(c => c.Name != h.Name)) && characters.All(c => SeriesName(c.SeriesId) != Friends.SeriesName))
+    {
+        <div class="card card-soft">
+            <p><strong>Dishu and Ruva's friends</strong><br /><span class="small">Add @string.Join(", ", Friends.Starters.Select(f => f.Name)) with your own pictures, free. Check and lock each one, then tick "With their friends" in a new book.</span></p>
+            <button type="button" class="button button-secondary" @onclick="AddFriendsAsync" disabled="@Busy">Add the friends</button>
         </div>
     }
 
@@ -207,6 +223,27 @@
     {
         await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddKiteSquadAsync(), "Added as drafts. Open each one to make its reference pictures.");
         await LoadAsync();
+    }
+
+    private async Task AddFriendsAsync()
+    {
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddFriendsAsync(), "Added with your pictures. Open each one, check it and lock it.");
+        await LoadAsync();
+    }
+
+    private async Task UploadAsync(Character c, string view, InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > CharacterStudio.MaxUploadBytes)
+        {
+            (Error, Message) = ("That file is bigger than 15 MB.", null);
+            return;
+        }
+
+        using var memory = new MemoryStream();
+        await e.File.OpenReadStream(CharacterStudio.MaxUploadBytes).CopyToAsync(memory);
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().UseOwnPictureAsync(c.Id, view, memory.ToArray()), "Your picture is in place. It costs nothing.");
+        estimate = null;
+        await LoadPicturesAsync(c);
     }
 
     private async Task AddGrandparentsAsync()

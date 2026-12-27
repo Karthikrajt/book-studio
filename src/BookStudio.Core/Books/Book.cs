@@ -52,6 +52,10 @@ public sealed class Book
     /// <summary>A book with the anime-style team instead of Dishu and Ruva (see <see cref="Books.KiteSquad"/>).</summary>
     public bool KiteSquad { get; set; }
 
+    /// <summary>Dishu and Ruva's friends in this book, in words, as they were when the book was made (see <see cref="Friends"/>).
+    /// Null in a book without them.</summary>
+    public string? FriendsLook { get; set; }
+
     /// <summary>The characters of old tales the owner chose from the character library, as IDs with commas between them (see
     /// <see cref="Characters.LibraryStars"/>). Null in every other book.</summary>
     public string? LibraryCharacterIds { get; set; }

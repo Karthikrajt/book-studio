@@ -731,7 +731,7 @@ public sealed partial class StoryGenerator(
     private string OnThisPage(Book book, BookVersion version, Page page, string scene)
     {
         var own = page.StoryNumber is { } story && version.StoryPlan?.OutlineFor(story) is { } outline ? SafeCast(outline) : version.VisualBible?.OwnCast ?? [];
-        var names = StoryRules.HeroNames(version.Hero).Concat(HistoryRules.IsHistory(book) ? HistoryRules.Grandparents : []).Concat(own.Select(c => c.Name)).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = StoryRules.HeroNames(version.Hero).Concat(HistoryRules.IsHistory(book) ? HistoryRules.Grandparents : []).Concat(Friends.Names(book.FriendsLook)).Concat(own.Select(c => c.Name)).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var looks = page.StoryNumber is null ? "" : string.Join(" ", own.Where(c => PageCast.Mentions(scene, c.Name)).Select(c => c.Describe()));
         var here = PageCast.On(names, scene) is { Count: > 0 } found ? $"Of the book's characters, this picture shows {string.Join(" and ", found)}, each once; leave out the others." : "";
         return $"{looks} {here}".Trim();

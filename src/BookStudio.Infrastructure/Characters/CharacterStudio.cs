@@ -47,6 +47,126 @@ public sealed class CharacterStudio(
     public Task<int> AddKiteSquadAsync(CancellationToken cancellationToken = default) =>
         AddStartersAsync(KiteSquad.Starters, KiteSquad.SeriesName, cancellationToken);
 
+    /// <summary>Adds Dishu and Ruva's friends as drafts, once, with the owner's own pictures of them.</summary>
+    public async Task<int> AddFriendsAsync(CancellationToken cancellationToken = default)
+    {
+        var added = 0;
+        foreach (var (name, description, picture) in Friends.Starters)
+        {
+            if (await AddStartersAsync([(name, description)], Friends.SeriesName, cancellationToken) == 0)
+            {
+                continue;
+            }
+
+            var character = await db.Characters.Where(c => c.Name == name && c.State == CharacterState.Draft).OrderByDescending(c => c.CreatedAt).FirstAsync(cancellationToken);
+            foreach (var view in OwnViews)
+            {
+                await UseOwnPictureAsync(character.Id, view, Shipped($"{picture}-{view}"), cancellationToken);
+            }
+
+            added++;
+        }
+
+        return added;
+    }
+
+    /// <summary>Set once the friends were put in Settings → Characters, so archived ones never come back by themselves.</summary>
+    public const string FriendsAddedKey = "Characters:FriendsAdded";
+
+    /// <summary>Adds the friends when the app starts, once ever.</summary>
+    public async Task SeedFriendsAsync(CancellationToken cancellationToken = default)
+    {
+        if (await settings.GetAsync(FriendsAddedKey, "", cancellationToken) == "yes")
+        {
+            return;
+        }
+
+        await AddFriendsAsync(cancellationToken);
+        await settings.SetAsync(FriendsAddedKey, "yes", cancellationToken);
+        await settings.SaveAsync(cancellationToken);
+    }
+
+    /// <summary>The views drawings are made from. A character with the owner's own pictures needs only these.</summary>
+    public static readonly IReadOnlyList<string> OwnViews = ["full-body", "front"];
+
+    public const int MaxUploadBytes = 15 * 1024 * 1024;
+
+    /// <summary>The smallest longest side of an own picture, in pixels. Smaller ones lose the face.</summary>
+    public const int MinUploadPixels = 400;
+
+    /// <summary>The views a character needs before it can be locked. The side view and the expressions are only for the
+    /// owner's own check of an AI-drawn character, so the owner's own whole picture does without them.</summary>
+    public static IReadOnlyList<(string Key, string Label, string Shows)> Needed(IReadOnlyDictionary<string, Asset> made) =>
+        made.TryGetValue("full-body", out var whole) && whole.Origin == AssetOrigins.Upload ? [.. Views.Where(v => OwnViews.Contains(v.Key))] : Views;
+
+    /// <summary>Uses the owner's own picture for one view of a draft. It costs nothing and no AI looks at it: the owner checks
+    /// it by eye and approves it by locking the character, and every page drawn from it is still checked.</summary>
+    public async Task UseOwnPictureAsync(Guid characterId, string view, byte[] image, CancellationToken cancellationToken = default)
+    {
+        var character = await FindDraftAsync(characterId, cancellationToken);
+        if (Views.All(v => v.Key != view))
+        {
+            throw new InvalidOperationException("Unknown view.");
+        }
+
+        if (image.Length == 0 || image.Length > MaxUploadBytes)
+        {
+            throw new InvalidOperationException("Use a PNG or JPEG of up to 15 MB.");
+        }
+
+        byte[] square;
+        try
+        {
+            using var stream = new MemoryStream(image);
+            if (StbImageSharp.ImageInfo.FromStream(stream) is not { } size)
+            {
+                throw new ArgumentException("Not a picture.");
+            }
+
+            if (Math.Max(size.Width, size.Height) < MinUploadPixels)
+            {
+                throw new InvalidOperationException($"The picture is too small ({size.Width} × {size.Height} px). Use one at least {MinUploadPixels} px across; 1000 px is better.");
+            }
+
+            square = Imaging.SquarePicture.From(image, PictureSize);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && (ex is not InvalidOperationException || !ex.Message.StartsWith("The picture is too small", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("That file could not be read as a picture. Use a PNG or JPEG.");
+        }
+
+        var path = PicturePath(character, view);
+        await files.SaveAsync(path, square, cancellationToken);
+        db.Assets.Add(new Asset
+        {
+            Kind = AssetKind.CharacterReference,
+            CharacterId = character.Id,
+            View = view,
+            FilePath = path,
+            Prompt = "Picture given by the owner",
+            Model = "owner upload",
+            Origin = AssetOrigins.Upload,
+            Width = PictureSize,
+            Height = PictureSize,
+            CheckPassed = true,
+            CheckNotes = "Your own picture",
+            CreatedAt = clock.GetUtcNow(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static byte[] Shipped(string name)
+    {
+        using var stream = typeof(CharacterStudio).Assembly.GetManifestResourceStream($"BookStudio.Infrastructure.character-{name}.jpg")
+            ?? throw new InvalidOperationException($"The picture {name} is missing from the app.");
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    private static string PicturePath(Character character, string view) =>
+        $"characters/{character.LineageId:N}/v{character.Version}/{view}-{Guid.CreateVersion7():N}.png";
+
     private async Task<int> AddStartersAsync((string Name, string Description)[] starters, string series, CancellationToken cancellationToken)
     {
         var added = 0;
@@ -198,7 +318,7 @@ public sealed class CharacterStudio(
     {
         var character = await FindAsync(characterId, cancellationToken);
         var made = await PicturesAsync(characterId, cancellationToken);
-        var missing = Views.Count(v => !made.ContainsKey(v.Key));
+        var missing = Needed(made).Count(v => !made.ContainsKey(v.Key));
         return missing * OnePictureInr(character);
     }
 
@@ -208,7 +328,7 @@ public sealed class CharacterStudio(
     {
         var character = await FindDraftAsync(characterId, cancellationToken);
         var made = await PicturesAsync(characterId, cancellationToken);
-        foreach (var view in Views.Where(v => !made.ContainsKey(v.Key)))
+        foreach (var view in Needed(made).Where(v => !made.ContainsKey(v.Key)))
         {
             await DrawAsync(character, view.Key, note: null, redoCount: 0, cancellationToken);
         }
@@ -256,18 +376,18 @@ public sealed class CharacterStudio(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Locks a draft once all four views exist and passed their check. A locked version never changes.</summary>
+    /// <summary>Locks a draft once every view it needs exists and passed its check. A locked version never changes.</summary>
     public async Task ApproveAsync(Guid characterId, string by, CancellationToken cancellationToken = default)
     {
         var character = await FindDraftAsync(characterId, cancellationToken);
         var made = await PicturesAsync(characterId, cancellationToken);
-        var missing = Views.Where(v => !made.ContainsKey(v.Key)).Select(v => v.Label).ToList();
+        var missing = Needed(made).Where(v => !made.ContainsKey(v.Key)).Select(v => v.Label).ToList();
         if (missing.Count > 0)
         {
             throw new InvalidOperationException($"Make every picture first. Missing: {string.Join(", ", missing)}.");
         }
 
-        var failed = Views.Where(v => made[v.Key].CheckPassed != true).Select(v => v.Label).ToList();
+        var failed = Needed(made).Where(v => made[v.Key].CheckPassed != true).Select(v => v.Label).ToList();
         if (failed.Count > 0)
         {
             throw new InvalidOperationException($"Redraw or accept the pictures that didn't pass their check first: {string.Join(", ", failed)}.");
@@ -304,7 +424,7 @@ public sealed class CharacterStudio(
         try
         {
             var result = await ai.ImageAsync(null, $"character {character.Name} v{character.Version}: {view}", request, cancellationToken);
-            var path = $"characters/{character.LineageId:N}/v{character.Version}/{view}-{Guid.CreateVersion7():N}.png";
+            var path = PicturePath(character, view);
             await files.SaveAsync(path, result.Png, cancellationToken);
             var asset = new Asset
             {

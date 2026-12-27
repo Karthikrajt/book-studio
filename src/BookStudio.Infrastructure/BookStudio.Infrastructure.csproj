@@ -38,6 +38,7 @@
     <!-- Book fonts: Fredoka (titles) and Nunito (text), both SIL Open Font License 1.1 (see the OFL files). -->
     <EmbeddedResource Include="Layout\Fonts\*.ttf" />
     <!-- The brand's own logo, printed on every book until the owner chooses another in Settings. -->
+    <EmbeddedResource Include="Characters\Pictures\*.jpg" LogicalName="BookStudio.Infrastructure.character-%(Filename).jpg" />
     <EmbeddedResource Include="Settings\Logo\brand-logo.png" LogicalName="BookStudio.Infrastructure.brand-logo.png" />
     <InternalsVisibleTo Include="BookStudio.Tests" />
   </ItemGroup>
