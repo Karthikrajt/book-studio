@@ -1,0 +1,89 @@
+import { useRef, useState } from 'react';
+import Icon from './Icon.jsx';
+import { AGES, BUDGETS, CHILDREN, MOST_CHILDREN, matches, places, rupees } from './products.js';
+
+function Choice({ legend, name, options, value, onChange }) {
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      <div className="choice">
+        {options.map(o => (
+          <label key={o.id}>
+            <input type="radio" name={name} checked={value === o.id} onChange={() => onChange(o.id)} />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The return gift helper. The chosen gift is laid on the party table, one for each guest. */
+export default function Party({ onAdd }) {
+  const [age, setAge] = useState('4');
+  const [children, setChildren] = useState(20);
+  const [budget, setBudget] = useState('mid');
+  const [wanted, setWanted] = useState('potli');
+  const table = useRef(null);
+  const found = matches(AGES.find(a => a.id === age), BUDGETS.find(b => b.id === budget));
+  // Keeps the visitor's gift while it still fits; if not, the first one that fits.
+  const gift = found.find(p => p.id === wanted) ?? found[0];
+  const sum = rupees(gift.price * children);
+  const change = n => setChildren(Math.max(1, Math.min(MOST_CHILDREN, n)));
+
+  return (
+    <section className="party" id="party">
+      <div className="party-head">
+        <h2>Lay the party table</h2>
+        <p>Choose for one child, and see a gift for every guest.</p>
+      </div>
+      <form className="party-ask" onSubmit={e => e.preventDefault()}>
+        <Choice legend="How old are the children?" name="age" options={AGES} value={age} onChange={setAge} />
+        <fieldset>
+          <legend>How many children?</legend>
+          <div className="choice">
+            {CHILDREN.map(n => (
+              <label key={n}>
+                <input type="radio" name="children" checked={children === n} onChange={() => setChildren(n)} />
+                <span>{n}</span>
+              </label>
+            ))}
+            <div className="stepper" role="group" aria-label="Exact number of children">
+              <button type="button" aria-label="One child fewer" disabled={children <= 1} onClick={() => change(children - 1)}><Icon name="minus" /></button>
+              <b>{children}</b>
+              <button type="button" aria-label="One child more" disabled={children >= MOST_CHILDREN} onClick={() => change(children + 1)}><Icon name="plus" /></button>
+            </div>
+          </div>
+        </fieldset>
+        <Choice legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
+        <fieldset className="gifts">
+          <legend>{found.length === 1 ? 'This gift fits' : `${found.length} gifts fit. Tap one to lay the table`}</legend>
+          {found.map(p => (
+            <label key={p.id}>
+              <input type="radio" name="gift" checked={gift.id === p.id} onChange={() => setWanted(p.id)} />
+              <span>
+                <img src={`./pictures/${p.id}.webp`} alt="" loading="lazy" />
+                <strong>{p.name}</strong>
+                <em>{rupees(p.price)} a child</em>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </form>
+      <div className="party-table">
+        <div className="table" ref={table} aria-hidden="true" data-gifts={children}>
+          <img src="./pictures/party.webp" alt="" width="1200" height="860" loading="lazy" />
+          {places(children).map((at, i) => (
+            <i key={`${gift.id}-${i}`} style={{ left: `${at.across * 100}%`, top: `${at.down * 100}%`, width: `${at.size * 100}%`, '--late': `${(i % 20) * 18}ms` }}>
+              <img src={`./pictures/${gift.singles?.[i % gift.singles.length] ?? gift.id}.webp`} alt="" />
+            </i>
+          ))}
+        </div>
+        <div className="bill">
+          <p role="status"><strong>{sum}</strong> for {children} × {gift.name}</p>
+          <button className="button" onClick={() => onAdd(gift.id, children, table.current.querySelector('i img'))}>Add {children} to cart</button>
+        </div>
+      </div>
+    </section>
+  );
+}

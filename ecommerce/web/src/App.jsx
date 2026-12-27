@@ -1,184 +1,175 @@
 import { useEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Opening from './Opening.jsx';
+import Front from './Front.jsx';
 import Doors from './Doors.jsx';
-import Card from './Card.jsx';
-import TurnBook from './TurnBook.jsx';
-import SplitText from './reactbits/SplitText.jsx';
-import { wantsStills } from './calm.js';
-import { AGES, BUDGETS, CHILDREN, PRODUCTS, matches, rupees, sum } from './products.js';
+import Shelf from './Shelf.jsx';
+import Book from './Book.jsx';
+import Party from './Party.jsx';
+import Sheet from './Sheet.jsx';
+import Icon from './Icon.jsx';
+import { FACTS, Gap } from './facts.jsx';
+import { isCalm } from './calm.js';
+import { KINDS, byId, cleanCart, count, withAmount } from './products.js';
 
-const LINKS = [['Books', '#books'], ['Toys', '#toys'], ['Return gifts', '#return-gifts'], ['For parents', '#parents']];
+const SAVED = 'dhiruv-cart';
+const readCart = () => {
+  try {
+    return cleanCart(JSON.parse(localStorage.getItem(SAVED)));
+  } catch {
+    return {}; // private windows may refuse storage
+  }
+};
 
-function useSoftWheel() {
-  // Lenis softens a mouse wheel on computers. Phones keep their own scrolling.
-  useEffect(() => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return undefined;
-    let lenis;
-    let gone = false;
-    const tick = t => lenis.raf(t * 1000);
-    import('lenis').then(({ default: Lenis }) => {
-      if (gone) return;
-      lenis = new Lenis({ anchors: true });
-      lenis.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add(tick);
-    });
-    return () => {
-      gone = true;
-      gsap.ticker.remove(tick);
-      lenis?.destroy();
-    };
-  }, []);
+/** The picture of a product flies into the cart, so the visitor sees where it went. */
+function fly(from, to) {
+  if (!from || !to || isCalm()) return;
+  const [a, b] = [from.getBoundingClientRect(), to.getBoundingClientRect()];
+  const copy = from.cloneNode();
+  copy.className = 'flying';
+  copy.alt = '';
+  copy.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+  document.body.append(copy);
+  const [x, y] = [b.left + b.width / 2 - a.left - a.width / 2, b.top + b.height / 2 - a.top - a.height / 2];
+  copy.animate([
+    { transform: 'none' },
+    { transform: `translate(${x * 0.35}px, ${y * 0.35 - 70}px) scale(.7) rotate(-8deg)`, offset: 0.4 },
+    { transform: `translate(${x}px, ${y}px) scale(.08) rotate(14deg)`, opacity: 0.6 },
+  ], { duration: 650, easing: 'cubic-bezier(.4,0,.5,1)' }).finished.finally(() => copy.remove());
 }
 
-function Header({ onCart }) {
+function Header({ items, cartButton, onCart, go }) {
   const [open, setOpen] = useState(false);
   const button = useRef(null);
   return (
     <header onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
-      <a className="logo" href="#top" aria-label="Home"><img src="./pictures/logo.webp" alt="" width="192" height="210" /></a>
-      <nav id="menu" className={open ? 'open' : ''} aria-label="Shop">
-        {LINKS.map(([name, to]) => <a key={to} href={to} onClick={() => setOpen(false)}>{name}</a>)}
+      <a className="brand" href="#top">
+        <img src="./pictures/logo.webp" alt="" width="192" height="210" />
+        <span>Dhi-Ruv’s <b>Adventure</b></span>
+      </a>
+      <nav id="menu" className={open ? 'open' : ''} aria-label="Shop" onClick={() => setOpen(false)}>
+        {Object.entries(KINDS).map(([kind, k]) => <a key={kind} href={`#${kind}`} onClick={go(kind)}>{k.name}</a>)}
+        <a href="#party">Party helper</a>
+        <a href="#parents">For parents</a>
       </nav>
-      <button className="plain" onClick={onCart}>Cart</button>
-      <button className="plain menu" ref={button} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}</button>
+      <button className="cart-button" ref={cartButton} onClick={onCart} aria-label={`Cart, ${items === 1 ? '1 item' : `${items} items`}`}>
+        <Icon name="cart" />{items > 0 && <b key={items}>{items}</b>}
+      </button>
+      <button className="round menu" ref={button} aria-label="Menu" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} /></button>
     </header>
   );
 }
 
-/** A cut-out thing that floats beside the text and drifts with the scroll. Only for looks. */
-function Floating({ id, className, by }) {
-  const box = useRef(null);
-  useEffect(() => {
-    if (wantsStills()) return undefined;
-    const drift = gsap.fromTo(box.current, { y: by }, { y: -by, ease: 'none', scrollTrigger: { trigger: box.current.parentElement, start: 'top bottom', end: 'bottom top', scrub: 0.5 } });
-    return () => { drift.scrollTrigger?.kill(); drift.kill(); };
-  }, [by]);
-  return <div className={`floating ${className}`} ref={box} aria-hidden="true"><img src={`./pictures/${id}.webp`} alt="" width="640" height="640" loading="lazy" /></div>;
-}
-
-function Choice({ legend, name, options, value, onChange }) {
-  return (
-    <fieldset>
-      <legend>{legend}</legend>
-      <div className="choice">
-        {options.map(o => (
-          <label key={o.id}>
-            <input type="radio" name={name} value={o.id} checked={value.id === o.id} onChange={() => onChange(o)} />
-            <span>{o.label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function Finder({ onShop }) {
-  const [age, setAge] = useState(AGES[1]);
-  const [children, setChildren] = useState(CHILDREN[1]);
-  const [budget, setBudget] = useState(BUDGETS[1]);
-  const found = matches(age, budget);
-  return (
-    <section className="finder" id="finder">
-      <Floating id="gift" className="f-gift" by={90} />
-      <Floating id="mini-potli" className="f-potli" by={-70} />
-      <div className="finder-ask">
-        <SplitText tag="h2" text="Return gifts for the whole party" splitType="words" delay={60} duration={0.7} textAlign="left" />
-        <p>Tell us about the party. The gifts that fit show up at once.</p>
-        <form onSubmit={e => e.preventDefault()}>
-          <Choice legend="Age of the children" name="age" options={AGES} value={age} onChange={setAge} />
-          <Choice legend="Number of children" name="children" options={CHILDREN} value={children} onChange={setChildren} />
-          <Choice legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
-        </form>
-      </div>
-      <div className="finder-found">
-        <p className="total" role="status">{found.length === 1 ? '1 gift fits' : `${found.length} gifts fit`} {children.count} children</p>
-        <ul>
-          {found.map(p => (
-            <li key={`${p.id}-${age.id}-${budget.id}`}>
-              <span className="mini" style={{ background: p.tile }}><img src={`./pictures/${p.id}.webp`} alt="" width="640" height="640" loading="lazy" /></span>
-              <div>
-                <h3>{p.name}</h3>
-                <p>{sum(p, children)}</p>
-              </div>
-              <button className="button small" aria-label={`Choose ${p.name}`} onClick={() => onShop(`${children.count} × ${p.name}`)}>Choose</button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function ComingSoon({ item, onClose }) {
-  const box = useRef(null);
-  useEffect(() => {
-    if (item && !box.current.open) box.current.showModal();
-  }, [item]);
-  return (
-    <dialog ref={box} onClose={onClose} aria-labelledby="soon">
-      <h2 id="soon">Coming soon</h2>
-      <p>{item}</p>
-      <p>The shop is not open yet. This page shows how it will look.</p>
-      <form method="dialog"><button className="button">Close</button></form>
-    </dialog>
-  );
-}
-
 export default function App() {
-  const [item, setItem] = useState(null);
-  useSoftWheel();
-  // A link such as /#toys: the parts are drawn after the browser looked for them, so go there once all is measured.
+  const [show, setShow] = useState('all');
+  const [cart, setCart] = useState(readCart);
+  const [sheet, setSheet] = useState(null);
+  const [note, setNote] = useState(null);
+  const cartButton = useRef(null);
+  const stepped = useRef(false);
+
   useEffect(() => {
-    const go = () => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
-    if (!window.location.hash) return undefined;
-    const wait = setTimeout(go, 60);
-    window.addEventListener('load', go, { once: true });
-    return () => { clearTimeout(wait); window.removeEventListener('load', go); };
+    try { localStorage.setItem(SAVED, JSON.stringify(cart)); } catch { /* the cart then lasts until the page closes */ }
+  }, [cart]);
+
+  // The back button of a phone closes an open sheet instead of leaving the shop.
+  useEffect(() => {
+    const back = () => { stepped.current = false; setSheet(null); };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
   }, []);
+  const open = next => {
+    setNote(null);
+    if (!sheet) {
+      try { window.history.pushState({ sheet: true }, ''); stepped.current = true; } catch { /* some frames refuse it */ }
+    }
+    setSheet(next);
+  };
+  const close = () => {
+    setSheet(null);
+    if (stepped.current) { stepped.current = false; window.history.back(); }
+  };
+
+  // Links such as #toys show only the toys on the shelf.
+  const goTo = kind => {
+    setShow(kind);
+    requestAnimationFrame(() => {
+      document.getElementById('shop').scrollIntoView();
+      document.getElementById('shop-title').focus({ preventScroll: true });
+    });
+  };
+  const go = kind => e => {
+    e.preventDefault();
+    goTo(kind);
+  };
+  useEffect(() => {
+    const read = () => {
+      const id = window.location.hash.slice(1).replace('return-gifts', 'gifts');
+      if (KINDS[id]) goTo(id);
+      else if (id) document.getElementById(id)?.scrollIntoView();
+    };
+    const wait = setTimeout(read, 60); // the parts are drawn after the browser looked for them
+    window.addEventListener('hashchange', read);
+    return () => { clearTimeout(wait); window.removeEventListener('hashchange', read); };
+  }, []);
+
+  useEffect(() => {
+    if (!note) return undefined;
+    const wait = setTimeout(() => setNote(null), 6000);
+    return () => clearTimeout(wait);
+  }, [note]);
+
+  const add = (id, n, picture) => {
+    const product = byId(id);
+    if (product.pdf && cart[id]) {
+      setNote({ text: `${product.name} is already in your cart.`, at: Date.now() });
+      return;
+    }
+    setCart(withAmount(cart, id, (cart[id] ?? 0) + n));
+    setNote({ text: `${n > 1 ? `${n} × ` : ''}${product.name} added.`, at: Date.now() });
+    fly(picture, cartButton.current);
+  };
+
   return (
     <>
-      <a className="skip" href="#new">Skip to the products</a>
-      <Header onCart={() => setItem('Your cart is empty.')} />
+      <a className="skip" href="#shop">Skip to the products</a>
+      <aside className="preview" aria-label="Notice">Preview: sample products. Ordering is not open yet.</aside>
+      <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} go={go} />
       <main>
-        <Opening />
-        <Doors />
-        <section className="new" id="new">
-          <SplitText tag="h2" text="New in the shop" splitType="words" delay={60} duration={0.7} textAlign="left" />
-          <p>Sample products and prices, to show the layout.</p>
-          <ul>
-            {PRODUCTS.map(p => (
-              <li key={p.id}>
-                <Card product={p} />
-                <h3>{p.name}</h3>
-                <p><b>{rupees(p.price)}</b> {p.unit}</p>
-                <button className="button line" aria-label={`Add to cart: ${p.name}`} onClick={() => setItem(p.name)}>Add to cart</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <TurnBook />
-        <Finder onShop={setItem} />
+        <Front go={go} />
+        <Doors go={go} />
+        <Shelf show={show} setShow={setShow} onLook={id => open({ look: id })} onAdd={add} />
+        <Book onAdd={add} onLook={id => open({ look: id })} />
+        <Party onAdd={add} />
         <section className="parents" id="parents">
-          <Floating id="teddy" className="f-teddy" by={50} />
-          <h2>For parents</h2>
+          <h2>Good to know before you buy</h2>
           <dl>
-            <div><dt>Pay your way</dt><dd>UPI, cards and net banking.</dd></div>
-            <div><dt>PDF books at once</dt><dd>Download after paying. Print for your family as often as you like.</dd></div>
-            <div><dt>Private for children</dt><dd>No ads, no tracking and no accounts for children.</dd></div>
+            {['delivery', 'payment', 'returns', 'privacy'].map(id => (
+              <div key={id}>
+                <dt><Icon name={FACTS[id].icon} />{FACTS[id].title}</dt>
+                <dd>{FACTS[id].short}</dd>
+                {FACTS[id].gaps.map(g => <dd key={g}><Gap>{g}</Gap></dd>)}
+              </div>
+            ))}
           </dl>
         </section>
       </main>
       <footer>
-        <img src="./pictures/logo.webp" alt="Dhi-Ruv's Adventure" width="192" height="210" loading="lazy" />
-        <ul>
-          {['Delivery', 'Returns and refunds', 'Privacy', 'Contact'].map(n => (
-            <li key={n}><button className="plain" onClick={() => setItem(n)}>{n}</button></li>
-          ))}
-        </ul>
+        <div className="foot-brand">
+          <img src="./pictures/logo.webp" alt="Dhi-Ruv’s Adventure" width="192" height="210" loading="lazy" />
+          <p>Two little brothers.<br />Endless adventures!</p>
+        </div>
+        <nav aria-label="Shop, at the end of the page">
+          <strong>Shop</strong>
+          {Object.entries(KINDS).map(([kind, k]) => <a key={kind} href={`#${kind}`} onClick={go(kind)}>{k.name}</a>)}
+        </nav>
+        <nav aria-label="Help">
+          <strong>Help</strong>
+          {['contact', 'delivery', 'returns', 'privacy'].map(id => <button className="plain" key={id} onClick={() => open({ fact: id })}>{FACTS[id].title}</button>)}
+        </nav>
       </footer>
-      <ComingSoon item={item} onClose={() => setItem(null)} />
+      <div className="note" role="status" data-on={Boolean(note)}>
+        {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}
+      </div>
+      <Sheet sheet={sheet} cart={cart} onAmount={(id, n) => setCart(withAmount(cart, id, n))} onAdd={(id, n) => { close(); add(id, n); }} onClose={close} />
     </>
   );
 }

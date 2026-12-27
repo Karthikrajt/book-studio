@@ -1,37 +1,77 @@
-// Sample products and prices, to show the layout. The real list comes when the shop opens.
+// Sample products and prices, to show the shop. Only the Kaanum Pongal cover is real. The real list comes from the owner.
+export const KINDS = {
+  books: { name: 'Books', action: 'View books', text: 'Colouring books to print at home, with titles in Tamil and English.' },
+  toys: { name: 'Toys', action: 'View toys', text: 'Soft and wooden toys for little hands.' },
+  gifts: { name: 'Return gifts', action: 'View return gifts', text: 'One small gift for each guest at the party.' },
+};
+
+// size: the picture in pixels. tall: how much of the shelf it fills, so a train is not as high as a teddy.
 export const PRODUCTS = [
-  { id: 'book', name: 'Kaanum Pongal colouring book', price: 79, unit: 'PDF, print at home', kind: 'Book', tile: '#ffcb2e', ages: ['4', '7'] },
-  { id: 'teddy', name: 'Brown teddy', price: 199, unit: 'soft toy', kind: 'Toy', tile: '#8fd0f7', ages: ['1', '4', '7'] },
-  { id: 'potli', name: 'Silk potli gift bags', price: 60, unit: 'a child', kind: 'Return gift', tile: '#ffb3c4', ages: ['1', '4', '7'] },
-  { id: 'rings', name: 'Wooden stacking rings', price: 149, unit: 'wooden toy', kind: 'Toy', tile: '#c9b6f2', ages: ['1'] },
-  { id: 'train', name: 'Little wooden train', price: 189, unit: 'wooden toy', kind: 'Toy', tile: '#a9e0b4', ages: ['1', '4'] },
-  { id: 'gift', name: 'Ready-packed gift box', price: 99, unit: 'a child', kind: 'Return gift', tile: '#ffd9a8', ages: ['4', '7'] },
+  { id: 'book', kind: 'books', pdf: true, name: 'Kaanum Pongal colouring book', price: 79, tall: 0.94, about: 'Dishu and Ruva go on a Kaanum Pongal picnic with the family.', gets: ['One PDF file to print at home', 'Nothing is sent by post'], gaps: ['Number of pages', 'Paper size'], age: '4 and up' },
+  { id: 'teddy', kind: 'toys', name: 'Brown teddy', price: 199, tall: 1, about: 'A soft teddy with a red ribbon.', gets: ['One teddy'], gaps: ['Size', 'Material', 'Safe age'], ages: ['1', '4', '7'] },
+  { id: 'potli', kind: 'gifts', each: true, name: 'Silk potli gift bags', price: 60, tall: 0.8, singles: ['potli-1', 'potli-2', 'potli-3'], about: 'Bright drawstring bags with gold trim.', gets: ['One bag for each child, in mixed colours'], gaps: ['Size', 'What is inside'], ages: ['1', '4', '7'] },
+  { id: 'rings', kind: 'toys', name: 'Wooden stacking rings', price: 149, tall: 0.9, about: 'Five rings to stack, from big to small.', gets: ['One stand and five rings'], gaps: ['Size', 'Safe age'], ages: ['1'] },
+  { id: 'train', kind: 'toys', name: 'Little wooden train', price: 189, tall: 0.42, about: 'An engine with two wagons.', gets: ['One engine and two wagons'], gaps: ['Size', 'Safe age'], ages: ['1', '4'] },
+  { id: 'gift', kind: 'gifts', each: true, name: 'Ready-packed gift box', price: 99, tall: 0.74, about: 'A wrapped box with a ribbon, ready to hand out.', gets: ['One box for each child'], gaps: ['Size', 'What is inside'], ages: ['4', '7'] },
+  { id: 'mini-potli', kind: 'gifts', each: true, name: 'Small potli bag', price: 45, tall: 0.72, about: 'One small drawstring bag.', gets: ['One bag for each child'], gaps: ['Size', 'What is inside'], ages: ['1', '4', '7'] },
 ];
 
-// Only in the return gift helper.
-const SMALL = { id: 'mini-potli', name: 'Small potli bag', price: 45, unit: 'a child', kind: 'Return gift', tile: '#ffe07a', ages: ['1', '4', '7'] };
+export const byId = id => PRODUCTS.find(p => p.id === id);
+export const format = p => (p.pdf ? 'PDF to print' : p.kind === 'toys' ? 'Toy' : 'Ready gift');
+export const from = kind => Math.min(...PRODUCTS.filter(p => p.kind === kind).map(p => p.price));
+export const rupees = n => `₹${n.toLocaleString('en-IN')}`;
 
 export const AGES = [
   { id: '1', label: '1 to 3' },
   { id: '4', label: '4 to 6' },
   { id: '7', label: '7 to 10' },
 ];
-export const CHILDREN = [
-  { id: '10', label: '10', count: 10 },
-  { id: '20', label: '20', count: 20 },
-  { id: '30', label: '30', count: 30 },
-  { id: '50', label: '50', count: 50 },
-];
+export const CHILDREN = [10, 20, 30, 50];
+export const MOST_CHILDREN = 60;
 export const BUDGETS = [
   { id: 'low', label: 'Up to ₹50', to: 50 },
   { id: 'mid', label: 'Up to ₹100', to: 100 },
   { id: 'high', label: 'Up to ₹200', to: 200 },
 ];
 
-export const rupees = n => `₹${n.toLocaleString('en-IN')}`;
-
-/** The gifts that suit the age and the budget for each child, dearest first. */
+/** The gifts that suit the age and the budget for each child, dearest first. A PDF can't be handed to a guest, so it is left out. */
 export const matches = (age, budget) =>
-  [...PRODUCTS, SMALL].filter(p => p.ages.includes(age.id) && p.price <= budget.to).sort((a, b) => b.price - a.price).slice(0, 4);
+  PRODUCTS.filter(p => !p.pdf && p.ages.includes(age.id) && p.price <= budget.to).sort((a, b) => b.price - a.price).slice(0, 4);
 
-export const sum = (product, children) => `${rupees(product.price)} × ${children.count} = ${rupees(product.price * children.count)}`;
+export const total = cart => Object.entries(cart).reduce((sum, [id, n]) => sum + (byId(id)?.price ?? 0) * n, 0);
+export const count = cart => Object.values(cart).reduce((a, b) => a + b, 0);
+
+/** The cart after a change. A PDF is one file, so it is never in the cart twice. */
+export const withAmount = (cart, id, n) => {
+  const { [id]: _, ...rest } = cart;
+  const amount = Math.min(byId(id).pdf ? 1 : 999, n);
+  return amount > 0 ? { ...rest, [id]: amount } : rest;
+};
+
+/** Reads a saved cart and drops anything that is not a product any more. */
+export const cleanCart = saved => {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+  return Object.fromEntries(Object.entries(saved)
+    .filter(([id, n]) => byId(id) && Number.isInteger(n) && n > 0)
+    .map(([id, n]) => [id, Math.min(byId(id).pdf ? 1 : 999, n)]));
+};
+
+// The table top in party.webp: far left, far right, near right, near left, as parts of the picture (printed by scenes/shopfront.py).
+const TABLE = { far: [0.146, 0.854, 0.523], near: [0.076, 0.924, 0.726] };
+
+/** Where each gift stands on the table: across, down and size as parts of the picture. Rows at the back are smaller. */
+export function places(n) {
+  const rows = Math.max(1, Math.round(Math.sqrt(n * 0.32)));
+  const inRow = Math.ceil(n / rows);
+  const all = [];
+  for (let r = 0; r < rows; r++) {
+    const here = Math.floor(n / rows) + (r >= rows - (n % rows) ? 1 : 0);
+    const near = rows === 1 ? 0.6 : r / (rows - 1);
+    const [left, right, down] = TABLE.far.map((v, i) => v + (TABLE.near[i] - v) * near);
+    for (let c = 0; c < here; c++) {
+      const across = left + ((right - left) * (c + 0.5)) / here;
+      all.push({ across, down, size: Math.min(0.17, (0.98 / inRow)) * (0.82 + 0.18 * near) });
+    }
+  }
+  return all;
+}

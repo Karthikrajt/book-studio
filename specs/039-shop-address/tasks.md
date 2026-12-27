@@ -5,4 +5,4 @@
 - [x] T003 `deploy.yml` builds the shop into the release and checks both sites after a deploy
 - [x] T004 Tests: `SiteAddressTests`, `SignInTests`
 - [x] T005 Whole sign-in, every page, old links and the shop tried in a browser behind the server's Nginx settings
-- [ ] T006 Check both addresses on the live server after the merge
+- [x] T006 Check both addresses on the live server after the merge

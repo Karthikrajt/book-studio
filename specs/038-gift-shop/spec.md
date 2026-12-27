@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Phase A approved by the owner on 2026-12-27 and built. Phases B to D are not approved.
+**Status**: Phase A approved by the owner on 2026-12-27 and built. Its page is redesigned in [`040`](../040-shop-redesign/spec.md). Phases B to D are not approved.
 
 **Input** (the owner, 2026-12-26, in Tamil): a separate online shop for customers, not a book website. Books are one category
 beside return gifts and toys. It lives in this repository in its own e-commerce folder, linked to Book Studio, on its own domain.
