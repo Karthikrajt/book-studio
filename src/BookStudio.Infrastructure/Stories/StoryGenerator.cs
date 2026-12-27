@@ -258,7 +258,7 @@ public sealed partial class StoryGenerator(
             await CheckAllAsync(book, version, cancellationToken);
 
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
-            var failed = version.Pages.Where(p => p.Flagged && p.CanRedo(maxRedos) && PictureCheckFailed(p)).ToList();
+            var failed = version.Pages.Where(p => p.Flagged && p.CanAutoRedo(maxRedos) && PictureCheckFailed(p)).ToList();
             if (failed.Count > 0)
             {
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
@@ -266,7 +266,8 @@ public sealed partial class StoryGenerator(
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
                 foreach (var page in failed)
                 {
-                    page.RedoCount++;
+                    // Doesn't use up the owner's redraws.
+                    page.AutoRedoCount++;
                     var before = ReplacedPicture.Of(page);
                     try
                     {
@@ -274,7 +275,7 @@ public sealed partial class StoryGenerator(
                     }
                     catch (PictureWaitingException)
                     {
-                        page.RedoCount--;
+                        page.AutoRedoCount--;
                         waiting++;
                         continue;
                     }

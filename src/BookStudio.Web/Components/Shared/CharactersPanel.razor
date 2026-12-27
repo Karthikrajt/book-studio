@@ -45,7 +45,11 @@
                                             {
                                                 <input aria-label="What to change in the @view.Label.ToLowerInvariant() view" placeholder="what to change" @bind="redrawNotes[view.Key]" />
                                                 <button type="button" class="button button-secondary button-small" @onclick="() => RedrawAsync(c, view.Key)" disabled="@Busy">Redraw (@picture.RedoCount/@maxRedos)</button>
-                                                @if (picture.CheckPassed == false)
+                                                @if (CharacterStudio.MayBeUnsafe(picture))
+                                                {
+                                                    <p class="small form-error">This may not be safe for children, so it can't be accepted. Redraw it, or use your own picture.</p>
+                                                }
+                                                else if (picture.CheckPassed == false)
                                                 {
                                                     @if (accepting == picture.Id)
                                                     {

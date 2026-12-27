@@ -108,3 +108,18 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
   worker share the key ring in `/var/bookstudio/keys`; `AiServiceRefresher` reloads it every 30 seconds.
 - Not done yet: a coloured "reference" page before each drawing, as in the sample. It needs an image-edit
   call (colour this exact drawing), which depends on the provider; it would also double the drawing cost.
+
+## 27 December 2026: safety, redraws and story picture sharpness
+
+- A failed picture check ("Vision check") can be accepted only when the AI named its faults and none is `safety`.
+  An older check that named no faults may have found something unsafe, so it can't be accepted either; a check the AI
+  didn't answer can. Gate 2 approval (and a collection story's picture approval) refuses while any page has a failed
+  safety finding (`Page.BlocksApproval`, `BookVersion.UnsafeReason`): redraw the page or upload a picture.
+- Character reference pictures: the check names its faults (`PictureIssues.ForCharacterSheet`, kept in
+  `Asset.CheckIssues`); "Accept anyway" is refused when the fault may be about safety.
+- Automatic redraws after a failed check are counted in `Page.AutoRedoCount` (at most `Page.MaxAutoRedos`, 1 per
+  page), not in the owner's `RedoCount`. With the redo limit set to 0 there are no automatic redraws either.
+  Pages made before this change still show their earlier automatic redraws in `RedoCount`.
+- Settings → Book defaults → "Finer pictures in story books and comics" (`FinerStoryPictures`, on by default): new
+  story books and comics start with the finer drawing model at 2048 px (about 240 DPI in print). The owner can still
+  switch it off for one book at Gate 1. About ₹100 more for a 16-page picture story.

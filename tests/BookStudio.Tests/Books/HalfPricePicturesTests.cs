@@ -167,7 +167,7 @@ public sealed class HalfPricePicturesTests : IAsyncLifetime
         // makes a puzzle that fails its check: the app orders that one redraw, and it is counted on the page.
         var redraws = costs.Count(c => c.Purpose.Contains(CostReport.AutomaticRedraw));
         Assert.Equal(ordered, costs.Count - redraws);
-        Assert.Equal(book.CurrentVersion!.Pages.Sum(p => p.RedoCount), redraws);
+        Assert.Equal(book.CurrentVersion!.Pages.Sum(p => p.AutoRedoCount), redraws);
         Assert.Equal(studio.Ordered.Count, costs.Count);
         Assert.All(costs, c => Assert.Equal(Price / 2, c.AmountUsd));
         Assert.False(await services.Db(scope).Costs.AnyAsync(c => c.Purpose.EndsWith(AiGateway.ReservedMark)));
@@ -207,13 +207,13 @@ public sealed class HalfPricePicturesTests : IAsyncLifetime
         var book = await BookAsync(services, id);
         Assert.Equal(BookStatus.Generating, book.Status);
         Assert.Contains("Redrawing 1 picture at half price", book.StatusNote);
-        Assert.Equal(0, book.CurrentVersion!.Pages.Sum(p => p.RedoCount));
+        Assert.Equal(0, book.CurrentVersion!.Pages.Sum(p => p.AutoRedoCount));
 
         studio.Answer = PictureOrderState.Ready;
         await GenerateAsync(services, type, id);
         book = await BookAsync(services, id);
         Assert.Equal(BookStatus.DraftReady, book.Status);
-        Assert.Equal(1, book.CurrentVersion!.Pages.Sum(p => p.RedoCount));
+        Assert.Equal(1, book.CurrentVersion!.Pages.Sum(p => p.AutoRedoCount));
         Assert.Equal(pages, studio.Ordered.Count);
 
         async Task<Guid> ApprovedAgainAsync()
