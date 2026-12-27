@@ -63,3 +63,7 @@ jobs:
         working-directory: ecommerce/web
         env:
           SHOP_TEST_BUILT: '1'
+      # What the page showed and what the server said. The test uses made-up accounts and stand-in keys only.
+      - if: failure()
+        run: cat test-results/*/error-context.md; tail -n 150 full-logs/*.log
+        working-directory: ecommerce/web

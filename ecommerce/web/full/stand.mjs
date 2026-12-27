@@ -2,7 +2,7 @@
 // stand-in for Razorpay. Needs .NET, PostgreSQL (SHOP_TEST_PG, else postgres/postgres on this computer) and "npm run build".
 import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, openSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -42,8 +42,10 @@ const env = {
   Files__Root: join(folder, 'files'), Setup__CodePath: join(folder, 'code.txt'), Ai__Provider: 'Fake', Shop__Path: join(root, 'ecommerce/web/dist'), Shop__StrictPerMinute: '100000',
   Shop__razorpay__Enabled: 'true', Shop__razorpay__KeyId: 'rzp_test_standin', Shop__razorpay__KeySecret: SECRET, Shop__razorpay__WebhookSecret: 'stand-in-webhook', Shop__razorpay__BaseUrl: 'http://localhost:4180/v1/',
 };
+// What the web app and the worker say, to read after a failure (GitHub prints it).
+mkdirSync(join(import.meta.dirname, '../full-logs'), { recursive: true });
 const running = [];
-const run = project => { const p = spawn('dotnet', ['run', '--no-launch-profile', ...(process.env.SHOP_TEST_BUILT ? ['--no-build'] : []), '--project', join(root, 'src', project)], { env, stdio: ['ignore', 'ignore', 'inherit'], detached: true }); running.push(p); return p; };
+const run = project => { const log = openSync(join(import.meta.dirname, `../full-logs/${project}.log`), 'w'); const p = spawn('dotnet', ['run', '--no-launch-profile', ...(process.env.SHOP_TEST_BUILT ? ['--no-build'] : []), '--project', join(root, 'src', project)], { env, stdio: ['ignore', log, 'inherit'], detached: true }); running.push(p); return p; };
 const stop = () => {
   for (const p of running) try { process.kill(-p.pid); } catch { /* it has ended */ }
   setTimeout(() => { try { sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`, 'postgres'); } catch { /* the server is gone */ } rmSync(folder, { recursive: true, force: true }); process.exit(); }, 1500);
