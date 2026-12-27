@@ -127,7 +127,9 @@ header nav a:hover { background: var(--sky); }
 .children img { position: absolute; left: 0; top: 3.6%; width: 46.7%; filter: drop-shadow(0 6px 5px #3a1d0a59); animation: pop 0.7s 1.3s cubic-bezier(0.3, 1.5, 0.5, 1) backwards paused; }
 .children img:nth-child(2) { left: 46.3%; top: 0; width: 28.3%; animation-delay: 1.5s; }
 .children img:nth-child(3) { left: 57.6%; top: 25.1%; width: 42.3%; animation-delay: 1.7s; }
-.scene[data-ready=true] .children img { animation-play-state: running; }
+/* The little boy sits outside, in front of the open door. */
+.little { position: absolute; left: 77.6%; bottom: 11.8%; width: 17.4%; filter: drop-shadow(0 6px 5px #3a1d0a59); animation: pop 0.7s 2s cubic-bezier(0.3, 1.5, 0.5, 1) backwards paused; }
+.scene[data-ready=true] :is(.children img, .little) { animation-play-state: running; }
 @keyframes pop { from { opacity: 0; transform: translateY(12%) scale(0.86); } }
 .hero p { max-width: 15.5em; font-size: clamp(16px, 4.3vw, 24px); font-weight: 600; line-height: 1.25; text-wrap: balance; }
 .hero .button { min-height: clamp(50px, 13.4vw, 64px); margin-top: 1vw; padding-inline: 28px; border-radius: 22px; font-size: clamp(19px, 5vw, 24px); }
@@ -147,6 +149,7 @@ header nav a:hover { background: var(--sky); }
   .scene { aspect-ratio: 1630 / 965; margin-top: -4.2%; }
   .sign { left: 89.5%; top: 33.2%; width: 9.2%; }
   .children { left: 41.6%; top: 37.6%; width: 36%; }
+  .little { left: 80.8%; bottom: 20.8%; width: 9%; }
   .doorway { left: 42.15%; top: 11.5%; width: 34.79%; height: 66.84%; perspective: 140cqw; }
   .glow { left: 34.6%; top: 16.6%; width: 15%; }
   .glow.star { left: 63.1%; top: 26.3%; width: 8%; }

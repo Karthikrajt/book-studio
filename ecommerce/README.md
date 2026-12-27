@@ -15,7 +15,7 @@ The design is in `specs/040-shop-redesign`.
   a screen, so a server can use the same ones later. `web/src/pages/`: every page except the home page. The demo keeps orders in the browser.
 - `web/prerender.js`: writes the page's first look into `index.html` after the build.
 - `scenes/`: `hero.py` makes the first screen and its two doors from the owner's three pictures. `children.py` cuts out the
-  brothers and their two friends from the owner's children picture. The other scripts draw the cards, the promotion, the party table and the sample products in Blender. They never run on the website.
+  brothers and their three friends from the owner's two pictures of the children. The other scripts draw the cards, the promotion, the party table and the sample products in Blender. They never run on the website.
 
 ## Drawing the pictures again
 

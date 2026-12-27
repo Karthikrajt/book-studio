@@ -40,6 +40,7 @@ function Doorway() {
         <img src="./pictures/friend-boy.webp" alt="" width="466" height="560" />
       </div>
       {doors && <div className="doorway" aria-hidden="true">{leaf('left')}{leaf('right')}</div>}
+      <img className="little" src="./pictures/friend-little.webp" alt="A little boy sits in front of the door with his teddy and waves." width="354" height="520" />
     </div>
   );
 }
