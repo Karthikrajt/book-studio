@@ -498,6 +498,14 @@ production-readiness report.
 - **Known issues:** sample products only; contact, delivery of toys, ways to pay, returns and terms are left out until the owner gives them;
   ordering is not built.
 
+### Phase 44 – The real online shop
+
+- **Status:** built 2026-12-28 on the owner's word, all 14 parts of the brief; live when the owner merges. Accounts, admin portal at `/admin`, books
+  from Book Studio, stock, Razorpay, parcels, orders, GST, emails, reports. Spec: `specs/044-online-shop`, documents: `docs/ecommerce`.
+- **Database changes:** `OnlineShop`: 50 new tables in the schema `shop`. **AI cost:** none.
+- **Known issues:** no real Razorpay, courier, Google or mail account was tried. The owner's list is in
+  [`ECOMMERCE_IMPLEMENTATION_PROGRESS.md`](ecommerce/ECOMMERCE_IMPLEMENTATION_PROGRESS.md).
+
 ## Dependencies
 
 ```
