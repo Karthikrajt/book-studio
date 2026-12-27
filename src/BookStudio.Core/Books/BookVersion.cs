@@ -80,6 +80,16 @@ public sealed class BookVersion
     /// <summary>One story's pages in order (null: the book's only story).</summary>
     public List<Page> StoryPages(int? storyNumber) => [.. Pages.Where(p => p.StoryNumber == storyNumber).OrderBy(p => p.Number)];
 
+    /// <summary>The pages that can't be approved as they are, because their words or picture failed a children's-safety
+    /// check (hard rule 5). Gate 2 refuses to approve while there are any.</summary>
+    public List<int> UnsafePageNumbers(int? storyNumber = null) =>
+        [.. Pages.Where(p => (storyNumber is null || p.StoryNumber == storyNumber) && p.BlocksApproval).Select(p => p.Number).Order()];
+
+    /// <summary>Why a draft can't be approved because of safety, or null when it can.</summary>
+    public string? UnsafeReason(int? storyNumber = null) => UnsafePageNumbers(storyNumber) is { Count: > 0 } pages
+        ? $"Page{(pages.Count == 1 ? "" : "s")} {string.Join(", ", pages)} failed a children's safety check, which can't be accepted. Redraw {(pages.Count == 1 ? "it" : "them")} or upload your own picture first."
+        : null;
+
     /// <summary>True when a story can't be approved: the AI safety check or the app's own word list found something.</summary>
     public bool StorySafetyFailed(int? storyNumber) =>
         StoryReviews.For(storyNumber)?.Safe == false || StoryPages(storyNumber).Any(p => p.SafetyFailed);

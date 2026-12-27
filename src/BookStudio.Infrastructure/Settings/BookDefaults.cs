@@ -97,6 +97,11 @@ public sealed record BookDefaults
     /// The cover check reads the painted words back and flags any spelling mistake. Off prints every word.</summary>
     public bool CoverWordsInPicture { get; set; } = true;
 
+    /// <summary>New picture stories, story collections and comics start with "Finer pictures" (the dearer drawing model
+    /// at 2048 px, about 240 DPI in print instead of about 117), so they print sharp. The owner can still switch it off
+    /// for one book before Gate 1 is approved. About twice the price of each picture.</summary>
+    public bool FinerStoryPictures { get; set; } = true;
+
     /// <summary>Which version of these settings was last saved; older saved settings get the newer starting
     /// wording where they still had the old starting value. Null for settings saved before this was added.</summary>
     public int? Revision { get; set; }

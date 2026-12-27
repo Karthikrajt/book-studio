@@ -124,6 +124,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("CharacterId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CheckIssues")
+                        .HasColumnType("text");
+
                     b.Property<string>("CheckNotes")
                         .HasColumnType("text");
 
@@ -505,6 +508,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int>("AutoRedoCount")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("BookVersionId")
                         .HasColumnType("uuid");

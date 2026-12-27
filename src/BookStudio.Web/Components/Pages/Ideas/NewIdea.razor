@@ -304,7 +304,7 @@
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.FinerPictures" />
-                        <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
+                        <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. On by default (Settings → Book defaults). Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
                     </label>
                 }
                 @if (!Squad && !HasStars && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
@@ -531,6 +531,7 @@
         factsPrice = scope.ServiceProvider.GetRequiredService<CostEstimator>().EstimateFactsInr();
         picturesPerStory = defaults.CollectionPicturesPerStory;
         offersFiner = scope.ServiceProvider.GetRequiredService<AiGateway>().OffersFinerPictures;
+        form.FinerPictures = offersFiner && defaults.FinerStoryPictures;
         form.StoryKind = storyKinds.FirstOrDefault()?.Name ?? "";
         if (!AgeRanges.Contains(defaults.AgeRange))
         {

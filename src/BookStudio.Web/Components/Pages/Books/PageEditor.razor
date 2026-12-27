@@ -442,6 +442,10 @@ else
                                         <button type="button" class="button button-secondary" @onclick="() => AcceptCheckAsync(check.Name)">Accept as it is</button>
                                     </span>
                                 }
+                                else if (check.Failed && check.MayBeUnsafePicture)
+                                {
+                                    <span class="form-error small"> · This may not be safe for children, so it can't be accepted. Redraw the page or upload your own picture.</span>
+                                }
                             </li>
                         }
                     </ul>

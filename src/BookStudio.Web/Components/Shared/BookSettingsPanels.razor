@@ -197,6 +197,10 @@
             </label>
         }
         <label class="checkbox">
+            <input type="checkbox" @bind="form.FinerStoryPictures" />
+            <span><strong>Finer pictures in story books and comics</strong><br /><span class="muted small">New story books and comics start with the finer drawing model and bigger pictures (about 240 DPI in print instead of about 117), so they print sharp. Each picture costs about twice as much. You can still switch it off for one book before you approve its idea.</span></span>
+        </label>
+        <label class="checkbox">
             <input type="checkbox" @bind="form.BlankBacks" />
             <span><strong>Blank back behind every drawing</strong><br /><span class="muted small">Stops markers spoiling the next picture. Off gives a thinner book with a drawing on every page; then change the back cover text above too.</span></span>
         </label>

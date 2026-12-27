@@ -68,6 +68,7 @@ public sealed class EditionMaker(
             foreach (var page in version.Pages)
             {
                 page.RedoCount = 0;
+                page.AutoRedoCount = 0;
                 page.RedoNote = null;
                 page.RedoRequested = false;
                 page.RedoSubject = null;

@@ -61,7 +61,8 @@ public sealed class BookWorkflow(
             KiteSquad = kiteSquad,
             LibraryCharacterIds = stars,
             Superheroes = !kiteSquad && stars is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
-            FinerPictures = idea.FinerPictures && BookTypes.IsStory(idea.Type),
+            // Story books start with finer pictures when Settings say so (they print sharp); the owner's own choice wins.
+            FinerPictures = (idea.FinerPictures ?? settings.FinerStoryPictures) && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
             StoryKind = idea.Type switch
             {
@@ -486,6 +487,11 @@ public sealed class BookWorkflow(
     {
         var book = await LoadAsync(bookId, cancellationToken);
         StoryReviewer.EnsureNotBusy(book);
+        if (book.CurrentVersion?.UnsafeReason() is { } unsafeReason)
+        {
+            throw new InvalidOperationException(unsafeReason);
+        }
+
         Log(book, 2, ApprovalDecision.Approved, by, note);
         book.MoveTo(BookStatus.DraftApproved, "Writing the listing");
         await db.SaveChangesAsync(cancellationToken);
@@ -712,7 +718,7 @@ public sealed record NewIdea(
     bool Superheroes = false,
     string? StoryKind = null,
     string? StoryConcepts = null,
-    bool FinerPictures = false,
+    bool? FinerPictures = null,
     bool KiteSquad = false,
     IReadOnlyList<string>? LibraryCharacters = null,
     bool Friends = false);

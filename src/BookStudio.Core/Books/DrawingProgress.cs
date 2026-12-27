@@ -36,7 +36,8 @@ public sealed record DrawingProgress(string Stage, int Done, int Total)
         return new DrawingProgress(stage, total, Math.Max(total, 1));
     }
 
-    /// <summary>"2 of 3 redraws used (1 automatic, after a failed check)" for the page editor.</summary>
+    /// <summary>"2 of 3 redraws used, plus 1 automatic redraw after a failed check (free of your redraws)" for the page
+    /// editor. Automatic redraws don't use up the owner's redraws.</summary>
     public static string RedrawCounter(int used, int max, int automatic) =>
-        $"{used} of {max} redraws used" + (automatic > 0 ? $" ({automatic} automatic, after a failed check)" : "");
+        $"{used} of {max} redraws used" + (automatic > 0 ? $", plus {automatic} automatic redraw{(automatic == 1 ? "" : "s")} after a failed check (free of your redraws)" : "");
 }
