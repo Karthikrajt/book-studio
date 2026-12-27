@@ -20,7 +20,7 @@ and look at the drawings before building more.
 
 ## Requirements
 
-- **FR-001** A colouring or how to draw book can have 1 to 30 library characters. Stories and comics keep their limit of 4.
+- **FR-001** A colouring, colouring with example or how to draw book can have 1 to 30 library characters. Stories and comics keep their limit of 4.
 - **FR-002** The app shares the pages equally and checks the AI's list, so every chosen character has a page.
 - **FR-003** Every drawing and every picture check gets the look of the character on that page only, and people are allowed when they are the character.
 - **FR-004** Every age range works. In how to draw books: 4 steps and dots to trace when the youngest reader is 5 or under, 6 steps for older ones.

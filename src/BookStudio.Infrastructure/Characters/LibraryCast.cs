@@ -29,6 +29,11 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
         return string.Join(',', chosen.Select(c => c.Id));
     }
 
+    /// <summary>Characters that the idea names but the book doesn't have, for the owner to put in. None in a book with a cast
+    /// of its own.</summary>
+    public IReadOnlyList<ClassicCharacter> Missing(Book book) =>
+        book.LibraryCharacterIds is not null || book.KiteSquad || book.Superheroes ? [] : LibraryStars.NamedIn(book.Idea, book.Type, library, safety);
+
     /// <summary>The chosen characters with their looks, for the look of the book.</summary>
     public List<BibleCharacter> Members(Book book) => LibraryStars.Cast(Chosen(book), safety);
 

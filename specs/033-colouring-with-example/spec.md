@@ -13,12 +13,17 @@ same picture to colour on the other, for all ages. When approving the plan they 
 and the drawing filling the rest of the same page ("reference book in top small size.. inside of full page"). This replaces
 the two facing pages.
 
+**Changed on 28 December 2026** (the owner: "Reference will be top right with colour instead of the full color pic", and "We have
+asked for the hanuman.. but it is not coming"): the small coloured picture stands at the top **right**, and the app shows each page
+the same way at Gates 1 and 2, not two pictures of the same size. The book can also star characters of old tales from the character
+library, as colouring books do (`specs/043-library-drawing-books`).
+
 ## User Scenarios & Testing
 
 ### User Story 1 – Every page shows its example (P1)
 
 1. **Given** a new book of the kind "Colouring with example", **then** each page to colour has the finished picture
-   small at the top, and the same picture large below it, across the width of the page. The back of the page is blank.
+   small at the top right, and the same picture large below it, across the width of the page. The back of the page is blank.
 2. **Then** next to the small picture stand the page's name, one fact and a colour guide: up to 8 circles with the names of the colours used in the picture.
 3. **Given** 28 or more pictures, **then** the book has at least 72 pages, so that KDP prints it at its cheaper colour
    price. Up to 12 "draw your own character" pages fill the gap.
@@ -26,14 +31,16 @@ the two facing pages.
 ### User Story 2 – I see a real page first (P1)
 
 1. **Given** the plan is ready, **then** Gate 1 shows one real picture and its drawing, also when samples are switched off in Settings.
-2. **Given** Gate 2, **then** the page editor shows the picture and the drawing next to each other.
+2. **Given** Gate 2, **then** the gallery and the page editor show the page as it is printed.
 3. **Given** I upload my own colour picture, **then** the page to colour is made from it. A black-and-white picture is
    refused with a clear message.
 
 ### User Story 3 – Characters for all ages (P1)
 
 1. **Given** an idea that mentions films or novels, **then** the plan has new characters with that feeling. It never has a
-   film star, another real person or a known character (constitution V).
+   film star, another real person or a known character (constitution V), except characters the owner chose in the library.
+2. **Given** a book at Gate 1 whose idea names a well-known library character (such as Hanuman) that is not in the book, **then**
+   the app says so, and one button puts the character in and writes a new page list. The owner's own title stays.
 
 ## Requirements
 
@@ -63,5 +70,5 @@ Watch: how cleanly the real AI's outlines trace is not known until a first book 
 
 ## Limits
 
-- Film stars, real people and known characters are left out: constitution V, and the stores remove such books.
+- Film stars, real people and known characters (other than those of the character library) are left out: constitution V, and the stores remove such books.
 - The income planner doesn't suggest this kind of book yet.

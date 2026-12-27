@@ -1901,6 +1901,11 @@ ul.updates .check-bad::before {
     display: block;
 }
 
+/* A page with an example: the drawing below, the finished picture small at the top right, as in print. */
+.page-tile .has-corner img { object-position: bottom; }
+.page-tile .has-corner .sheet-corner { position: absolute; top: 4px; right: 4px; width: 27%; height: auto; aspect-ratio: 1; border: 1px solid var(--border); border-radius: 4px; }
+.page-tile .has-corner .tag { top: auto; bottom: 6px; }
+
 .page-tile.cover-tile .sheet {
     border-color: transparent;
 }
@@ -3401,7 +3406,7 @@ a.journey-link:hover {
 .step-tick { margin-top: var(--space-3); border-top: 1px solid var(--border); padding-top: var(--space-2); }
 
 /* A colouring page and its coloured example, side by side to compare, also on a phone. */
-.example-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
-.example-pair figure { margin: 0; min-width: 0; }
-.example-pair img { display: block; width: 100%; aspect-ratio: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; }
-.example-pair figcaption { margin-top: 6px; }
+.example-page { display: grid; gap: 10px; max-width: 520px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: #FFFFFF; }
+.example-strip { display: grid; grid-template-columns: 1fr 26%; gap: 12px; align-items: center; }
+.example-words { display: grid; gap: 4px; min-width: 0; }
+.example-page img { display: block; width: 100%; aspect-ratio: auto; border: 1px solid var(--border); border-radius: 6px; background: #FFFFFF; }

@@ -224,6 +224,31 @@ public sealed class BookWorkflow(
         jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note, CancellationToken.None));
     }
 
+    /// <summary>At Gate 1, puts in the library characters that the idea names, and makes a new page list with them.</summary>
+    public async Task PutInNamedCharactersAsync(Guid bookId, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var version = AtGateOne(book);
+        EnsureNotRewriting(book);
+        var missing = library.Missing(book);
+        if (missing.Count == 0)
+        {
+            throw new InvalidOperationException("The idea doesn't name a character of the library that this book can have.");
+        }
+
+        book.LibraryCharacterIds = library.Choose(book.Type, [.. missing.Select(c => c.Id)]);
+        book.HeroPresence = HeroPresence.CoverOnly;
+        book.FriendsLook = null;
+        // The AI's title was for the invented characters, so the new page list brings a new one; the owner's own title stays.
+        var (title, subtitle) = BookStudio.Infrastructure.Colouring.ColouringGenerator.PlannedTitles(version.ManuscriptJson);
+        book.Title = book.Title == title ? "" : book.Title;
+        book.Subtitle = book.Subtitle == subtitle ? null : book.Subtitle;
+        Log(book, 1, ApprovalDecision.Redo, by, $"Put in {string.Join(" and ", missing.Select(c => c.Name))}");
+        book.StatusNote = NewStoryNote;
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null, CancellationToken.None));
+    }
+
     /// <summary>At Gate 1, takes one library character out of a drawing book and makes a new page list without it.</summary>
     public async Task TakeOutCharacterAsync(Guid bookId, string characterId, string by, CancellationToken cancellationToken = default)
     {

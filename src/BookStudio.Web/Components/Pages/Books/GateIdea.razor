@@ -163,6 +163,17 @@ else
                                 </details>
                             }
                         }
+                        @if (missing.Count > 0)
+                        {
+                            var names = string.Join(" and ", missing.Select(c => c.Name));
+                            <div class="form-info notice" role="status">
+                                <Icon Name="alert" Class="icon-sm" />
+                                <div class="notice-body">
+                                    <p>Your idea names <strong>@names</strong>, but this page list has other characters. Put @names in, and the AI writes a new page list@(book.Type == BookType.ColourByExample ? " and draws a new sample page" : "") (a small cost).</p>
+                                    <button type="button" class="button button-primary button-small" @onclick="PutInAsync" disabled="@(Busy || Rewriting)">Put @names in this book</button>
+                                </div>
+                            </div>
+                        }
                         @if (!story && !book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
@@ -249,7 +260,7 @@ else
                                             <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
                                                     aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
                                                     @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
-                                                @(item.WithHeroes ? "Dishu & Ruva" : book.Type == BookType.ColourByExample ? "Own character" : "Theme only")
+                                                @(item.WithHeroes ? "Dishu & Ruva" : book.Type == BookType.ColourByExample && stars.Count == 0 ? "Own character" : "Theme only")
                                             </button>
                                         }
                                         @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
@@ -275,7 +286,7 @@ else
                                             <button type="button" class="hero-toggle @(item.WithHeroes ? "on" : "")" aria-pressed="@(item.WithHeroes ? "true" : "false")"
                                                     aria-label="Page @number: @(item.WithHeroes ? "with Dishu and Ruva. Tap for the theme only" : "theme only. Tap to add Dishu and Ruva")"
                                                     @onclick="() => ToggleHeroesAsync(number)" disabled="@Busy">
-                                                @(item.WithHeroes ? "Dishu & Ruva" : book.Type == BookType.ColourByExample ? "Own character" : "Theme only")
+                                                @(item.WithHeroes ? "Dishu & Ruva" : book.Type == BookType.ColourByExample && stars.Count == 0 ? "Own character" : "Theme only")
                                             </button>
                                         }
                                         @foreach (var check in item.Checks.Where(c => !c.Passed && c.Name is "Safe subject" or "Not a repeat"))
@@ -327,7 +338,7 @@ else
                             {
                                 @if (book.Type == BookType.ColourByExample)
                                 {
-                                    <ExamplePair PagePath="@sample.Image.FilePath" Subject="@sample.Subject" />
+                                    <ExamplePair PagePath="@sample.Image.FilePath" Name="@sample.Name" Subject="@sample.Subject" />
                                 }
                                 else
                                 {
@@ -424,6 +435,8 @@ else
     private bool squadMissing;
     private bool friendsMissing;
     private IReadOnlyList<BookStudio.Core.Characters.ClassicCharacter> stars = [];
+    /// <summary>Library characters that the idea names, but that are not in the book.</summary>
+    private IReadOnlyList<BookStudio.Core.Characters.ClassicCharacter> missing = [];
     private decimal bookLimit;
 
     /// <summary>How often the owner asked for the story again at Gate 1, and about what one more time costs.</summary>
@@ -480,7 +493,9 @@ else
         // Character reference pictures sent with each drawing add a little to every page and the cover.
         var characters = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>();
         var references = await characters.CountAsync(book);
-        stars = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.LibraryCast>().Chosen(book);
+        var library = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.LibraryCast>();
+        stars = library.Chosen(book);
+        missing = library.Missing(book);
         squadMissing = await characters.SquadPicturesMissingAsync(book);
         friendsMissing = await characters.FriendsPicturesMissingAsync(book);
         outfitsMissing = await characters.OutfitsMissingAsync(book);
@@ -629,6 +644,13 @@ else
             note = null;
         }
 
+        await AfterRetryAsync();
+    }
+
+    private async Task PutInAsync()
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().PutInNamedCharactersAsync(Id, by));
         await AfterRetryAsync();
     }
 
