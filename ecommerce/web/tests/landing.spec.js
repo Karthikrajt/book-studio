@@ -132,7 +132,7 @@ test('B. cards of one kind have the same size', async ({ page }) => {
 
 test('B. the children never cover a button, a heading or a product name', async ({ page }) => {
   await page.goto('/');
-  const covered = await page.evaluate(() => {
+  const covered = () => page.evaluate(() => {
     const words = [...document.querySelectorAll('.shelf :is(.button, .tabs button, h2, h3, h4), .party :is(h2, p, label)')];
     return [...document.querySelectorAll('.to-party > img, .party-head img')].flatMap(img => {
       const a = img.getBoundingClientRect();
@@ -142,7 +142,13 @@ test('B. the children never cover a button, a heading or a product name', async 
       }).map(e => e.textContent);
     });
   });
-  expect(covered).toEqual([]);
+  expect(await covered()).toEqual([]);
+  if (phone(page)) return;
+  // Between the usual screen sizes too.
+  for (const width of [860, 900, 960, 1100, 1199, 1200, 1320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await covered(), `${width} px wide`).toEqual([]);
+  }
 });
 
 test('B. every product is marked as a sample', async ({ page }) => {

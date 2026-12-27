@@ -252,10 +252,10 @@ li:nth-child(even) > .card { rotate: 0.7deg; }
   .products { grid-template-columns: repeat(3, 1fr); gap: 24px; }
   .rack.books .products { grid-template-columns: 1fr; }
   .stand { height: clamp(200px, 19vw, 260px); }
-  .to-party { align-content: start; margin-top: calc(var(--xl) * 1.2 + 12px); padding: 24px 22px; }
-  .to-party > img { left: 0; right: 0; width: 54%; margin-inline: auto; }
+  .to-party { display: flex; flex-direction: column; align-items: start; margin-top: calc(var(--xl) * 1.2 + 12px); padding: 24px 22px 0; }
+  /* The boy takes the space that the words leave, so he can't cover the button */
+  .to-party > img { position: static; order: 1; flex: 1 1 0; min-height: 90px; width: 100%; max-width: none; object-fit: contain; object-position: 50% 100%; }
 }
-@media (min-width: 860px) and (max-width: 1199px) { .to-party > img { width: 38%; margin-right: 14px; } }
 
 /* Each part of the page has its own colour, and a cloud edge where it begins. */
 .book { --bg: #ffe9a9; }
