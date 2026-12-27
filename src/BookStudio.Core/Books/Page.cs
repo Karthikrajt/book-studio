@@ -40,8 +40,13 @@ public sealed class Page
     /// <summary>A locked page is kept as it is when the book is regenerated.</summary>
     public bool Locked { get; set; }
 
-    /// <summary>How many times this page was redrawn. At most the owner's limit, never more than <see cref="MaxRedos"/>.</summary>
+    /// <summary>How many times the owner had this page redrawn. At most the owner's limit, never more than <see cref="MaxRedos"/>.
+    /// Automatic redraws after a failed check are counted in <see cref="AutoRedoCount"/> instead.</summary>
     public int RedoCount { get; set; }
+
+    /// <summary>How many times the app redrew this page by itself after a failed check. These don't use up the owner's
+    /// redraws; they are capped at <see cref="MaxAutoRedos"/>.</summary>
+    public int AutoRedoCount { get; set; }
 
     /// <summary>The owner's note for the next redraw, such as "make the elephant smaller".</summary>
     public string? RedoNote { get; set; }
@@ -66,8 +71,23 @@ public sealed class Page
     /// (the Settings value, which is capped at <see cref="MaxRedos"/>).</summary>
     public bool CanRedo(int maxRedos) => !Locked && RedoCount < Math.Clamp(maxRedos, 0, MaxRedos);
 
+    /// <summary>The most automatic redraws of one page after failed checks, on top of the owner's own redraws.</summary>
+    public const int MaxAutoRedos = 1;
+
+    /// <summary>True when the app may redraw this page by itself after a failed check: it isn't locked, it has had
+    /// fewer than <see cref="MaxAutoRedos"/> automatic redraws, and the owner allows redraws at all
+    /// (<paramref name="maxRedos"/> above 0). It never uses up the owner's redraws.</summary>
+    public bool CanAutoRedo(int maxRedos) => !Locked && maxRedos > 0 && AutoRedoCount < MaxAutoRedos;
+
     /// <summary>The app's own children's-safety check found something on this page.</summary>
     public bool SafetyFailed => Checks.Any(c => c is { Name: "Safe subject", Failed: true });
+
+    /// <summary>The picture on this page failed its check for a reason that may be unsafe for children, and nobody can
+    /// accept that: it must be redrawn or replaced before the page can be approved (hard rule 5).</summary>
+    public bool PictureUnsafe => Checks.Any(c => c.Failed && c.MayBeUnsafePicture);
+
+    /// <summary>The page can't be approved at Gate 2 as it is: its words or its picture failed a children's-safety check.</summary>
+    public bool BlocksApproval => SafetyFailed || PictureUnsafe;
 
     /// <summary>The AI has judged the picture that is on the page now. Checking it again would cost money and could
     /// undo the owner's "accept anyway", so only a new picture is checked.</summary>
@@ -85,6 +105,7 @@ public sealed class Page
         ImageAssetId = ImageAssetId,
         Locked = Locked,
         RedoCount = RedoCount,
+        AutoRedoCount = AutoRedoCount,
         RedoNote = RedoNote,
         RedoRequested = RedoRequested,
         RedoSubject = RedoSubject,
@@ -105,8 +126,22 @@ public static class PictureIssues
     public const string Panels = "panels";
     public const string Safety = "safety";
 
+    /// <summary>True when a failed picture check found a safety fault, or didn't say which faults it found (so it may
+    /// have found one).</summary>
+    public static bool MayBeUnsafe(IReadOnlyCollection<string>? issues) => issues is not { Count: > 0 } || issues.Contains(Safety);
+
+    /// <summary>The same, for kinds kept with commas between them (<see cref="Asset.CheckIssues"/>).</summary>
+    public static bool MayBeUnsafe(string? issues) =>
+        MayBeUnsafe((issues ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
     /// <summary>Black-and-white pages only: grey shading, colour, or shapes that are not closed.</summary>
     public const string LineArt = "line-art";
+
+    /// <summary>A character's reference picture: the background isn't plain white.</summary>
+    public const string Background = "background";
+
+    /// <summary>For a character's reference picture.</summary>
+    public static readonly IReadOnlyList<string> ForCharacterSheet = [Character, Anatomy, Background, Text, Safety];
 
     /// <summary>For colour pictures of stories and comics.</summary>
     public static readonly IReadOnlyList<string> All = [Character, Scene, Anatomy, Text, WordsArea, Style, Panels, Safety];
@@ -142,8 +177,15 @@ public sealed record PageCheck
     /// checks and for pictures checked before Phase 25.</summary>
     public List<string>? Issues { get; set; }
 
-    /// <summary>Children's-safety checks can never be accepted by an override (hard rule 5).</summary>
-    public bool CanOverride => !Passed && Name is not ("Safe subject" or "The brand's heroes");
+    /// <summary>Children's-safety findings can never be accepted by an override (hard rule 5): the app's own safety
+    /// check, the heroes check, and a picture check that may have found a safety fault. A failed picture check is only
+    /// known to be safe when the AI named its faults and none of them is <see cref="PictureIssues.Safety"/>. A picture
+    /// check the AI didn't answer found nothing, so the owner may look at the page and keep it.</summary>
+    public bool CanOverride => !Passed && Name is not ("Safe subject" or "The brand's heroes") && !MayBeUnsafePicture;
+
+    /// <summary>A failed picture check that found, or may have found, something unsafe for children.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool MayBeUnsafePicture => Name == Vision && !Passed && !Unanswered && PictureIssues.MayBeUnsafe(Issues);
 
     /// <summary>Failed and not accepted by the owner.</summary>
     public bool Failed => !Passed && !Overridden;

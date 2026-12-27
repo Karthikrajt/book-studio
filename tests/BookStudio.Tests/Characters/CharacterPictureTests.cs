@@ -32,7 +32,7 @@ public sealed class CharacterPictureTests : IAsyncLifetime
 
         public Task<VisionResult> ReviewAsync(VisionRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(Interlocked.Decrement(ref left) >= 0
-                ? new VisionResult(false, "Has letters on the shirt.", Model, new AiUsage(0, 0, 0, 0m))
+                ? new VisionResult(false, "Has letters on the shirt.", Model, new AiUsage(0, 0, 0, 0m), [PictureIssues.Text])
                 : new VisionResult(true, "Fine.", Model, new AiUsage(0, 0, 0, 0m)));
     }
 

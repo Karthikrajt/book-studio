@@ -381,6 +381,10 @@ public sealed class CharacterStudio(
         await DrawAsync(character, view, string.Join(". ", new[] { note?.Trim().TrimEnd('.') ?? "", wrong }.Where(t => t.Length > 0)), count, cancellationToken);
     }
 
+    /// <summary>True when a character picture's failed check found, or may have found, something unsafe for children
+    /// (hard rule 5): such a picture can't be accepted.</summary>
+    public static bool MayBeUnsafe(Asset picture) => picture.CheckPassed == false && PictureIssues.MayBeUnsafe(picture.CheckIssues);
+
     /// <summary>The start of the notes on a picture whose failed check the owner accepted.</summary>
     public const string AcceptedStart = "Accepted by ";
 
@@ -393,6 +397,11 @@ public sealed class CharacterStudio(
         if (shown is not { CheckPassed: false })
         {
             throw new InvalidOperationException("Only a picture that failed its check can be accepted.");
+        }
+
+        if (MayBeUnsafe(shown))
+        {
+            throw new InvalidOperationException("This picture may not be safe for children, so it can't be accepted. Redraw it, or use your own picture.");
         }
 
         var asset = await db.Assets.FirstAsync(a => a.Id == shown.Id, cancellationToken);
@@ -474,9 +483,10 @@ public sealed class CharacterStudio(
 
             var checkTemplate = await prompts.GetAsync("character.sheet-check", cancellationToken);
             var check = await ai.VisionAsync(null, $"character {character.Name} v{character.Version}: {view} check",
-                new VisionRequest(checkTemplate.Key, checkTemplate.Render(values).Trim() + (inSquad ? $" It must also pass this: {KiteSquad.CheckRule}." : ""), result.Png), cancellationToken);
+                new VisionRequest(checkTemplate.Key, checkTemplate.Render(values).Trim() + (inSquad ? $" It must also pass this: {KiteSquad.CheckRule}." : ""), result.Png, Issues: PictureIssues.ForCharacterSheet), cancellationToken);
             asset.CheckPassed = check.Passed;
             asset.CheckNotes = check.Notes.Length > 500 ? check.Notes[..500] : check.Notes;
+            asset.CheckIssues = check is { Passed: false, Issues.Count: > 0 } ? string.Join(",", check.Issues) : null;
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (SpendLimitException ex)

@@ -154,6 +154,11 @@ public sealed class StoryCollectionWorkflow(
     public async Task ApprovePicturesAsync(Guid bookId, int number, string by, CancellationToken cancellationToken = default)
     {
         var (book, version, part) = await CurrentAsync(bookId, number, StoryPartState.PicturesReady, cancellationToken);
+        if (version.UnsafeReason(number) is { } unsafeReason)
+        {
+            throw new InvalidOperationException(unsafeReason);
+        }
+
         StoryPartRules.MoveTo(part, StoryPartState.Approved);
         part.ApprovedBy = by;
         part.ApprovedAt = clock.GetUtcNow();

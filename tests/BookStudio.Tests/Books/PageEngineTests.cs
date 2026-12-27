@@ -148,6 +148,6 @@ public sealed class PageEngineTests : IAsyncLifetime
         Assert.Equal("Drawing page 5 of 10", progress.Stage);
         Assert.Equal(40, progress.Percent);
         Assert.Null(DrawingProgress.For(new Book()));
-        Assert.Equal("2 of 3 redraws used (1 automatic, after a failed check)", DrawingProgress.RedrawCounter(2, 3, 1));
+        Assert.Equal("2 of 3 redraws used, plus 1 automatic redraw after a failed check (free of your redraws)", DrawingProgress.RedrawCounter(2, 3, 1));
     }
 }

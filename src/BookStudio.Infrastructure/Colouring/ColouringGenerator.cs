@@ -357,7 +357,7 @@ public sealed partial class ColouringGenerator(
 
             // Automatic checks failed on some pages: redraw them once without bothering the owner.
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
-            var failed = version.Pages.Where(p => p.Flagged && p.CanRedo(maxRedos) && ImageCheckFailed(p)).ToList();
+            var failed = version.Pages.Where(p => p.Flagged && p.CanAutoRedo(maxRedos) && ImageCheckFailed(p)).ToList();
             if (failed.Count > 0)
             {
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
@@ -369,14 +369,15 @@ public sealed partial class ColouringGenerator(
                 {
                     var before = ReplacedPicture.Of(page);
                     var correction = PictureCorrection.For([.. page.Checks.Where(c => c.Failed && !c.Unanswered && !SubjectChecks.Contains(c.Name)).Select(c => (c, (IReadOnlyList<string>)(c.Issues ?? [])))], fixes, always);
-                    page.RedoCount += RedoCost(book, page);
+                    // An automatic redraw doesn't use up the owner's redraws (RedoCount); it has its own small cap.
+                    page.AutoRedoCount += RedoCost(book, page);
                     try
                     {
                         await DrawPageAsync(book, page, correction.Note, cancellationToken, AssetOrigins.Automatic, correction.Reason);
                     }
                     catch (PictureWaitingException)
                     {
-                        page.RedoCount -= RedoCost(book, page);
+                        page.AutoRedoCount -= RedoCost(book, page);
                         waiting++;
                         continue;
                     }
