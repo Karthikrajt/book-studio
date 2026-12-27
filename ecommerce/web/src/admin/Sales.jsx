@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { call, link, post } from '../api.js';
 import { STATUS as SHOWN } from '../rules.js';
-import { Card, Do, Facts, Field, Form, Head, Input, List, Load, Open, Problem, Sure, Table, Tag, date, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
+import { Card, Do, Facts, Field, Form, Head, Icon, Input, List, Load, Open, Problem, Sure, Table, Tag, date, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
 
 const STATUS = Object.keys(SHOWN);
 const PARCEL = ['Pending', 'ShipmentCreated', 'AwbGenerated', 'PickupScheduled', 'Shipped', 'InTransit', 'OutForDelivery', 'Delivered', 'DeliveryFailed', 'ReturnRequested', 'ReturnInTransit', 'Returned', 'RtoInitiated', 'RtoDelivered', 'Cancelled'];
 
+/** What the team looks for most stands first. */
+const NAMES = { Confirmed: 'To pack', Packed: 'Packed', Shipped: 'On the way', PendingPayment: 'Not paid', ReturnRequested: 'Returns' };
+const CHOOSE = [['', 'All'], ...Object.entries(NAMES), ...options(STATUS.filter(s => !NAMES[s]))];
 export function Orders({ query }) {
   const customer = query.get('customer');
   return (
     <>
       <Head title="Orders">{customer && <a className="button line" href="#/orders">Show all</a>}</Head>
-      <List path={`/admin/orders${customer ? `?customer=${encodeURIComponent(customer)}` : ''}`} label="Orders" search="Number, name, email or phone" query={query} filters={[['status', 'Status', options(STATUS, 'All')]]} empty="No orders yet."
+      <List path={`/admin/orders${customer ? `?customer=${encodeURIComponent(customer)}` : ''}`} label="Orders" search="Number, name, email or phone" query={query} filters={[['status', 'Status', CHOOSE, true]]} empty="No orders yet. The first one shows here, and in your notifications."
         columns={[
-          ['Order', o => <><a href={`#/orders/${o.id}`}><b>{o.number}</b></a><small>{time(o.createdAt)}</small></>], ['Buyer', o => <>{o.name}<small>{o.email}</small></>], ['Status', o => <Tag of={o.status} />],
+          ['Order', o => <><a href={`#/orders/${o.id}`}><b>{o.number}</b></a><small>{time(o.createdAt)}</small></>], ['Buyer', o => <>{o.name}<small>{o.email}</small></>, 'bare'], ['Status', o => <Tag of={o.status} />],
           ['Pieces', o => o.pieces, 'num'], ['Total', o => <>{money(o.total)}{o.refunded > 0 && <small>{money(o.refunded)} sent back</small>}</>, 'num'], ['Goes to', o => (o.needsDelivery ? o.city : 'Download')],
         ]} />
     </>
@@ -88,6 +91,14 @@ function ReturnDo({ r, o, reload }) {
     : <a href={`#/orders/${r.orderId}`}>Go on in the order</a>;
 }
 
+/** How far the order is. A cancelled or returned one shows only its status. */
+const WAY = [['Ordered', ['PendingPayment']], ['Paid', ['Confirmed', 'Processing']], ['Packed', ['Packed']], ['Sent', ['Shipped']], ['Delivered', ['Delivered']]];
+function Track({ o }) {
+  const way = o.needsDelivery ? WAY : [WAY[0], WAY[1], WAY[4]];
+  const at = way.findIndex(([, all]) => all.includes(o.status));
+  return at < 0 ? null : <ol className="track" aria-label="How far it is">{way.map(([name], i) => <li key={name} className={i <= at ? 'done' : undefined} aria-current={i === at ? 'step' : undefined}><i>{i <= at && <Icon name="tick" />}</i>{name}</li>)}</ol>;
+}
+
 export function Order({ id }) {
   const { may, say } = useDesk();
   return (
@@ -96,18 +107,18 @@ export function Order({ id }) {
       const agreed = o.status === 'ReturnRequested' && o.returns.some(r => r.status === 'Approved');
       return (
         <>
-          <Head title={`Order ${o.number}`} back={['#/orders', 'Orders']}>
-            <Tag of={o.status} />
+          <Head title={`Order ${o.number}`} back={['#/orders', 'Orders']} tag={<Tag of={o.status} />}>
             {may('orders.edit') && o.next.map(s => <Do key={s} className="button" onError={e => e && say(e.message)} work={async () => { await post(`/admin/orders/${id}/move`, { to: s }); reload(); }}>Mark: {words(s)}</Do>)}
             {may('shipping.edit') && o.needsDelivery && ['Confirmed', 'Processing', 'Packed'].includes(o.status) && <Open label="New parcel" wide className={o.parcels.some(p => p.status !== 'Cancelled') ? 'button line' : 'button'}>{close => <NewParcel o={o} back={false} close={close} reload={reload} />}</Open>}
             {may('shipping.edit') && agreed && <Open label="Fetch the return" wide className="button line">{close => <NewParcel o={o} back close={close} reload={reload} />}</Open>}
             {o.refundable > 0 && <Open label="Send money back" className="button line">{close => <Form start={{ amount: o.refundable, reason: '' }} fields={[['amount', 'Amount (₹)', { type: 'number', step: 0.01, max: o.refundable, required: true, hint: `At most ${money(o.refundable)}` }], ['reason', 'Why', { required: true, wide: true, maxLength: 400 }]]} button="Send it back" done="The refund is on its way." onSave={async v => { const r = await post(`/admin/orders/${id}/refund`, v); if (r.error) throw new Error(`Razorpay said: ${r.error}. We try again by ourselves.`); }} onDone={() => { close(); reload(); }} />}</Open>}
             {may('orders.edit') && o.canCancel && <Sure label="Cancel" title="Cancel this order?" ask="Why? The buyer reads this." must danger yes="Cancel the order" text={o.paid - o.refunded > 0 ? `${money(o.paid - o.refunded)} goes back to the buyer.` : 'Nothing was paid.'} work={async reason => { await post(`/admin/orders/${id}/cancel`, { reason }); reload(); }} />}
           </Head>
+          <Track o={o} />
           {o.cancelReason && <p className="warnings">Cancelled: {o.cancelReason}</p>}
           <div className="cols main-side">
             <div className="stack">
-              <Card title="Things">
+              <Card title="What was ordered">
                 <Table head={['Thing', 'How many', 'Price', 'Off', 'GST', 'Total']} rows={o.items.map(i => [<span key="n">{i.name}<small>{[i.variantName, i.sku, i.isDigital && 'file', i.hsnCode && `HSN ${i.hsnCode}`].filter(Boolean).join(', ')}</small></span>, i.quantity, money(i.unitPrice), i.discount ? money(i.discount) : '', i.taxRate ? `${i.taxRate}%` : '', money(i.total)])} />
                 <Facts rows={[['Things', money(o.subtotal)], o.discount > 0 && ['Discount', `−${money(o.discount)}${o.couponCode ? ` (${o.couponCode.startsWith('AUTO-') ? 'promotion' : o.couponCode})` : ''}`], ['Delivery', `${money(o.shipping)}${o.shippingOption ? `, ${words(o.shippingOption)}` : ''}`], o.tax > 0 && ['GST inside', money(o.tax)], ['Total', <b key="t">{money(o.total)}</b>], ['Paid', money(o.paid)], o.refunded > 0 && ['Sent back', money(o.refunded)]]} />
               </Card>
@@ -134,12 +145,12 @@ export const Returns = ({ query }) => (
   <>
     <Head title="Returns" />
     <List path="/admin/returns" label="Returns" query={query} filters={[['status', 'Status', options(['Requested', 'Approved', 'Rejected', 'Received'], 'All')]]} empty="Nobody asked for a return."
-      columns={[['Order', r => <><a href={`#/orders/${r.orderId}`}><b>{r.number}</b></a><small>{date(r.createdAt)}</small></>], ['Buyer', r => r.name], ['Why', r => r.reason], ['Status', r => <><Tag of={r.status} />{r.answer && <small>{r.answer}</small>}</>], ['Do', (r, reload) => <ReturnDo r={r} reload={reload} />]]} />
+      columns={[['Order', r => <><a href={`#/orders/${r.orderId}`}><b>{r.number}</b></a><small>{date(r.createdAt)}</small></>], ['Buyer', r => r.name], ['Why', r => r.reason, 'bare'], ['Status', r => <><Tag of={r.status} />{r.answer && <small>{r.answer}</small>}</>], ['Do', (r, reload) => <ReturnDo r={r} reload={reload} />]]} />
   </>
 );
 export const Shipments = ({ query }) => (
   <>
-    <Head title="Shipments" />
+    <Head title="Parcels" />
     <p className="hint">You make a parcel on the page of its order.</p>
     <List path="/admin/shipments" label="Shipments" search="Tracking number, order or name" query={query} filters={[['status', 'Status', options(PARCEL, 'All')], ['provider', 'Courier', [['', 'All'], ['manual', 'By hand'], ['shiprocket', 'Shiprocket'], ['delhivery', 'Delhivery']]]]} empty="No parcel yet."
       columns={[

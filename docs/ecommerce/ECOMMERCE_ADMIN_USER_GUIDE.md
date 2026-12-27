@@ -1,13 +1,14 @@
 # Online shop: guide for the owner and the team
 
-The admin portal is at **your address + `/admin`**. It works on a phone; the menu is behind the three lines at the top. Everyone sees only the
-pages their role allows.
+The admin portal is at **your address + `/admin`**. On a phone, the bar at the bottom has **Home, Orders,
+Products, Customers and Setup**; the buttons at the top of a page lead to its neighbours. On a computer the same menu stands at the left. Everyone
+sees only the pages their role allows.
 
 ## Getting in
 
 - **The owner, the first time:** Book Studio → **Settings → Online shop → Open the shop's admin**. No new password.
 - **After that:** `/admin` with your email and password, after you set one behind the person icon. Switch on the **authenticator** there too.
-- **The team:** **User management → Invite someone**. They get an email with a link to choose a password. Email must be connected first.
+- **The team:** **Team → Invite someone**. They get an email with a link to choose a password. Email must be connected first.
 
 | Role | May |
 | --- | --- |
@@ -18,19 +19,19 @@ pages their role allows.
 | Content Manager | Books, products, texts, reviews, coupons |
 | Customer Support | See orders and customers, answer enquiries, reviews |
 
-You can make your own roles in **Roles and permissions**. Nobody can give away more than they may do, and one Super Admin always stays.
+You can make your own roles in **Roles**. Nobody can give away more than they may do, and one Super Admin always stays.
 
 ## Opening the shop
 
-The dashboard lists what is still missing. In this order:
+**Home** lists what is still missing; tap a step to do it. In this order:
 
-1. **Store settings**: legal name, address, email, phone, web address. GSTIN only if you are registered; without it no tax is shown or taken.
+1. **Store details**: legal name, address, email, phone, web address. GSTIN only if you are registered; without it no tax is shown or taken.
 2. **GST and taxes**: ask your accountant for the HSN code and rate of each kind of thing.
 3. **Policies and home page**: read each draft, correct it and save it. Saving means *you* approve the text.
-4. **Shipping charges**: your charge for one order, free delivery from which amount, days to ask for a return, PIN codes you don't serve.
-5. **Integration settings**: Razorpay and email ([how](ECOMMERCE_EXTERNAL_INTEGRATION_SETUP.md)).
+4. **Delivery and returns**: your charge for one order, free delivery from which amount, days to ask for a return, PIN codes you don't serve.
+5. **Connections**: Razorpay and email ([how](ECOMMERCE_EXTERNAL_INTEGRATION_SETUP.md)).
 6. **Products**: put the first ones on sale. From that moment the samples are gone.
-7. Make one test order yourself. Then **Store settings → Open the shop**.
+7. Make one test order yourself. Then **Store details → Open the shop**.
 
 ## Selling a book from Book Studio
 
@@ -53,7 +54,7 @@ Only write what is true: safe ages, materials and the BIS mark of toys are your 
 
 ## Stock
 
-- **Inventory → Change**: count, correct, mark damaged, move between warehouses. Every change stays in **Stock transactions**.
+- **Stock → Change**: count, correct, mark damaged, move between warehouses. Every change stays in **Stock history**.
 - **Free to sell** = in the warehouse, less what is kept for orders.
 - **Purchase orders**: order from a supplier, book in what arrived (also in parts), note what you paid.
 - Each morning you hear what is low.
@@ -95,6 +96,6 @@ and product, fast and slow sellers, stock and its value, GST, refunds, coupons a
 | --- | --- |
 | A customer paid but the order still waits | It repairs itself within 10 minutes. Or **Payments → Compare with Razorpay now** |
 | Emails don't go out | **Emails sent** shows why. They wait until email works |
-| Something in red | **Integration health** says which part, in words |
-| Someone left the team | **User management → Remove**. They are out at once |
-| You want to stop selling now | **Store settings → Close the shop**. Orders already made go on |
+| Something in red | **Health check** says which part, in words |
+| Someone left the team | **Team → Remove**. They are out at once |
+| You want to stop selling now | **Store details → Close the shop**. Orders already made go on |

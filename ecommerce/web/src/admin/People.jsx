@@ -92,7 +92,7 @@ export function Team() {
       const pick = ['roles', 'Roles', { type: 'many', options: roles.map(r => [r.name, r.name]) }];
       return (
         <>
-          <Head title="User management"><Open label="Invite someone">{close => <Form fields={[['email', 'Email', { type: 'email', required: true }], ['name', 'Name'], pick]} start={{ email: '', name: '', roles: [] }} button="Invite" done="They are on the team, and the invitation is on its way." onSave={v => post('/admin/staff', v)} onDone={() => { close(); reload(); }}>{() => <p className="hint">They get an email to choose a password. With Google, they sign in with this same address. Nobody else’s Google account opens this portal.</p>}</Form>}</Open></Head>
+          <Head title="Team"><Open label="Invite someone">{close => <Form fields={[['email', 'Email', { type: 'email', required: true }], ['name', 'Name'], pick]} start={{ email: '', name: '', roles: [] }} button="Invite" done="They are on the team, and the invitation is on its way." onSave={v => post('/admin/staff', v)} onDone={() => { close(); reload(); }}>{() => <p className="hint">They get an email to choose a password. With Google, they sign in with this same address. Nobody else’s Google account opens this portal.</p>}</Form>}</Open></Head>
           <Card><Table label="Team" head={['Name', 'Roles', 'Signs in with', 'Last here', 'Do']} rows={people.map(p => [
             <span key="n"><b>{p.name}</b>{p.me && ' (you)'}<small>{p.email}</small></span>, p.roles.join(', ') || 'None', <span key="s">{[p.hasPassword && 'password', p.google && 'Google'].filter(Boolean).join(', ') || 'not yet'}<small>{p.twoFactorEnabled ? 'with a code' : 'without a code'}</small></span>, p.lastSignInAt ? time(p.lastSignInAt) : 'Never',
             <div className="actions" key="d"><Open label="Change" className="button line small" title={p.email}>{close => <Form fields={[['name', 'Name', { wide: true }], pick]} start={p} onSave={v => put(`/admin/staff/${p.id}`, { name: v.name, roles: v.roles })} onDone={() => { close(); reload(); }} />}</Open>
@@ -110,7 +110,7 @@ export function Roles() {
       const edit = r => close => <Form fields={[['name', 'Name', { required: true, disabled: START.includes(r.name), wide: true }], ['permissions', 'May', { type: 'many', options: permissions.map(p => [p.key, p.name]) }]]} start={r} onSave={v => (r.id ? put(`/admin/roles/${r.id}`, v) : post('/admin/roles', v))} onDone={() => { close(); reload(); }} />;
       return (
         <>
-          <Head title="Roles and permissions"><Open label="New role" wide>{edit({ name: '', permissions: [] })}</Open></Head>
+          <Head title="Roles"><Open label="New role" wide>{edit({ name: '', permissions: [] })}</Open></Head>
           <div className="cols">{roles.map(r => (
             <Card key={r.id} title={r.name}>
               <p className="hint">{r.people === 1 ? '1 person' : `${r.people} people`}</p>

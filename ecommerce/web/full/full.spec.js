@@ -32,7 +32,7 @@ async function signIn(page) {
   await page.getByLabel('Email').fill('owner@shop.test');
   await page.getByLabel('Password').fill('full-stack-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible();
 }
 const save = page => page.getByRole('button', { name: 'Save', exact: true });
 /** Presses Save and waits for the server: the note of the save before can still be on the screen. */
@@ -52,6 +52,8 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
   const bad = strict(page);
   await signIn(page);
   await expect(page.getByText('The shop isn’t open for orders yet')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Put a product on sale' })).toBeVisible();
+  if (process.env.SHOTS) { await page.setViewportSize({ width: 390, height: 844 }); await shot(page, 'phone-first-day'); await page.setViewportSize({ width: 1280, height: 800 }); await shot(page, 'computer-first-day'); }
 
   await page.goto('/admin/#/store');
   await page.getByRole('button', { name: 'Open the shop' }).click();
@@ -272,9 +274,10 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
     const page = await (await browser.newContext({ baseURL: 'http://localhost:4181', ...view })).newPage();
     const bad = strict(page);
     await signIn(page);
-    const pages = await page.locator('.side nav a').evaluateAll(links => links.map(a => a.getAttribute('href')));
+    const pages = [...new Set(await page.locator('.side nav a').evaluateAll(links => links.map(a => a.getAttribute('href'))))];
     expect(pages.length).toBeGreaterThan(28);
-    for (const address of [...pages, '#/me']) {
+    const first = async list => (await (await page.request.get(`${API}/${list}`)).json()).items.at(-1).id;
+    for (const address of [...pages, '#/setup', '#/me', `#/orders/${await first('orders')}`, `#/products/${await first('products')}`, '#/products/new']) {
       await page.goto(`/admin/${address}`);
       await expect(page.locator('main h1')).toBeVisible();
       await expect(page.locator('main .loading')).toHaveCount(0);
@@ -282,8 +285,14 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
       if (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) bad.push(`${address} is too wide`);
       const { violations } = await new AxeBuilder({ page }).analyze();
       bad.push(...violations.map(v => `${address} ${v.id}: ${v.nodes[0].html}`));
-      await shot(page, `${size}-${address.replace(/[#/]+/g, '') || 'dashboard'}`);
+      await shot(page, `${size}-${address.replace(/[#/]+|[\da-f-]{36}/g, (x, i) => (i > 2 && x === '/' ? '-' : '')) || 'home'}`);
     }
+    // A form in its dialog.
+    await page.goto('/admin/#/inventory');
+    await page.getByRole('button', { name: 'Change' }).click();
+    await expect(page.getByLabel('How many you counted')).toBeInViewport();
+    bad.push(...(await new AxeBuilder({ page }).include('dialog').analyze()).violations.map(v => `dialog ${v.id}: ${v.nodes[0].html}`));
+    await shot(page, `${size}-dialog`);
     expect(bad).toEqual([]);
   });
 }
