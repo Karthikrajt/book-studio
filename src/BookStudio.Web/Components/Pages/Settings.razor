@@ -1,98 +1,120 @@
 @page "/settings"
 @using BookStudio.Infrastructure.Identity
 @using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.EntityFrameworkCore
 @inject UserManager<AppUser> UserManager
 @inject IConfiguration Configuration
+@inject NavigationManager Navigation
+@implements IDisposable
 
 <PageTitle>Settings · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="System" Title="Settings" Description="Book defaults, page style, characters, prompts, the AI service, the Etsy shop, Gumroad, spending limits and people." />
-
-    <nav class="tabs" aria-label="Settings sections">
-        <a class="tab" href="settings#logo">Logo</a>
-        <a class="tab" href="settings#books">Book defaults</a>
-        <a class="tab" href="settings#page-style">Page style</a>
-        <a class="tab" href="settings#disclosure">AI disclosure</a>
-        <a class="tab" href="settings#wording">Book wording</a>
-        <a class="tab" href="settings#characters">Characters</a>
-        <a class="tab" href="settings#picture-test">Picture test</a>
-        <a class="tab" href="settings#prompts">AI prompts</a>
-        <a class="tab" href="settings#ai">AI service</a>
-        <a class="tab" href="settings#etsy">Etsy</a>
-        <a class="tab" href="settings#gumroad">Gumroad</a>
-        <a class="tab" href="settings#limits">Spending</a>
-        <a class="tab" href="settings#shop">Online shop</a>
-        <a class="tab" href="settings#people">People</a>
-    </nav>
-
-    <SettingsPanels>
-        <BookPanels>
-            <BookSettingsPanels />
-        </BookPanels>
-    </SettingsPanels>
-
-    <CharactersPanel />
-
-    <PictureTestPanel />
-
-    <section class="card" id="shop" aria-labelledby="shop-heading">
-        <h2 id="shop-heading">Online shop</h2>
-        <p>The shop's admin portal has its products, orders, stock, parcels, payments and its own settings. The admin of Book Studio gets in from here without another password.</p>
-        <a class="button button-secondary" href="shop-admin" data-enhance-nav="false">Open the shop's admin</a>
-    </section>
-
-    <section class="card" id="people" aria-labelledby="people-heading">
-        <h2 id="people-heading">People who can sign in</h2>
-        <ul class="list">
-            @foreach (var person in people)
+    @if (open is null)
+    {
+        <PageHeader Title="Settings" Description="Set once, change when you like." />
+        <nav class="jobs" aria-label="Parts of the settings">
+            @foreach (var part in Parts)
             {
-                <li class="spread">
-                    <span>
-                        <strong>@person.DisplayName</strong><br />
-                        <span class="muted">@person.Email · @(person.TwoFactorEnabled ? "authenticator on" : "authenticator not set up yet")</span>
-                    </span>
-                </li>
+                <a class="job" href="settings?part=@part.Id"><span class="tile"><Icon Name="@part.Icon" /></span><span class="job-text">@part.Name<small>@part.Text</small></span></a>
             }
-        </ul>
-
-        @if (people.Count < maxUsers)
-        {
-            <h3>Add a person</h3>
-            <p>They sign in with this email and password, then set up their own authenticator app.</p>
-            <EditForm Model="newPerson" OnValidSubmit="AddPersonAsync" class="form" FormName="add-person">
-                <DataAnnotationsValidator />
-                <label class="field"><span>Name</span><InputText @bind-Value="newPerson.Name" required /></label>
-                <label class="field"><span>Email</span><InputText @bind-Value="newPerson.Email" type="email" required /></label>
-                <label class="field">
-                    <span>First password (at least 10 characters)</span>
-                    <InputText @bind-Value="newPerson.Password" type="password" autocomplete="new-password" minlength="10" required />
-                </label>
-                <ValidationSummary />
-                <button type="submit" class="button">Add person</button>
-            </EditForm>
-        }
-        else
-        {
-            <p>The app allows @maxUsers people. Change <code>Auth__MaxUsers</code> on the server to allow more.</p>
-        }
-        @if (message is not null)
-        {
-            <p class="@(messageIsError ? "form-error" : "form-ok")" role="status">@message</p>
-        }
-    </section>
-
-    <section class="card">
-        <h2>Sign out</h2>
+        </nav>
         <form action="account/logout" method="post">
             <AntiforgeryToken />
             <button type="submit" class="button button-secondary">Sign out</button>
         </form>
-    </section>
+    }
+    else
+    {
+        <PageHeader Title="@open.Name" BackHref="settings" BackLabel="Settings" />
+        @* Shows only the part that was opened: the others stay loaded with what was typed in them. *@
+        <style>.settings-parts #@(open.Id), .settings-parts > .stack:has(> #@(open.Id)) { display: flex !important; }</style>
+    }
+
+    <div class="settings-parts">
+        <SettingsPanels>
+            <BookPanels>
+                <BookSettingsPanels />
+            </BookPanels>
+        </SettingsPanels>
+
+        <CharactersPanel />
+
+        <PictureTestPanel />
+
+        <section class="card" id="shop" aria-labelledby="shop-heading">
+            <h2 id="shop-heading">Online shop</h2>
+            <p>The shop's admin portal has its products, orders, stock, parcels, payments and its own settings. The admin of Book Studio gets in from here without another password.</p>
+            <a class="button button-secondary" href="shop-admin" data-enhance-nav="false">Open the shop's admin</a>
+        </section>
+
+        <section class="card" id="people" aria-labelledby="people-heading">
+            <h2 id="people-heading">People who can sign in</h2>
+            <ul class="list">
+                @foreach (var person in people)
+                {
+                    <li class="spread">
+                        <span>
+                            <strong>@person.DisplayName</strong><br />
+                            <span class="muted">@person.Email · @(person.TwoFactorEnabled ? "authenticator on" : "authenticator not set up yet")</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+
+            @if (people.Count < maxUsers)
+            {
+                <h3>Add a person</h3>
+                <p>They sign in with this email and password, then set up their own authenticator app.</p>
+                <EditForm Model="newPerson" OnValidSubmit="AddPersonAsync" class="form" FormName="add-person">
+                    <DataAnnotationsValidator />
+                    <label class="field"><span>Name</span><InputText @bind-Value="newPerson.Name" required /></label>
+                    <label class="field"><span>Email</span><InputText @bind-Value="newPerson.Email" type="email" required /></label>
+                    <label class="field">
+                        <span>First password (at least 10 characters)</span>
+                        <InputText @bind-Value="newPerson.Password" type="password" autocomplete="new-password" minlength="10" required />
+                    </label>
+                    <ValidationSummary />
+                    <button type="submit" class="button">Add person</button>
+                </EditForm>
+            }
+            else
+            {
+                <p>The app allows @maxUsers people. Change <code>Auth__MaxUsers</code> on the server to allow more.</p>
+            }
+            @if (message is not null)
+            {
+                <p class="@(messageIsError ? "form-error" : "form-ok")" role="status">@message</p>
+            }
+        </section>
+    </div>
 </div>
 
 @code {
+    private sealed record Part(string Id, string Name, string Icon, string Text);
+
+    // Each part is a card with this id. "settings?part=etsy" opens it; "settings#etsy" does too, but only from another page,
+    // because Blazor doesn't report a change of only the part after #.
+    private static readonly Part[] Parts =
+    [
+        new("books", "Book defaults", "book", "Series, author, pages and prices"),
+        new("page-style", "Page style", "layers", "How pages and covers are drawn"),
+        new("characters", "Characters", "palette", "Dishu, Ruva and their friends"),
+        new("logo", "Logo", "image", "Printed on every book"),
+        new("wording", "Book wording", "pencil", "Words printed in every book"),
+        new("disclosure", "AI disclosure", "info", "What the stores are told"),
+        new("limits", "Spending", "money", "Limits for the month and per book"),
+        new("ai", "AI service", "sparkles", "The key and the models"),
+        new("prompts", "AI prompts", "wand", "What the AI is asked to do"),
+        new("picture-test", "Picture test", "eye", "Compare old and new pictures"),
+        new("etsy", "Etsy", "store", "Connect your Etsy shop"),
+        new("gumroad", "Gumroad", "download", "Connect your Gumroad account"),
+        new("shop", "Online shop", "external", "Open the shop's admin"),
+        new("people", "People", "lock", "Who can sign in"),
+    ];
+
+    private Part? open;
     private List<AppUser> people = [];
     private int maxUsers;
     private PersonInput newPerson = new();
@@ -101,9 +123,26 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Open(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
         maxUsers = Configuration.GetValue("Auth:MaxUsers", 2);
         await LoadAsync();
     }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        Open(e.Location);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Open(string address)
+    {
+        var uri = new Uri(address);
+        var id = System.Web.HttpUtility.ParseQueryString(uri.Query)["part"] ?? uri.Fragment.TrimStart('#');
+        open = Parts.FirstOrDefault(p => p.Id == id);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 
     private async Task LoadAsync() =>
         people = await UserManager.Users.OrderBy(u => u.CreatedAt).ToListAsync();

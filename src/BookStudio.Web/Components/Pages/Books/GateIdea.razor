@@ -116,28 +116,28 @@ else
                             }
                             @if (grandparentsMissing)
                             {
-                                <p class="small">Grandpa and Grandma have no locked pictures yet, so they may look a little different from picture to picture. <a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</p>
+                                <p class="small">Grandpa and Grandma have no locked pictures yet, so they may look a little different from picture to picture. <a href="settings?part=characters">Make and lock them in Settings → Characters</a> before you approve.</p>
                             }
                         }
                         @if (book.Superheroes)
                         {
                             <p class="small"><strong>Superhero book:</strong> Super Dishu and Captain Ruva wear their outfits in every picture they are in.@(outfitsMissing ? " Their outfit pictures are not locked yet, so the AI works from the written outfits and may draw them a little differently from book to book. " : "")@if (outfitsMissing)
                             {
-                                <text><a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
+                                <text><a href="settings?part=characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
                         @if (book.FriendsLook is not null)
                         {
                             <p class="small"><strong>With their friends:</strong> @string.Join(", ", Friends.Names(book.FriendsLook)) join Dishu and Ruva.@if (friendsMissing)
                             {
-                                <text> Some of them are not locked yet, so they may look different from page to page. <a href="settings#characters">Check and lock them in Settings → Characters</a> before you approve.</text>
+                                <text> Some of them are not locked yet, so they may look different from page to page. <a href="settings?part=characters">Check and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
                         @if (book.KiteSquad)
                         {
                             <p class="small"><strong>Sky Kite Squad:</strong> the anime-style team stars in this book, without Dishu and Ruva.@(story ? "" : $" {SquadPages()}")@if (squadMissing)
                             {
-                                <text> Some of the children have no locked pictures yet, so they may look different from page to page. <a href="settings#characters">Make and lock them in Settings → Characters</a> before you approve.</text>
+                                <text> Some of the children have no locked pictures yet, so they may look different from page to page. <a href="settings?part=characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
                         @if (stars.Count > 0)
@@ -360,7 +360,7 @@ else
                         <section class="card" aria-labelledby="hero-heading">
                             <h2 id="hero-heading">Main character</h2>
                             <p>@(string.IsNullOrWhiteSpace(version.Hero) ? "No main character: each page shows its own subject." : version.Hero)</p>
-                            <p class="small muted">No picture is drawn until you approve, so this step costs only the page plan. To see a sample first, switch on "Draw a sample page at Gate 1" in <a href="settings#page-style">Settings</a>.</p>
+                            <p class="small muted">No picture is drawn until you approve, so this step costs only the page plan. To see a sample first, switch on "Draw a sample page at Gate 1" in <a href="settings?part=page-style">Settings</a>.</p>
                         </section>
                     }
 

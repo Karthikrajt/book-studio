@@ -7,12 +7,23 @@
 <div class="page">
     <PageHeader Eyebrow="Step 1 of every book" Title="Ideas" Description="Ideas waiting for your decision at Gate 1. Open one to check its page list and the look of the book.">
         <Actions>
-            <a class="button button-secondary" href="ideas/characters"><Icon Name="books" />Character library</a>
-            <a class="button button-secondary" href="ideas/daily"><Icon Name="calendar" />Daily ideas@(topics > 0 ? $" ({topics})" : "")</a>
-            <a class="button button-secondary" href="ideas/planner"><Icon Name="sparkles" />Income planner@(suggested > 0 ? $" ({suggested})" : "")</a>
             <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
         </Actions>
     </PageHeader>
+
+    @if (topics + suggested > 0)
+    {
+        <div class="jobs">
+            @if (topics > 0)
+            {
+                <a class="job" href="ideas/daily"><span class="tile"><Icon Name="calendar" /></span><span class="job-text">@(topics == 1 ? "1 daily idea" : $"{topics} daily ideas")<small>From topics that are getting popular</small></span><Icon Name="chevron-right" /></a>
+            }
+            @if (suggested > 0)
+            {
+                <a class="job" href="ideas/planner"><span class="tile"><Icon Name="sparkles" /></span><span class="job-text">@(suggested == 1 ? "1 book to make next" : $"{suggested} books to make next")<small>From the income planner</small></span><Icon Name="chevron-right" /></a>
+            }
+        </div>
+    }
 
     @if (ideas is null)
     {

@@ -7,16 +7,20 @@
 <PageTitle>Today · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="@Ui.Day(DateTimeOffset.UtcNow)" Title="@($"{Greeting()}{(name is null ? "" : $", {name}")}")" TitleId="today-heading" Description="@Summary()">
-        <Actions>
+    <header class="front">
+        <div class="front-text">
+            <h1 id="today-heading">@Greeting()@(name is null ? "" : $", {name}")</h1>
+            <p>@Ui.Day(DateTimeOffset.UtcNow)</p>
+            <p>@Summary()</p>
             <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
-        </Actions>
-    </PageHeader>
+        </div>
+        <img src="@Assets["brand/brothers.webp"]" width="540" height="760" alt="" />
+    </header>
 
-    <div class="hero-stats" aria-label="Your books at a glance">
-        <a href="books?show=review" class="@(waiting.Count > 0 ? "hot" : "")"><span class="big-number">@waiting.Count</span><span>Waiting for you</span></a>
-        <a href="books?show=making"><span class="big-number">@making.Count</span><span>Being made</span></a>
-        <a href="books?show=live"><span class="big-number">@live</span><span>Live</span></a>
+    <div class="jobs three" role="group" aria-label="Your books at a glance">
+        <a class="job" data-area="ideas" href="books?show=review"><span class="tile"><Icon Name="bell" /></span><span class="job-text">Waiting for you</span><span class="big-number">@waiting.Count</span></a>
+        <a class="job" data-area="books" href="books?show=making"><span class="tile"><Icon Name="palette" /></span><span class="job-text">Being made</span><span class="big-number">@making.Count</span></a>
+        <a class="job" data-area="money" href="books?show=live"><span class="tile"><Icon Name="store" /></span><span class="job-text">Live</span><span class="big-number">@live</span></a>
     </div>
 
     <div class="two-col two-col-wide">

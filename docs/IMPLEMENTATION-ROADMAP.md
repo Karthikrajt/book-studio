@@ -537,3 +537,8 @@ production-readiness report.
 ### Phase 45 – New look for the shop's admin portal
 
 - The owner asked for a complete redesign on 2026-12-28. Look and layout only: no server change. Spec: `specs/045-shop-admin-look`.
+
+### Phase 46 – Book Studio in the look of the shop's admin
+
+- The owner asked for it on 2026-12-28, with its own colours so that the two are not mixed up. Look and layout only. Spec:
+  `specs/046-studio-look`.
