@@ -22,9 +22,12 @@ drawing, so a book with friends is a little dearer. Gate 1 shows the price.
 - **FR-006** Gate 1 says who joins, and warns when a friend is not locked yet.
 - **FR-007** Books without the tick are written and drawn exactly as before. All three gates and spending guards stay.
 
+- **FR-008** Settings, Characters has Grandpa and Grandma once, as drafts, with the owner's own pictures (sent 2026-12-27). They tell the
+  stories in history books. A draft that had no picture gets these; one with pictures, or locked, is not touched.
+
 ## Open
 
 - The name "Chintu" is a stand-in: the owner has not named the 3-year-old boy yet. He can be renamed in Settings before he is locked.
 - That the twins are about 6 was Claude's choice.
-- Grandpa and Grandma get the owner's pictures when they arrive.
+- Grandpa and Grandma appear only in history books. Other books can't have them as characters yet.
 - Not tried with the real drawing service.

@@ -39,9 +39,22 @@ public sealed class CharacterStudio(
     public Task<int> AddSuperheroesAsync(CancellationToken cancellationToken = default) =>
         AddStartersAsync(Superheroes.Starters, Superheroes.SeriesName, cancellationToken);
 
-    /// <summary>Adds Grandpa and Grandma, the storytellers of history books, as drafts, once.</summary>
-    public Task<int> AddGrandparentsAsync(CancellationToken cancellationToken = default) =>
-        AddStartersAsync(HistoryRules.Starters, HistoryRules.SeriesName, cancellationToken);
+    /// <summary>Adds Grandpa and Grandma, the storytellers of history books, as drafts, once, with the owner's own pictures of
+    /// them. A draft that was there before without any picture gets them too; one with pictures, or locked, stays as it is.</summary>
+    public async Task<int> AddGrandparentsAsync(CancellationToken cancellationToken = default)
+    {
+        var added = await AddStartersAsync(HistoryRules.Starters, HistoryRules.SeriesName, cancellationToken);
+        foreach (var name in HistoryRules.Grandparents)
+        {
+            var character = (await ListAsync(cancellationToken)).FirstOrDefault(c => c.Name == name);
+            if (character is { CanChange: true } && (await PicturesAsync(character.Id, cancellationToken)).Count == 0)
+            {
+                await UseShippedAsync(character.Id, name.ToLowerInvariant(), cancellationToken);
+            }
+        }
+
+        return added;
+    }
 
     /// <summary>Adds the five children of the anime-style team as drafts, once.</summary>
     public Task<int> AddKiteSquadAsync(CancellationToken cancellationToken = default) =>
@@ -59,11 +72,7 @@ public sealed class CharacterStudio(
             }
 
             var character = await db.Characters.Where(c => c.Name == name && c.State == CharacterState.Draft).OrderByDescending(c => c.CreatedAt).FirstAsync(cancellationToken);
-            foreach (var view in OwnViews)
-            {
-                await UseOwnPictureAsync(character.Id, view, Shipped($"{picture}-{view}"), cancellationToken);
-            }
-
+            await UseShippedAsync(character.Id, picture, cancellationToken);
             added++;
         }
 
@@ -73,16 +82,24 @@ public sealed class CharacterStudio(
     /// <summary>Set once the friends were put in Settings → Characters, so archived ones never come back by themselves.</summary>
     public const string FriendsAddedKey = "Characters:FriendsAdded";
 
+    /// <summary>The same for Grandpa and Grandma.</summary>
+    public const string GrandparentsAddedKey = "Characters:GrandparentsAdded";
+
     /// <summary>Adds the friends when the app starts, once ever.</summary>
-    public async Task SeedFriendsAsync(CancellationToken cancellationToken = default)
+    public Task SeedFriendsAsync(CancellationToken cancellationToken = default) => OnceAsync(FriendsAddedKey, AddFriendsAsync, cancellationToken);
+
+    /// <summary>Adds Grandpa and Grandma when the app starts, once ever.</summary>
+    public Task SeedGrandparentsAsync(CancellationToken cancellationToken = default) => OnceAsync(GrandparentsAddedKey, AddGrandparentsAsync, cancellationToken);
+
+    private async Task OnceAsync(string key, Func<CancellationToken, Task<int>> add, CancellationToken cancellationToken)
     {
-        if (await settings.GetAsync(FriendsAddedKey, "", cancellationToken) == "yes")
+        if (await settings.GetAsync(key, "", cancellationToken) == "yes")
         {
             return;
         }
 
-        await AddFriendsAsync(cancellationToken);
-        await settings.SetAsync(FriendsAddedKey, "yes", cancellationToken);
+        await add(cancellationToken);
+        await settings.SetAsync(key, "yes", cancellationToken);
         await settings.SaveAsync(cancellationToken);
     }
 
@@ -153,6 +170,14 @@ public sealed class CharacterStudio(
             CreatedAt = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task UseShippedAsync(Guid characterId, string picture, CancellationToken cancellationToken)
+    {
+        foreach (var view in OwnViews)
+        {
+            await UseOwnPictureAsync(characterId, view, Shipped($"{picture}-{view}"), cancellationToken);
+        }
     }
 
     private static byte[] Shipped(string name)

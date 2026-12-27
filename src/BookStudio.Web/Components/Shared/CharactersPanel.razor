@@ -141,7 +141,7 @@
     @if (HistoryRules.Starters.Any(h => characters.All(c => c.Name != h.Name)))
     {
         <div class="card card-soft">
-            <p><strong>Grandpa and Grandma</strong><br /><span class="small">Add Dishu and Ruva's grandparents, who tell the stories in history books. They start as drafts: nothing is drawn until you open one and tap "Make reference pictures".</span></p>
+            <p><strong>Grandpa and Grandma</strong><br /><span class="small">Add Dishu and Ruva's grandparents, who tell the stories in history books. They come with your own pictures, so nothing is drawn or paid: open each one, check it and lock it.</span></p>
             <button type="button" class="button button-secondary" @onclick="AddGrandparentsAsync" disabled="@Busy">Add Grandpa and Grandma</button>
         </div>
     }
@@ -248,7 +248,7 @@
 
     private async Task AddGrandparentsAsync()
     {
-        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddGrandparentsAsync(), "Added as drafts. Open each one to make its reference pictures.");
+        await ActAsync(sp => sp.GetRequiredService<CharacterStudio>().AddGrandparentsAsync(), "Added with your own pictures. Open each one, check it and lock it.");
         await LoadAsync();
     }
 
