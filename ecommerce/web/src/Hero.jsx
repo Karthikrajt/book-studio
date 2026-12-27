@@ -32,7 +32,7 @@ function Doorway() {
         <source type="image/avif" srcSet="./pictures/scene-tall.avif" />
         <img className="wall" src="./pictures/scene-tall.webp" alt="Blue doors open into a warm little shop with books and toys. Flowers, plants and gift boxes stand outside." width="941" height="1560" fetchPriority="high" />
       </picture>
-      <img className="sign" src="./pictures/logo.webp" alt="" width="192" height="210" />
+      <img className="sign" src="./pictures/logo-emblem.webp" alt="" width="420" height="431" />
       <i className="glow lantern" /><i className="glow star" /><i className="glow star two" />
       <div className="children" role="img" aria-label="Four happy children at the open doors: Dishu with a gift, Ruva with a book, a girl with a big parcel and a boy untying a ribbon.">
         <img src="./pictures/brothers.webp" alt="" width="540" height="760" />
@@ -40,6 +40,7 @@ function Doorway() {
         <img src="./pictures/friend-boy.webp" alt="" width="466" height="560" />
       </div>
       {doors && <div className="doorway" aria-hidden="true">{leaf('left')}{leaf('right')}</div>}
+      <img className="little" src="./pictures/friend-little.webp" alt="A little boy sits in front of the door with his teddy and waves." width="354" height="520" />
     </div>
   );
 }
