@@ -37,7 +37,7 @@ export function Stock({ query }) {
   const shelf = p => { const l = warehouses.find(w => w.id === p.warehouseId)?.locations.find(x => x.id === p.locationId); return l ? `, shelf ${l.code}` : ''; };
   return (
     <>
-      <Head title="Inventory" />
+      <Head title="Stock" />
       <List path="/admin/stock" label="Inventory" search="Product or SKU" query={query} empty="Nothing to count yet. Printed books and gifts show here once they are products."
         filters={[['only', 'Show', [['', 'Everything'], ['low', 'Low stock'], ['out', 'Out of stock']]], ['warehouse', 'Warehouse', choices(warehouses, 'All')]]}
         columns={[
@@ -62,7 +62,7 @@ export function Moves({ query }) {
   const one = query.get('variant');
   return (
     <>
-      <Head title="Stock transactions" back={one ? ['#/inventory', 'Inventory'] : undefined}>{one && <a className="button line" href="#/moves">Show all</a>}</Head>
+      <Head title="Stock history" back={one ? ['#/inventory', 'Stock'] : undefined}>{one && <a className="button line" href="#/moves">Show all</a>}</Head>
       <List path={`/admin/stock/moves${one ? `?variant=${one}` : ''}`} label="Stock transactions" search="Product, SKU or number" query={query} filters={[['type', 'Kind', options(MOVES, 'All')]]} empty="No stock has moved yet."
         columns={[
           ['When', m => time(m.at)], ['Product', m => <><b>{m.product}</b><small>{m.name}, {m.sku}</small></>], ['What', m => <Tag of="x">{words(m.type)}</Tag>], ['Warehouse', m => m.warehouse],
@@ -177,8 +177,7 @@ export function Purchase({ id }) {
       const name = v => p.items.find(i => i.variantId === v)?.name;
       return (
         <>
-          <Head title={p.number} back={['#/purchases', 'Purchase orders']}>
-            <Tag of={p.status} />
+          <Head title={p.number} back={['#/purchases', 'Purchase orders']} tag={<Tag of={p.status} />}>
             {p.status === 'Draft' && <Sure className="button" label="Mark as ordered" text="Do this after you sent the order to the supplier. It can’t be changed after that." work={async () => { await post(`/admin/purchases/${id}/order`); reload(); }} />}
             {open && <Open label="Goods arrived" wide>{close => <Receive p={p} close={close} reload={reload} />}</Open>}
             {['Draft', 'Ordered', 'PartlyReceived'].includes(p.status) && <Sure label={p.status === 'PartlyReceived' ? 'Nothing more will come' : 'Cancel it'} text="What already arrived stays in stock." work={async () => { await post(`/admin/purchases/${id}/cancel`); reload(); }} />}

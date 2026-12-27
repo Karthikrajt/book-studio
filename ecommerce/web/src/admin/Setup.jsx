@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { call, drop, post, put } from '../api.js';
+import { Sign } from './Dashboard.jsx';
 import { POLICIES, QUESTIONS, SECTIONS } from '../rules.js';
-import { Card, Copy, Do, Facts, Field, Form, Head, List, Load, Open, Problem, Sure, Table, Tag, Tick, Wait, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
+import { Card, Copy, Do, Facts, Field, Form, Head, List, Load, Open, Problem, Sure, Table, Tag, Tick, Tile, Wait, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
 
 /* Coupons and promotions: the same thing, with a code or without */
 const KINDS = ['Percent', 'Fixed', 'FreeShipping'];
@@ -44,16 +45,16 @@ export function Store() {
   return (
     <Load path="/admin/settings">{({ store, missing, states }, reload) => {
       const fields = [
-        ['legalName', 'Legal name of the business', { wide: true, maxLength: 150, hint: 'On invoices and at the end of every page.' }], ['address', 'Address', { wide: true, maxLength: 280 }], ['city', 'Town or city'], ['pin', 'PIN code', { inputMode: 'numeric', maxLength: 6 }], ['stateCode', 'State', { type: 'select', options: states.map(s => [s.code, s.name]) }], ['gstin', 'GSTIN', { maxLength: 15, hint: 'Empty: not registered, and no tax is shown or collected.' }],
-        ['email', 'Email for customers', { type: 'email' }], ['phone', 'Phone for customers', { type: 'tel' }], ['siteUrl', 'Web address of the shop', { type: 'url', placeholder: 'https://', wide: true, hint: 'For links in emails and for sign-in with Google.' }], ['invoicePrefix', 'Letters before invoice numbers', { maxLength: 5 }], ['minutesToPay', 'Minutes to pay', { type: 'number', step: 1, min: 10, hint: 'The things are kept that long.' }], ['guestCheckout', 'People can order without an account', { type: 'tick' }],
+        ['part1', 'Your business', { type: 'part' }], ['legalName', 'Legal name of the business', { wide: true, maxLength: 150, hint: 'On invoices and at the end of every page.' }], ['address', 'Address', { wide: true, maxLength: 280 }], ['city', 'Town or city'], ['pin', 'PIN code', { inputMode: 'numeric', maxLength: 6 }], ['stateCode', 'State', { type: 'select', options: states.map(s => [s.code, s.name]) }], ['gstin', 'GSTIN', { maxLength: 15, hint: 'Empty: not registered, and no tax is shown or collected.' }],
+        ['part2', 'How customers reach you', { type: 'part' }], ['email', 'Email for customers', { type: 'email' }], ['phone', 'Phone for customers', { type: 'tel' }], ['siteUrl', 'Web address of the shop', { type: 'url', placeholder: 'https://', wide: true, hint: 'For links in emails and for sign-in with Google.' }], ['part3', 'Orders', { type: 'part' }], ['invoicePrefix', 'Letters before invoice numbers', { maxLength: 5 }], ['minutesToPay', 'Minutes to pay', { type: 'number', step: 1, min: 10, hint: 'The things are kept that long.' }], ['guestCheckout', 'People can order without an account', { type: 'tick' }],
       ];
       return (
         <>
-          <Head title="Store settings">
+          <Head title="Store details">
             {store.open ? <Sure label="Close the shop" text="Nobody can order until you open it again. Orders already made go on." work={async () => { await saveStore({ open: false }); reload(); }} /> : <Sure className="button" label="Open the shop" text="From now on customers can order and pay. Is everything checked?" work={async () => { await saveStore({ open: true }); reload(); }} />}
           </Head>
-          <Card title={store.open ? 'The shop is open' : 'The shop is closed'}>{store.open ? <p>Customers can order.</p> : missing.length ? <><p>Before it can open:</p><ul className="log">{missing.map(m => <li key={m}>{m}</li>)}</ul></> : <p>Everything needed is there. Open it when you are ready.</p>}</Card>
-          <Card title="The business"><Form fields={fields} start={only(fields, store)} onSave={saveStore} onDone={reload} /></Card>
+          <Card title={store.open ? 'The shop is open' : 'The shop is closed'}><div><Sign open={store.open} /></div>{store.open ? <p>Customers can order.</p> : missing.length ? <><p>Before it can open:</p><ul className="log">{missing.map(m => <li key={m}>{m}</li>)}</ul></> : <p>Everything needed is there. Open it when you are ready.</p>}</Card>
+          <Card><Form fields={fields} start={only(fields, store)} onSave={saveStore} onDone={reload} /></Card>
         </>
       );
     }}</Load>
@@ -69,8 +70,8 @@ export function Delivery() {
       ];
       return (
         <>
-          <Head title="Shipping charges" />
-          <Card title="Delivery and returns"><Form fields={fields} start={only(fields, store)} onSave={v => saveStore({ ...v, shippingTaxPercent: v.shippingTaxPercent ?? 0, returnDays: Math.round(v.returnDays ?? 0) })} onDone={reload} /></Card>
+          <Head title="Delivery and returns" />
+          <Card><Form fields={fields} start={only(fields, store)} onSave={v => saveStore({ ...v, shippingTaxPercent: v.shippingTaxPercent ?? 0, returnDays: Math.round(v.returnDays ?? 0) })} onDone={reload} /></Card>
           <Card title="Extra charges for one return gift pack (₹)"><p className="hint">The gift pack builder adds these to its estimate. While all are empty it shows sample prices.</p><Form fields={Object.entries(CHARGES).map(([k, label]) => [k, label, { type: 'number' }])} start={store.giftCharges} onSave={v => saveStore({ giftCharges: Object.fromEntries(Object.entries(v).filter(([, n]) => n !== null && n !== undefined)) })} onDone={reload} /></Card>
         </>
       );
@@ -82,7 +83,7 @@ export function SignInRules() {
   return (
     <Load path="/admin/settings">{({ store }, reload) => (
       <>
-        <Head title="Authentication settings" />
+        <Head title="Sign-in rules" />
         <div className="cols">
           <Card title="The team">
             <Form fields={[['adminsNeedCode', 'Everyone on the team needs an authenticator code', { type: 'tick', wide: true, hint: me.twoFactorEnabled ? 'Whoever has none yet sets it up at the next sign-in.' : 'First switch on your own, under “My account”.' }], ['domains', 'Google addresses that may sign in', { type: 'textarea', rows: 3, hint: 'One domain on each line, such as example.com. Empty: any address you invited. An address that isn’t on the team never gets in.' }]]}
@@ -90,7 +91,7 @@ export function SignInRules() {
           </Card>
           <Card title="Always so">
             <ul className="log">
-              <li>Passwords have at least 10 characters.</li><li>Five wrong tries lock an account for 15 minutes.</li><li>The team is signed out after 10 hours without use, customers after 30 days.</li><li>A changed password, a closed account or a taken role counts at once, on every device.</li><li>A Google account never becomes part of the team by itself. You invite people under <a href="#/team">User management</a>.</li>
+              <li>Passwords have at least 10 characters.</li><li>Five wrong tries lock an account for 15 minutes.</li><li>The team is signed out after 10 hours without use, customers after 30 days.</li><li>A changed password, a closed account or a taken role counts at once, on every device.</li><li>A Google account never becomes part of the team by itself. You invite people under <a href="#/team">Team</a>.</li>
             </ul>
           </Card>
         </div>
@@ -161,7 +162,7 @@ function Template({ t, close, reload }) {
 export const Templates = () => (
   <Load path="/admin/emails/templates">{(all, reload) => (
     <>
-      <Head title="Email templates" />
+      <Head title="Email texts" />
       {[['To customers', all.filter(t => !t.forTeam)], ['To the team', all.filter(t => t.forTeam)]].filter(([, l]) => l.length).map(([name, list]) => (
         <Card key={name} title={name}><Table label={name} head={['Email', 'Subject', 'State', 'Do']} rows={list.map(t => [<b key="n">{t.name}</b>, t.subject, <span key="s"><Tag of={t.enabled ? 'Active' : 'x'}>{t.always ? 'Always sent' : t.enabled ? 'On' : 'Off'}</Tag>{t.changed && <small>your own text</small>}</span>, <Open key="d" label="Change" className="button line small" title={t.name} wide>{close => <Template t={t} close={close} reload={reload} />}</Open>])} /></Card>
       ))}
@@ -184,6 +185,7 @@ const HELP = {
   google: 'Customers and invited team members sign in with their Google account. Google asks for a web address with a name; it doesn’t accept a bare IP address.', razorpay: 'Customers pay with UPI, card or net banking. Start in test mode with the rzp_test_ keys.', shiprocket: 'Makes labels, pickups and tracking. Use the API user you make in Shiprocket’s settings, not your own sign-in.',
   delhivery: 'The same with Delhivery directly.', email: 'Order news and password links. Either connect a Gmail address or type the details of an SMTP service.',
 };
+const FACE = { google: 'key', razorpay: 'card', shiprocket: 'truck', delhivery: 'truck', email: 'mail' };
 function Connection({ i, site, callback, reload }) {
   const { say } = useDesk();
   const [result, setResult] = useState(null);
@@ -193,10 +195,12 @@ function Connection({ i, site, callback, reload }) {
     ? [f.name, f.label, { type: 'select', options: [['gmail', 'Gmail'], ['smtp', 'SMTP service']] }]
     : [f.name, f.label, { type: f.secret ? 'password' : 'text', autoComplete: f.secret ? 'new-password' : 'off', hint: [f.hint, f.secret && f.saved && `Saved (${f.value}). Leave it empty to keep it.`].filter(Boolean).join('. ') || undefined, when: v => !f.name.startsWith('Smtp') || v.Provider === 'smtp' }]));
   return (
-    <Card title={i.name}>
+    <Card>
+      <div className="with-tile"><Tile icon={FACE[i.key]} area={i.state === 'Connected' ? 'setup' : i.state === 'Problem' ? 'orders' : 'home'} /><h2>{i.name}</h2></div>
       <p><Tag of={i.state} /> {i.hasModes && i.configured && <Tag of={i.live ? 'Active' : 'Waiting'}>{i.live ? 'Live' : 'Test mode'}</Tag>}</p>
       <p className="hint">{HELP[i.key]}</p>
-      <Facts rows={[['Last worked', i.lastOkAt && time(i.lastOkAt)], i.state === 'Problem' && ['Problem', <span key="e" className="error">{i.lastError} ({time(i.lastErrorAt)})</span>], ['Last message', i.lastWebhookAt && time(i.lastWebhookAt)], i.webhookPath && ['Webhook address', <span key="w">{site + i.webhookPath} <Copy text={site + i.webhookPath} /></span>], i.key === 'google' && ['Redirect address', <span key="r">{callback} <Copy text={callback} /></span>]]} />
+      <Facts rows={[['Last worked', i.lastOkAt && time(i.lastOkAt)], i.state === 'Problem' && ['Problem', <span key="e" className="error">{i.lastError} ({time(i.lastErrorAt)})</span>], ['Last message', i.lastWebhookAt && time(i.lastWebhookAt)]]} />
+      {(i.webhookPath || i.key === 'google') && <details><summary>Address to paste there</summary><p className="actions"><span className="address">{i.webhookPath ? site + i.webhookPath : callback}</span><Copy text={i.webhookPath ? site + i.webhookPath : callback} /></p></details>}
       {i.key === 'google' && /^https?:\/\/\d+\.\d+\.\d+\.\d+/.test(callback) && <p className="warnings">This address is a bare IP address. Google refuses those, so sign-in with Google needs your own domain first.</p>}
       {result && <p className={result.ok ? 'good' : 'error'} role="status">{result.message}</p>}
       <Problem error={error} />
@@ -216,7 +220,7 @@ export function Connections({ query }) {
   return (
     <Load path="/admin/integrations">{(d, reload) => (
       <>
-        <Head title="Integration settings"><a className="button line" href="#/health">Integration health</a></Head>
+        <Head title="Connections"><a className="button line" href="#/health">Health check</a></Head>
         {mailbox && <p className={mailbox === 'connected' ? 'good' : 'warnings'} role="status">{mailbox === 'connected' ? 'Gmail is connected. Press “Test the connection” to send yourself an email.' : 'Gmail wasn’t connected. Set up “Google sign-in” first, then try again and allow sending emails.'}</p>}
         <div className="cols">{d.items.map(i => <Connection key={i.key} i={i} site={d.site} callback={d.googleCallback} reload={reload} />)}</div>
       </>
@@ -229,7 +233,7 @@ export function Health({ query }) {
   const [d] = useAnswer(() => call('/admin/integrations'), []);
   return (
     <>
-      <Head title="Integration health"><button className="button line" onClick={again}>Check again</button></Head>
+      <Head title="Health check"><button className="button line" onClick={again}>Check again</button></Head>
       <div className="cols">
         <Card title="The shop’s own server">{error ? <Problem error={error} /> : !parts ? <Wait /> : <Table head={['Part', 'State', 'Answer']} rows={parts.map(p => [p.name, <Tag key="t" of={p.ok ? 'Connected' : 'Problem'}>{p.ok ? 'Works' : 'Problem'}</Tag>, <span key="m">{p.message}<small>{p.ms} ms</small></span>])} />}</Card>
         <Card title="Other companies">{!d ? <Wait /> : <Table head={['Company', 'State', 'Last worked', 'Last message']} rows={d.items.map(i => [<a key="n" href="#/integrations">{i.name}</a>, <span key="s"><Tag of={i.state} />{i.state === 'Problem' && <small className="error">{i.lastError}</small>}</span>, i.lastOkAt ? time(i.lastOkAt) : '–', i.webhookPath ? (i.lastWebhookAt ? time(i.lastWebhookAt) : '–') : ''])} />}<p className="hint">“Connected” shows only after a real test or a real answer.</p></Card>
@@ -242,7 +246,7 @@ export function Health({ query }) {
 }
 export const Log = ({ query }) => (
   <>
-    <Head title="Audit log" />
+    <Head title="Who changed what" />
     <p className="hint">Who changed what. Nobody can change or delete these lines here.</p>
     <List path="/admin/audit" label="Audit log" search="Who, what or which" query={query} columns={[['When', a => time(a.at)], ['Who', a => a.by], ['What', a => <b>{a.action}</b>], ['Which', a => a.target], ['Details', a => a.details ?? ''], ['From', a => a.ip ?? '']]} />
   </>

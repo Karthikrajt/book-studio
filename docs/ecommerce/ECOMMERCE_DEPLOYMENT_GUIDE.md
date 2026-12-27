@@ -34,7 +34,7 @@ the ones Book Studio already uses.
 1. Buy a domain and add an `A` record to the server's IP address. Wait until it answers.
 2. On the server, as root: `bash book-studio/deploy/setup-vps.sh --domain YOUR-DOMAIN` (safe to run again; it gets the certificate).
 3. On GitHub: Settings → Variables → `SITE_URL` = `https://YOUR-DOMAIN`.
-4. In the shop: **Store settings → Web address of the shop**. Then update the webhook addresses at Razorpay and the couriers and the redirect address at Google.
+4. In the shop: **Store details → Web address of the shop**. Then update the webhook addresses at Razorpay and the couriers and the redirect address at Google.
 5. Etsy's callback address in Book Studio changes too (see [`AI-AND-STORES.md`](../AI-AND-STORES.md)).
 
 ## Watching it
@@ -44,7 +44,7 @@ the ones Book Studio already uses.
 | `/health` | The web app runs |
 | `/health/ready` | The database answers and the worker checked in within two minutes. Use this one for an uptime monitor |
 | `/version` | Which commit runs |
-| Admin → **Integration health** | Database, files, worker, waiting emails, each company, and messages that failed |
+| Admin → **Health check** | Database, files, worker, waiting emails, each company, and messages that failed |
 | `/studio/jobs` | All jobs; the shop's start with `shop-` |
 | `journalctl -u bookstudio-web -u bookstudio-worker` | Logs on the server. No keys, passwords or card data are ever written there |
 
@@ -70,4 +70,4 @@ pictures, PDFs and the encryption keys. Steps to restore: [`docs/BACKUP.md`](../
 ## Going back
 
 A deploy that doesn't start goes back to the previous version by itself. To go back later, revert the pull request on GitHub and merge. The
-shop's tables stay and harm nothing. To stop selling at once, press **Store settings → Close the shop**: orders already made go on as usual.
+shop's tables stay and harm nothing. To stop selling at once, press **Store details → Close the shop**: orders already made go on as usual.

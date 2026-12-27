@@ -532,3 +532,7 @@ production-readiness report.
 3. **Language:** English is the default for every book. The owner can choose another language (Tamil first) for a
    book when needed. Phase 2 adds the language choice and `{{Language}}` prompt variable; Phases 6–7 add the Tamil font
    and layout.
+
+### Phase 45 – New look for the shop's admin portal
+
+- The owner asked for a complete redesign on 2026-12-28. Look and layout only: no server change. Spec: `specs/045-shop-admin-look`.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, call, link, post } from '../api.js';
-import { Card, Desk, Do, Field, Form, Head, Icon, Problem, Wait, go } from './kit.jsx';
+import { Card, Desk, Do, Field, Form, Head, Icon, Problem, Tile, Wait, go } from './kit.jsx';
 import Dashboard, { Notices, Reports } from './Dashboard.jsx';
 import { Books, Categories, Product, Products, Taxes } from './Goods.jsx';
 import { Moves, Purchase, Purchases, Stock, Suppliers, Warehouses } from './Stock.jsx';
@@ -8,16 +8,18 @@ import { Invoices, Order, Orders, Payments, Refunds, Returns, Shipments } from '
 import { Customers, Enquiries, Reviews, Roles, Team } from './People.jsx';
 import { Codes, Connections, Content, Delivery, Emails, Health, Log, SignInRules, Store, Templates } from './Setup.jsx';
 
-/** The menu. [address, name, page, the permission it needs] */
-const MENU = {
-  Today: [['', 'Dashboard', Dashboard, 'dashboard.view'], ['notices', 'Notifications', Notices], ['reports', 'Reports', Reports, 'reports.view']],
-  Sales: [['orders', 'Orders', Orders, 'orders.view'], ['returns', 'Returns', Returns, 'orders.view'], ['shipments', 'Shipments', Shipments, 'orders.view'], ['payments', 'Payments', Payments, 'payments.view'], ['refunds', 'Refunds', Refunds, 'payments.view'], ['invoices', 'Invoices', Invoices, 'orders.view']],
-  Catalogue: [['books', 'Books from Book Studio', Books, 'books.review'], ['products', 'Products', Products, 'catalog.edit'], ['categories', 'Categories', Categories, 'catalog.edit']],
-  Stock: [['inventory', 'Inventory', Stock, 'inventory.edit'], ['moves', 'Stock transactions', Moves, 'inventory.edit'], ['warehouses', 'Warehouses', Warehouses, 'inventory.edit'], ['suppliers', 'Suppliers', Suppliers, 'purchasing.edit'], ['purchases', 'Purchase orders', Purchases, 'purchasing.edit']],
-  Customers: [['customers', 'Customers', Customers, 'customers.view'], ['enquiries', 'Enquiries', Enquiries, 'customers.view'], ['reviews', 'Reviews', Reviews, 'reviews.edit'], ['coupons', 'Coupons', Codes, 'marketing.edit'], ['promotions', 'Promotions', Codes, 'marketing.edit']],
-  Setup: [['store', 'Store settings', Store, 'settings.edit'], ['delivery', 'Shipping charges', Delivery, 'settings.edit'], ['taxes', 'GST and taxes', Taxes, 'tax.edit'], ['content', 'Policies and home page', Content, 'content.edit'], ['templates', 'Email templates', Templates, 'content.edit'], ['emails', 'Emails sent', Emails, 'content.edit'],
-    ['integrations', 'Integration settings', Connections, 'integrations.edit'], ['health', 'Integration health', Health, 'integrations.edit'], ['sign-in', 'Authentication settings', SignInRules, 'settings.edit'], ['team', 'User management', Team, 'users.edit'], ['roles', 'Roles and permissions', Roles, 'users.edit'], ['log', 'Audit log', Log, 'audit.view']],
-};
+/** The five rooms, and what is in each: [address, name, page, the permission it needs, icon, one line for the Setup page] */
+const ROOMS = [
+  ['home', 'Home', 'home', [['', 'Home', Dashboard, 'dashboard.view'], ['notices', 'Notifications', Notices], ['reports', 'Reports', Reports, 'reports.view']]],
+  ['orders', 'Orders', 'bag', [['orders', 'Orders', Orders, 'orders.view'], ['returns', 'Returns', Returns, 'orders.view'], ['shipments', 'Parcels', Shipments, 'orders.view'], ['payments', 'Payments', Payments, 'payments.view'], ['refunds', 'Refunds', Refunds, 'payments.view'], ['invoices', 'Invoices', Invoices, 'orders.view']]],
+  ['goods', 'Products', 'box', [['products', 'Products', Products, 'catalog.edit'], ['books', 'Books from Book Studio', Books, 'books.review'], ['inventory', 'Stock', Stock, 'inventory.edit'], ['categories', 'Categories', Categories, 'catalog.edit'], ['purchases', 'Purchase orders', Purchases, 'purchasing.edit'], ['suppliers', 'Suppliers', Suppliers, 'purchasing.edit'], ['warehouses', 'Warehouses', Warehouses, 'inventory.edit'], ['moves', 'Stock history', Moves, 'inventory.edit']]],
+  ['people', 'Customers', 'people', [['customers', 'Customers', Customers, 'customers.view'], ['enquiries', 'Enquiries', Enquiries, 'customers.view'], ['reviews', 'Reviews', Reviews, 'reviews.edit'], ['coupons', 'Coupons', Codes, 'marketing.edit'], ['promotions', 'Promotions', Codes, 'marketing.edit']]],
+  ['setup', 'Setup', 'tools', [
+    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, and open or close the shop'], ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'], ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'], ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
+    ['integrations', 'Connections', Connections, 'integrations.edit', 'plug', 'Razorpay, couriers, Google, email'], ['health', 'Health check', Health, 'integrations.edit', 'pulse', 'Is everything working?'], ['templates', 'Email texts', Templates, 'content.edit', 'mail', 'What buyers and the team receive'], ['emails', 'Emails sent', Emails, 'content.edit', 'list', 'What went out, and what failed'],
+    ['team', 'Team', Team, 'users.edit', 'team', 'Invite people and give them roles'], ['roles', 'Roles', Roles, 'users.edit', 'key', 'What each role may do'], ['sign-in', 'Sign-in rules', SignInRules, 'settings.edit', 'lock', 'Codes and Google addresses'], ['log', 'Who changed what', Log, 'audit.view', 'list', 'Every change, with name and time']]],
+];
+/** Pages behind a page. */
 const DEEP = { orders: [Order, 'orders.view'], products: [Product, 'catalog.edit'], purchases: [Purchase, 'purchasing.edit'] };
 const GOOGLE = {
   expired: 'That took too long. Please try again.', cancelled: 'You didn’t finish signing in with Google.', failed: 'Google’s answer couldn’t be checked. Please try again.', blocked: 'This account is closed.',
@@ -123,11 +125,25 @@ function Own({ me, refresh }) {
   );
 }
 
+/** Everything that is set once, and the way out. On a phone it is also the page behind "Setup" in the bar. */
+function Setup({ links, me, out }) {
+  return (
+    <>
+      <Head title="Setup" />
+      <div className="jobs three">
+        {links.map(([to, name, , , icon, line]) => <a className="job" key={to} href={`#/${to}`}><Tile icon={icon} area="setup" /><span>{name}<small>{line}</small></span></a>)}
+        <a className="job" href="#/me"><Tile icon="person" area="orders" /><span>My account<small>{me.email}</small></span></a>
+        <a className="job" href="../" target="_blank" rel="noreferrer"><Tile icon="eye" area="goods" /><span>See the shop<small>As your customers see it</small></span></a>
+      </div>
+      <div><button className="button line" onClick={out}><Icon name="out" />Sign out</button></div>
+    </>
+  );
+}
+
 export default function App() {
   const [me, setMe] = useState(undefined);
   const [down, setDown] = useState(null);
   const [page, setPage] = useState(pageNow);
-  const [open, setOpen] = useState(false);
   const [note, setNote] = useState(null);
   const [unread, setUnread] = useState(0);
   const main = useRef(null);
@@ -137,7 +153,7 @@ export default function App() {
   };
   useEffect(() => { refresh(); }, []);
   useEffect(() => {
-    const look = () => { setPage(pageNow()); setOpen(false); window.scrollTo(0, 0); };
+    const look = () => { setPage(pageNow()); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', look);
     return () => window.removeEventListener('hashchange', look);
   }, []);
@@ -165,38 +181,49 @@ export default function App() {
   if (!me) return <SignIn onIn={refresh} query={query} />;
   if (me.codeNeeded) return <Code onIn={refresh} onOut={out} />;
 
-  const menu = Object.entries(MENU).map(([group, links]) => [group, links.filter(l => desk.may(l[3]))]).filter(([, links]) => links.length);
-  const all = Object.values(MENU).flat();
+  const rooms = ROOMS.map(([id, text, icon, links]) => ({ id, text, icon, links: links.filter(l => desk.may(l[3])) })).filter(r => r.links.length || r.id === 'setup');
+  const start = name === 'login' ? '' : name;
+  const room = ROOMS.find(([id, , , links]) => id === start || links.some(l => l[0] === start))?.[0] ?? 'setup';
+  const here = rooms.find(r => r.id === room);
+  const first = r => (r.id === 'setup' ? 'setup' : r.links[0][0]);
   const draw = () => {
     if (name === 'me' || me.mustSetUpCode) return <Own me={me} refresh={refresh} />;
-    const [, title, Page, need] = one && DEEP[name] ? ['', '', ...DEEP[name]] : all.find(l => l[0] === (name === 'login' ? '' : name)) ?? [];
-    if (!Page) return <><Head title="There is no such page" /><a href="#/">Go to the start</a></>;
+    if (name === 'setup') return <Setup links={here.links} me={me} out={out} />;
+    const [, title, Page, need] = one && DEEP[name] ? ['', '', ...DEEP[name]] : ROOMS.flatMap(r => r[3]).find(l => l[0] === start) ?? [];
+    if (!Page) return <><Head title="There is no such page" /><p><a href="#/">Go home</a></p></>;
     if (!desk.may(need)) {
-      const first = menu.flatMap(([, links]) => links).find(l => l[0]);
-      return <><Head title={name ? 'Your role doesn’t open this page' : `Hello, ${me.name}`} />{first && <p><a href={`#/${first[0]}`}>Go to {first[1]}</a></p>}</>;
+      const other = rooms.flatMap(r => r.links).find(l => l[0]);
+      return <><Head title={name ? 'Your role doesn’t open this page' : `Hello, ${me.name}`} />{other && <p><a href={`#/${other[0]}`}>Go to {other[1]}</a></p>}</>;
     }
     return <Page key={page} title={title} name={name} id={one} query={query} />;
   };
+  const badge = unread > 0 && <span className="count">{unread}<span className="unseen"> new</span></span>;
   return (
     <Desk.Provider value={desk}>
-      <div className="desk">
-        <aside className="side" data-open={open} id="side">
-          <a className="brand" href="#/">Dhi-Ruv’s shop<small>Admin</small></a>
-          <nav aria-label="Admin">{menu.map(([group, links]) => (
-            <div key={group}><h2>{group}</h2>{links.map(([to, text]) => <a key={to} href={`#/${to}`} aria-current={to === name || (to === '' && name === 'login') ? 'page' : undefined}>{text}{to === 'notices' && unread > 0 && <span className="count">{unread}</span>}</a>)}</div>
+      <div className="desk" data-area={room}>
+        <aside className="side">
+          <a href="#/"><img src="../pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure, to the start" width="560" height="218" /></a>
+          <nav aria-label="Admin">{rooms.map(r => (
+            <div key={r.id}>
+              <a className="room" href={`#/${first(r)}`} aria-current={first(r) === start ? 'page' : undefined}><Tile icon={r.icon} area={r.id} />{r.text}</a>
+              <ul hidden={r.id !== room}>{r.links.filter(l => l[0] !== first(r)).map(([to, text]) => <li key={to}><a href={`#/${to}`} aria-current={to === start ? 'page' : undefined}>{text}{to === 'notices' && badge}</a></li>)}</ul>
+            </div>
           ))}</nav>
+          <div className="foot"><a href="../" target="_blank" rel="noreferrer"><Icon name="eye" />See the shop</a><a href="#/me" aria-current={name === 'me' ? 'page' : undefined}><Icon name="person" />{me.name}</a><button className="plain" onClick={out}>Sign out</button></div>
         </aside>
-        {open && <button className="shade" aria-label="Close the menu" onClick={() => setOpen(false)} />}
         <div>
-          <header className="bar">
-            <button className="icon-button burger" aria-label="Menu" aria-expanded={open} aria-controls="side" onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} /></button>
-            <b>{me.name}</b>
-            <a className="plain" href="../" target="_blank" rel="noreferrer">See the shop</a>
-            <a className="icon-button" href="#/me" aria-label="My account"><Icon name="person" /></a>
-            <button className="plain" onClick={out}>Sign out</button>
+          <header className="top">
+            <a href="#/"><img src="../pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure, to the start" width="560" height="218" /></a>
+            <a className="round" href="#/notices" aria-label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}><Icon name="bell" />{unread > 0 && <span className="count" aria-hidden="true">{unread}</span>}</a>
+            <a className="round face" href="#/me" aria-label={`My account: ${me.name}`}>{(me.name || me.email).trim()[0].toUpperCase()}</a>
           </header>
-          <main ref={main}>{draw()}</main>
+          <main ref={main}>
+            {room !== 'setup' && here?.links.length > 1 && !one && <nav className="rooms" aria-label={here.text}>{here.links.map(([to, text]) => <a key={to} className="chip" href={`#/${to}`} aria-current={to === start ? 'page' : undefined} ref={el => { if (el && to === start) el.parentElement.scrollLeft = el.offsetLeft - 60; }}>{text}</a>)}</nav>}
+            {room === 'setup' && !['setup', 'me'].includes(name) && <a className="back" href="#/setup"><Icon name="back" />Setup</a>}
+            {draw()}
+          </main>
         </div>
+        <nav className="dock" aria-label="Main">{rooms.map(r => <a key={r.id} href={`#/${first(r)}`} data-area={r.id} aria-current={r.id === room ? 'page' : undefined}><span><Icon name={r.icon} /></span>{r.text}</a>)}</nav>
       </div>
       <div className="toast" role="status">{note}</div>
     </Desk.Provider>

@@ -9,7 +9,7 @@
 - ✅ The answer to a wrong sign-in or a forgotten password never says whether the account exists. (Registering does say so, as in most shops.)
 - ✅ Emailed links work once, for one day, and a new password signs every other device out.
 - ✅ A blocked person, a removed team member and a taken role count from the next click.
-- ✅ Authenticator codes for the team; **Authentication settings** can make them a must. ⬜ *Recommended before real orders: switch that on.*
+- ✅ Authenticator codes for the team; **Sign-in rules** can make them a must. ⬜ *Recommended before real orders: switch that on.*
 - ✅ Google: done by the server with a one-time code, PKCE, state and nonce. Signature, issuer, audience and time are checked. What the browser says about who someone is counts for nothing.
 - ✅ A Google account never becomes an admin by itself, and is never joined to an account because the email is the same.
 - ✅ An old customer account with a new team member's address loses its old password and links first.
@@ -56,7 +56,7 @@
 
 ## Before opening: the owner
 
-1. Switch on **Authentication settings → everyone needs a code**, and your own authenticator.
+1. Switch on **Sign-in rules → everyone needs a code**, and your own authenticator.
 2. Give each team member their own account with the smallest role that fits.
 3. Use live keys only after the test order worked.
 4. Copy the backups off the server.

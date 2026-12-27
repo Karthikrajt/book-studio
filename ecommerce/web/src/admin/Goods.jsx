@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { call, drop, post, put } from '../api.js';
-import { Card, Do, Facts, Field, Form, Head, Input, List, Load, Open, Problem, Sure, Table, Tag, date, go, money, options, today, useAnswer, useDesk, words } from './kit.jsx';
+import { Card, Do, Facts, Field, Form, Head, Icon, Input, List, Load, Open, Problem, Sure, Table, Tag, date, go, money, options, today, useAnswer, useDesk, words } from './kit.jsx';
 import { NO_COST, market, profit, recommend, warnings } from './pricing.js';
 
 const TYPES = ['PhysicalBook', 'DigitalBook', 'ActivityBook', 'StoryBook', 'GiftItem', 'Toy', 'Stationery', 'ActivityKit', 'Bundle', 'Custom'];
@@ -40,7 +40,7 @@ export function Products({ query }) {
   const set = (status, reload) => async () => { const r = await post('/admin/products/status', { status, ids: picked }); setProblems(r.problems); setPicked([]); reload(); if (!r.problems.length) say('Done.'); };
   return (
     <>
-      <Head title="Products"><a className="button" href="#/products/new">New product</a></Head>
+      <Head title="Products"><a className="button" href="#/products/new"><Icon name="plus" />New product</a></Head>
       {problems.length > 0 && <ul className="warnings" role="alert">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
       <List path="/admin/products" label="Products" search="Name, SKU or ISBN" query={query} empty="No products yet. Approve a book, or make a new product."
         filters={[['status', 'Status', options(STATES, 'All but archived')], ['type', 'Type', options(TYPES, 'All')], ['category', 'Category', [['', 'All'], ...(cats ?? []).map(c => [c.id, c.name])]]]}
@@ -141,19 +141,21 @@ function Variant({ v, set, remove, bundle, saved, onFile }) {
     <div className="variant">
       <div className="fields">
         {field('name', 'Kind', { hint: 'Such as “Paperback A4” or “PDF to print”.', maxLength: 100 })}
-        {field('sku', 'SKU', { hint: 'Your own short code. Leave it empty and we make one.', maxLength: 60 })}
+        {field('price', 'Price, with tax (₹)', { type: 'number', required: true })}
+        {!v.isDigital && field('weightGrams', 'Weight when packed (grams)', { type: 'number', step: 1 })}
         {!bundle && field('isDigital', 'This is a file to download', { type: 'tick' })}
         {field('active', 'Can be bought', { type: 'tick' })}
-        {field('price', 'Price, with tax (₹)', { type: 'number', required: true })}
+      </div>
+      <details><summary>Offer price, size and codes</summary><div className="fields">
         {field('salePrice', 'Lower price for now (₹, optional)', { type: 'number' })}
         {field('costPrice', 'It costs us (₹)', { type: 'number', hint: 'Only the team sees this.' })}
         {field('isbn', 'ISBN (optional)', { inputMode: 'numeric' })}
+        {field('sku', 'SKU', { hint: 'Your own short code. Leave it empty and we make one.', maxLength: 60 })}
         {!v.isDigital && <>
-          {field('weightGrams', 'Weight when packed (grams)', { type: 'number', step: 1 })}
           {!bundle && field('lowStockAt', 'Warn me when this few are left', { type: 'number', step: 1 })}
           {field('lengthCm', 'Length (cm)', { type: 'number' })}{field('widthCm', 'Width (cm)', { type: 'number' })}{field('heightCm', 'Height (cm)', { type: 'number' })}
         </>}
-      </div>
+      </div></details>
       {bundle && (
         <div className="stack"><h3>What is in this set</h3>
           {(v.parts ?? []).map((p, i) => (
@@ -189,13 +191,13 @@ function Editor({ p, reload, cats, taxes }) {
   const fields = [
     ['name', 'Name', { required: true, maxLength: 200, wide: true }], ['type', 'Type', { type: 'select', options: options(TYPES) }], ['categoryId', 'Category', { type: 'select', required: true, options: [['', 'Choose'], ...cats.map(c => [c.id, c.name])] }],
     ['shortDescription', 'One sentence, for the shelf', { maxLength: 300, wide: true }], ['description', 'Description', { type: 'textarea', rows: 6 }], ['contents', 'What the buyer gets, one thing on each line', { type: 'textarea' }],
-    ['ageRange', 'Ages', { placeholder: '4-8' }], ['language', 'Language'], ['theme', 'Theme'], ['brand', 'Brand'], ['taxCategoryId', 'Tax category', { type: 'select', options: [['', 'None'], ...taxes.map(t => [t.id, `${t.name} (${t.ratePercent}%)`])] }],
+    ['ageRange', 'Ages', { placeholder: '4-8' }], ['taxCategoryId', 'Tax category', { type: 'select', options: [['', 'None'], ...taxes.map(t => [t.id, `${t.name} (${t.ratePercent}%)`])] }],
   ];
+  const more = [['language', 'Language'], ['theme', 'Theme'], ['brand', 'Brand']];
   return (
     <>
-      <Head title={p.id ? p.name : 'New product'} back={['#/products', 'Products']}>
+      <Head title={p.id ? p.name : 'New product'} back={['#/products', 'Products']} tag={p.id && <Tag of={p.status} />}>
         {p.id && <>
-          <Tag of={p.status} />
           {p.status !== 'Active' ? <Do work={status('Active', 'It is on sale.')}>Put on sale</Do> : <><a className="button line" href={`/product/${p.slug}`} target="_blank" rel="noreferrer">See it in the shop</a><Do className="button line" work={status('Inactive', 'It is off sale.')}>Take off sale</Do></>}
           <Do className="button line" work={async () => { const { id } = await post(`/admin/products/${p.id}/copy`); go(`/products/${id}`); }}>Copy</Do>
           {p.status !== 'Archived' && <Sure label="Archive" text="It leaves the shop and the lists. Past orders keep it, and you can bring it back." work={async () => { await status('Archived', 'Archived.')(); }} />}
@@ -210,10 +212,11 @@ function Editor({ p, reload, cats, taxes }) {
               {p.bookId && <p className="hint">From Book Studio. {p.aiDisclosure && <>Always shown with it: “{p.aiDisclosure}”</>}</p>}</Card>
             <div className="stack">
               <Card title="Pictures"><Pictures list={v.images} onChange={images => set({ images })} /></Card>
-              <Card title="Search engines"><div className="fields">
+              <Card title="More, if you like"><details><summary>Language, theme and brand</summary><div className="fields">{more.map(f => <Input key={f[0]} f={f} value={v[f[0]]} onChange={x => set({ [f[0]]: x })} />)}</div></details>
+                <details><summary>How Google shows it</summary><div className="fields">
                 <Input f={['slug', 'Web address', { hint: 'Empty: made from the name.', wide: true }]} value={v.slug} onChange={slug => set({ slug })} />
                 <Input f={['seoTitle', 'Title (optional)', { maxLength: 120, wide: true }]} value={v.seoTitle} onChange={seoTitle => set({ seoTitle })} />
-                <Input f={['seoDescription', 'Description (optional)', { type: 'textarea', maxLength: 300, rows: 3 }]} value={v.seoDescription} onChange={seoDescription => set({ seoDescription })} /></div></Card>
+                <Input f={['seoDescription', 'Description (optional)', { type: 'textarea', maxLength: 300, rows: 3 }]} value={v.seoDescription} onChange={seoDescription => set({ seoDescription })} /></div></details></Card>
             </div>
           </div>
           <Card title="Kinds and prices">
@@ -261,7 +264,7 @@ export function Taxes() {
       return (
         <>
           <Head title="GST and taxes"><Open label="New tax category">{edit({ name: '', hsnCode: '', ratePercent: null, active: true })}</Open></Head>
-          <p className="hint">Ask your accountant for the codes and rates; none is built in. Prices in the shop always have the tax inside. Your GSTIN goes in <a href="#/store">Store settings</a>; without it no tax is shown or collected. A new rate counts for new orders only.</p>
+          <p className="hint">Ask your accountant for the codes and rates; none is built in. Prices in the shop always have the tax inside. Your GSTIN goes in <a href="#/store">Store details</a>; without it no tax is shown or collected. A new rate counts for new orders only.</p>
           <Card><Table label="Tax categories" empty="No tax category yet." head={['Name', 'HSN or SAC', 'Rate', 'Products', 'In use', 'Do']} rows={all.map(t => [<b key="n">{t.name}</b>, t.hsnCode, `${t.ratePercent}%`, t.products, t.active ? 'Yes' : 'No', <div className="actions" key="d"><Open label="Change" className="button line small" title={t.name}>{edit(t)}</Open>{t.products === 0 && <Sure className="plain" label="Delete" danger work={async () => { await drop(`/admin/taxes/${t.id}`); reload(); }} />}</div>])} /></Card>
         </>
       );

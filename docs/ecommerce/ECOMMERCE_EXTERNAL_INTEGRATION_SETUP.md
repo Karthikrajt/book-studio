@@ -1,6 +1,6 @@
 # Online shop: connecting other companies
 
-Everything is entered in the admin portal: **Setup → Integration settings**. Keys are encrypted on the server and never shown again; the page
+Everything is entered in the admin portal: **Setup → Connections**. Keys are encrypted on the server and never shown again; the page
 shows only the last four letters. **Connected** appears only after a real test or a real answer. The addresses to copy (webhook, redirect) are
 on the same page.
 
@@ -9,7 +9,7 @@ on the same page.
 ## Before anything: a web address with a name
 
 Google refuses bare IP addresses, and customers trust a name more. Buy a domain, point its `A` record at the server, then follow
-[the deployment guide](ECOMMERCE_DEPLOYMENT_GUIDE.md#using-a-domain). Type it in **Store settings → Web address of the shop**.
+[the deployment guide](ECOMMERCE_DEPLOYMENT_GUIDE.md#using-a-domain). Type it in **Store details → Web address of the shop**.
 
 ## 1. Razorpay (payments): needed to sell
 
@@ -19,7 +19,7 @@ Google refuses bare IP addresses, and customers trust a name more. Buy a domain,
 4. In Razorpay: **Webhooks → Add**. Paste the webhook address from the shop's page and the same secret. Tick `payment.authorized`,
    `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed` and `refund.failed`.
 5. Press **Test the connection**, then make a test order with Razorpay's [test cards and UPI](https://razorpay.com/docs/payments/payments/test-card-details/).
-   The order must turn to *Confirmed* and **Integration health** must show the message as *Processed*.
+   The order must turn to *Confirmed* and **Health check** must show the message as *Processed*.
 6. Refund that order. Then repeat steps 2 to 5 in **live mode** with the live keys and one small real payment.
 
 Razorpay wants to see policies (terms, privacy, delivery, refunds, contact) on the site before it says yes.
@@ -43,7 +43,7 @@ Then **Test the connection**: it sends a real email to you. Emails written befor
 2. **Credentials → Create → OAuth client ID → Web application**. Paste the **redirect address** from the shop's page.
 3. Paste the client ID and secret in **Google sign-in**, then **Test the connection**.
 
-Customers can then sign in with Google. A Google account alone **never** opens the admin portal: the person must be invited in **User management** first.
+Customers can then sign in with Google. A Google account alone **never** opens the admin portal: the person must be invited in **Team** first.
 
 ## 4. Parcels: optional, parcels can always be made by hand
 
@@ -62,7 +62,7 @@ Customers can then sign in with Google. A Google account alone **never** opens t
 2. Paste token and client name in the shop. Type the warehouse's registered name in **Warehouses → Pickup name at Delhivery**.
 3. Ask Delhivery to send tracking news to the webhook address, with your token in the header `x-api-key`. Without it the shop asks for news every hour.
 
-To show couriers' real prices at the checkout, choose the company in **Shipping charges**. If it doesn't answer, the shop's own charge is used.
+To show couriers' real prices at the checkout, choose the company in **Delivery and returns**. If it doesn't answer, the shop's own charge is used.
 
 ## Settings from the server instead of the portal
 
@@ -70,7 +70,7 @@ Any value can come from an environment variable, for example `Shop__razorpay__Ke
 
 ## When something is wrong
 
-**Integration health** shows the last good answer, the last error in words, and every message from Razorpay and the couriers with **Try again**.
+**Health check** shows the last good answer, the last error in words, and every message from Razorpay and the couriers with **Try again**.
 
 | It says | Do this |
 | --- | --- |
