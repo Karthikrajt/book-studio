@@ -88,11 +88,19 @@ test('B. the menu, a card and an old link each show only that kind on the shelf'
 
 test('B. the hero, the promotion and the footer lead to their parts of the page', async ({ page }) => {
   await page.goto('/');
-  for (const [name, part] of [['Discover our books', '#book h2'], ['Plan a party table', '#party h2'], ['Party gift finder', '#party h2']]) {
+  // Each link is pressed once the page has come to rest, as a person would, and the part must rest right under the header.
+  const gap = part => page.evaluate(id => Math.round(document.querySelector(id).getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom), part);
+  const atRest = () => page.evaluate(() => new Promise(done => {
+    let [last, still] = [scrollY, 0];
+    const look = () => { still = scrollY === last ? still + 1 : 0; last = scrollY; if (still > 12) done(); else requestAnimationFrame(look); };
+    look();
+  }));
+  for (const [name, part] of [['Discover our books', '#book'], ['Plan a party table', '#party'], ['Party gift finder', '#party']]) {
     await page.getByRole('link', { name }).click();
-    await expect(page.locator(part)).toBeInViewport({ timeout: 10_000 });
-    const [heading, bar] = [await page.locator(part).boundingBox(), await page.locator('header').boundingBox()];
-    expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    await expect.poll(async () => { const at = await gap(part); return at >= 0 && at <= 20; }, { timeout: 10_000 }).toBe(true);
+    await atRest();
+    expect(await gap(part)).toBeGreaterThanOrEqual(0);
+    expect(await gap(part)).toBeLessThanOrEqual(20);
   }
   await page.getByRole('link', { name: 'Explore return gifts' }).click();
   await expect(products(page).locator('h3')).toHaveText(PRODUCTS.filter(p => p.kind === 'gifts').map(p => p.name));
