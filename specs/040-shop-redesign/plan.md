@@ -13,7 +13,8 @@
   doors can't fill an arched doorway, so `scenes/hero.py` builds each half again from the wood, glass and handle of the door picture, cut
   along the arch. The browser swings the two flat pictures on their hinges with CSS. No 3D library.
 - **Look**: tokens at the top of `styles.css`. Navy `#14234f`, cream `#fdf6ea`, red `#d8372f` (4.7:1 with white), touches of yellow, green
-  and sky blue. Fraunces for headings and Catamaran for text (both SIL OFL, hosted by us).
+  and sky blue. Fredoka for headings and Nunito for text, the fonts of our printed books (both SIL OFL, hosted by us), in six
+  sizes.
 - **Packages**: `@fontsource-variable/fraunces` replaces `baloo-thambi-2`. GSAP, Lenis, three.js, React Three Fiber and React Bits are gone.
 - **First look without the script**: `prerender.js` writes the page's first look into `index.html` after the build, so the shop front shows
   before the script arrives, and the script then wakes it up without a jump.

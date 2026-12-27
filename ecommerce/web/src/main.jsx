@@ -1,6 +1,6 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import '@fontsource-variable/fraunces/soft.css';
-import '@fontsource-variable/catamaran';
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/nunito';
 import './styles.css';
 import App from './App.jsx';
 

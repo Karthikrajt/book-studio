@@ -5,7 +5,7 @@ import { FACTS } from '../src/facts.jsx';
 
 const phone = page => page.viewportSize().width < 860;
 const cartButton = page => page.getByRole('button', { name: /^Cart, / });
-const products = page => page.locator('.product:not(.to-party)');
+const products = page => page.locator('.product');
 
 function watchErrors(page) {
   const errors = [];
@@ -69,7 +69,7 @@ test('B. every link leads to a part of the page or to a kind of product', async 
 
 test('B. the menu, a card and an old link each show only that kind on the shelf', async ({ page }) => {
   const shows = async kind => {
-    await expect(products(page).locator('h3')).toHaveText(PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
+    await expect(products(page).locator('h4')).toHaveText(PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
     await expect(page.locator('#shop-title')).toHaveText(KINDS[kind].name);
     await expect(page.locator('#shop-title')).toBeInViewport({ timeout: 10_000 });
   };
@@ -103,7 +103,7 @@ test('B. the hero, the promotion and the footer lead to their parts of the page'
     expect(await gap(part)).toBeLessThanOrEqual(20);
   }
   await page.getByRole('link', { name: 'Explore return gifts' }).click();
-  await expect(products(page).locator('h3')).toHaveText(PRODUCTS.filter(p => p.kind === 'gifts').map(p => p.name));
+  await expect(products(page).locator('h4')).toHaveText(PRODUCTS.filter(p => p.kind === 'gifts').map(p => p.name));
   await expect(page.locator('#shop-title')).toBeInViewport({ timeout: 10_000 });
 });
 
@@ -125,7 +125,9 @@ test('B. cards of one kind have the same size', async ({ page }) => {
   await page.goto('/');
   const sizes = sel => page.locator(sel).evaluateAll(all => new Set(all.map(e => `${Math.round(e.offsetWidth / 2)} x ${Math.round(e.offsetHeight / 2)}`)).size);
   expect(await sizes('.card')).toBe(1);
-  expect(await sizes('.stand')).toBe(1);
+  expect(await sizes('.product:first-child .stand')).toBe(1);
+  expect(await sizes('.product:not(:first-child) .stand')).toBe(1);
+  expect(await sizes('.product:not(:first-child) .button')).toBe(1);
 });
 
 test('B. every product is marked as a sample', async ({ page }) => {
