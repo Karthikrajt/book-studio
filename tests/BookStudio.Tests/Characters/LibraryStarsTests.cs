@@ -2,6 +2,7 @@ using BookStudio.Core.Books;
 using BookStudio.Core.Characters;
 using BookStudio.Infrastructure.Books;
 using BookStudio.Infrastructure.Characters;
+using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Stories;
 using BookStudio.Tests.Support;
@@ -15,8 +16,53 @@ public sealed class LibraryStarsTests
     private static readonly ContentSafety Safety = new();
 
     [Fact]
-    public void Only_picture_stories_and_comics_can_star_library_characters() =>
-        Assert.All(Enum.GetValues<BookType>(), t => Assert.Equal(t is BookType.PictureStory or BookType.Comic, LibraryStars.CanBe(t)));
+    public void Only_stories_comics_colouring_and_how_to_draw_books_can_have_library_characters() =>
+        Assert.All(Enum.GetValues<BookType>(), t => Assert.Equal(t is BookType.PictureStory or BookType.Comic or BookType.HowToDraw or BookType.Colouring, LibraryStars.CanBe(t)));
+
+    [Theory]
+    [InlineData(1, 12, new[] { 12 })]
+    [InlineData(3, 10, new[] { 4, 3, 3 })]
+    [InlineData(12, 12, new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 })]
+    [InlineData(3, 1, new[] { 1, 1, 1 })]
+    public void Every_character_of_a_drawing_book_gets_a_fair_share_of_the_pages(int characters, int pages, int[] expected) =>
+        Assert.Equal(expected, LibraryStars.PageShares(characters, pages).GroupBy(i => i).OrderBy(g => g.Key).Select(g => g.Count()));
+
+    [Fact]
+    public void A_page_shows_the_character_whose_whole_name_it_has()
+    {
+        BibleCharacter[] cast = [new() { Name = "Crow" }, new() { Name = "Crow King" }, new() { Name = "The Fox of the Grapes" }];
+
+        Assert.Equal(["Crow King"], LibraryStars.On(cast, "Crow King waving a wing").Select(c => c.Name));
+        Assert.Equal(["Crow"], LibraryStars.On(cast, "a crow asleep").Select(c => c.Name));
+        Assert.Empty(LibraryStars.On(cast, "a fox with grapes"));
+    }
+
+    [Fact]
+    public void A_drawing_book_can_have_many_characters_but_no_sacred_ones()
+    {
+        var some = Enumerable.Range(1, 31).Select(i => new ClassicCharacter { Id = $"CHAR-{i:0000}", Name = $"Hero {i}", ReadyToUse = true }).ToList();
+
+        Assert.Null(LibraryStars.Problem(BookType.HowToDraw, [.. some.Take(30)], Safety));
+        Assert.NotNull(LibraryStars.Problem(BookType.HowToDraw, some, Safety));
+        Assert.NotNull(LibraryStars.Problem(BookType.PictureStory, [.. some.Take(5)], Safety));
+        Assert.InRange(string.Join(',', some.Take(30).Select(c => c.Id)).Length, 1, LibraryStars.MaxIdsLength);
+        Assert.Contains("Ganesha", LibraryStars.Problem(BookType.HowToDraw, [some[0], new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
+        Assert.Null(LibraryStars.Problem(BookType.Colouring, [new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
+        Assert.Null(LibraryStars.Problem(BookType.PictureStory, [new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
+    }
+
+    [Fact]
+    public void The_app_gives_every_character_its_page_whatever_the_AI_answers()
+    {
+        BibleCharacter[] cast = [new() { Name = "Tortoise" }, new() { Name = "Hare" }, new() { Name = "Crow" }];
+        ColouringGenerator.PlannedPage Planned(string subject) => new(subject, "A name", "A fact");
+
+        // Out of order, one page about nobody, and none for the crow.
+        var pages = ColouringGenerator.PagesOf(cast, [Planned("Hare running"), Planned("a sleepy animal"), Planned("Tortoise waving")], 3);
+
+        Assert.Equal(["Tortoise waving", "Hare running", "Crow"], pages.Select(p => p.Subject));
+        Assert.Equal("Tortoise: standing still", ColouringGenerator.PagesOf(cast[..1], [Planned("standing still")], 1)[0].Subject);
+    }
 
     [Theory]
     [InlineData("The Tortoise of the Great Race", "The Tortoise and the Hare", "Talking animal", "Tortoise")]
@@ -42,6 +88,10 @@ public sealed class LibraryStarsTests
         Assert.Equal("a blue cloak", cast.Clothes);
         Assert.Equal("a brass lamp", cast.Always);
     }
+
+    [Fact]
+    public void Searching_for_a_group_of_tales_finds_its_characters() =>
+        Assert.True(ClassicCharacterFile.Load().Search(new CharacterSearch("aesop")).Count > 40);
 
     [Fact]
     public void Every_character_that_can_star_has_a_safe_name_and_look()
@@ -133,6 +183,76 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
         Assert.All(models.Images, i => Assert.Contains(allowed, i.Prompt));
     }
 
+    [Theory]
+    [InlineData(BookType.HowToDraw, "3-5", "howtodraw.steps", "howtodraw.vision-check")]
+    [InlineData(BookType.HowToDraw, "9-12", "howtodraw.steps", "howtodraw.vision-check")]
+    [InlineData(BookType.Colouring, "4-8", "colouring.line-art", "colouring.vision-check")]
+    public async Task A_drawing_book_shows_each_chosen_character_on_its_own_pages(BookType type, string ages, string drawing, string check)
+    {
+        var models = new RecordingModels();
+        await using var services = Services(models);
+        string[] names = ["Cinderella", "Puss in Boots"];
+        Guid id;
+        using (var scope = services.Scope())
+        {
+            await services.Get<PromptLibrary>(scope).SeedAsync();
+            id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+                new NewIdea(type, "Learn to draw", "", "old tales", ages, 10, null, null, LibraryCharacters: [.. names.Select(Id)]), "owner")).Id;
+            await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
+            await services.Get<BookWorkflow>(scope).ApproveIdeaAsync(id, "owner", null);
+        }
+
+        using (var scope = services.Scope())
+        {
+            await services.Get<ColouringGenerator>(scope).GenerateAsync(id);
+        }
+
+        using var read = services.Scope();
+        var book = await services.Db(read).Books.Include(b => b.Versions).ThenInclude(v => v.Pages).FirstAsync(b => b.Id == id);
+        Assert.Equal(BookStatus.DraftReady, book.Status);
+        var pages = book.CurrentVersion!.Pages.OrderBy(p => p.Number).ToList();
+        Assert.All(pages.Take(5), p => Assert.Contains(names[0], p.Subject));
+        Assert.All(pages.Skip(5), p => Assert.Contains(names[1], p.Subject));
+
+        var plan = models.Texts.First(t => t.PromptKey == "colouring.page-list").Prompt;
+        Assert.Contains("Pages 1 to 5: Cinderella:", plan);
+        Assert.Equal(type == BookType.HowToDraw, plan.Contains($"in {HowToDraw.Steps(ages)} easy steps"));
+        Assert.DoesNotContain("other people", plan);
+        Assert.Equal(HeroPresence.CoverOnly, book.HeroPresence);
+
+        var look = LibraryStars.Cast([Library.Find(Id(names[0]))!], new ContentSafety())[0].Describe();
+        var drawings = models.Images.Where(i => i.PromptKey == drawing).ToList();
+        Assert.Equal(5, drawings.Count(i => i.Prompt.Contains(look.TrimEnd('.')) && i.Prompt.Contains("Cinderella come from old tales") && !i.Prompt.Contains(names[1])));
+        var checks = models.Checks.Where(c => c.PromptKey == check).ToList();
+        Assert.Equal(5, checks.Count(c => c.Question.Contains(look) && c.Question.Contains("Cinderella come from old tales")));
+        Assert.All(checks, c => Assert.DoesNotContain(HeroPresenceRules.NoPeopleRule, c.Question));
+        Assert.Contains(look, models.Images.Single(i => i.PromptKey == "colouring.cover-art").Prompt);
+    }
+
+    [Fact]
+    public async Task Taking_a_character_out_makes_a_new_page_list_before_the_idea_can_be_approved()
+    {
+        await using var services = Services(new RecordingModels());
+        var ids = Library.All.Where(c => LibraryStars.Problem(BookType.HowToDraw, [c], new ContentSafety()) is null).Take(12).Select(c => c.Id).ToArray();
+        var id = (await CreateAsync(services, BookType.HowToDraw, null, ids)).Id;
+        using var scope = services.Scope();
+        var workflow = services.Get<BookWorkflow>(scope);
+        await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
+        await workflow.TakeOutCharacterAsync(id, ids[0], "owner");
+        // Even when the new page list stops, the old one can't be approved.
+        (await services.Db(scope).Books.FirstAsync(b => b.Id == id)).StatusNote = null;
+        await services.Db(scope).SaveChangesAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => workflow.ApproveIdeaAsync(id, "owner", null));
+
+        await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
+        var book = await services.Db(scope).Books.Include(b => b.Versions).ThenInclude(v => v.Pages).FirstAsync(b => b.Id == id);
+        Assert.Equal(string.Join(',', ids.Skip(1)), book.LibraryCharacterIds);
+        Assert.Equal("A clever plan at the market", book.Idea);
+        Assert.Equal(11, book.CurrentVersion!.Pages.Count);
+        await workflow.ApproveIdeaAsync(id, "owner", null);
+        Assert.Equal(BookStatus.IdeaApproved, book.Status);
+    }
+
     [Fact]
     public async Task A_book_without_library_characters_is_asked_as_before()
     {
@@ -155,7 +275,7 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync(services, BookType.PictureStory, null, notCleared));
         await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync(services, BookType.PictureStory, null, five));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync(services, BookType.Colouring, null, five[0]));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync(services, BookType.Activity, null, five[0]));
         await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync(services, BookType.Comic, null, "CHAR-9999"));
     }
 }

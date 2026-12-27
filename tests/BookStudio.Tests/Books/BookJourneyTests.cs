@@ -194,6 +194,29 @@ public sealed class BookJourneyTests
         Assert.Contains(withSample.Stages, s => s.Name == "Drawing a sample page" && s.State == StepState.Working);
     }
 
+    [Theory]
+    [InlineData(BookType.Comic, "Writing the new script")]
+    [InlineData(BookType.Colouring, "Writing the new page list")]
+    public void Activity_shows_a_rewrite_at_once_and_why_it_stopped(BookType type, string stage)
+    {
+        var book = new Book { Type = type, StatusNote = BookJourney.NewPlanNote };
+        book.Versions.Add(Version(10, 0));
+        book.Approvals.Add(new Approval { Gate = 1, Decision = ApprovalDecision.Redo, Note = "no wrapper", VersionNumber = book.CurrentVersion!.Number });
+        Assert.Equal((stage, StepState.Working), (BookActivity.For(book)!.Current!.Name, BookActivity.For(book)!.Current!.State));
+
+        Assert.Contains(BookJourney.For(book), s => s.Key == "plan" && s.State == StepState.Working);
+
+        book.StatusNote = "Waiting: the limit is reached";
+        var stopped = BookActivity.For(book)!;
+        Assert.True(stopped.Stopped);
+        Assert.Equal((stage, book.StatusNote), (stopped.Current!.Name, stopped.Current.Detail));
+
+        // Answered by a newer version: nothing is left to write.
+        book.Approvals[0].VersionNumber--;
+        Assert.Null(BookJourney.PendingRewrite(book));
+        Assert.Null(BookActivity.For(book));
+    }
+
     [Fact]
     public void Nothing_runs_for_a_live_book() =>
         Assert.Null(BookActivity.For(BookAt(BookStatus.Rejected)));

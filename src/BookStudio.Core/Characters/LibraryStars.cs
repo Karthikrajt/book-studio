@@ -7,14 +7,108 @@ namespace BookStudio.Core.Characters;
 /// character is described to the writer and the drawing model.</summary>
 public static partial class LibraryStars
 {
-    /// <summary>Characters in one book. More than this and the pictures get crowded.</summary>
+    /// <summary>Characters in one story. More than this and the pictures get crowded.</summary>
     public const int Max = 4;
 
+    /// <summary>Characters in one drawing book, where each has pages of its own.</summary>
+    public const int MaxInDrawingBook = 30;
+
     /// <summary>The longest list of character IDs kept with a book.</summary>
-    public const int MaxIdsLength = 100;
+    public const int MaxIdsLength = 400;
 
     /// <summary>Which books can star library characters.</summary>
-    public static bool CanBe(BookType type) => type is BookType.PictureStory or BookType.Comic;
+    public static bool CanBe(BookType type) => type is BookType.PictureStory or BookType.Comic || HasOwnPages(type);
+
+    /// <summary>Books where every page shows one character, instead of a story they are all in.</summary>
+    public static bool HasOwnPages(BookType type) => type is BookType.HowToDraw or BookType.Colouring;
+
+    /// <summary>The most characters a kind of book can have.</summary>
+    public static int MaxIn(BookType type) => HasOwnPages(type) ? MaxInDrawingBook : Max;
+
+    /// <summary>Why these characters can't be in this kind of book, in words for the owner, or null when they can.</summary>
+    public static string? Problem(BookType type, IReadOnlyList<ClassicCharacter> characters, ContentSafety safety)
+    {
+        if (characters.Count == 0)
+        {
+            return null;
+        }
+
+        if (!CanBe(type))
+        {
+            return "Characters from the library can be in picture stories, comics, colouring books and How to draw books only.";
+        }
+
+        if (characters.Count > MaxIn(type))
+        {
+            return $"Choose at most {MaxIn(type)} characters from the library for this kind of book.";
+        }
+
+        if (characters.FirstOrDefault(c => WhyNot(c, safety) is not null) is { } notAllowed)
+        {
+            return $"{notAllowed.Name} can't star in a book: {WhyNot(notAllowed, safety)}.";
+        }
+
+        // Every step of the lesson is printed, so a sacred figure would be shown half-drawn.
+        return type == BookType.HowToDraw && characters.Where(c => c.Sacred).Select(c => c.Name).ToList() is { Count: > 0 } sacred
+            ? $"Take out {string.Join(" and ", sacred)}: How to draw books don't have gods and sacred figures, because the steps would show them half-drawn."
+            : null;
+    }
+
+    /// <summary>Which character each page shows, as positions in the chosen list: every character gets the same number of
+    /// pages, side by side, and the first ones get the pages left over. There is at least one page for each.</summary>
+    public static IReadOnlyList<int> PageShares(int characters, int pages)
+    {
+        if (characters <= 0)
+        {
+            return [];
+        }
+
+        pages = Math.Max(pages, characters);
+        return [.. Enumerable.Range(0, characters).SelectMany(i => Enumerable.Repeat(i, pages / characters + (i < pages % characters ? 1 : 0)))];
+    }
+
+    /// <summary>The characters a page's words name. A name inside a longer one ("Crow" in "Crow King") doesn't count twice.</summary>
+    public static IReadOnlyList<BibleCharacter> On(IReadOnlyList<BibleCharacter> cast, string? words)
+    {
+        var left = words ?? "";
+        var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in cast.Select(c => c.Name).Where(n => n.Length > 0).OrderByDescending(n => n.Length))
+        {
+            // The whole name, not one word of it: two foxes, or a "Mouse Who Freed the Lion" and a lion, are told apart.
+            var whole = new Regex($@"(?<![\p{{L}}\p{{M}}]){Regex.Escape(name)}(?![\p{{L}}\p{{M}}])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            if (whole.IsMatch(left))
+            {
+                named.Add(name);
+                left = whole.Replace(left, " ");
+            }
+        }
+
+        return [.. cast.Where(c => named.Contains(c.Name))];
+    }
+
+    /// <summary>Where Dishu and Ruva are in the plan of a drawing book. The usual words would keep every person off the pages,
+    /// and many characters are people.</summary>
+    public const string HeroPlan = "do not put them in the pages, which show only the characters of old tales named below, with withHeroes false on every page; still name them in the blurb";
+
+    /// <summary>The idea that a drawing book starts with. The owner can change it.</summary>
+    public static string DrawingIdea(BookType type, IReadOnlyList<ClassicCharacter> characters)
+    {
+        var verb = type == BookType.HowToDraw ? "Learn to draw" : "Colour";
+        if (characters is [var only])
+        {
+            return $"{verb} {StoryName(only)} from \"{only.Story}\", in a new {(type == BookType.HowToDraw ? "pose" : "scene")} on every page";
+        }
+
+        var names = characters.Take(4).Select(StoryName).ToList();
+        return $"{verb} {characters.Count} characters of old tales: {string.Join(", ", names)}{(characters.Count > names.Count ? " and more" : "")}";
+    }
+
+    /// <summary>What the chosen characters have in common, for the theme of a drawing book.</summary>
+    public static string DrawingTheme(IReadOnlyList<ClassicCharacter> characters) =>
+        characters is [var only] ? only.Story
+        : characters.Select(c => c.Subcategory).Distinct().ToList() is [{ Length: > 0 } group] ? group
+        : characters.Select(c => c.Category).Distinct().ToList() is [{ Length: > 0 } category] ? category
+        : "Characters of old tales";
 
     public static IReadOnlyList<string> Ids(string? stored) =>
         (stored ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

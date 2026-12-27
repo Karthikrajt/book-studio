@@ -20,7 +20,7 @@ public sealed class ClassicCharacters
         All = characters.ToList();
         byId = All.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
         entries = All
-            .Select(c => new Entry(c, Plain(c.Name), Plain(string.Join(" | ", c.OtherNames)), Plain(c.Story), Popularity(c)))
+            .Select(c => new Entry(c, Plain(c.Name), Plain(string.Join(" | ", c.OtherNames)), Plain($"{c.Story} | {c.Subcategory}"), Popularity(c)))
             .OrderBy(e => e.Popularity).ThenBy(e => e.Character.Id, StringComparer.Ordinal).ToList();
         Categories = All.Select(c => c.Category).Distinct().ToList();
         Countries = All.Select(c => c.Country).Distinct().Order(StringComparer.Ordinal).ToList();

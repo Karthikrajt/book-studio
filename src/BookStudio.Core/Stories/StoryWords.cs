@@ -38,6 +38,12 @@ public static class StoryWords
         return captions;
     }
 
+    /// <summary>What the page's picture shows, whole: a comic page's subject is a shortened copy of its panels.</summary>
+    public static string Scene(Page page) => ComicPageSpec.Parse(page.Text)?.Scenes() ?? page.Subject;
+
+    /// <summary>The page's picture descriptions, one for each panel of a comic page.</summary>
+    public static List<string> Scenes(Page page) => ComicPageSpec.Parse(page.Text)?.Panels.Select(p => p.Scene).ToList() ?? [page.Subject];
+
     /// <summary>The page's words as the owner reads them.</summary>
     public static string Plain(Page page) => ComicPageSpec.Parse(page.Text)?.PlainText() ?? page.Text;
 

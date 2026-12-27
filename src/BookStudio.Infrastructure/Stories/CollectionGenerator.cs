@@ -485,12 +485,13 @@ public sealed class CollectionGenerator(
 
         await stories.CheckAllAsync(book, version, cancellationToken, part.Number);
         var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
-        var failed = pages.Where(p => p.Flagged && p.CanRedo(maxRedos) && StoryGenerator.PictureCheckFailed(p)).ToList();
+        var failed = pages.Where(p => p.Flagged && p.CanAutoRedo(maxRedos) && StoryGenerator.PictureCheckFailed(p)).ToList();
         if (failed.Count > 0)
         {
             foreach (var page in failed)
             {
-                page.RedoCount++;
+                // Doesn't use up the owner's redraws.
+                page.AutoRedoCount++;
                 var before = ReplacedPicture.Of(page);
                 await stories.CorrectPageAsync(book, version, page, chart, cancellationToken);
                 ReplacedPicture.Remember(page, before);

@@ -1104,6 +1104,22 @@ details[open] > summary::after {
     min-height: 44px;
 }
 
+/* A list row with a link and a button beside it. */
+.pick-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.pick-row .list-link {
+    flex: 1;
+    min-width: 0;
+}
+
+.pick-row .book-row-text strong {
+    white-space: normal;
+}
+
 .list-link:hover strong {
     color: var(--primary);
 }

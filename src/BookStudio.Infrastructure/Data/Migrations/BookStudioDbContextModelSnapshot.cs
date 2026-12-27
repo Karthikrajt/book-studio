@@ -124,6 +124,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid?>("CharacterId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CheckIssues")
+                        .HasColumnType("text");
+
                     b.Property<string>("CheckNotes")
                         .HasColumnType("text");
 
@@ -249,8 +252,8 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.Property<string>("LibraryCharacterIds")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
 
                     b.Property<bool>("OverBudgetApproved")
                         .HasColumnType("boolean");
@@ -505,6 +508,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int>("AutoRedoCount")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("BookVersionId")
                         .HasColumnType("uuid");

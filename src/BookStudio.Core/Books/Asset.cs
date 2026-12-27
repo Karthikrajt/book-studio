@@ -43,6 +43,11 @@ public sealed class Asset
     /// when not checked this way.</summary>
     public bool? CheckPassed { get; set; }
     public string? CheckNotes { get; set; }
+
+    /// <summary>For a picture checked on its own (a character's reference picture): the kinds of fault the failed check
+    /// named, from <see cref="PictureIssues"/>, with commas between them. Null when it passed, or when it was checked
+    /// before the check named its faults. A picture that may be unsafe can't be accepted.</summary>
+    public string? CheckIssues { get; set; }
     /// <summary>For a character's reference picture: which character version and which view (front, side,
     /// full body or expressions), and how many times the owner had it redrawn.</summary>
     public Guid? CharacterId { get; set; }

@@ -27,7 +27,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "income.plan", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "example.page-plan", "example.picture", "example.auto-redraw", "example.vision-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "history.facts", "history.people", "history.rules", "history.pictures", "history.fact-check", "squad.style", "squad.page-plan", "squad.story-rules", "library.story-rules", "library.allowed", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "income.plan", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "example.page-plan", "example.picture", "example.auto-redraw", "example.vision-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "history.facts", "history.people", "history.rules", "history.pictures", "history.fact-check", "squad.style", "squad.page-plan", "squad.story-rules", "library.story-rules", "library.draw-plan", "library.colouring-plan", "library.allowed", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -80,6 +80,8 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "squad.page-plan" => "Sky Kite Squad: colouring page rules",
             "squad.story-rules" => "Sky Kite Squad: comic story rules",
             "library.story-rules" => "Character library: how an old tale is retold",
+            "library.draw-plan" => "Character library: pages of a how to draw book",
+            "library.colouring-plan" => "Character library: pages of a colouring book",
             "library.allowed" => "Character library: which characters are allowed",
             "picture.fixes" => "Every book: how to correct each fault",
             "story.vision-check" => "Picture story: picture check",
