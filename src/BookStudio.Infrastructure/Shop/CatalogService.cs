@@ -87,15 +87,15 @@ public sealed class CatalogService(ShopDbContext db, ShopSettingsStore settings,
         (product.Status, product.UpdatedAt, product.DeletedAt) = (status, clock.GetUtcNow(), status == ProductStatus.Archived ? clock.GetUtcNow() : null);
     }, cancellationToken);
 
-    /// <summary>A copy as a draft, with new SKUs and without the ISBN and the book: those belong to one product only.</summary>
+    /// <summary>A copy as a draft, with new SKUs and without the ISBN, the book and its file: those belong to one product only.</summary>
     public async Task<Product> CopyAsync(Guid id, string by, CancellationToken cancellationToken = default)
     {
         var from = await FindAsync(id, cancellationToken) ?? throw new ShopRuleException("There is no such product.");
         var tail = System.Security.Cryptography.RandomNumberGenerator.GetString("ABCDEFGHJKMNPQRSTUVWXYZ23456789", 4);
         return await SaveAsync(null, new ProductInput(from.Type, ShopDb.Short(from.Name + " (copy)", 200), null, from.ShortDescription, from.Description, from.CategoryId, from.Brand, from.TaxCategoryId,
             from.AgeRange, from.Language, from.Theme, from.Contents, from.SeoTitle, from.SeoDescription,
-            [.. from.Variants.Where(v => !v.IsDigital).Select(v => new VariantInput(null, v.Name, ShopDb.Short($"{v.Sku}-{tail}", 60), null, v.Price, v.SalePrice, v.CostPrice, v.WeightGrams, v.LengthCm, v.WidthCm, v.HeightCm,
-                false, v.Active, v.LowStockAt, v.PricingJson, [.. v.Parts.Select(p => new PartInput(p.PartVariantId, p.Quantity))]))],
+            [.. from.Variants.Select(v => new VariantInput(null, v.Name, ShopDb.Short($"{v.Sku}-{tail}", 60), null, v.Price, v.SalePrice, v.CostPrice, v.WeightGrams, v.LengthCm, v.WidthCm, v.HeightCm,
+                v.IsDigital, v.Active, v.LowStockAt, v.PricingJson, [.. v.Parts.Select(p => new PartInput(p.PartVariantId, p.Quantity))]))],
             [.. from.Images.OrderBy(i => i.Sort).Select(i => new ImageInput(i.Url, i.Alt))]), by, cancellationToken);
     }
 

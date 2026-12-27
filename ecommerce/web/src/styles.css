@@ -384,6 +384,7 @@ footer { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap:
 .foot-brand { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; font: 600 var(--xl)/1.2 var(--display); }
 .foot-brand img { width: 132px; }
 .rights { grid-column: 1 / -1; padding-top: 20px; border-top: 1px solid #ffffff33; font-size: var(--s); }
+.rights a { color: inherit; }
 footer nav { display: grid; align-content: start; justify-items: start; }
 .foot-policies { grid-column: 1 / -1; }
 @media (min-width: 860px) { .foot-policies { grid-column: auto; } }

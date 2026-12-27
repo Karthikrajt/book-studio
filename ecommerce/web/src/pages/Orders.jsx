@@ -54,7 +54,7 @@ export function Checkout({ shop, cart, setCart, leave, me }) {
     e.preventDefault();
     const bad = {
       ...(!me && !/^\S+@\S+\.\S+$/.test(email.trim()) && { email: 'Please type your email address. The order goes there.' }),
-      ...(use === 'new' && (quote.needsDelivery ? addressWrong(who) : (who.name.trim().length < 2 && { name: 'Please type a name.' }))),
+      ...(use === 'new' && (quote.needsDelivery ? addressWrong(who) : { ...(who.name.trim().length < 2 && { name: 'Please type a name.' }), ...(!who.stateCode && { stateCode: 'Please choose your state.' }) })),
       ...(!more.ok && { ok: 'Please read and tick this.' }),
     };
     setMistakes(bad);
@@ -90,7 +90,10 @@ export function Checkout({ shop, cart, setCart, leave, me }) {
           {saved?.length > 0 && <Pick legend="Address" name="saved" value={use} onChange={setUse} options={[...saved.map(a => [a.id, a.label || a.address.name, `${a.address.line1}, ${a.address.city} ${a.address.pin}`]), ['new', 'Another address']]} />}
           {use === 'new' && (quote.needsDelivery
             ? <AddressFields value={who} onChange={setWho} mistakes={mistakes} states={shop.states} />
-            : <Field label="Your name" autoComplete="name" value={who.name} error={mistakes.name} onChange={e => setWho({ ...who, name: e.target.value })} />)}
+            : <>
+              <Field label="Your name" autoComplete="name" value={who.name} error={mistakes.name} onChange={e => setWho({ ...who, name: e.target.value })} />
+              <Field label="State" as="select" value={who.stateCode} error={mistakes.stateCode} hint="For the bill." onChange={e => setWho({ ...who, stateCode: e.target.value })}><option value="">Choose</option>{shop.states.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</Field>
+            </>)}
           {quote.deliveryOptions.length > 1 && <Pick legend="Delivery" name="way" value={quote.deliveryOption} onChange={way => change({ way })} options={quote.deliveryOptions.map(o => [o.id, o.name, `${o.price ? rupees(o.price) : 'Free'}${o.days ? `, about ${o.days} days` : ''}`])} />}
           {quote.needsDelivery && <Field label="Note for us (optional)" as="textarea" rows="2" maxLength="500" value={more.note} onChange={e => setMore({ ...more, note: e.target.value })} />}
           {shop.seller?.gst && <Field label="Your GSTIN, for a business bill (optional)" value={more.gstin} error={mistakes.gstin} maxLength="15" onChange={e => setMore({ ...more, gstin: e.target.value.toUpperCase() })} />}
@@ -191,7 +194,7 @@ export function Order({ id, query, me }) {
   const file = i => link(`${path}/files/${i.id}?t=${encodeURIComponent(order.token)}`);
   return (
     <>
-      <Head title={order.expired ? 'This order ran out' : order.status === 'PendingPayment' ? (order.isOffer ? 'Our offer for you' : 'Almost done') : order.status === 'Confirmed' ? 'Thank you! Your order is confirmed' : STATUS[order.status]}>
+      <Head title={order.expired ? 'This order ran out' : order.status === 'PendingPayment' ? (order.isOffer ? 'Our offer for you' : 'Almost done') : order.status === 'Confirmed' ? 'Thank you! Your order is confirmed' : order.status === 'Delivered' && !order.needsDelivery ? 'Thank you! Your files are ready' : STATUS[order.status]}>
         Order number <b>{order.number}</b>, {day(order.createdAt)}. {order.expired ? 'It was not paid in time, so we gave the things back to the shelf. Nothing was taken.' : 'We send its news to your email.'}
       </Head>
       {order.status === 'PendingPayment' && (

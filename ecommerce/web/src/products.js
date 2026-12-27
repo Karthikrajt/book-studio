@@ -41,7 +41,7 @@ export const agesOf = range => {
 };
 const fromServer = p => {
   const base = {
-    productId: p.id, slug: p.slug, kind: KINDS[p.kind] ? p.kind : 'gifts', category: p.category, about: p.shortDescription, words: p.description, gets: lines(p.contents), age: p.ageRange, ages: agesOf(p.ageRange),
+    productId: p.id, slug: p.slug, kind: KINDS[p.kind] ? p.kind : 'gifts', category: p.category, about: p.shortDescription, words: p.description, gets: p.contents ?? [], age: p.ageRange, ages: agesOf(p.ageRange),
     theme: p.theme, language: p.language, url: p.images[0]?.url, images: p.images, rating: p.rating, reviews: p.reviews, disclosure: p.aiDisclosure, each: p.kind === 'gifts', tall: 0.9,
   };
   const all = p.variants.map((v, i) => ({

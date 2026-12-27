@@ -57,11 +57,12 @@ public static class AdminGoodsApi
             return new { page.Total, page.Page, page.Size, Items = page.Items.Select(p => new { p.Id, p.Name, p.Slug, p.Type, p.Status, Category = p.Category!.Name, p.BookId, p.UpdatedAt, Image = ShopViews.Picture(p.Images.OrderBy(i => i.Sort).FirstOrDefault()?.Url), From = p.Variants.Where(v => v.Active).Select(v => (decimal?)v.CurrentPrice).Min(), Free = p.Variants.Where(v => !v.IsDigital && v.Active).Select(v => (int?)free[v.Id]).Sum(), HasGoods = p.Variants.Exists(v => !v.IsDigital), Variants = p.Variants.Count(v => v.Active), Missing = p.Missing(gst) }) };
         }).Needs(Permissions.Catalog);
         // For choosing a product in forms: stock, purchases, bundles and offers.
-        products.MapGet("/variants", async (ShopDbContext db, StockService stock, string? q, CancellationToken ct) =>
+        products.MapGet("/variants", async (HttpContext http, ShopDbContext db, string? q, CancellationToken ct) =>
         {
+            var costs = http.May(Permissions.Catalog) || http.May(Permissions.Purchasing); // What we pay isn't for everyone on the team.
             var like = new Paging { Q = q }.Like;
             var rows = await db.Variants.AsNoTracking().Where(v => v.Active && v.Product!.Status != ProductStatus.Archived && (like == null || EF.Functions.ILike(v.Product.Name, like, "\\") || EF.Functions.ILike(v.Sku, like, "\\"))).OrderBy(v => v.Product!.Name).ThenBy(v => v.Sort).Take(200)
-                .Select(v => new { v.Id, v.ProductId, Product = v.Product!.Name, v.Name, v.Sku, v.IsDigital, IsBundle = v.Parts.Count > 0, v.CostPrice, v.Price }).ToListAsync(ct);
+                .Select(v => new { v.Id, v.ProductId, Product = v.Product!.Name, v.Name, v.Sku, v.IsDigital, IsBundle = v.Parts.Count > 0, CostPrice = costs ? v.CostPrice : null, v.Price }).ToListAsync(ct);
             return rows;
         });
         products.MapGet("/{id:guid}", async (Guid id, CatalogService catalog, ShopSettingsStore settings, CancellationToken ct) =>

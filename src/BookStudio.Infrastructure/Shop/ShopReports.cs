@@ -48,7 +48,7 @@ public sealed class ShopReports(ShopDbContext db, TimeProvider clock)
             sold.Count, await db.Users.CountAsync(u => !u.IsStaff && u.CreatedAt >= start && u.CreatedAt < end, cancellationToken), sold.Count == 0 ? 0 : PriceCalculator.Round(sales / sold.Count),
             await db.Orders.CountAsync(o => o.Status == OrderStatus.Confirmed || o.Status == OrderStatus.Processing || o.Status == OrderStatus.Packed, cancellationToken),
             await db.Orders.CountAsync(o => o.Status == OrderStatus.Shipped, cancellationToken), await db.Orders.CountAsync(o => o.Status == OrderStatus.PendingPayment, cancellationToken),
-            await db.Returns.CountAsync(r => r.Status == ReturnStatus.Requested || r.Status == ReturnStatus.Received, cancellationToken), await db.Payments.CountAsync(p => p.Status == PaymentStatus.Failed && p.CreatedAt >= start && p.CreatedAt < end, cancellationToken),
+            await db.Returns.CountAsync(r => r.Status == ReturnStatus.Requested || (r.Status == ReturnStatus.Received && r.Order!.Status == OrderStatus.Returned), cancellationToken), await db.Payments.CountAsync(p => p.Status == PaymentStatus.Failed && p.CreatedAt >= start && p.CreatedAt < end, cancellationToken),
             stock.Count(s => s.Free > 0 && s.Free <= s.LowAt), stock.Count(s => s.Free <= 0), await db.BookOffers.CountAsync(o => o.Decision == BookDecision.Waiting && o.Published, cancellationToken),
             await db.Enquiries.CountAsync(e => e.Status == EnquiryStatus.New, cancellationToken), await db.Reviews.CountAsync(r => r.Status == ReviewStatus.Waiting, cancellationToken),
             byDay, [.. items.GroupBy(i => i.Name).Select(g => new NameValue(g.Key, g.Sum(i => i.Total), g.Sum(i => i.Quantity))).OrderByDescending(x => x.Value).Take(8)],

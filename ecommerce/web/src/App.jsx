@@ -118,6 +118,7 @@ export default function App({ live = false }) {
 
   const load = async () => {
     setFailed(false);
+    const [saved, liked] = [read(SAVED, c => c), read(WISHES, w => (Array.isArray(w) ? w.filter(id => typeof id === 'string') : []))];
     try {
       const s = await call('/shop');
       for (const c of s.categories) if (KINDS[c.slug]) { KINDS[c.slug].name = c.name; if (c.description) KINDS[c.slug].text = c.description; }
@@ -127,8 +128,9 @@ export default function App({ live = false }) {
     } catch {
       if (live) { setFailed(true); return; } // without a server the page stays what it is: samples to look at
     }
-    setSavedCart(read(SAVED, cleanCart));
-    setWishes(read(WISHES, w => (Array.isArray(w) ? w.filter(id => typeof id === 'string') : [])));
+    // What somebody chose while the server was answering stays.
+    setSavedCart(now => cleanCart({ ...cleanCart(saved), ...now }));
+    setWishes(now => [...new Set([...liked, ...now])]);
     call('/auth/me').then(signedIn, () => setMe(null));
   };
   useEffect(() => { load(); }, []);
@@ -187,6 +189,7 @@ export default function App({ live = false }) {
   /** Goes to another page, also from an open sheet, without leaving the sheet's step behind. */
   const leave = to => {
     setSheet(null);
+    setNote(null);
     if (stepped.current) { stepped.current = false; window.history.replaceState(null, '', to); setPage(pageNow()); } else window.location.hash = to;
   };
 
