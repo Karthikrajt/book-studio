@@ -66,7 +66,7 @@ export default function Book({ onAdd, onLook }) {
         <div className="turning" ref={box} data-side="front">
           <img className="side cover" src="./pictures/kaanum-pongal.webp" alt="Front cover: two brothers at a Pongal picnic by a lake with their family" width="640" height="912" loading="lazy" draggable="false" />
           <div className="side rear" aria-hidden="true">
-            <img src="./pictures/logo.webp" alt="" width="192" height="210" loading="lazy" draggable="false" />
+            <img src="./pictures/logo-emblem.webp" alt="" width="420" height="431" loading="lazy" draggable="false" />
             <span>Dhi-Ruv’s Adventure</span>
           </div>
           <div className="side spine" aria-hidden="true" />

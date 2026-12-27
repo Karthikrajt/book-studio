@@ -65,8 +65,7 @@ function Header({ items, cartButton, onCart }) {
   return (
     <header ref={top} onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
       <a className="brand" href="#top">
-        <img src="./pictures/logo.webp" alt="" width="192" height="210" />
-        <span>Dhi-Ruv’s <br />Adventure</span>
+        <img src="./pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure" width="560" height="218" />
       </a>
       <nav id="menu" className={open ? 'open' : ''} aria-label="Shop" onClick={() => setOpen(false)}>
         <a href="#/books">Books</a>
@@ -248,7 +247,7 @@ export default function App() {
       </main>
       <footer>
         <div className="foot-brand">
-          <img src="./pictures/logo.webp" alt="Dhi-Ruv’s Adventure" width="192" height="210" loading="lazy" />
+          <img src="./pictures/logo-emblem.webp" alt="Dhi-Ruv’s Adventure" width="420" height="431" loading="lazy" />
           <p>Two little brothers.<br />Endless adventures!</p>
         </div>
         <nav aria-label="Shop, at the end of the page">

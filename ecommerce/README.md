@@ -22,3 +22,8 @@ The design is in `specs/040-shop-redesign`.
 Needs Python 3.13, `pip install bpy==5.3.1 pillow numpy`, the owner's pictures (the folder `gift-shop` in the project files), and about 15
 minutes on four processor cores: `scenes/draw.sh <gift-shop folder>`. The earlier pages (a walk led by a ribbon, doors that opened as a film, a
 striped shop front) and the children's film are in the Git history.
+
+## Logo
+
+Three versions of the owner’s logo, never redrawn: `logo-wide.webp` (header), `logo-emblem.webp` (door sign, back of the book, end of the page)
+and `icon.png` (browser tab, phone home screen). All are in `web/public/pictures/`.

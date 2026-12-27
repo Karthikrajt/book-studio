@@ -72,8 +72,7 @@ footer :focus-visible { outline-color: var(--sun); }
 .preview { padding: 6px 10px; background: var(--navy); color: #fff; font-size: clamp(13px, 3.7vw, 15px); font-weight: 600; line-height: 1.25; text-align: center; }
 header { position: sticky; z-index: 20; top: 0; display: flex; align-items: center; gap: 8px; height: 64px; padding-inline: var(--gutter); background: #fff; box-shadow: 0 1px 0 var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; color: inherit; text-decoration: none; }
-.brand img, .foot-brand img { width: 50px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
-.brand span { font: 600 var(--m)/1.05 var(--display); }
+.brand img { width: 139px; }
 header nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 4px 16px; color: inherit; font-size: var(--m); font-weight: 700; text-decoration: none; border-radius: 14px; }
 header nav a:hover { background: var(--sky); }
 .books { --kind: var(--books); --kind-edge: #134a88; }
@@ -97,7 +96,7 @@ header nav a:hover { background: var(--sky); }
   html { scroll-padding-top: 92px; }
   header { height: 80px; }
   header nav { display: flex; gap: clamp(0px, 1.6vw, 26px); margin-right: auto; }
-  .brand img { width: 62px; }
+  .brand img { width: 180px; }
   .cart-button { padding-inline: 16px; }
 }
 
@@ -106,7 +105,7 @@ header nav a:hover { background: var(--sky); }
 .hero { position: relative; aspect-ratio: 941 / 1430; overflow: hidden; background: #f8e2c8; }
 .scene { container-type: inline-size; position: relative; aspect-ratio: 941 / 1560; }
 .wall { width: 100%; }
-.sign { position: absolute; left: 90.4%; top: 58%; width: 9%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; transform: translate(-50%, -50%); }
+.sign { position: absolute; left: 90.4%; top: 58%; width: 11%; transform: translate(-50%, -50%); }
 .doorway { position: absolute; left: 22.21%; top: 45.96%; width: 53.56%; height: 39.55%; perspective: 230cqw; perspective-origin: 50% 62%; }
 .leaf { position: absolute; top: 0; width: 50%; height: 100%; --swing: 1; }
 .leaf img { width: 100%; height: 100%; }
@@ -146,7 +145,7 @@ header nav a:hover { background: var(--sky); }
 @media (min-width: 960px) {
   .hero { aspect-ratio: 1630 / 775; }
   .scene { aspect-ratio: 1630 / 965; margin-top: -4.2%; }
-  .sign { left: 89.5%; top: 33.2%; width: 7.6%; }
+  .sign { left: 89.5%; top: 33.2%; width: 9.2%; }
   .children { left: 41.6%; top: 37.6%; width: 36%; }
   .doorway { left: 42.15%; top: 11.5%; width: 34.79%; height: 66.84%; perspective: 140cqw; }
   .glow { left: 34.6%; top: 16.6%; width: 15%; }
@@ -425,7 +424,7 @@ dt .icon { width: 30px; height: 30px; color: var(--red); }
 @media (min-width: 1180px) { .parents dl { grid-template-columns: repeat(4, 1fr); gap: 40px; } }
 footer { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 20px; padding: 62px var(--gutter) 44px; background: var(--bg); color: #fff; }
 .foot-brand { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; font: 600 var(--xl)/1.2 var(--display); }
-.foot-brand img { width: 92px; }
+.foot-brand img { width: 132px; }
 .rights { grid-column: 1 / -1; padding-top: 20px; border-top: 1px solid #ffffff33; font-size: var(--s); }
 footer nav { display: grid; align-content: start; justify-items: start; }
 .foot-policies { grid-column: 1 / -1; }
@@ -433,7 +432,7 @@ footer nav { display: grid; align-content: start; justify-items: start; }
 footer nav strong { margin-bottom: 4px; color: var(--sun); font-size: var(--m); }
 footer nav :is(a, button) { display: flex; align-items: center; min-height: 48px; color: inherit; font-weight: 600; text-align: left; text-decoration: none; }
 footer nav :is(a, button):hover { text-decoration: underline; }
-@media (min-width: 860px) { footer { grid-template-columns: repeat(3, 1fr); gap: 36px 60px; padding-block: 76px 32px; } .foot-brand { grid-column: 1 / -1; font-size: var(--xl); } .foot-brand img { width: 120px; } }
+@media (min-width: 860px) { footer { grid-template-columns: repeat(3, 1fr); gap: 36px 60px; padding-block: 76px 32px; } .foot-brand { grid-column: 1 / -1; font-size: var(--xl); } .foot-brand img { width: 176px; } }
 
 /* Said after something goes into the cart */
 .note { position: fixed; z-index: 25; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 14px; max-width: 520px; margin-inline: auto; padding: 6px 18px; border-radius: 16px; background: var(--navy); color: #fff; line-height: 1.2; box-shadow: 0 10px 30px #14234f59; transition: transform 0.25s, visibility 0.25s; }

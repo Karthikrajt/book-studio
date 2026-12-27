@@ -59,7 +59,7 @@ test('B. every button and link has a name and is at least 48 px high', async ({ 
   const bad = () => page.evaluate(() =>
     [...document.querySelectorAll('a[href],button,.party label')]
       .filter(e => e.checkVisibility({ visibilityProperty: true }))
-      .filter(e => e.offsetHeight < 48 || !(e.getAttribute('aria-label') || e.textContent.trim()))
+      .filter(e => e.offsetHeight < 48 || !(e.getAttribute('aria-label') || e.textContent.trim() || e.querySelector('img[alt]')?.alt))
       .map(e => e.outerHTML.slice(0, 90)));
   expect(await bad()).toEqual([]);
   await products(page).first().getByRole('button', { name: /Add to cart/ }).click();
