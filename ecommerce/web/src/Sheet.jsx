@@ -9,7 +9,7 @@ function Look({ product: p, onAdd }) {
     <div className="look">
       <div className="look-picture"><img src={`./pictures/${p.id === 'book' ? 'kaanum-pongal' : p.id}.webp`} alt={p.name} /></div>
       <div className="look-words">
-        <Format product={p} />
+        <p className="kind"><Format product={p} /><span className="sample">Sample</span></p>
         <h2 id="sheet-title">{p.name}</h2>
         <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
         <p>{p.about}{p.age && ` For ages ${p.age}.`}</p>

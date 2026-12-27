@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import Front from './Front.jsx';
-import Doors from './Doors.jsx';
+import Hero from './Hero.jsx';
+import Cards from './Cards.jsx';
 import Shelf from './Shelf.jsx';
 import Book from './Book.jsx';
 import Party from './Party.jsx';
@@ -43,15 +43,14 @@ function Header({ items, cartButton, onCart, go }) {
     <header onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
       <a className="brand" href="#top">
         <img src="./pictures/logo.webp" alt="" width="192" height="210" />
-        <span>Dhi-Ruv’s <b>Adventure</b></span>
+        <span>Dhi-Ruv’s <br />Adventure</span>
       </a>
       <nav id="menu" className={open ? 'open' : ''} aria-label="Shop" onClick={() => setOpen(false)}>
         {Object.entries(KINDS).map(([kind, k]) => <a key={kind} href={`#${kind}`} onClick={go(kind)}>{k.name}</a>)}
-        <a href="#party">Party helper</a>
         <a href="#parents">For parents</a>
       </nav>
       <button className="cart-button" ref={cartButton} onClick={onCart} aria-label={`Cart, ${items === 1 ? '1 item' : `${items} items`}`}>
-        <Icon name="cart" />{items > 0 && <b key={items}>{items}</b>}
+        <Icon name="cart" /><span>Cart</span>{items > 0 && <b key={items}>{items}</b>}
       </button>
       <button className="round menu" ref={button} aria-label="Menu" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} /></button>
     </header>
@@ -60,15 +59,18 @@ function Header({ items, cartButton, onCart, go }) {
 
 export default function App() {
   const [show, setShow] = useState('all');
-  const [cart, setCart] = useState(readCart);
+  const [savedCart, setSavedCart] = useState(null); // null until the saved cart is read
+  const cart = savedCart ?? {};
   const [sheet, setSheet] = useState(null);
   const [note, setNote] = useState(null);
   const cartButton = useRef(null);
   const stepped = useRef(false);
 
+  useEffect(() => { setSavedCart(readCart()); }, []);
   useEffect(() => {
-    try { localStorage.setItem(SAVED, JSON.stringify(cart)); } catch { /* the cart then lasts until the page closes */ }
-  }, [cart]);
+    if (!savedCart) return;
+    try { localStorage.setItem(SAVED, JSON.stringify(savedCart)); } catch { /* the cart then lasts until the page closes */ }
+  }, [savedCart]);
 
   // The back button of a phone closes an open sheet instead of leaving the shop.
   useEffect(() => {
@@ -123,7 +125,7 @@ export default function App() {
       setNote({ text: `${product.name} is already in your cart.`, at: Date.now() });
       return;
     }
-    setCart(withAmount(cart, id, (cart[id] ?? 0) + n));
+    setSavedCart(withAmount(cart, id, (cart[id] ?? 0) + n));
     setNote({ text: `${n > 1 ? `${n} × ` : ''}${product.name} added.`, at: Date.now() });
     fly(picture, cartButton.current);
   };
@@ -134,8 +136,8 @@ export default function App() {
       <aside className="preview" aria-label="Notice">Preview: sample products. Ordering is not open yet.</aside>
       <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} go={go} />
       <main>
-        <Front go={go} />
-        <Doors go={go} />
+        <Hero go={go} />
+        <Cards go={go} />
         <Shelf show={show} setShow={setShow} onLook={id => open({ look: id })} onAdd={add} />
         <Book onAdd={add} onLook={id => open({ look: id })} />
         <Party onAdd={add} />
@@ -169,7 +171,7 @@ export default function App() {
       <div className="note" role="status" data-on={Boolean(note)}>
         {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}
       </div>
-      <Sheet sheet={sheet} cart={cart} onAmount={(id, n) => setCart(withAmount(cart, id, n))} onAdd={(id, n) => { close(); add(id, n); }} onClose={close} />
+      <Sheet sheet={sheet} cart={cart} onAmount={(id, n) => setSavedCart(withAmount(cart, id, n))} onAdd={(id, n) => { close(); add(id, n); }} onClose={close} />
     </>
   );
 }

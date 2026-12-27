@@ -20,7 +20,7 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
   return (
     <section className="shelf" id="shop" aria-labelledby="shop-title">
       <div className="shelf-head">
-        <h2 id="shop-title" tabIndex={-1}>{show === 'all' ? 'On the shelf' : KINDS[show].name}</h2>
+        <h2 id="shop-title" tabIndex={-1}>{show === 'all' ? 'All our little gifts' : KINDS[show].name}</h2>
         <div className="tabs" role="group" aria-label="Show">
           {[['all', 'All'], ...Object.entries(KINDS).map(([id, k]) => [id, k.name])].map(([id, name]) => (
             <button key={id} aria-pressed={show === id} onClick={() => setShow(id)}>{name}</button>
@@ -30,10 +30,11 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
       <ul className="products">
         {shown.map(p => (
           <li key={p.id} className="product">
+            <span className="sample">Sample</span>
             <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
               <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />
             </button>
-            <div className="tag">
+            <div className="product-words">
               <Format product={p} />
               <h3>{p.name}</h3>
               <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
@@ -44,9 +45,10 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
         {(show === 'all' || show === 'gifts') && (
           <li className="product to-party">
             <a href="#party">
+              <Icon name="gift" />
               <strong>Having a party?</strong>
               <span>Tell us the age, the number of children and the budget.</span>
-              <span className="button small">Find return gifts</span>
+              <span className="button small">Find return gifts<Icon name="arrow" /></span>
             </a>
           </li>
         )}

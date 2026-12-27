@@ -1,8 +1,8 @@
 // Sample products and prices, to show the shop. Only the Kaanum Pongal cover is real. The real list comes from the owner.
 export const KINDS = {
-  books: { name: 'Books', action: 'View books', text: 'Colouring books to print at home, with titles in Tamil and English.' },
-  toys: { name: 'Toys', action: 'View toys', text: 'Soft and wooden toys for little hands.' },
-  gifts: { name: 'Return gifts', action: 'View return gifts', text: 'One small gift for each guest at the party.' },
+  books: { name: 'Books', icon: 'book', text: 'Colouring books to print at home.' },
+  toys: { name: 'Toys', icon: 'train', text: 'Soft and wooden toys for little hands.' },
+  gifts: { name: 'Return gifts', icon: 'gift', text: 'One small gift for every party guest.' },
 };
 
 // size: the picture in pixels. tall: how much of the shelf it fills, so a train is not as high as a teddy.
@@ -56,7 +56,7 @@ export const cleanCart = saved => {
     .map(([id, n]) => [id, Math.min(byId(id).pdf ? 1 : 999, n)]));
 };
 
-// The table top in party.webp: far left, far right, near right, near left, as parts of the picture (printed by scenes/shopfront.py).
+// The table top in party.webp: far left, far right, near right, near left, as parts of the picture (printed by scenes/party.py).
 const TABLE = { far: [0.146, 0.854, 0.523], near: [0.076, 0.924, 0.726] };
 
 /** Where each gift stands on the table: across, down and size as parts of the picture. Rows at the back are smaller. */

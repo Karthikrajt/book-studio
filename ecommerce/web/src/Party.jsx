@@ -34,8 +34,8 @@ export default function Party({ onAdd }) {
   return (
     <section className="party" id="party">
       <div className="party-head">
-        <h2>Lay the party table</h2>
-        <p>Choose for one child, and see a gift for every guest.</p>
+        <h2>Find return gifts for a party</h2>
+        <p>Choose for one child, and see a gift for every guest on the table.</p>
       </div>
       <form className="party-ask" onSubmit={e => e.preventDefault()}>
         <Choice legend="How old are the children?" name="age" options={AGES} value={age} onChange={setAge} />
@@ -75,7 +75,7 @@ export default function Party({ onAdd }) {
           <img src="./pictures/party.webp" alt="" width="1200" height="860" loading="lazy" />
           {places(children).map((at, i) => (
             <i key={`${gift.id}-${i}`} style={{ left: `${at.across * 100}%`, top: `${at.down * 100}%`, width: `${at.size * 100}%`, '--late': `${(i % 20) * 18}ms` }}>
-              <img src={`./pictures/${gift.singles?.[i % gift.singles.length] ?? gift.id}.webp`} alt="" />
+              <img src={`./pictures/${gift.singles?.[i % gift.singles.length] ?? gift.id}.webp`} alt="" loading="lazy" />
             </i>
           ))}
         </div>

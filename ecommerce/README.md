@@ -11,11 +11,12 @@ The design is in `specs/040-shop-redesign`.
 
 - `web/`: the page (React and Vite). `npm ci`, then `npm run dev`, `npm run build` or `npm test`.
   Products and prices are in `web/src/products.js`; delivery, payment, returns and contact are in `web/src/facts.jsx`.
-- `web/public/film/`: the children's film. The owner made it with Google Flow, and Google's small mark stays in the picture.
-  Source: `gift-shop/children-animation` in the project files.
-- `scenes/`: the Blender scripts that draw the shop front, doors, party table and sample products. They never run on the website.
+- `web/prerender.js`: writes the page's first look into `index.html` after the build.
+- `scenes/`: `hero.py` makes the first screen and its two doors from the owner's three pictures. The other scripts draw the cards, the
+  party table and the sample products in Blender. They never run on the website.
 
 ## Drawing the pictures again
 
-Needs Python 3.13, `pip install bpy==5.3.1 pillow`, and about 15 minutes on four processor cores. See `scenes/draw.sh`. `scenes/loop.py` makes a film loop and also needs ffmpeg and `opencv-python-headless`.
-The first two pages (a walk led by a ribbon, then doors that open as a film) are in the Git history.
+Needs Python 3.13, `pip install bpy==5.3.1 pillow numpy`, the owner's pictures (the folder `gift-shop` in the project files), and about 15
+minutes on four processor cores: `scenes/draw.sh <gift-shop folder>`. The earlier pages (a walk led by a ribbon, doors that opened as a film, a
+striped shop front) and the children's film are in the Git history.

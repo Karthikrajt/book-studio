@@ -5,13 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node prerender.js",
     "preview": "vite preview --port 4173 --strictPort",
     "test": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/baloo-thambi-2": "^6.0.0",
     "@fontsource-variable/catamaran": "6.0.0",
+    "@fontsource-variable/fraunces": "6.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

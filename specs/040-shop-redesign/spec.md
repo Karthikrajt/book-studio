@@ -1,39 +1,40 @@
-# Feature Specification: The gift shop, redesigned as a shop you walk into
+# Feature Specification: The gift shop, redesigned as a storybook shop with blue doors
 
-**Created**: 2026-12-27 | **Status**: asked for by the owner on 2026-12-27 and built as a preview. **Not approved to go live.**
+**Created**: 2026-12-27 | **Status**: plan approved by the owner on 2026-12-27 and built as a preview. **Not approved to go live.**
 
-**Input** (the owner's brief, 2026-12-27, in short): review and redesign the shop's page so that it is professional, memorable and
-appealing to children and parents, like stepping into a storybook or a toy shop. 3D only where it helps. Parents must see quickly what is
-sold, the price, what they receive, and how to get help. "Do not invent products, testimonials, policies, delivery promises or payment
-options." Do not replace the brand's look without discussing it. "Do not publish or deploy without asking me."
+**Input** (the owner's brief with a reference picture, 2026-12-27, in short): a magical storybook shop that stays clear, fast and easy for
+parents. Large blue doors open into a warm shop, with the headline "Little gifts. Big adventures." and the button "Explore gifts". Three
+cards below: Books, Toys, Return gifts. Keep the real logo and every working feature. No invented products, policies, payment options or
+claims. No new selling system. "Do not deploy the website without my approval."
 
-It replaces the page of [`038-gift-shop`](../038-gift-shop/spec.md); that spec's rules on what the shop may sell and store still stand.
+A first redesign the same day (a striped shop front) was replaced by this one before it went live. It is in the Git history.
+This replaces the page of [`038-gift-shop`](../038-gift-shop/spec.md); that spec's rules on what the shop may sell and store still stand.
 
 **Vision check: DRIFTING.** Serves V2 only later (a place of our own to sell finished books); the shop is not in `docs/VISION.md`.
 Watch: the shop has no real products or rules yet, so it can't sell. Do next: the owner's answers in "What the owner must give".
 
-## What was wrong with the page before
-
-- The first price came after more than eight screens of scrolling, and the page was almost 14 screens long.
-- The film and the doors looked good but told a parent little about what is sold.
-- A PDF book and a real toy looked alike. There was no cart.
-
 ## Requirements
 
-- **FR-001** The first screen says what the shop sells and shows two ways in: the shelf and the return gifts.
-- **FR-002** Three doors lead to Books, Toys and Return gifts, each with its lowest price.
-- **FR-003** Every product shows its picture, price and kind: a PDF to print, or a real thing that is sent.
-- **FR-004** A product opens to show what the buyer gets. What we don't know yet is marked "To be confirmed".
-- **FR-005** The cart adds, changes and removes things, shows the total, and is kept on the visitor's own device. It stops before
+- **FR-001** The first screen shows the headline, one sentence on what the shop sells and one button. They never wait for a picture or the doors.
+- **FR-002** The doors open once by themselves. They cover no words, and simply stand open for people who ask for less movement or when the
+  door pictures can't load.
+- **FR-003** Three cards lead to Books, Toys and Return gifts, each with its lowest price.
+- **FR-004** Every product shows its picture, price, the word "Sample", and its kind: a PDF to print, or a real thing that is sent.
+- **FR-005** A product opens to show what the buyer gets. What we don't know yet is marked "To be confirmed".
+- **FR-006** The cart adds, changes and removes things, shows the total, and is kept on the visitor's own device. It stops before
   ordering and says that ordering is not open yet.
-- **FR-006** The party helper takes age, number of children and budget, and shows one gift for each guest and the total.
-- **FR-007** Delivery, payment, returns, privacy and contact each have a place. Missing facts are marked, never made up.
-- **FR-008** Works by touch and keyboard, with a screen reader, and calmly for people who ask for less movement.
-- **FR-009** Old links on the page (`#toys`, `#books`, `#return-gifts`, `#parents`) still work.
-- **FR-010** The page stays out of search engines while its products are samples.
+- **FR-007** The return gift finder takes age, number of children and budget, and shows one gift for each guest and the total.
+- **FR-008** The book turns by finger and with the Front and Back buttons.
+- **FR-009** Delivery, payment, returns, privacy and contact each have a place. Missing facts are marked, never made up.
+- **FR-010** Works by touch, by keyboard and with a screen reader at 1440, 1280, 768, 430, 390, 375 and 360 px.
+- **FR-011** Old links on the page (`#toys`, `#books`, `#return-gifts`, `#parents`) still work.
+- **FR-012** The page stays out of search engines while its products are samples.
+
+## Not in this phase
+
+Checkout and payment, a page for each product, orders and stock, sending the PDF after payment, and the shop's own domain.
 
 ## What the owner must give before it can sell
 
 Contact details; delivery area, time and charge; return and refund rules; ways to pay; real products with prices, photos, sizes and safe
-ages (toys for children need the BIS mark); the colouring book's page count, inside pages and real back cover; and a yes that the Google
-Flow film may be used in a shop.
+ages (toys for children need the BIS mark); and the colouring book's page count, inside pages and real back cover.

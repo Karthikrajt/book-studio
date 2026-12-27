@@ -59,7 +59,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 37 | Classic character library (characters of old tales, with their sources, to star in story books and comics) | **Built** (approved and built 2026-12-26; not tried with a real book) | [`specs/037-character-library`](../specs/037-character-library/spec.md) | M |
 | 38 | Kids' gift shop (books, return gifts, toys) in `ecommerce/`, landing page first | **Phase A built** (landing page); selling not approved | [`specs/038-gift-shop`](../specs/038-gift-shop/spec.md) | L |
 | 39 | The shop at the main address, Book Studio at `/studio` | **Built** | [`specs/039-shop-address`](../specs/039-shop-address/spec.md) | S |
-| 40 | Gift shop redesigned: shop front, shelf with prices, cart, party table | **Built as a preview**; waits for the owner's yes to go live | [`specs/040-shop-redesign`](../specs/040-shop-redesign/spec.md) | M |
+| 40 | Gift shop redesigned: storybook shop with blue doors, three cards, cart, return gift finder | **Built as a preview**; waits for the owner's yes to go live | [`specs/040-shop-redesign`](../specs/040-shop-redesign/spec.md) | M |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 

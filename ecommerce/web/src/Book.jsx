@@ -45,7 +45,7 @@ export default function Book({ onAdd, onLook }) {
         onPointerMove={e => { if (drag.current) turn(drag.current.from + (e.clientX - drag.current.x) * 0.6, false); }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
         <div className="turning" ref={box} data-side="front">
-          <img className="side cover" src="./pictures/kaanum-pongal.webp" alt="Front cover: two brothers at a Pongal picnic by a lake with their family" width="772" height="1100" loading="lazy" draggable="false" />
+          <img className="side cover" src="./pictures/kaanum-pongal.webp" alt="Front cover: two brothers at a Pongal picnic by a lake with their family" width="640" height="912" loading="lazy" draggable="false" />
           <div className="side rear" aria-hidden="true">
             <img src="./pictures/logo.webp" alt="" width="192" height="210" loading="lazy" draggable="false" />
             <span>Sample back cover</span>
@@ -61,14 +61,15 @@ export default function Book({ onAdd, onLook }) {
         <h2>Pick it up and look around</h2>
         <p>{book.name}. {book.about} You get a PDF file, print it at home and start colouring.</p>
         <div className="actions">
-          <button className="button quiet" onClick={() => to(FRONT)}>Front</button>
-          <button className="button quiet" onClick={() => to(BACK)}>Back</button>
+          <button className="button line" onClick={() => to(FRONT)}>Front</button>
+          <button className="button line" onClick={() => to(BACK)}>Back</button>
         </div>
         <div className="book-buy">
           <Format product={book} />
+          <span className="sample">Sample</span>
           <p className="price"><b>{rupees(book.price)}</b></p>
           <button className="button" aria-label={`Add to cart: ${book.name}`} onClick={() => onAdd(book.id, 1, box.current.querySelector('.cover'))}>Add to cart</button>
-          <button className="button quiet" onClick={() => onLook(book.id)}>What you get</button>
+          <button className="button line" onClick={() => onLook(book.id)}>What you get</button>
         </div>
       </div>
     </section>
