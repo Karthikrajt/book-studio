@@ -95,6 +95,7 @@ public sealed partial class ColouringGenerator(
             if (fromLibrary.Count > 0)
             {
                 values["BookKind"] = await library.DrawingPlanAsync(book, cancellationToken);
+                values["HeroPlan"] = LibraryStars.HeroPlan;
             }
             else if (book.Type == BookType.HowToDraw)
             {

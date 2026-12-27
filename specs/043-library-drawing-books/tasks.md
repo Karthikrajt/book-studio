@@ -4,5 +4,5 @@
 - [x] Page plan, drawings, checks and cover, with tests
 - [x] Choose characters in the library and start a book
 - [x] Take a character out at Gate 1, with tests
-- [ ] The owner makes one real how to draw book and looks at the drawings
-- [ ] Part 2: colouring books
+- [x] Colouring books from the same choice, with tests
+- [ ] The owner makes one real book of each kind and looks at the drawings

@@ -51,7 +51,7 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
         + (character.NeedsGentleRetelling ? $" The old tale of {member.Name} has parts that are too dark for children: leave them out." : "")
         + (character.Sacred ? $" {member.Name} is sacred to many people: respectful, never silly, never beaten or mocked." : "");
 
-    /// <summary>For the page list of a "how to draw" book: which character each page teaches, and what it is known for.</summary>
+    /// <summary>For the page list of a drawing book: which character each page shows, and what it is known for.</summary>
     public async Task<string> DrawingPlanAsync(Book book, CancellationToken cancellationToken = default)
     {
         var chosen = Chosen(book);
@@ -67,7 +67,7 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
         }
 
         var values = new Dictionary<string, string> { ["steps"] = HowToDraw.Steps(book.AgeRange).ToString(System.Globalization.CultureInfo.InvariantCulture), ["pages"] = string.Join(" ", pages) };
-        return $"{(await prompts.GetAsync("library.draw-plan", cancellationToken)).Render(values).Trim()} {await AllowedAsync(members, cancellationToken)}";
+        return $"{(await prompts.GetAsync(book.Type == BookType.HowToDraw ? "library.draw-plan" : "library.colouring-plan", cancellationToken)).Render(values).Trim()} {await AllowedAsync(members, cancellationToken)}";
     }
 
     /// <summary>The chosen characters that one page of a drawing book shows, by the names in its words. Empty in other books.</summary>

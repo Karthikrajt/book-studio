@@ -62,7 +62,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 40 | Gift shop redesigned: storybook shop with blue doors, three cards, cart, return gift finder | **Live** (2026-12-27, PR #102); kids look with all four children, 2026-12-27, PR #103 | [`specs/040-shop-redesign`](../specs/040-shop-redesign/spec.md) | M |
 | 41 | The whole shop as a demo, from the owner's requirements document 1.3: product pages, gift pack builder, demo checkout, requests, owner's pages, smart pricing; no database | **Built as a demo** (approved 2026-12-27); live 2026-12-27, PR #104 | [`specs/041-shop-demo`](../specs/041-shop-demo/spec.md) | L |
 | 42 | Dishu and Ruva's friends in the books, Grandpa and Grandma's pictures, and characters from the owner's own pictures | **Built** (asked for 2026-12-27); not tried with the real drawing service | [`specs/042-friends`](../specs/042-friends/spec.md) | S |
-| 43 | Drawing books with characters of old tales: how to draw first, then colouring | **Part 1 built** (approved 2026-12-28), not tried with the real drawing service; part 2 (colouring) not started | [`specs/043-library-drawing-books`](../specs/043-library-drawing-books/spec.md) | S |
+| 43 | Colouring and how to draw books with characters of old tales | **Built** (approved 2026-12-28), not tried with the real drawing service | [`specs/043-library-drawing-books`](../specs/043-library-drawing-books/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 

@@ -43,7 +43,7 @@ public sealed record ReviewScoring
     /// <param name="unsafeWords">The app's own word list found something.</param>
     public StoryReport Report(StoryReview? review, IReadOnlyList<PageText> pages, IReadOnlyList<StoryFinding> findings, bool unsafeWords = false)
     {
-        var outOfDate = review is not null && review.Words != StoryReview.Fingerprint(pages);
+        var outOfDate = review is not null && (review.PicturesChanged || review.Words != StoryReview.Fingerprint(pages));
         var score = Score(review);
         var safetyFailed = unsafeWords || review?.Safe == false;
         var factsFailed = !outOfDate && review is { FactsOk: false, FactsByOwner: false };
@@ -73,7 +73,7 @@ public sealed record ReviewScoring
 }
 
 /// <summary>A story's review with its result, for showing.</summary>
-/// <param name="OutOfDate">The words changed after the review.</param>
+/// <param name="OutOfDate">The words or a picture description changed after the review.</param>
 /// <param name="SafetyFailed">The story can't be approved until this is put right.</param>
 public sealed record StoryReport(StoryReview? Review, StoryResult Result, int? Score, bool OutOfDate, bool SafetyFailed)
 {

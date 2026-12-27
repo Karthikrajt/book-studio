@@ -36,7 +36,7 @@ else
         }
         else if (version is null)
         {
-            <BookActivityCard Book="book" Changed="LoadAsync" />
+            <BookActivityCard Book="book" Changed="AfterRetryAsync" />
             <section class="card" aria-hidden="true">
                 <Skeleton Kind="lines" Count="6" Label="Writing the page list" />
             </section>
@@ -47,9 +47,13 @@ else
             {
                 <section class="card"><p role="status"><span class="spinner" aria-hidden="true"></span> @book.StatusNote. It takes a minute for each story; you can close this page.</p></section>
             }
-            @if (Checking)
+            @if (Checking || Rewriting || rewriteStopped)
             {
-                <BookActivityCard Book="book" Changed="LoadAsync" />
+                <BookActivityCard Book="book" Changed="AfterRetryAsync" />
+            }
+            else if (BookJourney.IsStopped(book.StatusNote))
+            {
+                <Notice Error="@book.StatusNote" />
             }
             <div class="two-col two-col-wide">
                 <div class="stack">
@@ -81,7 +85,7 @@ else
                             <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(book.Type == BookType.Comic ? "comic pages" : story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
                         </div>
                         <StoryOutlineView Outline="@(story && !collection ? version.StoryPlan?.OutlineFor(null) : null)" />
-                        <StoryReportView Report="@(Checking ? null : report)" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || Improving)" Check="CheckStoryAsync" />
+                        <StoryReportView Report="@(Checking ? null : report)" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || Improving || Rewriting)" Check="CheckStoryAsync" />
                         <StoryChecksView Findings="findings" />
                         @if (collection)
                         {
@@ -152,7 +156,7 @@ else
                                         {
                                             <li class="row" @key="star.Id">
                                                 <span class="book-row-text"><strong>@star.Name</strong></span>
-                                                <ConfirmButton Class="button-small" Label="Take out" Question="@($"Take out {star.Name} and write a new page list?")" ConfirmLabel="Yes, take out" OnConfirm="() => TakeOutAsync(star.Id)" Disabled="@Busy" />
+                                                <ConfirmButton Class="button-small" Label="Take out" Question="@($"Take out {star.Name} and write a new page list?")" ConfirmLabel="Yes, take out" OnConfirm="() => TakeOutAsync(star.Id)" Disabled="@(Busy || Rewriting)" />
                                             </li>
                                         }
                                     </ul>
@@ -203,7 +207,8 @@ else
                                         {
                                             <small>@check.Detail</small><br />
                                         }
-                                        <ImproveWords Book="book" PageNumber="item.Number" Changed="WatchStoryAsync" />
+                                        <PictureDescription Book="book" PageNumber="item.Number" Disabled="Rewriting" Changed="WatchStoryAsync" />
+                                        <ImproveWords Book="book" PageNumber="item.Number" Disabled="Rewriting" Changed="WatchStoryAsync" />
                                     }
                                     else if (story)
                                     {
@@ -213,7 +218,8 @@ else
                                         {
                                             <br /><small>@check.Detail</small>
                                         }
-                                        <ImproveWords Book="book" PageNumber="item.Number" Changed="WatchStoryAsync" />
+                                        <PictureDescription Book="book" PageNumber="item.Number" Disabled="Rewriting" Changed="WatchStoryAsync" />
+                                        <ImproveWords Book="book" PageNumber="item.Number" Disabled="Rewriting" Changed="WatchStoryAsync" />
                                     }
                                     else if (BookStudio.Core.Activities.ActivitySpec.Parse(item.Text) is { } activity)
                                     {
@@ -353,14 +359,15 @@ else
                         <h2 id="decide-heading">Not quite right?</h2>
                         <label class="field">
                             <span>Note (needed for a new page list)</span>
-                            <textarea @bind="note" @bind:event="oninput" rows="2" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
+                            <textarea @bind="note" @bind:event="oninput" rows="2" aria-describedby="note-hint" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
+                            <span class="field-hint" id="note-hint">@(string.IsNullOrWhiteSpace(note) ? "The button below switches on when you write a note here." : "Press the button once. It takes a few minutes.")</span>
                         </label>
                         @if (story)
                         {
                             <p class="small muted">@(rewrites switch { 0 => "Not rewritten yet.", 1 => "Rewritten once.", _ => $"Rewritten {rewrites} times." }) The next rewrite costs about @Ui.Rupees(rewriteCost).</p>
                         }
                         <div class="row">
-                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(collection ? "New story ideas with my note" : book.Type == BookType.Comic ? "New script with my note" : story ? "New story with my note" : "New page list with my note")</button>
+                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || Rewriting || Checking || Improving || LookingUp || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy || Rewriting ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(Rewriting ? $"Writing the new {BookActivity.PlanName(book.Type)}…" : collection ? "New story ideas with my note" : book.Type == BookType.Comic ? "New script with my note" : story ? "New story with my note" : "New page list with my note")</button>
                             <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
                         </div>
                     </section>
@@ -368,7 +375,7 @@ else
             </div>
 
             <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Checking || Improving || LookingUp || Held || notReady.Count > 0)" aria-busy="@(Busy ? "true" : null)">@(LookingUp ? "Looking up the facts…" : notReady.Count > 0 ? $"Tick the facts first: {notReady.Count} {(notReady.Count == 1 ? "story" : "stories")} to go" : Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Rewriting || Checking || Improving || LookingUp || Held || notReady.Count > 0)" aria-busy="@(Busy ? "true" : null)">@(LookingUp ? "Looking up the facts…" : notReady.Count > 0 ? $"Tick the facts first: {notReady.Count} {(notReady.Count == 1 ? "story" : "stories")} to go" : Rewriting ? $"Writing the new {BookActivity.PlanName(book.Type)}…" : Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
             </div>
         }
     </div>
@@ -430,6 +437,12 @@ else
     /// <summary>The story is written, and its checks are still running.</summary>
     private bool Checking => book is not null && BookStudio.Infrastructure.Stories.StoryReviewer.IsChecking(book);
 
+    /// <summary>A new script, story or page list is being written with the owner's note.</summary>
+    private bool Rewriting => book is not null && BookJourney.IsRewriting(book);
+
+    /// <summary>The new script, story or page list stopped on the way, and the owner can try again.</summary>
+    private bool rewriteStopped;
+
     /// <summary>One page's words are being improved.</summary>
     private bool Improving => book is not null && BookStudio.Core.Stories.WordImprovement.IsWorking(book);
 
@@ -445,12 +458,12 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Checking || Improving || LookingUp), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Rewriting || Checking || Improving || LookingUp), LoadAsync);
     }
 
     private async Task LoadAsync()
     {
-        book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
+        book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image).Include(b => b.Approvals)
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
         if (book is null)
         {
@@ -459,6 +472,7 @@ else
         }
 
         version = book.CurrentVersion;
+        rewriteStopped = BookJourney.IsStopped(book.StatusNote) && BookJourney.PendingRewrite(book) is not null;
         sample = version?.Pages.OrderBy(p => p.Number).FirstOrDefault();
         title = book.Title;
         subtitle = book.Subtitle ?? "";
@@ -610,23 +624,26 @@ else
         }
 
         var by = await UserNameAsync();
-        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoIdeaAsync(Id, by, note!), "Making a new page list with your note.");
-        note = null;
-        await WatchPageListAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoIdeaAsync(Id, by, note!)))
+        {
+            note = null;
+        }
+
+        await AfterRetryAsync();
     }
 
     private async Task TakeOutAsync(string characterId)
     {
         var by = await UserNameAsync();
-        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().TakeOutCharacterAsync(Id, characterId, by), "Making a new page list without this character.");
-        await WatchPageListAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().TakeOutCharacterAsync(Id, characterId, by));
+        await AfterRetryAsync();
     }
 
-    private async Task WatchPageListAsync()
+    /// <summary>Reloads, and keeps reloading while the book is written again and checked.</summary>
+    private async Task AfterRetryAsync()
     {
         await LoadAsync();
-        var current = version?.Number;
-        PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready || Checking || LookingUp), LoadAsync);
+        PollWhile(() => book?.Status == BookStatus.Idea && (!Ready || Rewriting || Checking || LookingUp), LoadAsync);
     }
 
     private async Task CheckStoryAsync()

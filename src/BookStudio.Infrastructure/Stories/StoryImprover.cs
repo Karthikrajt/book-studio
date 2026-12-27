@@ -6,6 +6,7 @@ using BookStudio.Core.Comics;
 using BookStudio.Core.Money;
 using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Books;
+using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Prompts;
@@ -178,6 +179,76 @@ public sealed class StoryImprover(
             Field = $"Page {pageNumber} words",
             Before = StoryWords.Plain(page),
             After = StoryWords.Plain(changed),
+            By = by,
+            At = clock.GetUtcNow(),
+        });
+        await SaveAsync(book, version, next, cancellationToken);
+    }
+
+    /// <summary>The longest picture description the owner can write (a page's subject holds as much).</summary>
+    public const int MaxSceneLength = 500;
+
+    /// <summary>Gate 1: the owner's own picture descriptions for one page (one for each panel of a comic). Nothing is
+    /// drawn yet and no AI is asked, so it is free. The words stay. A story that was checked must be checked again: a
+    /// safety problem holds it until a new check finds nothing.</summary>
+    public async Task ChangeScenesAsync(Guid bookId, int pageNumber, IReadOnlyList<string> scenes, string by, int seconds = 0, CancellationToken cancellationToken = default)
+    {
+        var (book, version, page) = await LoadAsync(bookId, pageNumber, cancellationToken);
+        if (book.Status != BookStatus.Idea)
+        {
+            throw new InvalidOperationException("Picture descriptions can be changed here only while the idea waits at Gate 1.");
+        }
+
+        var before = StoryWords.Scenes(page);
+        List<string> after = [.. scenes.Select(s => (s ?? "").ReplaceLineEndings(" ").Trim())];
+        if (after.Count != before.Count)
+        {
+            throw new InvalidOperationException("The page changed while you were editing. Open it again.");
+        }
+
+        if (after.Any(s => s.Length is 0 or > MaxSceneLength))
+        {
+            throw new InvalidOperationException($"Each picture needs a description, up to {MaxSceneLength} characters.");
+        }
+
+        if (safety.Check(string.Join(" ", after)) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That picture can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        if (after.SequenceEqual(before))
+        {
+            return;
+        }
+
+        var next = version.CopyAsNext($"Page {pageNumber}: picture description changed by the owner");
+        var changed = next.Pages.First(p => p.Number == pageNumber);
+        if (ComicPageSpec.Parse(changed.Text) is { } comic)
+        {
+            comic = comic with { Panels = comic.Panels.Select((p, i) => p with { Scene = after[i] }).ToList() };
+            changed.Text = comic.ToJson();
+            changed.Subject = ColouringGenerator.Truncate(comic.Scenes(), MaxSceneLength);
+        }
+        else
+        {
+            changed.Subject = after[0];
+        }
+
+        if (next.StoryReviews.For(null) is { } review)
+        {
+            next.StoryReviewJson = next.StoryReviews.With(review with { PicturesChanged = true }).ToJson();
+        }
+
+        await stories.ApplyWordChecksAsync(book, next, cancellationToken, pageNumber);
+        db.HumanEdits.Add(new HumanEdit
+        {
+            BookId = book.Id,
+            BookVersionId = next.Id,
+            PageId = changed.Id,
+            Field = $"Page {pageNumber} picture",
+            Before = string.Join("\n", before),
+            After = string.Join("\n", after),
+            Seconds = Math.Max(0, seconds),
             By = by,
             At = clock.GetUtcNow(),
         });

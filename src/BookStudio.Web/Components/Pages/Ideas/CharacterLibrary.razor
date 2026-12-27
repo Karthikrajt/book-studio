@@ -82,7 +82,7 @@
                         </a>
                         @if (picked || CanDraw(character))
                         {
-                            <button type="button" class="button button-small @(picked ? "" : "button-secondary")" aria-pressed="@(picked ? "true" : "false")" aria-label="@($"{(picked ? "Take out" : "Choose")} {character.Name} for a drawing book")"
+                            <button type="button" class="button button-small @(picked ? "" : "button-secondary")" aria-pressed="@(picked ? "true" : "false")" aria-label="@($"{(picked ? "Take out" : "Choose")} {character.Name} for a book")"
                                     @onclick="() => Pick(character.Id)" disabled="@(!picked && chosen.Count >= LibraryStars.MaxInDrawingBook)">
                                 <Icon Name="@(picked ? "check" : "plus")" Class="icon-sm" />
                             </button>
@@ -101,7 +101,7 @@
     {
         <div class="action-bar">
             <button type="button" class="button button-secondary" @onclick="ClearChosen">Clear @chosen.Count chosen</button>
-            <a class="button" href="ideas/new?characters=@string.Join(',', chosen)"><Icon Name="pencil" />Make a drawing book</a>
+            <a class="button" href="ideas/new?characters=@string.Join(',', chosen)"><Icon Name="pencil" />Make a book</a>
         </div>
     }
 </div>
@@ -116,13 +116,13 @@
     [SupplyParameterFromQuery(Name = "age")] public string? Age { get; set; }
     [SupplyParameterFromQuery(Name = "ready")] public bool ReadyOnly { get; set; }
 
-    /// <summary>The characters chosen for a drawing book, as IDs with commas. In the address too, so they stay chosen while the
+    /// <summary>The characters chosen for a colouring or drawing book, as IDs with commas. In the address too, so they stay chosen while the
     /// owner searches or looks at a character.</summary>
     [SupplyParameterFromQuery(Name = "chosen")] public string? Chosen { get; set; }
 
     private IReadOnlyList<string> chosen = [];
 
-    private bool CanDraw(ClassicCharacter character) => LibraryStars.Problem(BookStudio.Core.Books.BookType.HowToDraw, [character], Safety) is null;
+    private bool CanDraw(ClassicCharacter character) => LibraryStars.Problem(BookStudio.Core.Books.BookType.Colouring, [character], Safety) is null;
 
     private void Pick(string id)
     {

@@ -2204,6 +2204,16 @@
     }
   },
   {
+    "key": "library.colouring-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a colouring book with characters from the character library. {pages} says which character each page shows, with its look and old tale.",
+    "text": "This is a colouring book of characters from old tales. Each page shows ONE of them, large, in a simple, friendly scene from its own tale. The app has already chosen who is on each page, so keep this order: {pages} Write each subject in English as the character's exact name as given here, then what it does and where, such as \"Tortoise walking past a sleeping tree by the road\". When a character has more than one page, every scene is clearly different. The name is the character's name; when it has more than one page, add one or two words about the scene, such as \"Tortoise at the Finish\". The fact is one gentle sentence about the character's old tale, only from the notes given here. Choose a calm or happy moment: nobody is hurt, eaten or frightened, and nobody holds a weapon. Gods and sacred figures are shown with respect. Don't invent other characters.",
+    "samples": {
+      "pages": "Page 1: Tortoise: a small old tortoise with a green shell. Tortoise is patient, from the old tale \"The Tortoise and the Hare\" (Greek): a slow tortoise wins a race against a hare who naps."
+    }
+  },
+  {
     "key": "library.allowed",
     "category": "Checks",
     "outputFormat": "text",

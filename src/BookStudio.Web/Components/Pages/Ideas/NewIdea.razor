@@ -114,7 +114,7 @@
                             }
                             @if (LibraryStars.HasOwnPages(form.Type))
                             {
-                                <span class="field-hint">@(stars.Count == 1 ? "One character: every page shows it in a new pose." : "Each character gets its own page. With more pages than characters, they share them equally in different poses.")</span>
+                                <span class="field-hint">@(stars.Count == 1 ? "One character: every page shows it in a new pose or scene." : "Each character gets its own page. With more pages than characters, they share them equally.")</span>
                             }
                             @if (stars.Count < LibraryStars.MaxIn(form.Type))
                             {
@@ -142,7 +142,7 @@
                         }
                         else
                         {
-                            <span class="field-hint">Characters from the library can be in picture stories, comics and How to draw books only. This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
+                            <span class="field-hint">Characters from the library can be in picture stories, comics, colouring books and How to draw books only. This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
                         }
                     </div>
                 }
@@ -307,7 +307,7 @@
                         <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
                     </label>
                 }
-                @if (!Squad && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                @if (!Squad && !HasStars && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
@@ -414,7 +414,7 @@
     /// <summary>A character from the library to start from ("Make a story").</summary>
     [SupplyParameterFromQuery(Name = "character")] public string? CharacterId { get; set; }
 
-    /// <summary>The characters chosen in the library for a drawing book ("Make a drawing book"), as IDs with commas.</summary>
+    /// <summary>The characters chosen in the library for a drawing book ("Make a book"), as IDs with commas.</summary>
     [SupplyParameterFromQuery(Name = "characters")] public string? CharacterIds { get; set; }
 
     private readonly List<ClassicCharacter> stars = [];
@@ -550,9 +550,10 @@
         if (LibraryStars.Ids(CharacterIds).Select(Library.Find).OfType<ClassicCharacter>().Where(c => LibraryStars.WhyNot(c, Safety) is null).ToList() is { Count: > 0 } chosen)
         {
             stars.AddRange(chosen.Take(LibraryStars.MaxInDrawingBook));
-            form.Type = BookType.HowToDraw;
+            // A sacred figure can be coloured, but not taught in half-drawn steps.
+            form.Type = LibraryStars.Problem(BookType.HowToDraw, stars, Safety) is null ? BookType.HowToDraw : BookType.Colouring;
             form.PageCount = stars.Count == 1 ? defaultPageCount : MinCount;
-            form.Idea = LibraryStars.DrawingIdea(stars);
+            form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
             form.Theme = LibraryStars.DrawingTheme(stars);
         }
 
@@ -633,6 +634,12 @@
     /// <summary>Each kind of book starts at its usual size when the count is outside its range.</summary>
     private void TypeChanged()
     {
+        // The idea the app wrote follows the kind of book; the owner's own words stay.
+        if (stars.Count > 0 && LibraryStars.HasOwnPages(form.Type) && (form.Idea == LibraryStars.DrawingIdea(BookType.HowToDraw, stars) || form.Idea == LibraryStars.DrawingIdea(BookType.Colouring, stars)))
+        {
+            form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
+        }
+
         if (form.PageCount < MinCount || form.PageCount > MaxCount)
         {
             form.PageCount = form.Type switch

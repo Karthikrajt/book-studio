@@ -20,7 +20,7 @@ public static partial class LibraryStars
     public static bool CanBe(BookType type) => type is BookType.PictureStory or BookType.Comic || HasOwnPages(type);
 
     /// <summary>Books where every page shows one character, instead of a story they are all in.</summary>
-    public static bool HasOwnPages(BookType type) => type is BookType.HowToDraw;
+    public static bool HasOwnPages(BookType type) => type is BookType.HowToDraw or BookType.Colouring;
 
     /// <summary>The most characters a kind of book can have.</summary>
     public static int MaxIn(BookType type) => HasOwnPages(type) ? MaxInDrawingBook : Max;
@@ -35,7 +35,7 @@ public static partial class LibraryStars
 
         if (!CanBe(type))
         {
-            return "Characters from the library can be in picture stories, comics and How to draw books only.";
+            return "Characters from the library can be in picture stories, comics, colouring books and How to draw books only.";
         }
 
         if (characters.Count > MaxIn(type))
@@ -86,16 +86,21 @@ public static partial class LibraryStars
         return [.. cast.Where(c => named.Contains(c.Name))];
     }
 
+    /// <summary>Where Dishu and Ruva are in the plan of a drawing book. The usual words would keep every person off the pages,
+    /// and many characters are people.</summary>
+    public const string HeroPlan = "do not put them in the pages, which show only the characters of old tales named below, with withHeroes false on every page; still name them in the blurb";
+
     /// <summary>The idea that a drawing book starts with. The owner can change it.</summary>
-    public static string DrawingIdea(IReadOnlyList<ClassicCharacter> characters)
+    public static string DrawingIdea(BookType type, IReadOnlyList<ClassicCharacter> characters)
     {
+        var verb = type == BookType.HowToDraw ? "Learn to draw" : "Colour";
         if (characters is [var only])
         {
-            return $"Learn to draw {StoryName(only)} from \"{only.Story}\", in a new pose on every page";
+            return $"{verb} {StoryName(only)} from \"{only.Story}\", in a new {(type == BookType.HowToDraw ? "pose" : "scene")} on every page";
         }
 
         var names = characters.Take(4).Select(StoryName).ToList();
-        return $"Learn to draw {characters.Count} characters of old tales: {string.Join(", ", names)}{(characters.Count > names.Count ? " and more" : "")}";
+        return $"{verb} {characters.Count} characters of old tales: {string.Join(", ", names)}{(characters.Count > names.Count ? " and more" : "")}";
     }
 
     /// <summary>What the chosen characters have in common, for the theme of a drawing book.</summary>
