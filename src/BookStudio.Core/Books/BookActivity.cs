@@ -75,6 +75,11 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
     private static List<ActivityStage>? PlanStages(Book book, BookVersion? version, bool expectSample)
     {
         var sample = version?.Pages.OrderBy(p => p.Number).FirstOrDefault();
+        if (version is not null && (BookJourney.IsRewriting(book) || (BookJourney.IsStopped(book.StatusNote) && BookJourney.PendingRewrite(book) is not null)))
+        {
+            return RewriteStages(book);
+        }
+
         var samplePending = expectSample && version is not null && sample?.ImageAssetId is null;
         if (version is not null && book.StatusNote == Stories.StoryReview.CheckingNote)
         {
@@ -101,6 +106,32 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         if (expectSample)
         {
             stages.Add(new("Drawing a sample page", version is null ? StepState.Pending : StepState.Working));
+        }
+
+        stages.Add(new("Ready for your decision at Gate 1", StepState.Pending));
+        return stages;
+    }
+
+    /// <summary>What the AI writes at Gate 1, in the owner's words.</summary>
+    public static string PlanName(BookType type) => type switch
+    {
+        BookType.Comic => "script",
+        BookType.PictureStory => "story",
+        BookType.StoryCollection => "story ideas",
+        _ => "page list",
+    };
+
+    /// <summary>The owner asked for a new script, story or page list. The version on the screen is still the earlier one.</summary>
+    private static List<ActivityStage> RewriteStages(Book book)
+    {
+        var stages = new List<ActivityStage>
+        {
+            new("Your note saved", StepState.Done),
+            new($"Writing the new {PlanName(book.Type)}", StepState.Working, "It takes a few minutes. Until then you see the earlier one below."),
+        };
+        if (book.Type is BookType.PictureStory or BookType.Comic)
+        {
+            stages.Add(new("Checking safety and quality", StepState.Pending));
         }
 
         stages.Add(new("Ready for your decision at Gate 1", StepState.Pending));
