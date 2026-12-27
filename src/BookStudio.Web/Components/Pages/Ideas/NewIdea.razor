@@ -108,9 +108,17 @@
                                     </li>
                                 }
                             </ul>
-                            @if (stars.Count < LibraryStars.Max)
+                            @if (StarsProblem is { } problem)
                             {
-                                <input type="search" @bind="starSearch" @bind:event="oninput" placeholder="Add another by name (up to @LibraryStars.Max in all)" aria-label="Add another character from the library" />
+                                <span class="validation-message" role="alert">@problem</span>
+                            }
+                            @if (LibraryStars.HasOwnPages(form.Type))
+                            {
+                                <span class="field-hint">@(stars.Count == 1 ? "One character: every page shows it in a new pose or scene." : "Each character gets its own page. With more pages than characters, they share them equally.")</span>
+                            }
+                            @if (stars.Count < LibraryStars.MaxIn(form.Type))
+                            {
+                                <input type="search" @bind="starSearch" @bind:event="oninput" placeholder="Add another by name (up to @LibraryStars.MaxIn(form.Type) in all)" aria-label="Add another character from the library" />
                                 @if (!string.IsNullOrWhiteSpace(starSearch))
                                 {
                                     var matches = Matches();
@@ -134,7 +142,7 @@
                         }
                         else
                         {
-                            <span class="field-hint">Characters from the library can star in picture stories and comics only. This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
+                            <span class="field-hint">Characters from the library can be in picture stories, comics, colouring books and How to draw books only. This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
                         }
                     </div>
                 }
@@ -243,7 +251,7 @@
                             BookType.Comic => $"Between {ComicRules.MinPages} and {ComicRules.MaxPages}; {ComicRules.DefaultPages} is usual. Each page is one colour picture (about ₹7) that the app cuts into panels.",
                             BookType.StoryCollection => $"Between {StoryPartRules.MinStories} and {StoryPartRules.MaxStories}; {StoryPartRules.DefaultStories} is usual. Each story has {picturesPerStory} colour picture(s).",
                             BookType.ColourByExample => $"Between 10 and 80. {form.PageCount} pictures make a book of {ColourExample.InteriorPages(form.PageCount)} pages. {(ColourExample.StandardColour(ColourExample.InteriorPages(form.PageCount)) ? "KDP prints it at its cheaper colour price." : "From 28 pictures, KDP prints it at its cheaper colour price.")}",
-                            _ => "Between 10 and 80.",
+                            _ => $"Between {MinCount} and 80.",
                         })</span>
                     </label>
                 </div>
@@ -299,7 +307,7 @@
                         <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. On by default (Settings → Book defaults). Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
                     </label>
                 }
-                @if (!Squad && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                @if (!Squad && !HasStars && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
@@ -406,18 +414,25 @@
     /// <summary>A character from the library to start from ("Make a story").</summary>
     [SupplyParameterFromQuery(Name = "character")] public string? CharacterId { get; set; }
 
+    /// <summary>The characters chosen in the library for a drawing book ("Make a book"), as IDs with commas.</summary>
+    [SupplyParameterFromQuery(Name = "characters")] public string? CharacterIds { get; set; }
+
     private readonly List<ClassicCharacter> stars = [];
     private string? starSearch;
 
     private bool HasStars => stars.Count > 0 && LibraryStars.CanBe(form.Type);
 
+    /// <summary>Why the chosen characters don't fit this kind of book, or null when they do.</summary>
+    private string? StarsProblem => HasStars ? LibraryStars.Problem(form.Type, stars, Safety) : null;
+
     private List<ClassicCharacter> Matches() =>
-        [.. Library.Search(new CharacterSearch(starSearch, ReadyOnly: true)).Where(c => !stars.Contains(c) && LibraryStars.WhyNot(c, Safety) is null).Take(5)];
+        [.. Library.Search(new CharacterSearch(starSearch, ReadyOnly: true)).Where(c => !stars.Contains(c) && LibraryStars.Problem(form.Type, [c], Safety) is null).Take(5)];
 
     private void AddStar(ClassicCharacter character)
     {
         stars.Add(character);
         starSearch = null;
+        form.PageCount = Math.Max(form.PageCount, MinCount);
     }
 
     private static readonly string[] StepNames = ["Book information", "Book settings", "Series and author"];
@@ -428,7 +443,7 @@
     private void Next()
     {
         ideaMissing = step == 1 && string.IsNullOrWhiteSpace(form.Idea);
-        if (!ideaMissing)
+        if (!ideaMissing && StarsProblem is null)
         {
             step++;
             if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad && !HasStars)
@@ -533,6 +548,16 @@
             form.AgeRange = character.AgeRange == "3-8" ? "4-8" : character.AgeRange;
         }
 
+        if (LibraryStars.Ids(CharacterIds).Select(Library.Find).OfType<ClassicCharacter>().Where(c => LibraryStars.WhyNot(c, Safety) is null).ToList() is { Count: > 0 } chosen)
+        {
+            stars.AddRange(chosen.Take(LibraryStars.MaxInDrawingBook));
+            // A sacred figure can be coloured, but not taught in half-drawn steps.
+            form.Type = LibraryStars.Problem(BookType.HowToDraw, stars, Safety) is null ? BookType.HowToDraw : BookType.Colouring;
+            form.PageCount = stars.Count == 1 ? defaultPageCount : MinCount;
+            form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
+            form.Theme = LibraryStars.DrawingTheme(stars);
+        }
+
         if (SuggestionId is { } id && await QueryAsync(db => db.BookProposals.FirstOrDefaultAsync(p => p.Id == id && p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting)) is { } proposal)
         {
             form.Type = proposal.Type;
@@ -610,6 +635,12 @@
     /// <summary>Each kind of book starts at its usual size when the count is outside its range.</summary>
     private void TypeChanged()
     {
+        // The idea the app wrote follows the kind of book; the owner's own words stay.
+        if (stars.Count > 0 && LibraryStars.HasOwnPages(form.Type) && (form.Idea == LibraryStars.DrawingIdea(BookType.HowToDraw, stars) || form.Idea == LibraryStars.DrawingIdea(BookType.Colouring, stars)))
+        {
+            form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
+        }
+
         if (form.PageCount < MinCount || form.PageCount > MaxCount)
         {
             form.PageCount = form.Type switch
@@ -636,7 +667,7 @@
         return $"About {(int)(BookStudio.Core.Activities.ActivityRules.MaxPaidShare * 100)}% of pages need an AI picture; the rest are made by the app for free. You see each page's activity and the cost at Gate 1.";
     }
 
-    private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.Comic => ComicRules.MinPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => 10 };
+    private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.Comic => ComicRules.MinPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => HasStars ? Math.Max(10, stars.Count) : 10 };
 
     private int MaxCount => form.Type switch { BookType.PictureStory => StoryRules.MaxStoryPages, BookType.Comic => ComicRules.MaxPages, BookType.StoryCollection => StoryPartRules.MaxStories, _ => 80 };
 

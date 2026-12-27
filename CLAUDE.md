@@ -59,7 +59,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Dishu and Ruva's friends** (`Book.FriendsLook`, rules in `Friends`): Prithvik, Prithviksha and a little boy, who join a book
   when the owner ticks it. They are drawn from the owner's own pictures, which any character can use instead of AI ones.
 - **Characters of old tales** (`Book.LibraryCharacterIds`, rules in `LibraryStars`): up to four ready characters of the character
-  library, chosen by the owner, who star in a picture story book or comic.
+  library, chosen by the owner, who star in a picture story book or comic; up to 30 in a colouring or how to draw book, one on
+  each page (or one character on every page).
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.
@@ -85,7 +86,7 @@ deploy/                        VPS setup script, systemd units, nginx config
    One exception (the owner's decision of 2026-12-25): a **history book** (a story collection of the kind History) may tell of real people
    who died more than 60 years ago, when the owner approved each name and ticked the facts at Gate 1. They are never on the cover, and
    names in the Emblems and Names Act (Gandhi, Nehru, Shivaji) are never used. A story is held until its words match the ticked facts or the owner confirms them.
-   A second exception (the owner's decision of 2026-12-26): a story book or comic may star **characters of old tales** from the character
+   A second exception (the owner's decision of 2026-12-26): a story book, comic or (from 2026-12-28) colouring or how to draw book may star **characters of old tales** from the character
    library (`data/character-library`), only those marked ready to use. Folk-tale heroes who were real people (Birbal, Tenali Raman) are allowed.
    Every drawing is a new design, never a copy of a film's or studio's look.
 6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.

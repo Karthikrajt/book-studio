@@ -1,4 +1,5 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Characters;
 using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Characters;
 using BookStudio.Infrastructure.Data;
@@ -39,7 +40,7 @@ public sealed class BookWorkflow(
             Idea = idea.Idea.Trim(),
             Theme = string.IsNullOrWhiteSpace(idea.Theme) ? idea.Idea.Trim() : idea.Theme.Trim(),
             AgeRange = idea.AgeRange.Trim(),
-            PageCount = idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, 10, 80),
+            PageCount = idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, LibraryStars.HasOwnPages(idea.Type) ? Math.Max(10, LibraryStars.Ids(stars).Count) : 10, 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
             // A picture story follows Dishu and Ruva, so they are in every scene. A superhero book is about the boys
@@ -53,6 +54,8 @@ public sealed class BookWorkflow(
                 // A comic stars Dishu and Ruva, or has its own characters and no Dishu and Ruva at all (Phase 22).
                 BookType.Comic => idea.HeroPresence == HeroPresence.None ? HeroPresence.None : HeroPresence.EveryPage,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
+                // The pages of a drawing book belong to the library characters; the owner can add the boys at Gate 1.
+                _ when stars is not null => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
             KiteSquad = kiteSquad,
@@ -197,6 +200,12 @@ public sealed class BookWorkflow(
             throw new InvalidOperationException(missing);
         }
 
+        // A character was taken out and the new page list could not be made: the old one still has it.
+        if (LibraryStars.HasOwnPages(book.Type) && book.LibraryCharacterIds is not null && book.CurrentVersion.Pages.FirstOrDefault(p => library.OnPage(book, p).Count == 0) is { } nobody)
+        {
+            throw new InvalidOperationException($"Page {nobody.Number} doesn't show a character of this book. Ask for a new page list with a note first.");
+        }
+
         Log(book, 1, ApprovalDecision.Approved, by, note);
         book.MoveTo(BookStatus.IdeaApproved, "Waiting for the generator");
         await db.SaveChangesAsync(cancellationToken);
@@ -213,6 +222,42 @@ public sealed class BookWorkflow(
         book.StatusNote = NewStoryNote;
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note, CancellationToken.None));
+    }
+
+    /// <summary>At Gate 1, takes one library character out of a drawing book and makes a new page list without it.</summary>
+    public async Task TakeOutCharacterAsync(Guid bookId, string characterId, string by, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        AtGateOne(book);
+        EnsureNotRewriting(book);
+        var ids = LibraryStars.Ids(book.LibraryCharacterIds);
+        var left = ids.Where(id => !id.Equals(characterId, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (!LibraryStars.HasOwnPages(book.Type) || left.Count == ids.Count)
+        {
+            throw new InvalidOperationException("This character isn't in the book.");
+        }
+
+        if (left.Count == 0)
+        {
+            throw new InvalidOperationException("The book needs at least one character. Reject the idea if you don't want it.");
+        }
+
+        var before = library.Chosen(book);
+        var after = before.Where(c => !c.Id.Equals(characterId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var name = before.Except(after).FirstOrDefault()?.Name ?? characterId;
+        if (book.Idea == LibraryStars.DrawingIdea(book.Type, before) && after.Count > 0)
+        {
+            // The idea the app wrote names the characters; the owner's own words stay.
+            book.Idea = LibraryStars.DrawingIdea(book.Type, after);
+        }
+
+        // A book with one page for each character gets a page shorter.
+        book.PageCount = book.PageCount == ids.Count ? Math.Max(10, left.Count) : book.PageCount;
+        book.LibraryCharacterIds = string.Join(',', left);
+        Log(book, 1, ApprovalDecision.Redo, by, $"Took out {name}");
+        book.StatusNote = NewStoryNote;
+        await db.SaveChangesAsync(cancellationToken);
+        jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null, CancellationToken.None));
     }
 
     /// <summary>The owner's own changes to the look of the book at Gate 1: a new version holds them, and the change
