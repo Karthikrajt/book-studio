@@ -14,6 +14,13 @@ function watchErrors(page) {
   return errors;
 }
 
+/** Waits until a glide to a part of the page has ended: the browser ignores a second glide to the same place. */
+const atRest = page => page.evaluate(() => new Promise(done => {
+  let [last, still] = [scrollY, 0];
+  const look = () => { still = scrollY === last ? still + 1 : 0; last = scrollY; if (still > 12) done(); else requestAnimationFrame(look); };
+  look();
+}));
+
 const cutWords = page => page.evaluate(() =>
   [...document.querySelectorAll('h1,h2,h3,p,dt,dd,a,button,legend,strong,label span')]
     .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.skip,.note'))
@@ -77,6 +84,7 @@ test('B. the menu, a card and an old link each show only that kind on the shelf'
   if (phone(page)) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Toys' }).click();
   await shows('toys');
+  await atRest(page);
   await page.locator('.card.books').click();
   await shows('books');
   await page.goto('about:blank');
@@ -90,15 +98,10 @@ test('B. the hero, the promotion and the footer lead to their parts of the page'
   await page.goto('/');
   // Each link is pressed once the page has come to rest, as a person would, and the part must rest right under the header.
   const gap = part => page.evaluate(id => Math.round(document.querySelector(id).getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom), part);
-  const atRest = () => page.evaluate(() => new Promise(done => {
-    let [last, still] = [scrollY, 0];
-    const look = () => { still = scrollY === last ? still + 1 : 0; last = scrollY; if (still > 12) done(); else requestAnimationFrame(look); };
-    look();
-  }));
   for (const [name, part] of [['Discover our books', '#book'], ['Plan a party table', '#party'], ['Party gift finder', '#party']]) {
     await page.getByRole('link', { name }).click();
     await expect.poll(async () => { const at = await gap(part); return at >= 0 && at <= 20; }, { timeout: 10_000 }).toBe(true);
-    await atRest();
+    await atRest(page);
     expect(await gap(part)).toBeGreaterThanOrEqual(0);
     expect(await gap(part)).toBeLessThanOrEqual(20);
   }
