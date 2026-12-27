@@ -35,6 +35,8 @@ async function signIn(page) {
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
 const save = page => page.getByRole('button', { name: 'Save', exact: true });
+/** Presses Save and waits for the server: the note of the save before can still be on the screen. */
+const saved = (page, button) => Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), button.click()]);
 const said = (page, text) => expect(page.locator('.toast')).toContainText(text);
 
 const PRODUCT = 'Test picnic colouring book';
@@ -62,7 +64,7 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
 
   await page.goto('/admin/#/delivery');
   await page.getByLabel('Delivery charge for one order (₹)').fill('50');
-  await save(page).first().click();
+  await saved(page, save(page).first());
   await said(page, 'Saved');
 
   // Seven policy texts, typed one by one, would test nothing more: one goes through the page, the rest through the API.
@@ -71,7 +73,7 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
   await page.goto('/admin/#/content');
   await page.getByText('Terms and conditions (draft)').click();
   await page.getByRole('button', { name: 'Start from the draft' }).first().click();
-  await save(page).click();
+  await saved(page, save(page));
   await said(page, 'Saved');
 
   await page.goto('/admin/#/products/new');

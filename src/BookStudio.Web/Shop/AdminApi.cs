@@ -487,6 +487,7 @@ public static class AdminApi
         });
         api.MapPut("/settings", async (StoreSettings input, HttpContext http, ShopSettingsStore settings, ShopDbContext db, ShopLog log, CancellationToken ct) => await db.InTransactionAsync(async () =>
         {
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(43002)", ct); // One save at a time: both pages write the same row, and neither may undo the other.
             var old = await settings.GetAsync(ct);
             (input.Policies, input.Questions, input.HomeSections, input.HiddenSections) = (old.Policies, old.Questions, old.HomeSections, old.HiddenSections); // These have their own page.
             input.Gstin = input.Gstin.Trim().ToUpperInvariant();
@@ -505,6 +506,7 @@ public static class AdminApi
         }, ct)).Needs(Permissions.Settings);
         api.MapPut("/settings/content", async (ContentInput input, HttpContext http, ShopSettingsStore settings, ShopDbContext db, ShopLog log, CancellationToken ct) => await db.InTransactionAsync(async () =>
         {
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(43002)", ct); // See above.
             var store = await settings.GetAsync(ct);
             if (input.Policies.Any(p => p.Key.Length > 30 || p.Value.Length > 30_000) || input.Policies.Count > 20 || input.Questions.Count > 100 || input.Questions.Any(q => q.Ask.Length > 300 || q.Answer.Length > 3000 || q.Group.Length > 60)) throw new ShopRuleException("One of the texts is too long.");
             store.Policies = input.Policies.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value.Trim());

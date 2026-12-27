@@ -52,6 +52,29 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
     }
 
     [Fact]
+    public async Task Two_settings_pages_saved_at_once_keep_both_changes()
+    {
+        var admin = await site.StaffAsync(Permissions.SuperAdmin);
+        async Task<StoreSettings> NowAsync() => (await admin.GetAsync("/api/v1/admin/settings", Ok)).GetProperty("store").Deserialize<StoreSettings>(ShopJson.Options)!;
+        async Task PutAsync(string path, object body) => Assert.Equal(Done, (await admin.PutAsJsonAsync("/api/v1/admin/" + path, body, ShopJson.Options)).StatusCode);
+        Task TextsAsync(StoreSettings now, List<string> hidden) => PutAsync("settings/content", new { now.Policies, now.Questions, now.HomeSections, HiddenSections = hidden });
+
+        var before = await NowAsync();
+        for (var i = 1; i <= 8; i++)
+        {
+            var form = await NowAsync();
+            form.ReturnDays = 20 + i;
+            await Task.WhenAll(PutAsync("settings", form), TextsAsync(before, [$"part-{i}"]));
+            var after = await NowAsync();
+            Assert.Equal(20 + i, after.ReturnDays);
+            Assert.Equal([$"part-{i}"], after.HiddenSections);
+        }
+
+        await PutAsync("settings", before);
+        await TextsAsync(before, before.HiddenSections);
+    }
+
+    [Fact]
     public async Task Every_admin_list_answers_and_none_shows_a_secret()
     {
         var admin = await site.StaffAsync(Permissions.SuperAdmin);
