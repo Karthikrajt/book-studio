@@ -39,7 +39,7 @@ sql(`CREATE DATABASE ${name}`, 'postgres');
 const env = {
   ...process.env, ASPNETCORE_ENVIRONMENT: 'Production', DOTNET_ENVIRONMENT: 'Production', ASPNETCORE_URLS: 'http://localhost:4181',
   ConnectionStrings__Default: `Host=${pg.hostname};Port=${pg.port || 5432};Database=${name};Username=${pg.username};Password=${pg.password}`,
-  Files__Root: join(folder, 'files'), Setup__CodePath: join(folder, 'code.txt'), Ai__Provider: 'Fake', Shop__Path: join(root, 'ecommerce/web/dist'), Shop__StrictPerMinute: '100000',
+  Files__Root: join(folder, 'files'), DataProtection__KeysPath: join(folder, 'keys'), Setup__CodePath: join(folder, 'code.txt'), Ai__Provider: 'Fake', Shop__Path: join(root, 'ecommerce/web/dist'), Shop__StrictPerMinute: '100000',
   Shop__razorpay__Enabled: 'true', Shop__razorpay__KeyId: 'rzp_test_standin', Shop__razorpay__KeySecret: SECRET, Shop__razorpay__WebhookSecret: 'stand-in-webhook', Shop__razorpay__BaseUrl: 'http://localhost:4180/v1/',
 };
 // What the web app and the worker say, to read after a failure (GitHub prints it).
