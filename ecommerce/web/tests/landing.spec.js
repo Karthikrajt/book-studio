@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { AGES, BUDGETS, CHILDREN, KINDS, MOST_CHILDREN, PRODUCTS, byId, cleanCart, from, matches, places, rupees, total, withAmount } from '../src/products.js';
+import { FACTS } from '../src/facts.jsx';
 
 const phone = page => page.viewportSize().width < 860;
 const cartButton = page => page.getByRole('button', { name: /^Cart, / });
-const products = page => page.locator('.product:not(.to-party)');
+const products = page => page.locator('.product');
 
 function watchErrors(page) {
   const errors = [];
@@ -12,6 +13,13 @@ function watchErrors(page) {
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   return errors;
 }
+
+/** Waits until a glide to a part of the page has ended: the browser ignores a second glide to the same place. */
+const atRest = page => page.evaluate(() => new Promise(done => {
+  let [last, still] = [scrollY, 0];
+  const look = () => { still = scrollY === last ? still + 1 : 0; last = scrollY; if (still > 12) done(); else requestAnimationFrame(look); };
+  look();
+}));
 
 const cutWords = page => page.evaluate(() =>
   [...document.querySelectorAll('h1,h2,h3,p,dt,dd,a,button,legend,strong,label span')]
@@ -68,7 +76,7 @@ test('B. every link leads to a part of the page or to a kind of product', async 
 
 test('B. the menu, a card and an old link each show only that kind on the shelf', async ({ page }) => {
   const shows = async kind => {
-    await expect(products(page).locator('h3')).toHaveText(PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
+    await expect(products(page).locator('h4')).toHaveText(PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
     await expect(page.locator('#shop-title')).toHaveText(KINDS[kind].name);
     await expect(page.locator('#shop-title')).toBeInViewport({ timeout: 10_000 });
   };
@@ -76,6 +84,7 @@ test('B. the menu, a card and an old link each show only that kind on the shelf'
   if (phone(page)) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Toys' }).click();
   await shows('toys');
+  await atRest(page);
   await page.locator('.card.books').click();
   await shows('books');
   await page.goto('about:blank');
@@ -83,6 +92,66 @@ test('B. the menu, a card and an old link each show only that kind on the shelf'
   await shows('gifts');
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(products(page)).toHaveCount(PRODUCTS.length);
+});
+
+test('B. the hero, the promotion and the footer lead to their parts of the page', async ({ page }) => {
+  await page.goto('/');
+  // Each link is pressed once the page has come to rest, as a person would, and the part must rest right under the header.
+  const gap = part => page.evaluate(id => Math.round(document.querySelector(id).getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom), part);
+  for (const [name, part] of [['Discover our books', '#book'], ['Plan a party table', '#party'], ['Party gift finder', '#party']]) {
+    await page.getByRole('link', { name }).click();
+    await expect.poll(async () => { const at = await gap(part); return at >= 0 && at <= 20; }, { timeout: 10_000 }).toBe(true);
+    await atRest(page);
+    expect(await gap(part)).toBeGreaterThanOrEqual(0);
+    expect(await gap(part)).toBeLessThanOrEqual(20);
+  }
+  await page.getByRole('link', { name: 'Explore return gifts' }).click();
+  await expect(products(page).locator('h4')).toHaveText(PRODUCTS.filter(p => p.kind === 'gifts').map(p => p.name));
+  await expect(page.locator('#shop-title')).toBeInViewport({ timeout: 10_000 });
+});
+
+test('B. nothing on the page is a placeholder', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#root')).not.toContainText(/to be confirmed|will be written|coming soon|lorem/i);
+});
+
+test('B. a tap outside closes the phone menu', async ({ page }) => {
+  test.skip(!phone(page), 'computers show the whole menu');
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await page.mouse.click(20, page.viewportSize().height - 20);
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('B. cards of one kind have the same size', async ({ page }) => {
+  await page.goto('/');
+  const sizes = sel => page.locator(sel).evaluateAll(all => new Set(all.map(e => `${Math.round(e.offsetWidth / 2)} x ${Math.round(e.offsetHeight / 2)}`)).size);
+  expect(await sizes('.card')).toBe(1);
+  expect(await sizes('.product:first-child .stand')).toBe(1);
+  expect(await sizes('.product:not(:first-child) .stand')).toBe(1);
+  expect(await sizes('.product:not(:first-child) .button')).toBe(1);
+});
+
+test('B. the children never cover a button, a heading or a product name', async ({ page }) => {
+  await page.goto('/');
+  const covered = () => page.evaluate(() => {
+    const words = [...document.querySelectorAll('.shelf :is(.button, .tabs button, h2, h3, h4), .party :is(h2, p, label)')];
+    return [...document.querySelectorAll('.to-party > img, .party-head img')].flatMap(img => {
+      const a = img.getBoundingClientRect();
+      return words.filter(e => {
+        const b = e.getBoundingClientRect();
+        return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+      }).map(e => e.textContent);
+    });
+  });
+  expect(await covered()).toEqual([]);
+  if (phone(page)) return;
+  // Between the usual screen sizes too.
+  for (const width of [860, 900, 960, 1100, 1199, 1200, 1320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await covered(), `${width} px wide`).toEqual([]);
+  }
 });
 
 test('B. every product is marked as a sample', async ({ page }) => {
@@ -101,7 +170,7 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to the products' })).toBeFocused();
   const names = [];
-  for (let i = 0; i < 62; i++) {
+  for (let i = 0; i < 70; i++) {
     await page.keyboard.press('Tab');
     names.push(await page.evaluate(() => {
       const e = document.activeElement;
@@ -110,7 +179,7 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
       return `${e.name || e.getAttribute('aria-label') || e.textContent.trim()}${getComputedStyle(ring).outlineStyle === 'none' ? ' WITHOUT A RING' : ''}`;
     }));
   }
-  for (const name of ['Cart, 0 items', 'Explore gifts', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'gift', 'Add 20 to cart', 'Contact']) expect(names).toContain(name);
+  for (const name of ['Cart, 0 items', 'Explore gifts', 'Discover our books', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'gift', 'Explore return gifts', 'Plan a party table', 'Add 20 to cart', 'Privacy policy']) expect(names).toContain(name);
   expect(names.filter(n => n.includes('WITHOUT A RING'))).toEqual([]);
 });
 
@@ -193,7 +262,6 @@ test('C. a product opens with what you get, and closes with Escape, the cross an
   const sheet = page.getByRole('dialog');
   await look.click();
   await expect(sheet).toContainText('One engine and two wagons');
-  await expect(sheet).toContainText('To be confirmed: size and safe age');
   expect(await cutWords(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
@@ -215,10 +283,9 @@ test('C. a product opens with what you get, and closes with Escape, the cross an
 
 test('C. every help button opens its own text', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Contact', 'Delivery', 'Returns and refunds', 'Privacy']) {
+  for (const name of Object.values(FACTS).map(f => f.title)) {
     await page.getByRole('navigation', { name: 'Help' }).getByRole('button', { name }).click();
     await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(name);
-    await expect(page.getByRole('dialog')).toContainText('To be confirmed');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.waitForTimeout(150);

@@ -3,10 +3,12 @@ import Hero from './Hero.jsx';
 import Cards from './Cards.jsx';
 import Shelf from './Shelf.jsx';
 import Book from './Book.jsx';
+import Gifts from './Gifts.jsx';
 import Party from './Party.jsx';
+import Why from './Why.jsx';
 import Sheet from './Sheet.jsx';
 import Icon from './Icon.jsx';
-import { FACTS, Gap } from './facts.jsx';
+import { FACTS } from './facts.jsx';
 import { isCalm } from './calm.js';
 import { KINDS, byId, cleanCart, count, withAmount } from './products.js';
 
@@ -39,14 +41,23 @@ function fly(from, to) {
 function Header({ items, cartButton, onCart, go }) {
   const [open, setOpen] = useState(false);
   const button = useRef(null);
+  const top = useRef(null);
+  // A tap anywhere else closes the phone menu.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = e => { if (!top.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
   return (
-    <header onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
+    <header ref={top} onKeyDown={e => { if (e.key === 'Escape' && open) { setOpen(false); button.current.focus(); } }}>
       <a className="brand" href="#top">
         <img src="./pictures/logo.webp" alt="" width="192" height="210" />
         <span>Dhi-Ruv’s <br />Adventure</span>
       </a>
       <nav id="menu" className={open ? 'open' : ''} aria-label="Shop" onClick={() => setOpen(false)}>
         {Object.entries(KINDS).map(([kind, k]) => <a key={kind} href={`#${kind}`} onClick={go(kind)}>{k.name}</a>)}
+        <a href="#why">Why us</a>
         <a href="#parents">For parents</a>
       </nav>
       <button className="cart-button" ref={cartButton} onClick={onCart} aria-label={`Cart, ${items === 1 ? '1 item' : `${items} items`}`}>
@@ -140,15 +151,16 @@ export default function App() {
         <Cards go={go} />
         <Shelf show={show} setShow={setShow} onLook={id => open({ look: id })} onAdd={add} />
         <Book onAdd={add} onLook={id => open({ look: id })} />
+        <Gifts go={go} />
         <Party onAdd={add} />
+        <Why />
         <section className="parents" id="parents">
           <h2>Good to know before you buy</h2>
           <dl>
-            {['delivery', 'payment', 'returns', 'privacy'].map(id => (
+            {Object.entries(FACTS).map(([id, f]) => (
               <div key={id}>
-                <dt><Icon name={FACTS[id].icon} />{FACTS[id].title}</dt>
-                <dd>{FACTS[id].short}</dd>
-                {FACTS[id].gaps.map(g => <dd key={g}><Gap>{g}</Gap></dd>)}
+                <dt><Icon name={f.icon} />{f.title}</dt>
+                <dd>{f.short}</dd>
               </div>
             ))}
           </dl>
@@ -162,11 +174,13 @@ export default function App() {
         <nav aria-label="Shop, at the end of the page">
           <strong>Shop</strong>
           {Object.entries(KINDS).map(([kind, k]) => <a key={kind} href={`#${kind}`} onClick={go(kind)}>{k.name}</a>)}
+          <a href="#party">Party gift finder</a>
         </nav>
         <nav aria-label="Help">
           <strong>Help</strong>
-          {['contact', 'delivery', 'returns', 'privacy'].map(id => <button className="plain" key={id} onClick={() => open({ fact: id })}>{FACTS[id].title}</button>)}
+          {Object.entries(FACTS).map(([id, f]) => <button className="plain" key={id} onClick={() => open({ fact: id })}>{f.title}</button>)}
         </nav>
+        <p className="rights">© 2026 Dhi-Ruv’s Adventure</p>
       </footer>
       <div className="note" role="status" data-on={Boolean(note)}>
         {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}

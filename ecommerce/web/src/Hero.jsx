@@ -34,6 +34,11 @@ function Doorway() {
       </picture>
       <img className="sign" src="./pictures/logo.webp" alt="" width="192" height="210" />
       <i className="glow lantern" /><i className="glow star" /><i className="glow star two" />
+      <div className="children" role="img" aria-label="Four happy children at the open doors: Dishu with a gift, Ruva with a book, a girl with a big parcel and a boy untying a ribbon.">
+        <img src="./pictures/brothers.webp" alt="" width="540" height="760" />
+        <img src="./pictures/friend-girl.webp" alt="" width="295" height="620" />
+        <img src="./pictures/friend-boy.webp" alt="" width="466" height="560" />
+      </div>
       {doors && <div className="doorway" aria-hidden="true">{leaf('left')}{leaf('right')}</div>}
     </div>
   );
@@ -48,6 +53,7 @@ export default function Hero({ go }) {
         <h1>Little gifts. <span>Big adventures.</span></h1>
         <p>Books, toys and return gifts for happy children.</p>
         <a className="button" href="#shop" onClick={go('all')}>Explore gifts<Icon name="arrow" /></a>
+        <a className="hero-more" href="#book">Discover our books</a>
       </div>
     </section>
   );

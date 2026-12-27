@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { AGES, BUDGETS, CHILDREN, MOST_CHILDREN, matches, places, rupees } from './products.js';
 
-function Choice({ legend, name, options, value, onChange }) {
+function Choice({ step, legend, name, options, value, onChange }) {
   return (
     <fieldset>
-      <legend>{legend}</legend>
+      <legend><i aria-hidden="true">{step}</i>{legend}</legend>
       <div className="choice">
         {options.map(o => (
           <label key={o.id}>
@@ -34,20 +34,26 @@ export default function Party({ onAdd }) {
   return (
     <section className="party" id="party">
       <div className="party-head">
-        <h2>Find return gifts for a party</h2>
-        <p>Choose for one child, and see a gift for every guest on the table.</p>
+        <div>
+          <h2>Find return gifts for a party</h2>
+          <p>Choose for one child, and see a gift for every guest on the table.</p>
+        </div>
+        <img src="./pictures/friend-girl.webp" alt="" width="295" height="620" loading="lazy" />
       </div>
       <form className="party-ask" onSubmit={e => e.preventDefault()}>
-        <Choice legend="How old are the children?" name="age" options={AGES} value={age} onChange={setAge} />
+        <Choice step="1" legend="How old are the children?" name="age" options={AGES} value={age} onChange={setAge} />
         <fieldset>
-          <legend>How many children?</legend>
-          <div className="choice">
+          <legend><i aria-hidden="true">2</i>How many children?</legend>
+          <div className="choice" style={{ '--n': CHILDREN.length }}>
             {CHILDREN.map(n => (
               <label key={n}>
                 <input type="radio" name="children" checked={children === n} onChange={() => setChildren(n)} />
                 <span>{n}</span>
               </label>
             ))}
+          </div>
+          <div className="exact">
+            <span>Exact number</span>
             <div className="stepper" role="group" aria-label="Exact number of children">
               <button type="button" aria-label="One child fewer" disabled={children <= 1} onClick={() => change(children - 1)}><Icon name="minus" /></button>
               <b>{children}</b>
@@ -55,7 +61,7 @@ export default function Party({ onAdd }) {
             </div>
           </div>
         </fieldset>
-        <Choice legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
+        <Choice step="3" legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
         <fieldset className="gifts">
           <legend>{found.length === 1 ? 'This gift fits' : `${found.length} gifts fit. Tap one to lay the table`}</legend>
           {found.map(p => (
@@ -65,6 +71,7 @@ export default function Party({ onAdd }) {
                 <img src={`./pictures/${p.id}.webp`} alt="" loading="lazy" />
                 <strong>{p.name}</strong>
                 <em>{rupees(p.price)} a child</em>
+                <span className="tick"><Icon name="tick" /></span>
               </span>
             </label>
           ))}

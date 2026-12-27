@@ -16,7 +16,6 @@ function Look({ product: p, onAdd }) {
         <h3>What you get</h3>
         <ul className="gets">
           {p.gets.map(g => <li key={g}>{g}</li>)}
-          <li><Gap>{new Intl.ListFormat('en-IN').format(p.gaps.map(g => g.toLowerCase()))}</Gap></li>
         </ul>
         <button className="button" onClick={() => onAdd(p.id, 1)}>Add to cart</button>
       </div>
@@ -73,7 +72,7 @@ function Fact({ id }) {
     <>
       <h2 id="sheet-title">{f.title}</h2>
       <p>{f.short}</p>
-      {f.gaps.map(g => <p key={g}><Gap>{g}</Gap></p>)}
+      {f.more?.map(line => <p key={line}>{line}</p>)}
     </>
   );
 }

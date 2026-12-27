@@ -1,34 +1,29 @@
-/** Something the owner still has to tell us. It shows on the page, so nobody takes a guess for a promise. */
+/** Something the cart can't know yet. It is shown there, so nobody takes a guess for a promise. */
 export const Gap = ({ children }) => <span className="gap">To be confirmed: {children}</span>;
 
+// Only what is true today. The page and the footer show every fact in this list, and nothing that is missing.
+// Still to come from the owner, each as one more entry here: contact (phone or WhatsApp, email, name and address), delivery of toys and gifts
+// (where, how long, how much), ways to pay, returns and refunds, and terms and conditions.
 export const FACTS = {
+  pdf: {
+    title: 'PDF books',
+    icon: 'download',
+    short: 'A PDF book is a file that you print at home. Print it again when the crayons have been busy.',
+  },
   delivery: {
     title: 'Delivery',
     icon: 'truck',
-    short: 'PDF books are files, so nothing is sent by post. Toys and gifts are real things that we send.',
-    gaps: ['where we deliver, how long it takes and what it costs'],
+    short: 'PDF books need no delivery: nothing is sent by post, so there is no delivery charge.',
   },
-  payment: {
-    title: 'Paying',
-    icon: 'card',
-    short: 'All prices are in rupees. You see the full amount before you pay.',
-    gaps: ['the ways to pay'],
-  },
-  returns: {
-    title: 'Returns and refunds',
-    icon: 'back',
-    short: 'The rules for PDF files and for toys will be written here.',
-    gaps: ['the return and refund rules'],
+  prices: {
+    title: 'Prices',
+    icon: 'rupee',
+    short: 'Every price is in rupees, and the cart adds them up for you. You can’t order or pay yet.',
   },
   privacy: {
-    title: 'Privacy',
+    title: 'Privacy policy',
     icon: 'lock',
     short: 'No ads and no tracking on this website. Your cart is kept only on your own phone or computer.',
-    gaps: ['what we keep when you order'],
-  },
-  contact: {
-    title: 'Contact',
-    short: 'Ask us about a gift, a book or an order.',
-    gaps: ['phone or WhatsApp number', 'email', 'name and address of the business'],
+    more: ['We don’t ask for your name, phone number, email or payment details on this page.', 'Like most websites, our server notes the internet address and time of each visit, to keep the site working and safe.'],
   },
 };

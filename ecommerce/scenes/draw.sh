@@ -12,4 +12,5 @@ python hero.py "$owner/blue-door" $public
 python things.py 1000 48 "$out/things" "$out/cover.png"
 python cards.py 40 "$out/shop" "$out/cover.png"
 python party.py 40 "$out/shop"
+python promo.py 56 "$out/shop"
 python pictures.py "$out/things" "$out/shop" $public

@@ -2,6 +2,8 @@ import Icon from './Icon.jsx';
 import { isCalm } from './calm.js';
 import { KINDS, PRODUCTS, format, rupees } from './products.js';
 
+// The sign above each shelf.
+const SIGNS = { books: 'PDF to print', toys: 'Toys to play with', gifts: 'Gifts for every guest' };
 const ICONS = { books: 'download', toys: 'toy', gifts: 'gift' };
 
 export const Format = ({ product }) => <span className={`format ${product.kind}`}><Icon name={ICONS[product.kind]} />{format(product)}</span>;
@@ -15,8 +17,28 @@ const tilt = e => {
 };
 const rest = e => { e.currentTarget.style.removeProperty('--x'); e.currentTarget.style.removeProperty('--y'); };
 
+function Product({ product: p, onLook, onAdd }) {
+  return (
+    <li className="product">
+      <div className="stage">
+        <span className="sample">Sample</span>
+        <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
+          <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />
+        </button>
+        <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
+      </div>
+      <div className="product-words">
+        <h4>{p.name}</h4>
+        <p className="about">{p.about}</p>
+        <button className="button small" aria-label={`Add to cart: ${p.name}`} onClick={e => onAdd(p.id, 1, e.currentTarget.closest('.product').querySelector('img'))}><Icon name="cart" />Add to cart</button>
+      </div>
+    </li>
+  );
+}
+
+/** All products, on one shelf for each kind. The buttons above show one shelf alone. */
 export default function Shelf({ show, setShow, onLook, onAdd }) {
-  const shown = PRODUCTS.filter(p => show === 'all' || p.kind === show);
+  const kinds = Object.keys(KINDS).filter(kind => show === 'all' || show === kind);
   return (
     <section className="shelf" id="shop" aria-labelledby="shop-title">
       <div className="shelf-head">
@@ -27,32 +49,24 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
           ))}
         </div>
       </div>
-      <ul className="products">
-        {shown.map(p => (
-          <li key={p.id} className="product">
-            <span className="sample">Sample</span>
-            <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
-              <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />
-            </button>
-            <div className="product-words">
-              <Format product={p} />
-              <h3>{p.name}</h3>
-              <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
-              <button className="button small" aria-label={`Add to cart: ${p.name}`} onClick={e => onAdd(p.id, 1, e.currentTarget.closest('.product').querySelector('img'))}>Add to cart</button>
-            </div>
-          </li>
+      <div className="racks">
+        {kinds.map(kind => (
+          <div className={`rack ${kind}`} key={kind}>
+            <h3><Icon name={ICONS[kind]} />{SIGNS[kind]}</h3>
+            <ul className="products">
+              {PRODUCTS.filter(p => p.kind === kind).map(p => <Product key={p.id} product={p} onLook={onLook} onAdd={onAdd} />)}
+            </ul>
+          </div>
         ))}
         {(show === 'all' || show === 'gifts') && (
-          <li className="product to-party">
-            <a href="#party">
-              <Icon name="gift" />
-              <strong>Having a party?</strong>
-              <span>Tell us the age, the number of children and the budget.</span>
-              <span className="button small">Find return gifts<Icon name="arrow" /></span>
-            </a>
-          </li>
+          <a className="to-party" href="#party">
+            <img src="./pictures/friend-boy.webp" alt="" width="466" height="560" loading="lazy" />
+            <strong>Having a party?</strong>
+            <span>Tell us the age, the number of children and the budget.</span>
+            <span className="button small">Find return gifts</span>
+          </a>
         )}
-      </ul>
+      </div>
     </section>
   );
 }
