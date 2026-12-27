@@ -4,28 +4,34 @@
 
 <a class="skip-link" href="@SkipHref">Skip to content</a>
 
-<div class="shell">
-    @* Desktop: a light sidebar with grouped links. Tablet: the same sidebar folds into an icon rail. *@
+<div class="shell" data-area="@current.Area">
+    @* Desktop: a plum wall with a coloured tile for each part. Tablet: the same wall folds into a rail of tiles. *@
     <aside class="sidebar" aria-label="Main menu">
         <a class="brand" href="" aria-label="Book Studio, Today">
-            <BrandMark />
-            <span class="brand-name">Book Studio</span>
+            <span class="rail-only"><BrandMark /></span>
+            <img class="brand-logo rail-hide" src="@Assets["brand/logo-wide.png"]" width="600" height="233" alt="" />
+            <span class="brand-name rail-hide">Book Studio</span>
         </a>
-        <a class="new-idea" href="ideas/new" aria-label="New book idea">
+        <a class="button new-idea" href="ideas/new" aria-label="New book idea">
             <Icon Name="plus" />
             <span class="rail-hide">New book</span>
         </a>
         <nav class="side-nav" aria-label="Main">
-            @foreach (var group in MainMenu.Items.GroupBy(i => i.Group))
+            @foreach (var item in MainMenu.Items)
             {
-                <div class="side-group" role="group" aria-label="@group.Key">
-                    <p class="side-group-title rail-hide">@group.Key</p>
-                    @foreach (var item in group)
+                <div class="side-part" data-area="@item.Area">
+                    <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" title="@item.Label">
+                        <span class="tile"><Icon Name="@item.Icon" /></span>
+                        <span class="side-label">@item.Label</span>
+                    </NavLink>
+                    @if (item == current && item.Pages.Count > 0)
                     {
-                        <NavLink class="side-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" title="@item.Label">
-                            <Icon Name="@item.Icon" />
-                            <span class="side-label">@item.Label</span>
-                        </NavLink>
+                        <ul class="side-pages rail-hide">
+                            @foreach (var entry in item.Pages)
+                            {
+                                <li><NavLink class="side-page" href="@entry.Href" Match="NavLinkMatch.All">@entry.Label</NavLink></li>
+                            }
+                        </ul>
                     }
                 </div>
             }
@@ -36,22 +42,34 @@
     </aside>
 
     <div class="main-column">
-        @* Phone and tablet: a top bar that says where you are and reaches the screens that aren't in the bottom bar. *@
+        @* Phone and tablet: a top bar with the logo and the screens that aren't in the bottom bar. *@
         <header class="topbar">
-            <a class="topbar-brand" href="" aria-label="Book Studio, Today"><BrandMark /></a>
-            <div class="topbar-title">
-                <span class="topbar-section">@current.Label</span>
-            </div>
+            <a class="topbar-brand" href="" aria-label="Book Studio, Today">
+                <img src="@Assets["brand/logo-wide.png"]" width="600" height="233" alt="" />
+                <span class="brand-name">Studio</span>
+            </a>
             <div class="topbar-actions">
                 <div class="topbar-spend"><SpendMeter Compact="true" /></div>
                 @foreach (var item in MainMenu.Items.Where(i => !i.ShowOnPhone))
                 {
-                    <NavLink class="icon-button topbar-link" href="@item.Href" Match="NavLinkMatch.Prefix" aria-label="@item.Label" title="@item.Label">
-                        <Icon Name="@item.Icon" />
-                    </NavLink>
+                    <span data-area="@item.Area">
+                        <NavLink class="topbar-link" href="@item.Href" Match="NavLinkMatch.Prefix" aria-label="@item.Label" title="@item.Label">
+                            <Icon Name="@item.Icon" />
+                        </NavLink>
+                    </span>
                 }
             </div>
         </header>
+
+        @if (onListedPage)
+        {
+            <nav class="tabs rooms" aria-label="@current.Label">
+                @foreach (var entry in current.Pages)
+                {
+                    <NavLink class="tab" href="@entry.Href" Match="NavLinkMatch.All">@entry.Label</NavLink>
+                }
+            </nav>
+        }
 
         <main class="content" id="content" tabindex="-1">
             <ErrorBoundary @ref="errorBoundary">
@@ -79,12 +97,12 @@
             var item = phone[i];
             if (i == phone.Count / 2)
             {
-                <a class="bottom-add" href="ideas/new" aria-label="New book idea">
+                <a class="button bottom-add" href="ideas/new" aria-label="New book idea">
                     <Icon Name="plus" StrokeWidth="2.4" />
                 </a>
             }
-            <NavLink class="bottom-link" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
-                <Icon Name="@item.Icon" />
+            <NavLink class="bottom-link" data-area="@item.Area" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                <span class="bottom-icon"><Icon Name="@item.Icon" /></span>
                 <span>@item.Label</span>
             </NavLink>
         }
@@ -99,6 +117,7 @@
 
 @code {
     private NavItem current = MainMenu.Items[0];
+    private bool onListedPage;
     private ErrorBoundary? errorBoundary;
 
     private void Recover() => errorBoundary?.Recover();
@@ -107,13 +126,20 @@
 
     protected override void OnInitialized()
     {
-        current = MainMenu.SectionFor(Navigation.ToBaseRelativePath(Navigation.Uri));
+        Locate(Navigation.Uri);
         Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void Locate(string uri)
+    {
+        var path = Navigation.ToBaseRelativePath(uri);
+        current = MainMenu.SectionFor(path);
+        onListedPage = MainMenu.IsPageOf(current, path);
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        current = MainMenu.SectionFor(Navigation.ToBaseRelativePath(e.Location));
+        Locate(e.Location);
         errorBoundary?.Recover();
         _ = InvokeAsync(StateHasChanged);
     }

@@ -1,5 +1,5 @@
-/* The app shell. Phone (< 768 px): top bar + floating bottom bar. Tablet (768–1023 px): icon rail + top bar.
-   Desktop (1024 px and up): light sidebar with grouped links and the AI-spend meter. */
+/* The app shell. Phone (< 768 px): top bar + bottom bar. Tablet (768–1023 px): icon rail + top bar.
+   Desktop (1024 px and up): plum sidebar of coloured tiles and the AI-spend meter. */
 .shell {
     min-height: 100vh;
     display: flex;
@@ -15,7 +15,7 @@
 .content {
     flex: 1;
     min-width: 0;
-    padding: 16px 16px calc(112px + env(safe-area-inset-bottom));
+    padding: 16px 16px calc(var(--dock) + 40px);
 }
 
 .content:focus {
@@ -44,121 +44,139 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    height: 56px;
-    padding: 0 8px 0 16px;
+    height: 64px;
+    padding: 0 16px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    background: rgba(247, 247, 250, 0.9);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    box-shadow: 0 1px 0 var(--border);
 }
 
 .topbar-brand {
     display: flex;
+    align-items: center;
+    gap: 8px;
     text-decoration: none;
 }
 
-.topbar-brand ::deep .brand-mark {
-    width: 34px;
-    height: 34px;
+.topbar-brand img {
+    width: auto;
+    height: 48px;
 }
 
-.topbar-title {
-    flex: 1;
-    min-width: 0;
-}
-
-.topbar-section {
-    font-size: 16px;
-    font-weight: 600;
-    white-space: nowrap;
+.topbar-brand .brand-name {
+    padding: 1px 10px;
+    border-radius: 12px;
+    background: var(--wall);
+    color: #FFFFFF;
+    font-size: 15px;
 }
 
 .topbar-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 8px;
 }
 
 .topbar-spend {
     display: none;
-    margin-right: 6px;
+}
+
+::deep .topbar-link {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--background);
+    color: var(--text);
+}
+
+::deep .topbar-link .icon {
+    width: 24px;
+    height: 24px;
 }
 
 ::deep .topbar-link.active {
-    color: var(--primary);
-    background: var(--primary-tint);
+    color: var(--on-area);
+    background: var(--area);
+}
+
+/* The pages next to this one. On a computer the sidebar shows them. */
+.rooms {
+    position: relative;
+    gap: 6px;
+    margin: 0;
+    padding: 16px 16px 2px;
+}
+
+.rooms ::deep .tab {
+    padding-inline: 12px;
+    font-size: 15px;
 }
 
 /* ---- Phone bottom bar ---- */
 .bottom-nav {
     position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    inset: auto 0 0;
     z-index: 30;
-    height: 66px;
-    padding: 0 4px;
-    background: rgba(255, 255, 255, 0.96);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    box-shadow: 0 8px 24px rgba(22, 21, 31, 0.12);
+    height: var(--dock);
+    padding: 6px 6px env(safe-area-inset-bottom);
+    background: var(--surface);
+    box-shadow: 0 -1px 0 var(--border), 0 -8px 24px rgba(42, 22, 80, 0.08);
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
 }
 
 ::deep .bottom-link {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 1px;
     min-height: 56px;
-    border-radius: 12px;
+    border-radius: 14px;
     color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
+    font: 600 14px/1.2 var(--font-heading);
     text-decoration: none;
 }
 
-::deep .bottom-link.active {
-    color: var(--primary);
+::deep .bottom-icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
 }
 
-::deep .bottom-link.active .icon {
-    background: var(--primary-tint);
-    border-radius: 8px;
-    padding: 3px 10px;
-    box-sizing: content-box;
-    margin: -3px 0;
+::deep .bottom-icon .icon {
+    width: 24px;
+    height: 24px;
+}
+
+::deep .bottom-link.active {
+    color: var(--text);
+}
+
+::deep .bottom-link.active .bottom-icon {
+    background: var(--area);
+    color: var(--on-area);
 }
 
 .bottom-add {
     justify-self: center;
-    width: 50px;
-    height: 50px;
-    border-radius: 16px;
-    background: var(--primary);
-    color: #FFFFFF;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 6px 14px rgba(79, 59, 209, 0.35);
-}
-
-.bottom-add:hover {
-    background: var(--primary-hover);
-    color: #FFFFFF;
+    width: 54px;
+    min-height: 50px;
+    margin-bottom: 4px;
+    padding: 0;
+    border-radius: 18px;
 }
 
 .bottom-add ::deep .icon {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
 }
 
 /* ---- Sidebar (tablet rail and desktop) ---- */
@@ -167,89 +185,119 @@
 }
 
 .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 6px;
-    color: var(--text);
+    display: grid;
+    justify-items: center;
+    gap: 6px;
     text-decoration: none;
-    min-height: 40px;
 }
 
-.brand:hover {
-    color: var(--text);
+.brand-logo {
+    width: 178px;
+    height: auto;
 }
 
-.new-idea {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    border-radius: 10px;
-    background: var(--primary);
+.sidebar .brand-name {
     color: #FFFFFF;
-    font-weight: 600;
-    text-decoration: none;
-    box-shadow: var(--shadow-sm);
-}
-
-.new-idea:hover {
-    background: var(--primary-hover);
-    color: #FFFFFF;
+    font-size: 20px;
+    line-height: 1.2;
 }
 
 .side-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.side-group {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.side-group-title {
-    margin: 0 0 4px;
-    padding: 0 12px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--subtle);
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    flex: 1 0 auto;
 }
 
 ::deep .side-link {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 40px;
-    padding: 0 12px;
-    border-radius: 10px;
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 500;
+    min-height: 54px;
+    padding: 5px 12px;
+    border-radius: 14px;
+    color: #FFFFFF;
+    font: 600 18px/1.2 var(--font-heading);
     text-decoration: none;
 }
 
-::deep .side-link:hover {
-    background: var(--surface-soft);
+::deep .side-link .tile {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+}
+
+::deep .side-link:hover,
+::deep .side-page:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+}
+
+::deep .side-link.active,
+::deep .side-page.active {
+    background: var(--mint);
     color: var(--text);
 }
 
-::deep .side-link.active {
-    background: var(--primary-tint);
-    color: var(--primary-hover);
+.side-pages {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0 8px 50px;
+}
+
+::deep .side-page {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 4px 12px;
+    border-radius: 14px;
+    color: #FFFFFF;
     font-weight: 600;
+    text-decoration: none;
+}
+
+.sidebar ::deep :focus-visible {
+    outline-color: var(--mint);
 }
 
 .sidebar-foot {
-    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* The spending meter hangs on the plum wall. */
+.sidebar-foot ::deep .spend-meter {
+    padding: 4px 12px;
+    background: none;
+    color: #FFFFFF;
+}
+
+.sidebar-foot ::deep .spend-meter .spread > span:first-child {
+    color: #FFFFFF;
+}
+
+.sidebar-foot ::deep .meter {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.sidebar-foot ::deep .meter > span {
+    background: var(--mint);
+}
+
+.sidebar-foot ::deep .meter.warn > span,
+.sidebar-foot ::deep .text-danger {
+    color: #FFC2A8;
+}
+
+.sidebar-foot ::deep .meter.warn > span {
+    background: #FF9D45;
 }
 
 @media (min-width: 768px) {
+    .shell {
+        --dock: 0px;
+    }
+
     .bottom-nav {
         display: none;
     }
@@ -258,30 +306,28 @@
         display: flex;
         flex-direction: column;
         gap: 18px;
-        width: 76px;
+        width: 88px;
         flex-shrink: 0;
-        padding: 16px 10px;
-        background: var(--surface);
-        border-right: 1px solid var(--border);
+        padding: 16px 8px;
+        background: var(--wall);
+        color: #FFFFFF;
         position: sticky;
         top: 0;
         height: 100vh;
         overflow-y: auto;
     }
 
-    .sidebar .brand-name,
+    .sidebar > * {
+        flex-shrink: 0;
+    }
+
     .sidebar .rail-hide {
         display: none;
     }
 
-    .sidebar .brand {
-        justify-content: center;
-        padding: 0;
-    }
-
     .new-idea {
-        width: 48px;
-        height: 48px;
+        width: 54px;
+        height: 50px;
         align-self: center;
         padding: 0;
     }
@@ -289,24 +335,26 @@
     ::deep .side-link {
         flex-direction: column;
         justify-content: center;
-        gap: 3px;
-        min-height: 56px;
-        padding: 4px 2px;
-        font-size: 11px;
+        gap: 4px;
+        min-height: 72px;
+        padding: 6px 2px;
+        font-size: 14px;
     }
 
-    .topbar-brand,
     ::deep .topbar-link {
         display: none;
     }
 
     .topbar {
         padding: 0 24px;
-        height: 60px;
     }
 
     .topbar-spend {
         display: block;
+    }
+
+    .rooms {
+        padding: 20px 24px 0;
     }
 
     .content {
@@ -316,19 +364,16 @@
 
 @media (min-width: 1024px) {
     .sidebar {
-        width: 248px;
-        padding: 20px 14px;
-        gap: 20px;
+        width: 252px;
+        padding: 18px 14px;
     }
 
-    .sidebar .brand-name,
     .sidebar .rail-hide {
         display: revert;
     }
 
-    .sidebar .brand {
-        justify-content: flex-start;
-        padding: 0 6px;
+    .sidebar .rail-only {
+        display: none;
     }
 
     .new-idea {
@@ -341,17 +386,18 @@
         flex-direction: row;
         justify-content: flex-start;
         gap: 12px;
-        min-height: 40px;
-        padding: 0 12px;
-        font-size: 14px;
+        min-height: 54px;
+        padding: 5px 12px;
+        font-size: 18px;
     }
 
-    .topbar {
+    .topbar,
+    .rooms {
         display: none;
     }
 
     .content {
-        padding: 32px 40px 56px;
+        padding: 30px 36px 70px;
     }
 }
 

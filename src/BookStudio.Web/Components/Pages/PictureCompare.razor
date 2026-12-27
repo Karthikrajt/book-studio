@@ -7,7 +7,7 @@
 <PageTitle>Compare pictures · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="Picture test" Title="Which picture is better?" BackHref="settings#picture-test" BackLabel="Settings"
+    <PageHeader Eyebrow="Picture test" Title="Which picture is better?" BackHref="settings?part=picture-test" BackLabel="Settings"
                 Description="Each pair has the same words. The app doesn't say which one is new until you have answered." />
     <Notice Error="@Error" />
 
@@ -18,7 +18,7 @@
     else if (questions.Count == 0)
     {
         <EmptyState IconName="books" Title="Nothing to compare yet" Text="Two sets of test pictures must be finished first.">
-            <a class="button button-primary" href="settings#picture-test">Go to the picture test</a>
+            <a class="button button-primary" href="settings?part=picture-test">Go to the picture test</a>
         </EmptyState>
     }
     else

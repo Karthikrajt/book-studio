@@ -1,11 +1,13 @@
 # Book Studio design system
 
-The December 2026 redesign (Phase 13, [`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md)). Everything here
-lives in `src/BookStudio.Web/wwwroot/app.css` (tokens at the top) and `Components/Shared`.
+The studio wears the same style as the shop's admin portal (`ecommerce/web/src/admin/admin.css`) in its own colours, so the owner sees at
+once which of the two is open ([`specs/046-studio-look`](../specs/046-studio-look/spec.md)). The components come from the redesign of
+Phase 13 ([`specs/013-ui-redesign`](../specs/013-ui-redesign/spec.md)). Everything here lives in
+`src/BookStudio.Web/wwwroot/app.css` (tokens at the top) and `Components/Shared`.
 
 ## Principles
 
-1. **Quiet by default.** Neutral surfaces, one primary colour, colour only for meaning (status, errors).
+1. **Colour says where you are.** Violet for every main button; each part of the studio has one colour of its own; status colours mean status.
 2. **Always say what is happening.** Every async step shows a skeleton, a spinner with words, or a stage list.
 3. **One primary action per screen**, at the bottom on phones (`.action-bar`), top right on desktop.
 4. **Real numbers only.** Progress comes from stored data (pages drawn, files laid out), never a made-up percentage.
@@ -14,31 +16,34 @@ lives in `src/BookStudio.Web/wwwroot/app.css` (tokens at the top) and `Component
 
 | Group | Tokens |
 | --- | --- |
-| Surfaces | `--background #F7F7FA`, `--surface #FFF`, `--surface-soft #F3F3F7`, `--surface-sunken #ECECF2`, `--border #E4E4EC`, `--border-strong #D2D2DD` |
-| Text | `--text #16151F`, `--muted #5B5970`, `--subtle #6B6980` |
-| Brand | `--primary #4F3BD1`, `--primary-hover #3E2DB0`, `--primary-tint #EEEBFD`, `--primary-line #D6D0FA`, `--sun #FFC845` |
-| Status | `--ok-*`, `--warn-*`, `--bad-*`, `--info-*`, `--idle-*` (each `-bg`, `-text`, `-solid`) |
-| Radius | `--radius-xs 6`, `-sm 8`, `-md 10` (buttons, inputs), `-lg 14` (cards), `-xl 18` (dialogs) |
-| Shadow | `--shadow-sm`, `--shadow` (cards), `--shadow-lift` (hover, floating bars, dialogs) |
+| Surfaces | `--background #F1EBFB`, `--surface #FFF`, `--surface-soft #F8F4FE`, `--surface-sunken #E7DDF7`, `--border #E2D7F4`, `--border-strong #C6B5E4`, `--field-line #9682B8`, `--wall #34185F` (sidebar) |
+| Text | `--text #2A1650`, `--muted #5B4B7C`, `--subtle #66568A` |
+| Brand | `--primary #6B3CC4`, `--primary-hover #51299C`, `--primary-edge #45217F`, `--primary-tint #ECE3FC`, `--primary-line #CFBCF0`, `--mint #86E0C8`, `--sun #FFC845` |
+| Part of the studio | `--area` and `--on-area` (the text on it), set by `data-area`: today mint, ideas orange, books violet, calendar pink, money green, settings blue |
+| Status | `--ok-*`, `--warn-*`, `--bad-*`, `--info-*`, `--idle-*` (`-bg`, `-text`; most also `-solid`) |
+| Radius | `--radius-xs 8`, `-sm 12`, `-md 14` (inputs), `-lg 20` (cards), `-xl 26` (dialogs); buttons 16 |
+| Shadow | Cards lie flat. `--shadow-lift` only for what floats (action bar, dialogs) |
 | Spacing | `--space-1` 4 · `-2` 8 · `-3` 12 · `-4` 16 · `-5` 20 · `-6` 24 · `-8` 32 · `-10` 40 |
-| Controls | `--control-height` 44 px, 48 px on touch screens and phones |
+| Controls | `--control-height` 46 px, 48 px on touch screens and phones |
 | Pages | `--page-ratio 8.5 / 11` (the printed trim) for every page and cover picture |
 
 ## Type
 
-Inter everywhere (400, 500, 600, 700). Page title 24 px (28 px on desktop), card title 16–17 px, body 15 px, small
-13 px, labels 14 px semibold. Fredoka 600 only for the "Book Studio" word.
+Fredoka (600) for titles, buttons, labels and menus; Nunito (500 to 800) for everything else. Page title 30 px (36 px on desktop), card title
+21 px, body 16 px, small 14 px, never under 13 px except on tiny picture tags.
 
 ## Components
 
 | Component | Use |
 | --- | --- |
-| `.button` | Primary action. Variants: `.button-secondary`, `.button-ghost`, `.button-danger`, `.button-danger-solid`; sizes `.button-small`, `.button-wide`. Add `aria-busy="true"` while its action runs: it shows a spinner and stops clicks. |
+| `.button` | Primary action, a toy block that goes down when pressed. Variants: `.button-secondary`, `.button-ghost`, `.button-danger`, `.button-danger-solid`; sizes `.button-small`, `.button-wide`. Add `aria-busy="true"` while its action runs: it shows a spinner and stops clicks. |
 | `ConfirmButton` | Any destructive action (reject, retire, store rejected): asks in the page first. |
 | `.field` + `.field-hint` | Label, control and help text. `.checkbox` for a tick box, `.mode-switch` for a segmented choice, `.upload` for a file picker. |
 | `.card`, `.card-soft`, `.card-head` | Sections. |
 | `.chip-*`, `StatusChip` | Status. |
-| `.tabs` / `.tab` | Filters. |
+| `.tabs` / `.tab` | Filters, and the neighbours of a page (`NavItem.Pages`). The chosen one has the colour of its part. |
+| `.jobs` / `.job` + `.tile` | Rows that lead somewhere: a coloured tile with an icon, a name, a short line. Used on Today, Ideas and Settings. |
+| `.front` | The picture at the top of Today. |
 | `Notice` | Error (with optional "Try again") and success messages. |
 | `EmptyState` | Nothing here yet: icon, title, text, next action. |
 | `Skeleton` | Loading a screen (`page`), a page grid (`pages`) or text (`lines`). |

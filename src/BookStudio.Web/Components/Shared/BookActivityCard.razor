@@ -29,7 +29,7 @@
                 <button type="button" class="button" @onclick="RetryAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Try again</button>
                 @if (activity.Problem!.StartsWith("Stopped:"))
                 {
-                    <a class="button button-secondary" href="settings#ai">Check the AI service</a>
+                    <a class="button button-secondary" href="settings?part=ai">Check the AI service</a>
                 }
                 else
                 {

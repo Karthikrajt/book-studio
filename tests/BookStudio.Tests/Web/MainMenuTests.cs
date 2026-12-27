@@ -25,6 +25,19 @@ public class MainMenuTests
     [Fact]
     public void Phone_bar_has_four_links_around_the_new_book_button() =>
         Assert.Equal(4, MainMenu.Items.Count(i => i.ShowOnPhone));
+
+    [Theory]
+    [InlineData("ideas", true)]
+    [InlineData("ideas/daily?from=today", true)]
+    [InlineData("ideas/new", false)]
+    [InlineData("ideas/characters/cinderella", false)]
+    [InlineData("books", false)]
+    public void Neighbour_buttons_show_only_on_the_pages_they_lead_to(string path, bool expected) =>
+        Assert.Equal(expected, MainMenu.IsPageOf(MainMenu.SectionFor(path), path));
+
+    [Fact]
+    public void Neighbour_buttons_stay_in_their_own_part() =>
+        Assert.All(MainMenu.Items, item => Assert.All(item.Pages, page => Assert.Equal(item, MainMenu.SectionFor(page.Href))));
 }
 
 public class PictureStateTests

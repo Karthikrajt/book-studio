@@ -88,7 +88,7 @@ else
                     <div class="card-head"><h2 id="front-heading"><span class="section-num">1</span>Front cover words</h2></div>
                     <label class="field"><span>Title</span><input @bind="title" @bind:event="oninput" maxlength="200" disabled="@(!canEdit)" /></label>
                     <label class="field"><span>Subtitle</span><input @bind="subtitle" @bind:event="oninput" maxlength="200" disabled="@(!canEdit)" /></label>
-                    <p class="small">Author: <strong>@(string.IsNullOrWhiteSpace(authorName) ? "none" : authorName)</strong> · pen name <strong>@book.PenName</strong>. <a href="settings#books">Change in Settings</a>.</p>
+                    <p class="small">Author: <strong>@(string.IsNullOrWhiteSpace(authorName) ? "none" : authorName)</strong> · pen name <strong>@book.PenName</strong>. <a href="settings?part=books">Change in Settings</a>.</p>
                     @if (paintedWords)
                     {
                         <p class="small muted">These words are painted into the cover picture by the AI. After changing the title or subtitle, make another cover picture below so the cover matches.</p>
@@ -194,7 +194,7 @@ else
                     <label class="field">
                         <span>Back cover checklist</span>
                         <textarea rows="4" @bind="helpsText" @bind:event="oninput" disabled="@(!canEdit)"></textarea>
-                        <span class="field-hint">One line each, up to 6, each printed with a tick. Empty uses the checklist in <a href="settings#books">Settings</a>.</span>
+                        <span class="field-hint">One line each, up to 6, each printed with a tick. Empty uses the checklist in <a href="settings?part=books">Settings</a>.</span>
                     </label>
                 </section>
 
@@ -221,7 +221,7 @@ else
                     {
                         <p>No logo yet, so the pen name "@book.PenName" is shown instead.</p>
                     }
-                    <a class="button button-secondary" href="settings#logo">@(hasLogo ? "Change the logo" : "Add your logo")</a>
+                    <a class="button button-secondary" href="settings?part=logo">@(hasLogo ? "Change the logo" : "Add your logo")</a>
                 </section>
 
                 @if (canEdit)
