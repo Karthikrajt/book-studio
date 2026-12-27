@@ -6,6 +6,8 @@
 - [x] T004 The owner's three pictures, cut into a scene and two doors that open
 - [x] T005 Tests at seven sizes: links, keyboard, cart, gift finder, axe, doors, reduced motion, missing pictures, late script, weight
 - [x] T006 Private preview for the owner
-- [ ] T007 The owner approves going live
+- [x] T007 The owner approves going live (2026-12-27, PR #102)
 - [ ] T008 The owner tries it on their own phone
-- [ ] T009 The owner's facts replace every "To be confirmed" and the sample products
+- [ ] T009 The owner's facts (contact, delivery, payment, returns, terms) and real products replace the samples
+- [x] T010 Landing screen finalized: second hero link, card links, product niches, book showcase, return gift promotion, reasons, facts, footer
+- [ ] T011 The owner approves putting T010 live

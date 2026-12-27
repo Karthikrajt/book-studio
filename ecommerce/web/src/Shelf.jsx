@@ -29,7 +29,7 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
       </div>
       <ul className="products">
         {shown.map(p => (
-          <li key={p.id} className="product">
+          <li key={p.id} className={`product ${p.kind}`}>
             <span className="sample">Sample</span>
             <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
               <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />

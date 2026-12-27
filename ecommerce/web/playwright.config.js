@@ -16,6 +16,7 @@ export default defineConfig({
     { name: 'phone-390', use: size(390, 844, true) },
     { name: 'phone-430', use: size(430, 932, true) },
     { name: 'tablet-768', use: size(768, 1024, true) },
+    { name: 'computer-1024', use: size(1024, 768, false) },
     { name: 'computer-1280', use: size(1280, 800, false) },
     { name: 'computer-1440', use: size(1440, 810, false) },
   ],

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { AGES, BUDGETS, CHILDREN, KINDS, MOST_CHILDREN, PRODUCTS, byId, cleanCart, from, matches, places, rupees, total, withAmount } from '../src/products.js';
+import { FACTS } from '../src/facts.jsx';
 
 const phone = page => page.viewportSize().width < 860;
 const cartButton = page => page.getByRole('button', { name: /^Cart, / });
@@ -85,6 +86,40 @@ test('B. the menu, a card and an old link each show only that kind on the shelf'
   await expect(products(page)).toHaveCount(PRODUCTS.length);
 });
 
+test('B. the hero, the promotion and the footer lead to their parts of the page', async ({ page }) => {
+  await page.goto('/');
+  for (const [name, part] of [['Discover our books', '#book h2'], ['Plan a party table', '#party h2'], ['Party gift finder', '#party h2']]) {
+    await page.getByRole('link', { name }).click();
+    await expect(page.locator(part)).toBeInViewport({ timeout: 10_000 });
+    const [heading, bar] = [await page.locator(part).boundingBox(), await page.locator('header').boundingBox()];
+    expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  }
+  await page.getByRole('link', { name: 'Explore return gifts' }).click();
+  await expect(products(page).locator('h3')).toHaveText(PRODUCTS.filter(p => p.kind === 'gifts').map(p => p.name));
+  await expect(page.locator('#shop-title')).toBeInViewport({ timeout: 10_000 });
+});
+
+test('B. nothing on the page is a placeholder', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#root')).not.toContainText(/to be confirmed|will be written|coming soon|lorem/i);
+});
+
+test('B. a tap outside closes the phone menu', async ({ page }) => {
+  test.skip(!phone(page), 'computers show the whole menu');
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await page.mouse.click(20, page.viewportSize().height - 20);
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('B. cards of one kind have the same size', async ({ page }) => {
+  await page.goto('/');
+  const sizes = sel => page.locator(sel).evaluateAll(all => new Set(all.map(e => `${Math.round(e.offsetWidth / 2)} x ${Math.round(e.offsetHeight / 2)}`)).size);
+  expect(await sizes('.card')).toBe(1);
+  expect(await sizes('.stand')).toBe(1);
+});
+
 test('B. every product is marked as a sample', async ({ page }) => {
   await page.goto('/');
   await expect(products(page).locator('.sample')).toHaveCount(PRODUCTS.length);
@@ -101,7 +136,7 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to the products' })).toBeFocused();
   const names = [];
-  for (let i = 0; i < 62; i++) {
+  for (let i = 0; i < 70; i++) {
     await page.keyboard.press('Tab');
     names.push(await page.evaluate(() => {
       const e = document.activeElement;
@@ -110,7 +145,7 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
       return `${e.name || e.getAttribute('aria-label') || e.textContent.trim()}${getComputedStyle(ring).outlineStyle === 'none' ? ' WITHOUT A RING' : ''}`;
     }));
   }
-  for (const name of ['Cart, 0 items', 'Explore gifts', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'gift', 'Add 20 to cart', 'Contact']) expect(names).toContain(name);
+  for (const name of ['Cart, 0 items', 'Explore gifts', 'Discover our books', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'gift', 'Explore return gifts', 'Plan a party table', 'Add 20 to cart', 'Privacy policy']) expect(names).toContain(name);
   expect(names.filter(n => n.includes('WITHOUT A RING'))).toEqual([]);
 });
 
@@ -193,7 +228,6 @@ test('C. a product opens with what you get, and closes with Escape, the cross an
   const sheet = page.getByRole('dialog');
   await look.click();
   await expect(sheet).toContainText('One engine and two wagons');
-  await expect(sheet).toContainText('To be confirmed: size and safe age');
   expect(await cutWords(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
@@ -215,10 +249,9 @@ test('C. a product opens with what you get, and closes with Escape, the cross an
 
 test('C. every help button opens its own text', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Contact', 'Delivery', 'Returns and refunds', 'Privacy']) {
+  for (const name of Object.values(FACTS).map(f => f.title)) {
     await page.getByRole('navigation', { name: 'Help' }).getByRole('button', { name }).click();
     await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(name);
-    await expect(page.getByRole('dialog')).toContainText('To be confirmed');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.waitForTimeout(150);

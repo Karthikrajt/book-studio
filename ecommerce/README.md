@@ -10,10 +10,10 @@ The design is in `specs/040-shop-redesign`.
 ## Folders
 
 - `web/`: the page (React and Vite). `npm ci`, then `npm run dev`, `npm run build` or `npm test`.
-  Products and prices are in `web/src/products.js`; delivery, payment, returns and contact are in `web/src/facts.jsx`.
+  Products and prices are in `web/src/products.js`; the facts for parents are in `web/src/facts.jsx`. A fact added there shows on the page and in the footer.
 - `web/prerender.js`: writes the page's first look into `index.html` after the build.
 - `scenes/`: `hero.py` makes the first screen and its two doors from the owner's three pictures. The other scripts draw the cards, the
-  party table and the sample products in Blender. They never run on the website.
+  promotion, the party table and the sample products in Blender. They never run on the website.
 
 ## Drawing the pictures again
 

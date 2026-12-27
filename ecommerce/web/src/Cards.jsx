@@ -14,7 +14,7 @@ export default function Cards({ go }) {
                 <Icon name={k.icon} />
                 <strong>{k.name}</strong>
                 <span>{k.text} <b>From {rupees(from(kind))}.</b></span>
-                <i aria-hidden="true"><Icon name="next" /></i>
+                <em>{k.see}<Icon name="next" /></em>
               </span>
             </a>
           </li>

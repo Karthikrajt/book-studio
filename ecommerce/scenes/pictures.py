@@ -1,5 +1,5 @@
 # Cuts the drawn pictures to size and packs them as WebP for the page.
-# args: folder of things.py, folder of cards.py and party.py, public folder of the page
+# args: folder of things.py, folder of cards.py, party.py and promo.py, public folder of the page
 import os, sys
 from PIL import Image
 THINGS, SHOP, OUT = sys.argv[1], sys.argv[2], sys.argv[3] + '/pictures/'
@@ -15,3 +15,4 @@ for kind in ('books', 'toys', 'gifts'):
     save(Image.open(f'{SHOP}/card-{kind}.png').convert('RGB'), 'card-' + kind, 80)
 save(Image.open(THINGS + '/../cover.png').convert('RGB').resize((640, 912), Image.LANCZOS), 'kaanum-pongal', 74)
 save(Image.open(f'{SHOP}/party.png').convert('RGB'), 'party', 80)
+save(Image.open(f'{SHOP}/promo.png').convert('RGB').crop((0, 0, 1400, 830)), 'promo', 78)  # ends at the front edge of the table

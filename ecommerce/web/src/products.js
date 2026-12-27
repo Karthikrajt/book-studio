@@ -1,11 +1,12 @@
 // Sample products and prices, to show the shop. Only the Kaanum Pongal cover is real. The real list comes from the owner.
 export const KINDS = {
-  books: { name: 'Books', icon: 'book', text: 'Colouring books to print at home.' },
-  toys: { name: 'Toys', icon: 'train', text: 'Soft and wooden toys for little hands.' },
-  gifts: { name: 'Return gifts', icon: 'gift', text: 'One small gift for every party guest.' },
+  books: { name: 'Books', icon: 'book', text: 'Colouring books to print at home.', see: 'See books' },
+  toys: { name: 'Toys', icon: 'train', text: 'Soft and wooden toys for little hands.', see: 'See toys' },
+  gifts: { name: 'Return gifts', icon: 'gift', text: 'One small gift for every party guest.', see: 'See gifts' },
 };
 
-// size: the picture in pixels. tall: how much of the shelf it fills, so a train is not as high as a teddy.
+// gaps: what the owner still has to tell us. Not shown, but needed before the thing can be sold.
+// tall: how much of the shelf it fills, so a train is not as high as a teddy.
 export const PRODUCTS = [
   { id: 'book', kind: 'books', pdf: true, name: 'Kaanum Pongal colouring book', price: 79, tall: 0.94, about: 'Dishu and Ruva go on a Kaanum Pongal picnic with the family.', gets: ['One PDF file to print at home', 'Nothing is sent by post'], gaps: ['Number of pages', 'Paper size'], age: '4 and up' },
   { id: 'teddy', kind: 'toys', name: 'Brown teddy', price: 199, tall: 1, about: 'A soft teddy with a red ribbon.', gets: ['One teddy'], gaps: ['Size', 'Material', 'Safe age'], ages: ['1', '4', '7'] },
