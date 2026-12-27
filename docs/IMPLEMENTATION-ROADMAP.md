@@ -61,7 +61,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 39 | The shop at the main address, Book Studio at `/studio` | **Built** | [`specs/039-shop-address`](../specs/039-shop-address/spec.md) | S |
 | 40 | Gift shop redesigned: storybook shop with blue doors, three cards, cart, return gift finder | **Live** (2026-12-27, PR #102); kids look with all four children, 2026-12-27, PR #103 | [`specs/040-shop-redesign`](../specs/040-shop-redesign/spec.md) | M |
 | 41 | The whole shop as a demo, from the owner's requirements document 1.3: product pages, gift pack builder, demo checkout, requests, owner's pages, smart pricing; no database | **Built as a demo** (approved 2026-12-27); live 2026-12-27, PR #104 | [`specs/041-shop-demo`](../specs/041-shop-demo/spec.md) | L |
-| 42 | Dishu and Ruva's friends in the books, and characters from the owner's own pictures | **Built** (asked for 2026-12-27); not tried with the real drawing service | [`specs/042-friends`](../specs/042-friends/spec.md) | S |
+| 42 | Dishu and Ruva's friends in the books, Grandpa and Grandma's pictures, and characters from the owner's own pictures | **Built** (asked for 2026-12-27); not tried with the real drawing service | [`specs/042-friends`](../specs/042-friends/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 

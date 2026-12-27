@@ -114,6 +114,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<PromptLibrary>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedFriendsAsync();
+    await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedGrandparentsAsync();
     if (await scope.ServiceProvider.GetRequiredService<Branding>().UseBrandLogoAsync())
     {
         // Books waiting at Gate 2 get the new logo too; books past Gate 2 keep the files that were approved.

@@ -301,7 +301,8 @@ public sealed class HistoryBookTests : IAsyncLifetime
         using var scope = services.Scope();
         var studio = services.Get<CharacterStudio>(scope);
         var references = services.Get<CharacterReferences>(scope);
-        await studio.AddGrandparentsAsync();
+        await studio.AddAsync("Grandma", HistoryRules.Starters[1].Description, isBrand: false, HistoryRules.SeriesName); // a draft from before, without pictures
+        await studio.SeedGrandparentsAsync();
         await studio.AddGrandparentsAsync();
         var added = (await studio.ListAsync()).Where(c => HistoryRules.Grandparents.Contains(c.Name)).ToList();
         Assert.Equal(["Grandma", "Grandpa"], added.Select(c => c.Name).Order());
@@ -311,11 +312,19 @@ public sealed class HistoryBookTests : IAsyncLifetime
         Assert.True(await references.GrandparentsMissingAsync(book));
         foreach (var character in added)
         {
-            await studio.MakePicturesAsync(character.Id);
+            // The owner's own pictures: free, whole person and face, ready to lock.
+            Assert.Equal(["front", "full-body"], (await studio.PicturesAsync(character.Id)).Keys.Order());
+            Assert.Equal(2, await services.Db(scope).Assets.CountAsync(a => a.CharacterId == character.Id));
+            Assert.Equal(0, await studio.EstimateInrAsync(character.Id));
             await studio.ApproveAsync(character.Id, "owner");
         }
 
         Assert.False(await references.GrandparentsMissingAsync(book));
+
+        // Archived ones don't come back when the app starts again.
+        await studio.ArchiveAsync(added[0].Id);
+        await studio.SeedGrandparentsAsync();
+        Assert.Single(await studio.ListAsync(), c => HistoryRules.Grandparents.Contains(c.Name));
     }
 
     [Fact]
