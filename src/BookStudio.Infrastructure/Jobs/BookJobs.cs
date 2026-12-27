@@ -21,6 +21,7 @@ public sealed class BookJobs(
     BookStudio.Infrastructure.Stories.EditionMaker editions,
     BookStudio.Infrastructure.Stories.StoryImprover improver,
     BookStudio.Infrastructure.Books.PictureTest pictureTest,
+    BookStudio.Infrastructure.Books.DraftEditor drafts,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -97,6 +98,18 @@ public sealed class BookJobs(
             else
             {
                 await colouring.RedoPagesAsync(bookId, cancellationToken);
+            }
+        }, cancellationToken);
+
+    /// <summary>Lays out a draft's files again with the current logo. No AI call. A book that has left Gate 2 since
+    /// keeps the files that were approved.</summary>
+    [AutomaticRetry(Attempts = 2)]
+    public Task RebuildDraftFiles(Guid bookId, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(RebuildDraftFiles), ShortJob, async () =>
+        {
+            if (await db.Books.AnyAsync(b => b.Id == bookId && b.Status == BookStatus.DraftReady, cancellationToken))
+            {
+                await drafts.RebuildFilesAsync(bookId, cancellationToken);
             }
         }, cancellationToken);
 

@@ -331,6 +331,56 @@ public sealed class DraftEditorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_brand_logo_is_put_in_place_once_and_the_owners_later_choice_stays()
+    {
+        await using var services = new TestServices(database);
+        using var scope = services.Scope();
+        var branding = services.Get<Branding>(scope);
+        Assert.Null(await branding.SaveLogoAsync(new BookStudio.Infrastructure.Imaging.GreyBitmap(600, 300, 0).ToPng()));
+        var before = (await branding.GetLogoPathAsync())!;
+
+        Assert.True(await branding.UseBrandLogoAsync());
+        var logo = (await branding.GetLogoAsync())!;
+        Assert.True(BookStudio.Infrastructure.Imaging.LogoImage.HasClearCorners(logo)); // printed on its own, without a white card
+        Assert.Equal(BookStudio.Infrastructure.Imaging.ColourPicture.Size(Branding.BrandLogo()), BookStudio.Infrastructure.Imaging.ColourPicture.Size(logo));
+        Assert.True(File.Exists(Path.Combine(services.FilesRoot, before))); // the logo it replaced is kept
+
+        await branding.RemoveLogoAsync();
+        Assert.False(await branding.UseBrandLogoAsync());
+        Assert.Null(await branding.GetLogoAsync());
+    }
+
+    [Fact]
+    public async Task A_new_logo_lays_out_a_waiting_draft_again_but_not_an_approved_book()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        async Task<List<string>> LayAgainAsync()
+        {
+            using var scope = services.Scope();
+            var files = new DirectoryInfo(services.FilesRoot).GetFiles("*.pdf", SearchOption.AllDirectories);
+            foreach (var file in files)
+            {
+                file.LastWriteTimeUtc = DateTime.UnixEpoch;
+            }
+
+            var before = files.Select(f => f.FullName).ToHashSet();
+            await services.Get<BookStudio.Infrastructure.Jobs.BookJobs>(scope).RebuildDraftFiles(bookId, CancellationToken.None);
+            return new DirectoryInfo(services.FilesRoot).GetFiles("*.pdf", SearchOption.AllDirectories)
+                .Where(f => !before.Contains(f.FullName) || f.LastWriteTimeUtc != DateTime.UnixEpoch).Select(f => f.Name).ToList();
+        }
+
+        Assert.NotEmpty(await LayAgainAsync());
+
+        using (var scope = services.Scope())
+        {
+            await services.Db(scope).Books.Where(b => b.Id == bookId).ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, BookStatus.DraftApproved));
+        }
+
+        Assert.Empty(await LayAgainAsync());
+    }
+
+    [Fact]
     public async Task Owner_can_change_the_back_cover_checklist()
     {
         await using var services = new TestServices(database);

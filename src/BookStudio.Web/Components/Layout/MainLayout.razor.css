@@ -61,14 +61,8 @@
 }
 
 .topbar-brand ::deep .brand-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-}
-
-.topbar-brand ::deep .brand-mark svg {
-    width: 18px;
-    height: 18px;
+    width: 34px;
+    height: 34px;
 }
 
 .topbar-title {
