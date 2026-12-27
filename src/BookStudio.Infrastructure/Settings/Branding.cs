@@ -9,6 +9,12 @@ namespace BookStudio.Infrastructure.Settings;
 public sealed class Branding(AppSettings settings, IFileStore files)
 {
     public const string LogoPathKey = "Branding:LogoPath";
+    /// <summary>Which of the brand's own logos was put in place, so each one is put in place only once.</summary>
+    public const string BrandLogoKey = "Branding:BrandLogo";
+
+    /// <summary>Change this when a new brand logo file ships with the app.</summary>
+    public const string BrandLogoVersion = "2026-12-27";
+
     public const int MaxLogoBytes = 5 * 1024 * 1024;
     public const int MinLogoPixels = 200;
 
@@ -45,6 +51,34 @@ public sealed class Branding(AppSettings settings, IFileStore files)
         }
 
         return null;
+    }
+
+    /// <summary>The brand's own logo, exactly as the owner gave it.</summary>
+    public static byte[] BrandLogo()
+    {
+        using var stream = typeof(Branding).Assembly.GetManifestResourceStream("BookStudio.Infrastructure.brand-logo.png")
+            ?? throw new InvalidOperationException("The brand logo is missing from the app.");
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    /// <summary>Makes the brand's own logo the one printed on every book. This happens once for each new brand logo:
+    /// a logo the owner uploads or removes in Settings afterwards is left alone. The logo it replaces stays in the
+    /// file store. Returns true when the logo was changed.</summary>
+    public async Task<bool> UseBrandLogoAsync(CancellationToken cancellationToken = default)
+    {
+        if (await settings.GetAsync(BrandLogoKey, "", cancellationToken) == BrandLogoVersion)
+        {
+            return false;
+        }
+
+        var path = $"branding/brand-logo-{BrandLogoVersion}.png";
+        await files.SaveAsync(path, LogoImage.Prepare(BrandLogo()), cancellationToken);
+        await settings.SetAsync(LogoPathKey, path, cancellationToken);
+        await settings.SetAsync(BrandLogoKey, BrandLogoVersion, cancellationToken);
+        await settings.SaveAsync(cancellationToken);
+        return true;
     }
 
     public async Task RemoveLogoAsync(CancellationToken cancellationToken = default)

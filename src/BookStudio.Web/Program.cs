@@ -1,9 +1,12 @@
 using System.Reflection;
 using System.Security.Claims;
+using BookStudio.Core.Books;
 using BookStudio.Infrastructure;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Identity;
+using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Prompts;
+using BookStudio.Infrastructure.Settings;
 using BookStudio.Web;
 using BookStudio.Web.Files;
 using Hangfire;
@@ -110,6 +113,16 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<PromptLibrary>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedAsync();
+    if (await scope.ServiceProvider.GetRequiredService<Branding>().UseBrandLogoAsync())
+    {
+        // Books waiting at Gate 2 get the new logo too; books past Gate 2 keep the files that were approved.
+        var jobs = scope.ServiceProvider.GetRequiredService<IBackgroundJobClient>();
+        foreach (var id in await db.Books.Where(b => b.Status == BookStatus.DraftReady).Select(b => b.Id).ToListAsync())
+        {
+            jobs.Enqueue<BookJobs>(j => j.RebuildDraftFiles(id, CancellationToken.None));
+        }
+    }
+
     if (!await db.Users.AnyAsync())
     {
         scope.ServiceProvider.GetRequiredService<SetupCode>().EnsureExists();
