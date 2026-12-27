@@ -1,0 +1,87 @@
+@using BookStudio.Core.Books
+@using BookStudio.Core.Stories
+@using BookStudio.Infrastructure.Stories
+@inherits StudioPage
+@* Gate 1 of a story book: the owner changes what one page's picture will show. Nothing is drawn yet, so it is free. *@
+@if (current is not null)
+{
+    <div class="improve-words">
+        <Notice Error="@Error" Message="@Message" />
+        @if (unsafePage)
+        {
+            <p class="small form-error">The children's safety check named this page. If the problem is in the picture, change its description here, save it, then check the story again.</p>
+        }
+        <details class="quality-report" open="@open">
+            <summary @onclick="Toggle" @onclick:preventDefault="true"><span>Change the picture description (free)</span></summary>
+            @for (var i = 0; i < scenes.Count; i++)
+            {
+                var n = i;
+                <label class="field">
+                    <span>@(scenes.Count > 1 ? $"Panel {n + 1} shows" : "The picture shows")</span>
+                    <textarea rows="3" maxlength="@StoryImprover.MaxSceneLength" @bind="scenes[n]" @bind:event="oninput" disabled="@Off"></textarea>
+                </label>
+            }
+            <button type="button" class="button button-secondary" @onclick="SaveAsync" disabled="@(Off || !Changes)" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Save the description</button>
+            <p class="small muted">The words of the page stay as they are.</p>
+        </details>
+    </div>
+}
+
+@code {
+    /// <summary>The story book, loaded with its versions and pages.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    [Parameter, EditorRequired] public int PageNumber { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Called after saving, so the page reloads.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Page? current;
+    private List<string> saved = [];
+    private List<string> scenes = [];
+    private bool unsafePage;
+    private bool open;
+    private DateTimeOffset openedAt;
+
+    private bool Off => Busy || Disabled || StoryReviewer.IsBusy(Book);
+
+    private bool Changes => !scenes.SequenceEqual(saved);
+
+    protected override void OnParametersSet()
+    {
+        var version = Book.CurrentVersion;
+        current = version?.Pages.FirstOrDefault(p => p.Number == PageNumber);
+        if (version is null || current is null)
+        {
+            return;
+        }
+
+        unsafePage = version.StoryReviews.For(null) is { Safe: false } review && review.UnsafePages.Contains(PageNumber);
+        // The page reloads by itself: what the owner is typing stays, unless the description itself changed.
+        var now = StoryWords.Scenes(current);
+        if (!now.SequenceEqual(saved))
+        {
+            (saved, scenes) = (now, [.. now]);
+        }
+    }
+
+    private void Toggle()
+    {
+        open = !open;
+        openedAt = DateTimeOffset.UtcNow;
+    }
+
+    private async Task SaveAsync()
+    {
+        var (id, by, texts) = (Book.Id, await UserNameAsync(), scenes.ToList());
+        var seconds = (int)Math.Clamp((DateTimeOffset.UtcNow - openedAt).TotalSeconds, 0, 3600);
+        if (await ActAsync(sp => sp.GetRequiredService<StoryImprover>().ChangeScenesAsync(id, PageNumber, texts, by, seconds), "Picture description saved. Nothing was charged."))
+        {
+            open = false;
+        }
+
+        await Changed.InvokeAsync();
+    }
+}

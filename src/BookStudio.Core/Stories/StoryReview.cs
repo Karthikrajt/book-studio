@@ -71,6 +71,9 @@ public sealed record StoryReview
     /// <summary>Why a part of the check did not run, in plain words.</summary>
     public string? NotDone { get; init; }
 
+    /// <summary>The owner changed a picture description after this check, so the check is out of date.</summary>
+    public bool PicturesChanged { get; init; }
+
     /// <summary>The pages the app improved by itself after the first check.</summary>
     public List<int> ImprovedPages { get; init; } = [];
 

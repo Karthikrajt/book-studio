@@ -1,7 +1,5 @@
 using BookStudio.Core.Books;
 using BookStudio.Infrastructure.Books;
-using BookStudio.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace BookStudio.Web.Components.Shared;
 
@@ -9,16 +7,11 @@ namespace BookStudio.Web.Components.Shared;
 public static class BookActions
 {
     /// <summary>Starts the book's current background step again (after a stop or a stuck job).</summary>
-    public static async Task ResumeAsync(IServiceProvider sp, Guid bookId)
-    {
-        var db = sp.GetRequiredService<BookStudioDbContext>();
-        var b = await db.Books.Include(x => x.Versions).ThenInclude(v => v.Pages).FirstAsync(x => x.Id == bookId);
-        b.StatusNote = "Trying again";
-        await db.SaveChangesAsync();
-        sp.GetRequiredService<BookWorkflow>().Resume(b);
-    }
+    public static Task ResumeAsync(IServiceProvider sp, Guid bookId) => sp.GetRequiredService<BookWorkflow>().ResumeAsync(bookId);
 
-    /// <summary>The statuses where a background step runs, so "Try again" makes sense.</summary>
-    public static bool CanResume(BookStatus status) =>
-        status is BookStatus.Idea or BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved;
+    /// <summary>A background step runs or stopped, so "Try again" makes sense. An idea that waits for the owner's
+    /// decision has no such step.</summary>
+    public static bool CanResume(Book book) =>
+        (book.Status == BookStatus.Idea && (book.CurrentVersion is null || book.StatusNote is { Length: > 0 }))
+        || book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved;
 }
