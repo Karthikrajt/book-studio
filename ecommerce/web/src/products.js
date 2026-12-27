@@ -1,4 +1,5 @@
-// Sample products and prices, to show the shop. Only the Kaanum Pongal cover is real. The real list comes from the owner.
+// The products. Until the owner puts real ones on sale in the admin portal, the page shows these samples: only the Kaanum Pongal
+// cover is real, and nobody can order them. setCatalogue() puts the real ones in their place.
 export const KINDS = {
   books: { name: 'Books', icon: 'book', text: 'Colouring books to print at home.', see: 'See books' },
   toys: { name: 'Add-ons', icon: 'train', text: 'Little toys to give alone or with a book.', see: 'See add-ons' },
@@ -24,20 +25,50 @@ export const PRODUCTS = [
 
 const printed = PRODUCTS.flatMap(p => (p.variants ?? []).map(v => ({ ...p, pdf: false, variants: undefined, of: p.id, picture: p.id, gets: ['One printed book', 'It is sent by post'], ...v })));
 /** Everything with its own price and stock: the products, and each printed size of a book. */
-export const ITEMS = [...PRODUCTS, ...printed];
+export const ITEMS = [...PRODUCTS, ...printed].map(p => ({ ...p, sample: true }));
 
-// What the owner changed on the owner's pages: { id: { price, hidden } }. The demo keeps it in the browser.
-let edits = {};
-export const applyEdits = next => { edits = next ?? {}; };
+let [items, live] = [ITEMS, false];
+/** True when the products are real ones from the shop's server. */
+export const isLive = () => live;
 
-export const byId = id => {
-  const item = ITEMS.find(p => p.id === id);
-  return item && edits[id] ? { ...item, ...edits[id] } : item;
+const lines = text => (text ?? '').split('\n').map(l => l.trim()).filter(Boolean);
+/** Which of the three age groups a range such as "4-8" touches. Without a range it fits everyone. */
+export const agesOf = range => {
+  const [low, high] = (range ?? '').match(/\d+/g)?.map(Number) ?? [];
+  if (low === undefined) return ['1', '4', '7'];
+  const top = high ?? 99;
+  return [['1', 1, 3], ['4', 4, 6], ['7', 7, 10]].filter(([, a, b]) => low <= b && top >= a).map(([id]) => id);
 };
-export const onSale = () => PRODUCTS.map(p => byId(p.id)).filter(p => !p.hidden);
-export const format = p => (p.pdf ? 'PDF to print' : p.size ? `Printed, ${p.size}` : p.kind === 'toys' ? 'Add-on' : 'Ready gift');
+const fromServer = p => {
+  const base = {
+    productId: p.id, slug: p.slug, kind: KINDS[p.kind] ? p.kind : 'gifts', category: p.category, about: p.shortDescription, words: p.description, gets: lines(p.contents), age: p.ageRange, ages: agesOf(p.ageRange),
+    theme: p.theme, language: p.language, url: p.images[0]?.url, images: p.images, rating: p.rating, reviews: p.reviews, disclosure: p.aiDisclosure, each: p.kind === 'gifts', tall: 0.9,
+  };
+  const all = p.variants.map((v, i) => ({
+    ...base, id: v.id, name: i === 0 ? p.name : `${p.name}, ${v.name}`, label: v.name, price: v.price, before: v.before, pdf: v.isDigital, available: v.available, isbn: v.isbn,
+    measure: v.isDigital || !v.lengthCm || !v.widthCm ? undefined : [v.lengthCm, v.widthCm, v.heightCm].filter(Boolean).join(' × ') + ' cm', ...(i > 0 && { of: p.variants[0].id }),
+  }));
+  return all.map((v, i) => (i === 0 ? { ...v, variants: all.slice(1) } : v));
+};
+/** Puts the shop's real products in place of the samples. */
+export const setCatalogue = products => {
+  items = products.flatMap(fromServer);
+  live = true;
+};
+
+export const byId = id => items.find(p => p.id === id);
+export const bySlug = slug => items.find(p => !p.of && (p.slug ?? p.id) === slug);
+export const onSale = () => items.filter(p => !p.of);
+/** The product's own page. */
+export const pageOf = p => `#/product/${p.slug ?? p.of ?? p.id}`;
+export const picture = p => p.url ?? (p.slug ? './pictures/icon.png' : `./pictures/${p.picture ?? p.id}.webp`);
+/** The picture for a large view. The sample book shows its whole cover there. */
+export const bigPicture = p => (p.sample && (p.of ?? p.id) === 'book' ? './pictures/kaanum-pongal.webp' : picture(p));
+export const format = p => (p.pdf ? 'PDF to print' : p.size ? `Printed, ${p.size}` : p.kind === 'books' ? 'Printed book' : p.kind === 'toys' ? 'Add-on' : 'Ready gift');
+/** The book of the home page's own part. */
+export const mainBook = () => onSale().find(p => p.kind === 'books' && picture(p));
 export const from = kind => Math.min(...onSale().filter(p => p.kind === kind).map(p => p.price));
-export const rupees = n => `₹${n.toLocaleString('en-IN')}`;
+export const rupees = n => `₹${n.toLocaleString('en-IN', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const AGES = [
   { id: '1', label: '1 to 3' },
@@ -61,12 +92,12 @@ export const count = cart => Object.values(cart).reduce((a, b) => a + b, 0);
 
 /** The cart in the shop's order of kinds: [{ kind, name, icon, lines: [[product, how many]] }]. Kinds with nothing in them are left out. */
 export const byKind = cart => Object.entries(KINDS)
-  .map(([kind, k]) => ({ kind, name: k.name, icon: k.icon, lines: Object.entries(cart).map(([id, n]) => [byId(id), n]).filter(([p]) => p.kind === kind) }))
+  .map(([kind, k]) => ({ kind, name: k.name, icon: k.icon, lines: Object.entries(cart).map(([id, n]) => [byId(id), n]).filter(([p]) => p?.kind === kind) }))
   .filter(g => g.lines.length);
 
 /** The cart after a change. A PDF is one file, so it is never in the cart twice. */
 export const withAmount = (cart, id, n) => {
-  const amount = Math.min(byId(id).pdf ? 1 : 999, n);
+  const amount = Math.min(byId(id)?.pdf ? 1 : 200, n);
   if (amount > 0) return { ...cart, [id]: amount }; // a line keeps its place
   const { [id]: _, ...rest } = cart;
   return rest;
@@ -76,8 +107,8 @@ export const withAmount = (cart, id, n) => {
 export const cleanCart = saved => {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
   return Object.fromEntries(Object.entries(saved)
-    .filter(([id, n]) => byId(id) && !byId(id).hidden && Number.isInteger(n) && n > 0)
-    .map(([id, n]) => [id, Math.min(byId(id).pdf ? 1 : 999, n)]));
+    .filter(([id, n]) => byId(id) && Number.isInteger(n) && n > 0)
+    .map(([id, n]) => [id, Math.min(byId(id).pdf ? 1 : 200, n)]));
 };
 
 // The table top in party.webp: far left, far right, near right, near left, as parts of the picture (printed by scenes/party.py).

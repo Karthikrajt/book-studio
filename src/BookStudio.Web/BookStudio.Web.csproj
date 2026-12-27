@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <!-- Draws the authenticator QR code as SVG on the set-up page (MIT, no other dependencies). -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.26.0" />
     <PackageReference Include="QRCoder" Version="1.10.0" />
     <!-- Job dashboard at /jobs (owner only), to see and retry background jobs. -->
     <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />

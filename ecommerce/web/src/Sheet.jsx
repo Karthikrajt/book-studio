@@ -3,27 +3,27 @@ import Buy from './Buy.jsx';
 import Icon from './Icon.jsx';
 import { Format } from './Shelf.jsx';
 import { FACTS } from './facts.jsx';
-import { byId, byKind, count, rupees, total } from './products.js';
+import { bigPicture, byId, byKind, count, isLive, pageOf, picture, rupees, total } from './products.js';
 import { left } from './rules.js';
 
 function Look({ product: p, buying, onCart, leave }) {
   return (
     <div className="look">
-      <div className="look-picture"><img src={`./pictures/${p.id === 'book' ? 'kaanum-pongal' : p.id}.webp`} alt={p.name} /></div>
+      <div className="look-picture"><img src={bigPicture(p)} alt={p.name} /></div>
       <div className="look-words">
-        <p className="kind"><Format product={p} /><span className="sample">Sample</span></p>
+        <p className="kind"><Format product={p} />{p.sample && <span className="sample">Sample</span>}</p>
         <h2 id="sheet-title">{p.name}</h2>
         <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
         <p>{p.about}{p.age && ` For ages ${p.age}.`}</p>
-        <h3>What you get</h3>
+        {p.gets.length > 0 && <><h3>What you get</h3>
         <ul className="gets">
           {p.gets.map(g => <li key={g}>{g}</li>)}
-        </ul>
+        </ul></>}
         {left(buying.shop, p.id) === 0 && !buying.cart[p.id]
           ? <a className="button line" href={`#/request/back/${p.id}`} onClick={e => { e.preventDefault(); leave(`#/request/back/${p.id}`); }}>Tell me when it is back</a>
           : <Buy product={p} most={left(buying.shop, p.id)} {...buying} small={false} />}
         {buying.cart[p.id] > 0 && <button className="button line" onClick={onCart}>View cart</button>}
-        <a className="more" href={`#/product/${p.id}`} onClick={e => { e.preventDefault(); leave(`#/product/${p.id}`); }}>{p.variants ? 'All sizes and details' : 'All details'}</a>
+        <a className="more" href={pageOf(p)} onClick={e => { e.preventDefault(); leave(pageOf(p)); }}>{p.variants?.length ? 'All sizes and details' : 'All details'}</a>
       </div>
     </div>
   );
@@ -49,7 +49,7 @@ function Cart({ buying: { cart, shop, onAmount }, onClose, leave }) {
           <ul className="lines">
             {g.lines.map(([p, n]) => (
               <li key={p.id}>
-                <img src={`./pictures/${p.picture ?? p.id}.webp`} alt="" />
+                <img src={picture(p)} alt="" />
                 <div>
                   <strong>{p.name}</strong>
                   <span>{p.pdf ? 'PDF file' : `${rupees(p.price)} each`}</span>
@@ -72,18 +72,22 @@ function Cart({ buying: { cart, shop, onAmount }, onClose, leave }) {
       ))}
       <p className="sum" role="status"><span>{count(cart) === 1 ? '1 item' : `${count(cart)} items`}</span><b>{rupees(total(cart))}</b></p>
       <p>{posted ? 'You see the delivery charge before you pay.' : 'No delivery charge: a PDF is a file.'}</p>
-      <a className="button" href="#/checkout" onClick={e => { e.preventDefault(); leave('#/checkout'); }}>Try the checkout</a>
-      <p className="not-yet"><strong>Ordering is not open yet.</strong> This is a demo with sample products: no money is taken and nothing is sent.</p>
+      {shop.open && isLive()
+        ? <a className="button" href="#/checkout" onClick={e => { e.preventDefault(); leave('#/checkout'); }}>Checkout</a>
+        : <>
+          <p className="not-yet"><strong>Ordering is not open yet.</strong> {isLive() ? 'Your cart waits here for you.' : 'These are sample products, to show you the shop.'}</p>
+          <a className="button" href="#/request/product/cart" onClick={e => { e.preventDefault(); leave('#/request/product/cart'); }}>Ask us about these</a>
+        </>}
     </>
   );
 }
 
-function Fact({ id }) {
+function Fact({ id, shop }) {
   const f = FACTS[id];
   return (
     <>
       <h2 id="sheet-title">{f.title}</h2>
-      <p>{f.short}</p>
+      <p>{typeof f.short === 'function' ? f.short(shop) : f.short}</p>
       {f.more?.map(line => <p key={line}>{line}</p>)}
     </>
   );
@@ -103,7 +107,7 @@ export default function Sheet({ sheet, buying, onCart, onClose, leave }) {
         <button className="round close" aria-label="Close" onClick={() => box.current.close()}><Icon name="close" /></button>
         {sheet?.look && <Look product={byId(sheet.look)} buying={buying} onCart={onCart} leave={leave} />}
         {sheet?.cart && <Cart buying={buying} onClose={() => box.current.close()} leave={leave} />}
-        {sheet?.fact && <Fact id={sheet.fact} />}
+        {sheet?.fact && <Fact id={sheet.fact} shop={buying.shop} />}
       </div>
     </dialog>
   );

@@ -1,5 +1,6 @@
-// The shop's rules, with no screen and no storage, so the tests can check them alone and a server can use the same ones later.
-import { ITEMS, byId } from './products.js';
+// The rules of the pages, with no screen and no storage, so the tests can check them alone. The server has the last word on
+// prices, stock and orders (src/BookStudio.Core/Shop).
+import { byId, isLive, onSale } from './products.js';
 
 /** From this many books on, a buyer may choose a design, a printed name and a photo (the owner's rule in the requirements, RG-01). */
 export const CUSTOM_FROM = 26;
@@ -32,74 +33,34 @@ export const QUESTIONS = [
 
 export const SECTIONS = { cards: 'Three cards', shelf: 'All our little gifts', book: 'The book to turn', party: 'Party gift finder', request: 'Something else in mind', faq: 'Questions' };
 
+const questions = list => list.map((q, i) => ({ id: i + 1, group: q.group, ask: q.ask, answer: q.answer }));
+/** The shop before the server has answered, and on a page without a server. */
 export const START = {
-  edits: {}, giftPrices: {}, stock: {}, low: 10,
-  // Sample charges for one gift pack. The owner sets the real ones.
-  charges: { theme: 10, name: 5, photo: 10, pouch: 12, cover: 5, wrap: 6 },
-  delivery: 60, noPins: '',
-  sections: Object.keys(SECTIONS), hidden: [],
-  faqs: QUESTIONS.map(([group, ask, answer], i) => ({ id: i + 1, group, ask, answer })),
-  policies: {}, orders: [], requests: [], costs: {}, offers: {}, log: [],
+  open: false, payments: false, google: false, guest: true, sections: Object.keys(SECTIONS), hidden: [], faqs: questions(QUESTIONS.map(([group, ask, answer]) => ({ group, ask, answer }))), policies: {}, states: [],
+  // Sample charges for one gift pack, until the owner sets the real ones.
+  charges: { theme: 10, name: 5, photo: 10, pouch: 12, cover: 5, wrap: 6 }, sampleCharges: true, delivery: 60, freeFrom: null, returnDays: 0, low: 10, seller: null,
 };
-const FIRST_STOCK = 60; // sample stock
+/** The server's answer (GET /shop) in the shape the pages use. */
+export const shopFrom = s => ({
+  ...START, open: s.open && s.hasProducts, payments: s.payments, google: s.google, guest: s.guestCheckout, states: s.states, policies: s.policies, returnDays: s.returnDays, freeFrom: s.freeDeliveryFrom, delivery: s.deliveryCharge,
+  sections: [...new Set([...s.homeSections.filter(id => SECTIONS[id]), ...START.sections])], hidden: s.hiddenSections, faqs: s.questions.length ? questions(s.questions) : START.faqs,
+  charges: { ...START.charges, ...s.giftCharges }, sampleCharges: Object.keys(s.giftCharges).length === 0,
+  seller: s.legalName ? { name: s.legalName, address: [s.address, s.city, `${s.state} ${s.pin}`.trim()].filter(Boolean).join(', '), email: s.email, phone: s.phone, gst: s.gstRegistered } : null,
+});
 
-/** Reads saved demo data. Anything that is missing or has the wrong shape starts fresh. */
-export const cleanShop = saved => Object.fromEntries(Object.entries(START).map(([key, first]) => {
-  const kept = saved?.[key];
-  const same = kept !== null && typeof kept === typeof first && Array.isArray(kept) === Array.isArray(first);
-  if (!same) return [key, first];
-  if (key === 'sections') return [key, [...new Set([...kept.filter(id => SECTIONS[id]), ...first])]]; // the parts of the home page may have changed since
-  return [key, key === 'charges' ? { ...first, ...kept } : kept];
-}));
-
-/* ---- Orders ---- */
-const WAYS = {
-  regular: ['waiting', 'confirmed', 'packed', 'dispatched', 'delivered'],
-  gift: ['enquiry', 'quoted', 'accepted', 'paid', 'production', 'packed', 'dispatched', 'delivered'],
-  custom: ['enquiry', 'quoted', 'accepted', 'paid', 'design', 'approved', 'production', 'packed', 'dispatched', 'delivered'],
-};
 export const STATUS = {
-  waiting: 'Waiting for payment', confirmed: 'Confirmed', enquiry: 'Enquiry sent', quoted: 'Price offer ready', accepted: 'Offer accepted', paid: 'Paid',
-  design: 'Design ready to check', approved: 'Design approved', production: 'Being made', packed: 'Checked and packed', dispatched: 'On its way', delivered: 'Delivered', cancelled: 'Cancelled',
+  PendingPayment: 'Waiting for payment', Confirmed: 'Confirmed', Processing: 'Being made ready', Packed: 'Packed', Shipped: 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
+  ReturnRequested: 'Return asked for', Returned: 'Returned', PartiallyRefunded: 'Partly refunded', Refunded: 'Refunded',
 };
-const BY_BUYER = { confirmed: 'Pay', accepted: 'Accept the offer', paid: 'Pay', approved: 'Approve the design' };
-export const wayOf = order => WAYS[order.kind === 'regular' ? 'regular' : order.gift.custom ? 'custom' : 'gift'];
-
-/** The next step of an order, and who may take it. A gift can't be made before it is paid and, with a design, approved. */
-export const nextStep = order => {
-  const way = wayOf(order);
-  const to = way[way.indexOf(order.status) + 1];
-  if (order.status === 'cancelled' || !to) return null;
-  return { to, by: BY_BUYER[to] ? 'buyer' : 'owner', label: BY_BUYER[to] ?? STATUS[to] };
+export const PARCEL = {
+  ReadyToPack: 'Getting ready', Packed: 'Packed', ShipmentCreated: 'Parcel booked', AwbGenerated: 'Label made', PickupScheduled: 'Waiting for the courier', Shipped: 'With the courier', InTransit: 'On its way', OutForDelivery: 'Arrives today',
+  Delivered: 'Delivered', DeliveryFailed: 'Could not be delivered yet', ReturnRequested: 'Return booked', ReturnInTransit: 'On its way back', Returned: 'Back with us', RtoInitiated: 'Going back to us', RtoDelivered: 'Back with us',
 };
-export const canCancel = order => order.status !== 'cancelled' && wayOf(order).indexOf(order.status) < wayOf(order).indexOf(order.kind === 'regular' ? 'packed' : 'production');
+/** The steps of an order, for its picture. Files have no parcel. */
+export const wayOf = order => (order.needsDelivery ? ['PendingPayment', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered'] : ['PendingPayment', 'Confirmed', 'Delivered']);
 
-const replace = (shop, id, change) => ({ ...shop, orders: shop.orders.map(o => (o.id === id ? change(o) : o)) });
-/** Moves an order one step on. The wrong person, or an offer that ran out, changes nothing. */
-export const step = (shop, id, by, now = Date.now()) => {
-  const order = shop.orders.find(o => o.id === id);
-  const next = order && nextStep(order);
-  if (!next || next.by !== by || (next.to === 'accepted' && now > order.validTo)) return shop;
-  // On an accepted offer the things are kept aside, so they must still be there.
-  if (next.to === 'accepted' && order.lines.some(l => left(shop, l.id) < l.n)) return shop;
-  const moved = replace(shop, id, o => ({ ...o, status: next.to, steps: [...o.steps, [next.to, now]], ...(next.to === 'quoted' && { validTo: now + 7 * 864e5 }) }));
-  if (next.to !== 'dispatched') return moved;
-  return { ...moved, stock: order.lines.reduce((all, l) => (byId(l.id)?.pdf ? all : { ...all, [l.id]: onHand({ stock: all }, l.id) - l.n }), shop.stock) };
-};
-export const cancel = (shop, id, now = Date.now()) => replace(shop, id, o => (canCancel(o) ? { ...o, status: 'cancelled', steps: [...o.steps, ['cancelled', now]] } : o));
-
-/* ---- Stock: one number for each thing, shared by the shop and the gift packs ---- */
-export const onHand = (shop, id) => shop.stock[id] ?? FIRST_STOCK;
-const holds = o => !['enquiry', 'quoted', 'dispatched', 'delivered', 'cancelled'].includes(o.status);
-export const kept = (shop, id) => shop.orders.filter(holds).flatMap(o => o.lines).reduce((sum, l) => sum + (l.id === id ? l.n : 0), 0);
-export const left = (shop, id) => (byId(id)?.pdf ? Infinity : Math.max(0, onHand(shop, id) - kept(shop, id)));
-
-export const reference = (letters, used = []) => {
-  const signs = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const random = crypto.getRandomValues(new Uint8Array(8));
-  const id = `${letters}-${[...random].map(n => signs[n % signs.length]).join('')}`;
-  return used.includes(id) ? reference(letters, used) : id;
-};
+/** How many can still be bought. Samples have a made-up number. */
+export const left = (shop, id) => { const p = byId(id); return !p || p.pdf ? Infinity : isLive() ? p.available ?? 0 : 60; };
 
 const phoneOrMail = text => /^\+?[\d\s-]{10,15}$/.test(text) || /^\S+@\S+\.\S+$/.test(text);
 /** What is wrong with the buyer's details, by field. */
@@ -108,29 +69,28 @@ export const wrong = (shop, who, posted) => ({
   ...(!phoneOrMail(who.contact?.trim() ?? '') && { contact: 'Please type a phone number with 10 digits, or an email address.' }),
   ...(posted && !who.address?.trim() && { address: 'Please type the address.' }),
   ...(posted && !/^[1-9]\d{5}$/.test(who.pin ?? '') && { pin: 'A PIN code has 6 digits.' }),
-  ...(posted && shop.noPins.split(/[\s,]+/).some(start => start && who.pin?.startsWith(start)) && { pin: 'We don’t deliver to this PIN code yet.' }),
 });
 
-const begin = (shop, order, status, now) => ({ ...shop, orders: [{ ...order, status, at: now, steps: [[status, now]] }, ...shop.orders] });
-/** Turns a cart into an order. The prices are read again here and then stay in the order. Null when something has just run out. */
-export const orderCart = (shop, cart, who, now = Date.now()) => {
-  const lines = Object.entries(cart).map(([id, n]) => ({ id, n, name: byId(id).name, price: byId(id).price }));
-  if (!lines.length || lines.some(l => left(shop, l.id) < l.n)) return null;
-  const goods = lines.reduce((sum, l) => sum + l.n * l.price, 0);
-  const delivery = lines.some(l => !byId(l.id).pdf) ? shop.delivery : 0;
-  const id = reference('DR', shop.orders.map(o => o.id));
-  return { id, shop: begin(shop, { id, kind: 'regular', who, lines, goods, delivery, total: goods + delivery }, 'waiting', now) };
-};
+/** What is wrong with a delivery address, by field. The names are the server's. */
+export const addressWrong = a => ({
+  ...((a.name?.trim().length ?? 0) < 2 && { name: 'Please type a name.' }),
+  ...(!/^(\+?91)?[6-9]\d{9}$/.test((a.phone ?? '').replace(/[\s-]/g, '')) && { phone: 'Please type a 10-digit mobile number.' }),
+  ...((a.line1?.trim().length ?? 0) < 5 && { line1: 'Please type the house and street.' }),
+  ...(!a.city?.trim() && { city: 'Please type the town or city.' }),
+  ...(!a.stateCode && { stateCode: 'Please choose the state.' }),
+  ...(!/^[1-9]\d{5}$/.test(a.pin ?? '') && { pin: 'A PIN code has 6 digits.' }),
+});
 
 /* ---- The return gift pack ---- */
 export const EMPTY_GIFT = { books: 20, book: 'book-a5', theme: '', name: false, photo: false, addons: [], pouch: true, surprise: 'none', event: '', need: '', notes: '' };
-export const addOns = () => ITEMS.filter(p => p.kind === 'toys').map(p => byId(p.id)).filter(p => !p.hidden);
-export const giftBooks = () => ITEMS.filter(p => p.kind === 'books' && p.size).map(p => byId(p.id)).filter(p => !p.hidden && !byId(p.of).hidden);
+export const addOns = () => onSale().filter(p => p.kind === 'toys' && !p.pdf);
+export const giftBooks = () => onSale().filter(p => p.kind === 'books').flatMap(p => [p, ...(p.variants ?? []).map(v => byId(v.id))]).filter(p => !p.pdf);
 
 /** Keeps a pack inside the rules. "told" says in words what had to go. */
 export const fit = gift => {
   const told = [];
-  let next = { ...gift, books: Math.max(1, Math.min(MOST_BOOKS, Math.round(gift.books) || 1)) };
+  const books = giftBooks();
+  let next = { ...gift, book: books.some(b => b.id === gift.book) ? gift.book : books[0]?.id, books: Math.max(1, Math.min(MOST_BOOKS, Math.round(gift.books) || 1)) };
   if (next.books < CUSTOM_FROM && (next.theme || next.name || next.photo)) {
     next = { ...next, theme: '', name: false, photo: false };
     told.push(`Your own design, name and photo need ${CUSTOM_FROM} books or more, so we took them out with their charges.`);
@@ -143,16 +103,14 @@ export const fit = gift => {
   }
   return { gift: next, told };
 };
-export const isCustom = gift => Boolean(gift.theme || gift.name || gift.photo);
-export const giftPrice = (shop, id) => shop.giftPrices[id] ?? byId(id).price;
 
 /** The price of one pack, line by line, and of all packs. */
 export const priceGift = (shop, wanted) => {
   const { gift } = fit(wanted);
   const c = shop.charges;
   const rows = [
-    [byId(gift.book).name, giftPrice(shop, gift.book)],
-    ...gift.addons.map(id => [byId(id).name, giftPrice(shop, id)]),
+    [byId(gift.book).name, byId(gift.book).price],
+    ...gift.addons.map(id => [byId(id).name, byId(id).price]),
     ...(gift.theme ? [[`Design: ${gift.theme}`, c.theme]] : []),
     ...(gift.name ? [['Printed name', c.name]] : []),
     ...(gift.photo ? [['Printed photo', c.photo]] : []),
@@ -160,7 +118,7 @@ export const priceGift = (shop, wanted) => {
     ...(gift.surprise !== 'none' ? [['Surprise wrapping', c.wrap]] : []),
   ];
   const each = rows.reduce((sum, [, price]) => sum + price, 0);
-  return { rows, each, goods: each * gift.books, delivery: shop.delivery, total: each * gift.books + shop.delivery };
+  return { rows, each, goods: each * gift.books };
 };
 
 export const today = (now = Date.now()) => new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -172,38 +130,17 @@ export const giftWrong = (shop, gift, now = Date.now()) => ({
   ...(gift.need && gift.need < today(now) && { need: 'This date has passed.' }),
   ...(gift.need && gift.event && gift.need > gift.event && { need: 'This is after the event.' }),
 });
-export const askGift = (shop, wanted, who, now = Date.now()) => {
+/** What the team needs to know about a pack, for the enquiry. The price is only our sum: the offer has the real one. */
+export const giftDetails = (shop, wanted, who) => {
   const { gift } = fit(wanted);
   const price = priceGift(shop, gift);
-  const id = reference('GF', shop.orders.map(o => o.id));
-  const lines = [gift.book, ...gift.addons].map(item => ({ id: item, n: gift.books, name: byId(item).name, price: giftPrice(shop, item) }));
-  return { id, shop: begin(shop, { id, kind: 'gift', who, lines, gift: { ...gift, custom: isCustom(gift) }, rows: price.rows, goods: price.goods, delivery: price.delivery, total: price.total }, 'enquiry', now) };
+  return {
+    Packs: gift.books, Book: byId(gift.book).name, 'Add-ons': gift.addons.map(id => byId(id).name), Design: gift.theme || 'Standard', 'Printed name': gift.name, 'Printed photo': gift.photo,
+    Packing: gift.pouch ? 'Pouch and ribbon' : 'Clear cover and ribbon', Surprise: surpriseText(gift), 'Party on': gift.event || null, 'Needed by': gift.need, Address: who.address, PIN: who.pin,
+    'Shown price of one pack': price.each, 'Shown price of all packs': price.goods, 'Prices were samples': !isLive() || shop.sampleCharges,
+  };
 };
 export const packing = gift => (gift.pouch
   ? 'The add-ons that fit go inside the pouch, and a ribbon ties the pouch to the book.'
   : 'The book and the add-ons go in a clear cover with a ribbon.');
 export const surpriseText = gift => ({ none: 'No surprise wrapping', us: 'Dhi-Ruv chooses one item from the pack' })[gift.surprise] ?? `We wrap: ${byId(gift.surprise).name}`;
-
-/* ---- Requests ---- */
-export const REQUEST_KINDS = { back: 'Tell me when it is back', product: 'A product or a larger number', other: 'Something else', help: 'Help or a complaint' };
-export const REQUEST_STATUS = ['New', 'Contacted', 'Sourcing', 'Available or quoted', 'Accepted', 'Declined', 'Closed'];
-export const askRequest = (shop, request, now = Date.now()) => {
-  const id = reference('RQ', shop.requests.map(q => q.id));
-  return { id, shop: { ...shop, requests: [{ ...request, id, at: now, status: 'New', note: '' }, ...shop.requests] } };
-};
-
-/** An order or a request, only for someone who knows its number and the contact that was given. */
-export const find = (shop, id, contact) => {
-  const plain = text => (text.includes('@') ? text.trim().toLowerCase() : text.replace(/\D/g, '').slice(-10));
-  const code = id.trim().toUpperCase();
-  const [order, request] = [shop.orders.find(o => o.id === code), shop.requests.find(q => q.id === code)];
-  const found = order ?? request;
-  if (!found || !contact.trim() || plain((order ? order.who : request).contact) !== plain(contact)) return null;
-  return { order, request };
-};
-
-/** A table as CSV. A cell that a spreadsheet would run as a formula gets a quote mark in front. */
-export const csv = rows => rows.map(row => row.map(cell => {
-  const text = String(cell ?? '');
-  return `"${(/^[=+\-@\t\r]/.test(text) && typeof cell !== 'number' ? `'${text}` : text).replaceAll('"', '""')}"`;
-}).join(',')).join('\r\n');

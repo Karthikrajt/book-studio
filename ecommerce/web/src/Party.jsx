@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import Buy from './Buy.jsx';
 import Icon from './Icon.jsx';
-import { AGES, BUDGETS, CHILDREN, MOST_CHILDREN, matches, places, rupees } from './products.js';
+import { AGES, BUDGETS, CHILDREN, MOST_CHILDREN, matches, picture, places, rupees } from './products.js';
 import { left } from './rules.js';
 
 function Choice({ step, legend, name, options, value, onChange }) {
@@ -30,8 +30,8 @@ export default function Party({ buying }) {
   const found = matches(AGES.find(a => a.id === age), BUDGETS.find(b => b.id === budget));
   // Keeps the visitor's gift while it still fits; if not, the first one that fits.
   const gift = found.find(p => p.id === wanted) ?? found[0];
-  const have = buying.cart[gift.id] ?? 0;
-  const sum = rupees(gift.price * children);
+  const have = gift ? buying.cart[gift.id] ?? 0 : 0;
+  const most = gift ? left(buying.shop, gift.id) : 0;
   const change = n => setChildren(Math.max(1, Math.min(MOST_CHILDREN, n)));
 
   return (
@@ -67,12 +67,12 @@ export default function Party({ buying }) {
         </fieldset>
         <Choice step="3" legend="Budget for each child" name="budget" options={BUDGETS} value={budget} onChange={setBudget} />
         <fieldset className="gifts">
-          <legend>{found.length === 1 ? 'This gift fits' : `${found.length} gifts fit. Tap one to lay the table`}</legend>
+          <legend>{!gift ? 'No gift fits yet. Try another age or budget' : found.length === 1 ? 'This gift fits' : `${found.length} gifts fit. Tap one to lay the table`}</legend>
           {found.map(p => (
             <label key={p.id}>
-              <input type="radio" name="gift" checked={gift.id === p.id} onChange={() => setWanted(p.id)} />
+              <input type="radio" name="gift" checked={gift?.id === p.id} onChange={() => setWanted(p.id)} />
               <span>
-                <img src={`./pictures/${p.id}.webp`} alt="" loading="lazy" />
+                <img src={picture(p)} alt="" loading="lazy" />
                 <strong>{p.name}</strong>
                 <em>{rupees(p.price)} a child</em>
                 <span className="tick"><Icon name="tick" /></span>
@@ -84,22 +84,24 @@ export default function Party({ buying }) {
       <div className="party-table">
         <div className="table" ref={table} aria-hidden="true" data-gifts={children}>
           <img src="./pictures/party.webp" alt="" width="1200" height="860" loading="lazy" />
-          {places(children).map((at, i) => (
+          {gift && places(children).map((at, i) => (
             <i key={`${gift.id}-${i}`} style={{ left: `${at.across * 100}%`, top: `${at.down * 100}%`, width: `${at.size * 100}%`, '--late': `${(i % 20) * 18}ms` }}>
-              <img src={`./pictures/${gift.singles?.[i % gift.singles.length] ?? gift.id}.webp`} alt="" loading="lazy" />
+              <img src={gift.singles ? `./pictures/${gift.singles[i % gift.singles.length]}.webp` : picture(gift)} alt="" loading="lazy" />
             </i>
           ))}
         </div>
         <div className="bill">
-          <p role="status"><strong>{sum}</strong> for {children} × {gift.name}</p>
-          {have === 0
+          {!gift && <><p role="status">Tell us what you need, and we look for it.</p><a className="button" href="#/request/other">Tell us</a></>}
+          {gift && <p role="status"><strong>{rupees(gift.price * children)}</strong> for {children} × {gift.name}</p>}
+          {gift && have === 0 && (children <= most
             ? <button className="button" onClick={() => buying.onAdd(gift.id, children, table.current.querySelector('i img'))}>Add {children} to cart</button>
-            : (
-              <div className="bill-has">
-                <Buy product={gift} most={left(buying.shop, gift.id)} {...buying} />
-                {have !== children && <button className="button small line" onClick={() => buying.onAmount(gift.id, children)}>Make it {children}</button>}
-              </div>
-            )}
+            : <a className="button" href={`#/request/product/${gift.id}`}>We have {most} now. Ask for {children}</a>)}
+          {have > 0 && (
+            <div className="bill-has">
+              <Buy product={gift} most={most} {...buying} />
+              {have !== children && children <= most && <button className="button small line" onClick={() => buying.onAmount(gift.id, children)}>Make it {children}</button>}
+            </div>
+          )}
         </div>
       </div>
     </section>

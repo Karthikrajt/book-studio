@@ -1,61 +1,78 @@
 import { useRef, useState } from 'react';
 import Icon from '../Icon.jsx';
-import { KINDS, byId } from '../products.js';
-import { POLICIES, askRequest, today, wrong } from '../rules.js';
-import { Demo, Empty, Field, Head, Tick, toMistake } from './bits.jsx';
+import { post } from '../api.js';
+import { KINDS, byId, isLive, picture } from '../products.js';
+import { POLICIES, today, wrong } from '../rules.js';
+import { Empty, Field, Head, Problem, Safe, Tick, toMistake } from './bits.jsx';
 
 const TITLES = {
   back: ['Tell me when it is back', 'We write to you once, when it is in stock again.'],
-  product: ['Request this product', 'For a larger number, or when it is out of stock.'],
+  product: ['Ask for this', 'For a larger number, or when you can’t order it yet.'],
   other: ['Have something else in mind?', 'Tell us, and we look for it. This is not an order, and we can’t promise that we find it.'],
   help: ['Get help', 'Ask a question, or tell us what went wrong.'],
 };
 
-export function Request({ kind, about, shop, change }) {
-  const [q, setQ] = useState({});
+/** After sending: the number to follow it with. */
+export const Sent = ({ number, children }) => (
+  <div className="panel narrow thanks" role="status">
+    <h1 tabIndex={-1}>Thank you</h1>
+    <p>Your request number is <b>{number}</b>. Keep it to follow your request.</p>
+    <p>{children ?? 'You pay nothing, and nothing is ordered yet.'}</p>
+    <div className="actions"><a className="button" href="#/search">Back to the shop</a><a className="button line" href="#/track">Follow my request</a></div>
+  </div>
+);
+
+export function Request({ kind, about, cart, me }) {
+  const [q, setQ] = useState({ name: me?.name, contact: me?.email });
   const [mistakes, setMistakes] = useState({});
   const [done, setDone] = useState(null);
+  const [state, setState] = useState({});
   const form = useRef(null);
   const type = TITLES[kind] ? kind : 'other';
   const product = byId(about);
-  if (done) return (
-    <div className="panel narrow thanks" role="status">
-      <h1 tabIndex={-1}>Thank you</h1>
-      <p>Your request number is <b>{done}</b>. You pay nothing, and nothing is ordered yet.</p>
-      <div className="actions"><a className="button" href="#/search">Back to the shop</a><a className="button line" href="#/track">Follow my request</a></div>
-    </div>
-  );
+  const list = about === 'cart' ? Object.entries(cart).map(([id, n]) => `${n} × ${byId(id)?.name}`) : [];
+  if (done) return <Sent number={done} />;
   const field = (id, label, more) => <Field label={label} value={q[id] ?? ''} error={mistakes[id]} onChange={e => setQ({ ...q, [id]: e.target.value })} {...more} />;
-  const send = e => {
+  const send = async e => {
     e.preventDefault();
-    const bad = { ...wrong(shop, q, false), ...(['other', 'help'].includes(type) && !q.text?.trim() && { text: 'Please write a few words.' }), ...(q.date && q.date < today() && { date: 'This date has passed.' }) };
+    const bad = { ...wrong({}, q, false), ...(['other', 'help'].includes(type) && !q.text?.trim() && { text: 'Please write a few words.' }), ...(q.date && q.date < today() && { date: 'This date has passed.' }) };
     setMistakes(bad);
     if (Object.keys(bad).length) { toMistake(form.current); return; }
-    const sent = askRequest(shop, { ...q, kind: type, about: product?.id ?? about ?? '' });
-    change(() => sent.shop);
-    setDone(sent.id);
-    window.scrollTo(0, 0);
+    setState({ busy: true });
+    try {
+      const details = Object.fromEntries(Object.entries({
+        Product: product?.name, Order: type === 'help' ? about : undefined, Things: list.length ? list : undefined, Kind: q.category, Link: q.link, 'How many': q.n, 'Budget in rupees': q.budget, For: q.use, 'Needed by': q.date, 'Was a sample': product?.sample || (list.length > 0 && !isLive()) || undefined,
+      }).filter(([, v]) => v));
+      const { number } = await post('/enquiries', { kind: type, name: q.name, contact: q.contact, text: q.text ?? '', wantsNews: Boolean(q.news), details });
+      setDone(number);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setMistakes(error.field ? { [error.field]: error.message } : {});
+      setState({ error: error.field ? null : error });
+    }
   };
   return (
     <>
       <Head title={TITLES[type][0]}>{TITLES[type][1]}</Head>
       <form className="panel narrow" ref={form} noValidate onSubmit={send}>
-        {product && <p className="asked"><img src={`./pictures/${product.picture ?? product.id}.webp`} alt="" /><b>{product.name}</b></p>}
+        {product && <p className="asked"><img src={picture(product)} alt="" /><b>{product.name}</b></p>}
+        {list.length > 0 && <ul className="plain-list">{list.map(l => <li key={l}>{l}</li>)}</ul>}
         {type === 'help' && about && <p>About order <b>{about}</b></p>}
-        <Demo>This is a demo. Please use made-up details: they stay in this browser and are not sent to us.</Demo>
         {type === 'other' && <Field label="What kind of thing?" as="select" value={q.category ?? ''} onChange={e => setQ({ ...q, category: e.target.value })}><option value="">Not sure</option>{Object.values(KINDS).map(k => <option key={k.name}>{k.name}</option>)}</Field>}
         {type !== 'back' && field('text', type === 'help' ? 'What happened, or what do you want to know?' : type === 'product' ? 'Notes (optional)' : 'What are you looking for?', { as: 'textarea', rows: 4, maxLength: 1000 })}
-        {type === 'other' && field('link', 'A link to something like it (optional)', { type: 'url', inputMode: 'url' })}
+        {type === 'other' && field('link', 'A link to something like it (optional)', { type: 'url', inputMode: 'url', maxLength: 500 })}
         {(type === 'product' || type === 'other') && <>
-          {field('n', 'How many? (optional)', { type: 'number', min: 1, inputMode: 'numeric' })}
+          {!list.length && field('n', 'How many? (optional)', { type: 'number', min: 1, inputMode: 'numeric' })}
           {type === 'other' && field('budget', 'Budget for all, in rupees (optional)', { type: 'number', min: 1, inputMode: 'numeric' })}
           {type === 'product' && <Field label="What is it for?" as="select" value={q.use ?? ''} onChange={e => setQ({ ...q, use: e.target.value })}><option value="">Not sure</option><option>Return gifts</option><option>For one child</option></Field>}
           {field('date', 'When do you need it? (optional)', { type: 'date', min: today() })}
         </>}
-        {field('name', 'Your name', { autoComplete: 'name' })}
-        {field('contact', 'Phone number or email', { autoComplete: 'tel' })}
+        {field('name', 'Your name', { autoComplete: 'name', maxLength: 100 })}
+        {field('contact', 'Phone number or email', { autoComplete: 'tel', maxLength: 200 })}
         {type !== 'help' && <Tick checked={Boolean(q.news)} onChange={e => setQ({ ...q, news: e.target.checked })}>You may also write to me about new books and gifts (optional).</Tick>}
-        <button className="button">Send</button>
+        <Safe>We use your details only to answer you.</Safe>
+        <Problem error={state.error} />
+        <button className="button" disabled={state.busy} aria-busy={state.busy}>Send</button>
       </form>
     </>
   );
@@ -102,13 +119,14 @@ export const About = () => (
 export function Policy({ id, shop }) {
   if (!POLICIES[id]) return <Empty title="We can’t find this page"><a className="button" href="#/help">Go to help</a></Empty>;
   const [title, text, open] = POLICIES[id];
+  const approved = shop.policies[id];
   return (
     <>
       <Head title={title} />
       <div className="panel policy">
-        <p className="rule"><Icon name="lock" /><span><b>Draft.</b> The owner has not approved this text yet, so it is not a promise.</span></p>
-        {(shop.policies[id] ?? text).split('\n').filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}
-        {!shop.policies[id] && <p className="hint">Still to be decided: {open}</p>}
+        {!approved && <p className="rule"><Icon name="lock" /><span><b>Draft.</b> The owner has not approved this text yet, so it is not a promise.</span></p>}
+        {(approved ?? text).split('\n').filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}
+        {!approved && <p className="hint">Still to be decided: {open}</p>}
       </div>
       <nav className="all-policies" aria-label="All policies">{Object.entries(POLICIES).map(([key, [name]]) => <a key={key} href={`#/policy/${key}`} aria-current={key === id ? 'page' : undefined}>{name}</a>)}</nav>
     </>

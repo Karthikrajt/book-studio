@@ -1,3 +1,4 @@
+using BookStudio.Web.Shop;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
@@ -13,6 +14,9 @@ public static class SiteAddress
     /// <summary>The checks of the deploy script and the uptime monitor stay at the main address.</summary>
     private static readonly PathString[] Checks = ["/health", "/version"];
 
+    /// <summary>The API of the shop and its admin portal (<see cref="Shop.ShopApi"/>). The app answers it, not the shop's files.</summary>
+    private static readonly PathString Api = "/api";
+
     /// <summary>Where Book Studio's pages were before it moved. Only these are sent on; anything else belongs to the shop.</summary>
     private static readonly PathString[] OldStudio =
         ["/account", "/books", "/calendar", "/etsy", "/files", "/ideas", "/jobs", "/money", "/settings"];
@@ -27,7 +31,7 @@ public static class SiteAddress
     public static Target For(PathString path) =>
         path.StartsWithSegments(Studio, StringComparison.Ordinal, out var rest) ? (rest.HasValue ? Target.Studio : Target.OldLink)
         : path.StartsWithSegments(Studio) ? Target.OldLink
-        : Array.Exists(Checks, c => path.StartsWithSegments(c)) ? Target.Studio
+        : Array.Exists(Checks, c => path.StartsWithSegments(c)) || path.StartsWithSegments(Api) ? Target.Studio
         : Array.Exists(OldStudio, o => path.StartsWithSegments(o)) ? Target.OldLink
         : Target.Shop;
 
@@ -81,6 +85,7 @@ public static class SiteAddress
     {
         var files = new PhysicalFileProvider(folder);
         shop.UseResponseCompression();
+        shop.UseShopPages(folder);
         shop.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
         shop.UseStaticFiles(new StaticFileOptions
         {

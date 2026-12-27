@@ -8,7 +8,9 @@ using BookStudio.Infrastructure.Jobs;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Settings;
 using BookStudio.Web;
+using BookStudio.Infrastructure.Shop;
 using BookStudio.Web.Files;
+using BookStudio.Web.Shop;
 using Hangfire;
 using BookStudio.Web.Auth;
 using BookStudio.Web.Components;
@@ -101,6 +103,10 @@ builder.Services.AddAuthorizationBuilder()
         .Build())
     .AddPolicy(AuthPolicies.PasswordOnly, policy => policy.RequireAuthenticatedUser());
 
+// The gift shop's customers and team: their own accounts, cookies and limits (specs/043-online-shop).
+builder.AddShopAccess();
+builder.Services.AddScoped<OrderDoor>();
+
 builder.Services.AddSingleton(new SetupCode(
     builder.Configuration["Setup:CodePath"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "setup-code.txt")));
 
@@ -111,6 +117,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<BookStudioDbContext>();
     await db.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<ShopDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<ShopSeed>().RunAsync();
     await scope.ServiceProvider.GetRequiredService<PromptLibrary>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedFriendsAsync();
@@ -150,9 +158,11 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseShopApi();
 // Named here so that addresses are matched after /studio has been taken off, not before.
 app.UseRouting();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -183,6 +193,11 @@ app.MapGet("/version", () => Results.Text(version)).AllowAnonymous();
 app.MapAccountEndpoints();
 app.MapEtsyEndpoints();
 app.MapFileEndpoints();
+app.MapShopApi();
+app.MapAdminApi();
+app.MapStudioDoor();
+// The description of the shop's API, for the team only.
+app.MapOpenApi("/api/{documentName}/openapi.json").RequireAuthorization(ShopAccess.Admin);
 
 // Background jobs: see, retry or delete them. Owner only (password + authenticator).
 app.MapHangfireDashboard("/jobs", new DashboardOptions
