@@ -58,6 +58,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 36 | Half-price pictures (a choice for each book: the pages are drawn within 24 hours at half price) | **Built** (approved and built 2026-12-26; not tried with real orders) | [`specs/036-half-price-pictures`](../specs/036-half-price-pictures/spec.md) | S |
 | 37 | Classic character library (characters of old tales, with their sources, to star in story books and comics) | **Built** (approved and built 2026-12-26; not tried with a real book) | [`specs/037-character-library`](../specs/037-character-library/spec.md) | M |
 | 38 | Kids' gift shop (books, return gifts, toys) in `ecommerce/`, landing page first | **Phase A built** (landing page); selling not approved | [`specs/038-gift-shop`](../specs/038-gift-shop/spec.md) | L |
+| 39 | The shop at the main address, Book Studio at `/studio` | **Built** | [`specs/039-shop-address`](../specs/039-shop-address/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -480,6 +481,11 @@ production-readiness report.
 
 - **Status:** Phase A approved and built (2026-12-27). A separate shop for customers in the same repository (`ecommerce/`), to be linked to
   Book Studio. Phase A is a static landing page: the owner's four children in a short film, then three 3D doors that open to books, toys and return gifts. Selling is not approved yet.
+
+### Phase 39 – The shop at the main address, Book Studio at /studio
+
+- **Status:** approved and built 2026-12-27. Old Book Studio links are sent on. **Database changes:** none. **AI cost:** none.
+- **Known issues:** both sites share one address, so the shop should get its own domain before it takes orders.
 
 ## Dependencies
 

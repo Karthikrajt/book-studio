@@ -6,7 +6,7 @@ Every night at 2:00 AM India time (20:30 UTC) the worker runs `pg_dump` and writ
 `/var/bookstudio/backups/bookstudio-YYYYMMDD-HHMM.dump`. The newest 14 are kept (`Backup__Keep`).
 If a dump fails, a warning shows on the Today screen.
 
-You can also start one now: open `https://<server IP>/jobs`, **Recurring jobs**, tick `nightly-backup`, **Trigger now**.
+You can also start one now: open `https://<server IP>/studio/jobs`, **Recurring jobs**, tick `nightly-backup`, **Trigger now**.
 
 The dump holds the whole database: books, pages, approvals, costs, sign-in accounts and the job queue.
 

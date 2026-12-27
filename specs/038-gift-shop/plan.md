@@ -58,7 +58,7 @@ ecommerce/web/tests/         Playwright tests
 .github/workflows/shop.yml   builds and tests the shop when ecommerce/ changes
 ```
 
-`deploy.yml` skips changes that touch only `ecommerce/`. The page is plain files, so it can move into the real shop in Phase B.
+`deploy.yml` puts the built page in Book Studio's release ([039](../039-shop-address/plan.md)). The page is plain files, so it can move into the real shop in Phase B.
 The Phase B shop is planned as ASP.NET Core with ordinary server-made pages: the same language as Book Studio, and good for search
 engines. It gets its own database and its own system user.
 

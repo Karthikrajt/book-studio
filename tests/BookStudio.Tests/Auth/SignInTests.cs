@@ -36,12 +36,14 @@ public sealed class SignInTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, "/")]
-    [InlineData("", "/")]
-    [InlineData("/books/3", "/books/3")]
-    [InlineData("https://evil.example", "/")]
-    [InlineData("//evil.example", "/")]
-    [InlineData("/\\evil.example", "/")]
+    [InlineData(null, "/studio/")]
+    [InlineData("", "/studio/")]
+    [InlineData("/studio/books/3", "/studio/books/3")]
+    [InlineData("/", "/studio/")]
+    [InlineData("/studio/\\evil.example", "/studio/")]
+    [InlineData("https://evil.example", "/studio/")]
+    [InlineData("//evil.example", "/studio/")]
+    [InlineData("/\\evil.example", "/studio/")]
     public void Return_address_after_sign_in_stays_on_this_site(string? returnUrl, string expected) =>
         Assert.Equal(expected, AccountEndpoints.SafeReturnUrl(returnUrl));
 

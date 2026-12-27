@@ -26,7 +26,7 @@ website with 3d effect... Complete it". So the page now opens with the children,
 | --- | --- | --- |
 | Who uses it | The owner and their team | Parents who buy |
 | Does | Makes and checks books | Shows and sells books, return gifts and toys |
-| Where | `src/`, private address | `ecommerce/`, its own domain |
+| Where | `src/`, private address | `ecommerce/`, the server's main address for now ([039](../039-shop-address/spec.md)), its own domain later |
 | Link | Sends an approved book to the shop | Never reads Book Studio's database, keys or drafts |
 
 ## Phase A (this approval): the static landing page

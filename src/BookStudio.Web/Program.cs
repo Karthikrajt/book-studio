@@ -4,6 +4,7 @@ using BookStudio.Infrastructure;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Identity;
 using BookStudio.Infrastructure.Prompts;
+using BookStudio.Web;
 using BookStudio.Web.Files;
 using Hangfire;
 using BookStudio.Web.Auth;
@@ -30,6 +31,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
 
+// The gift shop's page and scripts are sent compressed. Only the shop uses this: Book Studio's pages hold sign-in tokens.
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+
 // Database, AI (fake until keys are set), files, generators and the job queue client.
 builder.Services.AddBookStudioDatabase(builder.Configuration);
 builder.Services.AddBookStudioServices(builder.Configuration);
@@ -51,6 +55,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.ExpireTimeSpan = TimeSpan.FromDays(14);
     options.SlidingExpiration = true;
     options.Cookie.Name = "bookstudio.auth";
+    // As before the move to /studio, so nobody is signed out by it and signing out removes the older cookie too.
+    options.Cookie.Path = "/";
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 });
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
@@ -107,7 +113,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     if (!await db.Users.AnyAsync())
     {
         scope.ServiceProvider.GetRequiredService<SetupCode>().EnsureExists();
-        app.Logger.LogWarning("No account exists yet. Open /account/setup and enter the code from the set-up code file.");
+        app.Logger.LogWarning("No account exists yet. Open /studio/account/setup and enter the code from the set-up code file.");
     }
 }
 
@@ -116,12 +122,21 @@ app.UseForwardedHeaders();
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+
+// The gift shop at the main address, Book Studio under /studio. Everything below this line is Book Studio only.
+app.UseShopAndStudio(builder.Configuration["Shop:Path"] ?? Path.Combine(app.Environment.ContentRootPath, "shop"));
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+}
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+// Named here so that addresses are matched after /studio has been taken off, not before.
+app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -159,7 +174,7 @@ app.MapHangfireDashboard("/jobs", new DashboardOptions
 {
     Authorization = [new OwnerDashboardFilter()],
     DashboardTitle = "Book Studio jobs",
-    AppPath = "/",
+    AppPath = SiteAddress.Studio + "/",
 });
 
 app.MapRazorComponents<App>()

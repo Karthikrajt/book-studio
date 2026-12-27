@@ -21,7 +21,7 @@
             <li><code>@recoveryCode</code></li>
         }
     </ul>
-    <a class="button button-wide" href="/" data-enhance-nav="false">I saved them, continue</a>
+    <a class="button button-wide" href="" data-enhance-nav="false">I saved them, continue</a>
 }
 else if (alreadyEnabled)
 {
@@ -80,7 +80,7 @@ else
         alreadyEnabled = await UserManager.GetTwoFactorEnabledAsync(user);
         if (alreadyEnabled && AuthPolicies.HasPassedTwoFactor(HttpContext.User))
         {
-            Navigation.NavigateTo("/");
+            Navigation.NavigateTo("");
             return;
         }
 

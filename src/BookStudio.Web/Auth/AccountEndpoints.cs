@@ -19,9 +19,9 @@ public static class AccountEndpoints
         return endpoints;
     }
 
-    /// <summary>Only local addresses are followed after sign-in, so a link can't send you to another site.</summary>
+    /// <summary>Only Book Studio's own addresses are followed after sign-in, so a link can't send you to another site.</summary>
     public static string SafeReturnUrl(string? returnUrl) =>
-        !string.IsNullOrEmpty(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//") && !returnUrl.StartsWith("/\\")
+        returnUrl is not null && returnUrl.StartsWith(SiteAddress.Studio + "/", StringComparison.Ordinal) && !returnUrl.Contains('\\')
             ? returnUrl
-            : "/";
+            : SiteAddress.Studio + "/";
 }

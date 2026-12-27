@@ -1,7 +1,8 @@
 # Gift shop
 
 The owner's own shop for children's books, return gifts and toys. It is a separate product from Book Studio: outside customers use it,
-it gets its own domain, and it never reads Book Studio's database, keys or drafts. Plan: `specs/038-gift-shop`.
+it will get its own domain, and it never reads Book Studio's database, keys or drafts. Plan: `specs/038-gift-shop`.
+Until it has a domain it is at the server's main address, and Book Studio is under `/studio` (`specs/039-shop-address`).
 
 Today it is one static landing page with sample products. Nothing can be bought yet.
 

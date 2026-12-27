@@ -21,7 +21,8 @@ Book Studio is a private web app that turns a one-line idea into a sale-ready ch
 - **Files**: the local disk on the VPS under `/var/bookstudio/files`, behind an `IFileStore` interface.
 - **PDF**: QuestPDF. **Images**: StbImageSharp to read images plus the app's own PNG writer and line-art clean-up (ImageSharp's current versions need a paid licence key). **EPUB**: a small EPUB writer or Pandoc. Check each library's licence before adding it.
 - **Auth**: ASP.NET Core Identity with at most two accounts (the owner first, who is the admin; `Auth__MaxUsers`) and a required TOTP authenticator code. There is no public sign-up.
-- **Hosting**: one Square Brothers VPS (Ubuntu 24.04, India) running Nginx as a reverse proxy, HTTPS from a Let's Encrypt IP-address certificate, and two systemd services (web and worker). There is no domain name: the site is at `https://<server IP>`.
+- **Hosting**: one Square Brothers VPS (Ubuntu 24.04, India) running Nginx as a reverse proxy, HTTPS from a Let's Encrypt IP-address certificate, and two systemd services (web and worker). There is no domain name:
+  the gift shop is at `https://<server IP>` and Book Studio at `https://<server IP>/studio` (`SiteAddress`, `specs/039-shop-address`).
 - **CI/CD**: GitHub Actions builds and tests every pull request, and a merge to `main` deploys over SSH.
 
 ## Solution layout
@@ -33,7 +34,7 @@ src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
 data/character-library          2,000+ classic characters: source lines, build script and the files it makes
-ecommerce/                     the owner's gift shop: a separate website, not part of the app or its deploy
+ecommerce/                     the owner's gift shop: its own plain website, sent out with the app and served at the main address
 deploy/                        VPS setup script, systemd units, nginx config
 .github/workflows/             ci.yml (PR build and test), deploy.yml (main → VPS)
 ```
