@@ -37,7 +37,8 @@ and asset-pipeline files were left out: Book Studio has no React, and the rest i
 ## For the online shop
 
 The owner wants 3D mainly for a shop website (the owner, 2026-12-26). Its main products are children's books, story books and
-return gifts, with other things added later. Its customers are children and adults. It is not built yet.
+return gifts, with other things added later. Its customers are children and adults. It is not built yet; its plan is
+`specs/038-gift-shop`.
 
 - **3D helps people choose; it never stands in the way of buying.** Good uses: turn a book to see its cover, spine and
   back, open it to sample pages, or see what is inside a return-gift set. Use plain pages for search, prices, cart, checkout and sign-in.

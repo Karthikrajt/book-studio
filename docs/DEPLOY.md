@@ -1,6 +1,6 @@
 # Deploying Book Studio
 
-The app runs on one VPS and is reached at `https://<server IP>`; there is no domain name. Every merge to `main` is built, tested and deployed by GitHub Actions (`.github/workflows/deploy.yml`). Everything below can be done from a phone.
+The app runs on one VPS and is reached at `https://<server IP>/studio` (the main address shows the gift shop); there is no domain name. Every merge to `main` is built, tested and deployed by GitHub Actions (`.github/workflows/deploy.yml`). Everything below can be done from a phone.
 
 HTTPS uses a Let's Encrypt certificate for the IP address. These last only 6 days, so the server renews it automatically twice a day. If you want a name later, point a DNS `A` record at the server and run the setup script again with `--domain NAME`, then set the `SITE_URL` repository variable to `https://NAME`.
 
@@ -35,7 +35,7 @@ sudo rm /root/bookstudio-deploy-key /root/bookstudio-deploy-key.pub
 
 ### 4. First deploy
 
-On GitHub: **Actions → Deploy → Run workflow** (on `main`). When it is green, open `https://<server IP>`. `https://<server IP>/version` shows which commit is running.
+On GitHub: **Actions → Deploy → Run workflow** (on `main`). When it is green, open `https://<server IP>/studio`. `https://<server IP>/version` shows which commit is running.
 
 ### 5. Create your account (once)
 
@@ -45,7 +45,7 @@ The first time the app starts with an empty database it writes a one-time set-up
 sudo cat /var/bookstudio/setup-code.txt
 ```
 
-Then open `https://<server IP>/account/setup`, type the code, your name, email and a password (10+ characters). Next the app asks you to set up an authenticator app (Google Authenticator or Microsoft Authenticator): tap the link on the phone, or scan the QR code from a computer, and type the 6-digit code. Save the 10 recovery codes it shows; each lets you sign in once if you lose your phone. The set-up code is deleted once the account exists.
+Then open `https://<server IP>/studio/account/setup`, type the code, your name, email and a password (10+ characters). Next the app asks you to set up an authenticator app (Google Authenticator or Microsoft Authenticator): tap the link on the phone, or scan the QR code from a computer, and type the 6-digit code. Save the 10 recovery codes it shows; each lets you sign in once if you lose your phone. The set-up code is deleted once the account exists.
 
 To add a second person, go to **Settings → People who can sign in**. They sign in with the email and password you set and then set up their own authenticator. The app allows 2 people; set `Auth__MaxUsers` in `/etc/bookstudio/bookstudio.env` to change that.
 

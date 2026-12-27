@@ -31,7 +31,7 @@ Every pull request runs the build and tests on GitHub Actions (`.github/workflow
 
 ## Deploy
 
-Every merge to `main` deploys to the VPS, reached at `https://<server IP>` (`.github/workflows/deploy.yml`). The one-time VPS setup and how deploys work are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Every merge to `main` deploys to the VPS, reached at `https://<server IP>/studio` (`.github/workflows/deploy.yml`). The one-time VPS setup and how deploys work are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## Plans
 

@@ -16,7 +16,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The gift shop's plain files. Built in its own job, so npm packages never run next to the server's SSH key.
+  shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ecommerce/web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: ecommerce/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shop
+          path: ecommerce/web/dist
+          if-no-files-found: error
+          retention-days: 3
+
   deploy:
+    needs: shop
     runs-on: ubuntu-latest
     environment: production
     # Tests that touch the database use a throw-away PostgreSQL server.
@@ -57,10 +78,18 @@ jobs:
       - name: Test
         run: dotnet test BookStudio.slnx --configuration Release --no-build
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: shop
+          path: shop
+
       - name: Publish
         run: |
+          test -f shop/index.html
           dotnet publish src/BookStudio.Web --configuration Release --output out/web
           dotnet publish src/BookStudio.Worker --configuration Release --output out/worker
+          # The web app serves the shop at the main address (specs/039-shop-address).
+          mv shop out/web/shop
           tar -czf release.tar.gz -C out web worker
 
       # Until the VPS is set up (deploy/setup-vps.sh) and its secrets are saved, stop here without failing.
@@ -107,6 +136,9 @@ jobs:
           for i in $(seq 1 10); do
             if [ "$(curl -fsS --max-time 5 "$SITE_URL/health" || true)" = "ok" ]; then
               echo "Live: $SITE_URL is running $(curl -fsS --max-time 5 "$SITE_URL/version")"
+              # Both sites on the one server must open: the gift shop, and Book Studio's sign-in page.
+              curl -fsS --max-time 10 "$SITE_URL/" | grep -q 'id="root"'
+              curl -fsS --max-time 10 "$SITE_URL/studio/account/login" | grep -q '<base href="/studio/"'
               exit 0
             fi
             sleep 3

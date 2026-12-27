@@ -26,7 +26,8 @@ public static class EtsyEndpoints
         return endpoints;
     }
 
-    /// <summary>The callback address the owner registers with Etsy, such as https://203.0.113.5/etsy/callback.</summary>
+    /// <summary>The callback address the owner registers with Etsy, such as https://203.0.113.5/etsy/callback.
+    /// It has no /studio in it, so an address registered before the move still works: it is sent on.</summary>
     public static string Callback(HttpContext http) => $"{http.Request.Scheme}://{http.Request.Host}{EtsyConnection.CallbackPath}";
 
     private static string UserId(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";

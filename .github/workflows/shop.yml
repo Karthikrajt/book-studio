@@ -1,0 +1,31 @@
+name: Gift shop
+
+# Builds and tests the gift shop (ecommerce/) when it changes. It has no access to Book Studio's secrets.
+on:
+  pull_request:
+    paths: ['ecommerce/**', '.github/workflows/shop.yml']
+  push:
+    branches: [main]
+    paths: ['ecommerce/**', '.github/workflows/shop.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ecommerce/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ecommerce/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
