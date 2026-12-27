@@ -3,10 +3,10 @@ name: Gift shop
 # Builds and tests the gift shop (ecommerce/) when it changes. It has no access to Book Studio's secrets.
 on:
   pull_request:
-    paths: ['ecommerce/**', '.github/workflows/shop.yml']
+    paths: ['ecommerce/**', 'src/BookStudio.*/Shop/**', '.github/workflows/shop.yml']
   push:
     branches: [main]
-    paths: ['ecommerce/**', '.github/workflows/shop.yml']
+    paths: ['ecommerce/**', 'src/BookStudio.*/Shop/**', '.github/workflows/shop.yml']
 
 permissions:
   contents: read
@@ -29,3 +29,41 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm test
+
+  # The whole shop in a real browser: the web app, the worker, a throw-away database and a stand-in for Razorpay.
+  whole-shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ecommerce/web/package-lock.json
+      - run: dotnet build BookStudio.slnx
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium
+        working-directory: ecommerce/web
+      - run: npm run test:full
+        working-directory: ecommerce/web
+        env:
+          SHOP_TEST_BUILT: '1'
+      # What the page showed and what the server said. The test uses made-up accounts and stand-in keys only.
+      - if: failure()
+        run: cat test-results/*/error-context.md; tail -n 150 full-logs/*.log
+        working-directory: ecommerce/web

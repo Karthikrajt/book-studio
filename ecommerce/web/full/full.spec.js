@@ -1,0 +1,289 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const API = '/api/v1/admin';
+const POLICIES = ['terms', 'privacy', 'shipping', 'returns', 'refunds', 'cancel', 'contact'];
+const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }) : null);
+test.describe.configure({ mode: 'serial' });
+
+/** Razorpay's window, played by the stand-in. window.closeIt makes the buyer close it. */
+async function razorpay(context) {
+  await context.route('https://checkout.razorpay.com/v1/checkout.js', r => r.fulfill({ contentType: 'text/javascript', body: `
+    window.Razorpay = class { constructor(o) { this.o = o; } async open() {
+      if (window.closeIt) { window.closeIt = false; this.o.modal.ondismiss(); return; }
+      const r = await fetch('https://api.razorpay.com/pay', { method: 'POST', body: JSON.stringify({ order: this.o.order_id }) });
+      this.o.handler(await r.json());
+    } };` }));
+  await context.route('https://api.razorpay.com/pay', async r => {
+    const answer = await fetch('http://localhost:4180/v1/pay', { method: 'POST', body: r.request().postData() });
+    await r.fulfill({ json: await answer.json(), headers: { 'access-control-allow-origin': '*' } });
+  });
+}
+/** Anything the browser complains about fails the test. */
+function strict(page) {
+  const bad = [];
+  page.on('pageerror', e => bad.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) bad.push(m.text()); });
+  page.on('response', r => { if (r.status() >= 500) bad.push(`${r.status()} ${r.url()}`); });
+  return bad;
+}
+async function signIn(page) {
+  await page.goto('/admin/');
+  await page.getByLabel('Email').fill('owner@shop.test');
+  await page.getByLabel('Password').fill('full-stack-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+}
+const save = page => page.getByRole('button', { name: 'Save', exact: true });
+/** Presses Save and waits for the server: the note of the save before can still be on the screen. */
+const saved = (page, button) => Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), button.click()]);
+const said = (page, text) => expect(page.locator('.toast')).toContainText(text);
+
+const PRODUCT = 'Test picnic colouring book';
+let order;
+
+test('the shop shows samples and takes no orders until it is opened', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.preview')).toContainText('Sample products');
+  expect((await page.request.post('/api/v1/checkout', { data: {}, headers: { 'X-Requested-With': 'shop' } })).status()).toBe(400);
+});
+
+test('the owner sets the shop up, adds a product and opens it', async ({ page }) => {
+  const bad = strict(page);
+  await signIn(page);
+  await expect(page.getByText('The shop isn’t open for orders yet')).toBeVisible();
+
+  await page.goto('/admin/#/store');
+  await page.getByRole('button', { name: 'Open the shop' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Open the shop' }).click();
+  await expect(page.getByRole('dialog')).toContainText('The shop can\'t open yet');
+  await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
+  for (const [label, value] of [['Legal name of the business', 'Test Shop'], ['Address', '1 Test Street'], ['Town or city', 'Chennai'], ['PIN code', '600001'], ['Email for customers', 'hello@shop.test'], ['Phone for customers', '9876543210'], ['Web address of the shop', 'http://localhost:4181']]) await page.getByLabel(label, { exact: true }).fill(value);
+  await save(page).click();
+  await said(page, 'Saved');
+
+  await page.goto('/admin/#/delivery');
+  await page.getByLabel('Delivery charge for one order (₹)').fill('50');
+  await saved(page, save(page).first());
+  await said(page, 'Saved');
+
+  // Seven policy texts, typed one by one, would test nothing more: one goes through the page, the rest through the API.
+  const store = (await (await page.request.get(`${API}/settings`)).json()).store;
+  await page.request.put(`${API}/settings/content`, { headers: { 'X-Requested-With': 'shop' }, data: { policies: Object.fromEntries(POLICIES.slice(1).map(p => [p, 'A test text.'])), questions: [], homeSections: store.homeSections, hiddenSections: [] } });
+  await page.goto('/admin/#/content');
+  await page.getByText('Terms and conditions (draft)').click();
+  await page.getByRole('button', { name: 'Start from the draft' }).first().click();
+  await saved(page, save(page));
+  await said(page, 'Saved');
+
+  await page.goto('/admin/#/products/new');
+  await page.getByLabel('Name', { exact: true }).fill(PRODUCT);
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Books' });
+  await page.getByLabel('One sentence, for the shelf').fill('A picnic to colour.');
+  await page.getByLabel('Description', { exact: true }).fill('Dishu and Ruva have a picnic.\nThirty pages.');
+  await page.getByLabel('What the buyer gets, one thing on each line').fill('One printed book');
+  await page.getByLabel('Ages').fill('4-8');
+  await page.getByLabel('Add pictures (JPG or PNG)').setInputFiles('public/pictures/icon.png');
+  await expect(page.getByLabel('What it shows')).toBeVisible();
+  await page.getByLabel('What it shows').fill('The cover');
+  await page.getByLabel('Kind', { exact: true }).first().fill('Paperback A4');
+  await page.getByLabel('Price, with tax (₹)').fill('120');
+  await page.getByLabel('Weight when packed (grams)').fill('200');
+  await page.getByRole('button', { name: 'Save as a draft' }).click();
+  await expect(page.getByRole('heading', { name: PRODUCT })).toBeVisible();
+  await page.getByRole('button', { name: 'Add another kind' }).click();
+  await page.getByLabel('Kind', { exact: true }).last().fill('PDF to print');
+  await page.getByLabel('This is a file to download').last().check();
+  await page.getByLabel('Price, with tax (₹)').last().fill('60');
+  await save(page).click();
+  await expect(page.getByLabel('The PDF file to download')).toBeVisible();
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByRole('alert')).toContainText('file of the digital version');
+  await page.getByLabel('The PDF file to download').setInputFiles({ name: 'book.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'.padEnd(200)) });
+  await said(page, 'The file is saved');
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByRole('link', { name: 'See it in the shop' })).toBeVisible();
+  await shot(page, 'admin-product');
+
+  await page.goto('/admin/#/inventory');
+  await page.getByRole('button', { name: 'Change' }).click();
+  await page.getByLabel('How many are there').fill('3');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await said(page, 'Written down');
+  await expect(page.locator('td[data-label="Free to sell"]')).toContainText('3');
+
+  await page.goto('/admin/#/coupons');
+  await page.getByRole('button', { name: 'New coupon' }).click();
+  await page.getByLabel('Code', { exact: true }).fill('PICNIC10');
+  await page.getByLabel('How much').fill('10');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('10% off')).toBeVisible();
+
+  await page.goto('/admin/#/store');
+  await page.getByRole('button', { name: 'Open the shop' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Open the shop' }).click();
+  await expect(page.getByText('The shop is open')).toBeVisible();
+  expect(bad).toEqual([]);
+});
+
+test('a customer registers, orders with a code, pays, follows the parcel, reviews and returns it', async ({ page, context, browser }) => {
+  const bad = strict(page);
+  await razorpay(context);
+  await page.goto('/');
+  await expect(page.locator('.preview')).toHaveCount(0);
+  await expect(page.getByText('Brown teddy')).toHaveCount(0); // no sample beside real products
+
+  await page.goto('/#/login');
+  await page.getByRole('button', { name: 'Make an account' }).click();
+  await page.getByLabel('Your name').fill('Asha Kumar');
+  await page.getByLabel('Email').fill('asha@buyer.test');
+  await page.getByLabel('Password', { exact: true }).fill('a long password');
+  await page.getByRole('button', { name: 'Make my account' }).click();
+  await expect(page.getByRole('heading', { name: 'Hello, Asha' })).toBeVisible();
+
+  await page.goto('/#/books');
+  await page.getByRole('button', { name: /Put on my wish list/ }).click();
+  await page.getByRole('link', { name: PRODUCT }).click();
+  await expect(page.getByRole('heading', { name: PRODUCT })).toBeVisible();
+  await shot(page, 'shop-product');
+  await page.locator('.product-page').getByRole('button', { name: /add/i }).first().click();
+  await page.goto('/#/checkout');
+  await page.getByLabel('Name', { exact: true }).fill('Asha Kumar');
+  await page.getByLabel('Mobile number').fill('9876543210');
+  await page.getByLabel('House and street').fill('12 Beach Road');
+  await page.getByLabel('Town or city').fill('Chennai');
+  await page.getByLabel('PIN code').fill('600004');
+  await page.getByLabel('State').selectOption({ label: 'Tamil Nadu' });
+  const total = page.locator('.sum-up .all b');
+  await expect(total).toHaveText('₹170');
+  await page.getByLabel('Discount code').fill('picnic10');
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect(total).toHaveText('₹158');
+  await page.getByRole('button', { name: 'Pay ₹158' }).click();
+  await expect(page.getByText('Please read and tick this.')).toBeVisible();
+  await page.getByLabel(/I have read the/).check();
+  await shot(page, 'shop-checkout');
+  // The buyer closes the window, and pays from the page of the order.
+  await page.evaluate(() => { window.closeIt = true; });
+  await page.getByRole('button', { name: 'Pay ₹158' }).click();
+  await expect(page.getByRole('heading', { name: 'Almost done' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pay ₹158' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you! Your order is confirmed' })).toBeVisible();
+  order = (await page.locator('.page-head b').textContent()).trim();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /^Invoice/ }).click()]);
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+  await page.goto('/#/account/wishes');
+  await expect(page.getByRole('link', { name: PRODUCT })).toBeVisible();
+
+  // The team packs and sends it.
+  const team = await (await browser.newContext({ baseURL: 'http://localhost:4181', viewport: { width: 1280, height: 800 } })).newPage();
+  const badTeam = strict(team);
+  await signIn(team);
+  await team.goto('/admin/#/orders');
+  await team.getByRole('link', { name: order }).click();
+  await team.getByRole('button', { name: 'New parcel' }).click();
+  for (const [label, value] of [['Length (cm)', '30'], ['Width (cm)', '22'], ['Height (cm)', '2'], ['Courier', 'India Post'], ['Tracking number', 'EN123456789IN']]) await team.getByLabel(label).fill(value);
+  await team.getByRole('button', { name: 'Make the parcel' }).click();
+  await team.getByRole('button', { name: 'Mark: Shipped' }).last().click();
+  await expect(team.getByRole('button', { name: 'Mark: Delivered' }).last()).toBeVisible();
+  await shot(team, 'admin-order');
+  await page.goto('/#/account');
+  await page.getByRole('link', { name: `Open order ${order}` }).click();
+  await expect(page.getByText('EN123456789IN')).toBeVisible();
+  await team.getByRole('button', { name: 'Mark: Delivered' }).last().click();
+  await expect(team.locator('.head .tag')).toHaveText('Delivered');
+
+  await page.reload();
+  await page.getByText(`Write a review of ${PRODUCT}`).click();
+  await page.getByRole('radio', { name: /Lovely/ }).check();
+  await page.getByLabel('In your words (optional)').fill('We coloured all day.');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText(/We look at your review/)).toBeVisible();
+  await shot(page, 'shop-order');
+  await team.goto('/admin/#/reviews');
+  await team.getByRole('button', { name: 'Show it' }).click();
+  await team.getByRole('dialog').getByRole('button', { name: 'Show it' }).click();
+  await expect(team.getByRole('table').getByText('Shown')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Return something' }).click();
+  await page.getByLabel('What is wrong?').fill('Two pages are torn.');
+  await page.getByRole('button', { name: 'Ask for a return' }).click();
+  await expect(page.getByText('Return: we look at it')).toBeVisible();
+  await team.goto('/admin/#/orders');
+  await team.getByRole('link', { name: order }).click();
+  await team.getByRole('button', { name: 'Agree' }).click();
+  await team.getByLabel(/What shall the buyer do now/).fill('Please send it back.');
+  await team.getByRole('dialog').getByRole('button', { name: 'Agree' }).click();
+  await team.getByRole('button', { name: 'The goods are back' }).click();
+  await team.getByLabel(/damaged, of 1/).fill('1');
+  await team.getByRole('button', { name: 'Book them in' }).click();
+  await expect(team.locator('.head .tag')).toHaveText('Returned');
+  await team.getByRole('button', { name: 'Send money back' }).click();
+  await team.getByLabel('Why').fill('Torn pages');
+  await team.getByRole('button', { name: 'Send it back' }).click();
+  await expect(team.locator('.head .tag')).toHaveText('Refunded');
+  await page.reload();
+  await expect(page.getByText(/₹158 went back the way you paid/)).toBeVisible();
+  await team.goto('/admin/#/inventory');
+  await expect(team.locator('td[data-label="Free to sell"]')).toContainText('2');
+  await expect(team.locator('td[data-label="Damaged"]')).toContainText('1');
+  expect(bad).toEqual([]);
+  expect(badTeam).toEqual([]);
+});
+
+test('a guest buys the PDF on a phone and downloads it', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: 'http://localhost:4181', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await razorpay(context);
+  const page = await context.newPage();
+  const bad = strict(page);
+  await page.goto('/product/test-picnic-colouring-book');
+  await expect(page.getByRole('heading', { name: PRODUCT })).toBeVisible();
+  await expect(page.getByText('We coloured all day.')).toBeVisible();
+  await page.getByRole('radio', { name: /PDF to print/ }).check();
+  await page.locator('.product-page').getByRole('button', { name: /add/i }).first().click();
+  await page.goto('/#/checkout');
+  await page.getByLabel('Email').fill('guest@buyer.test');
+  await page.getByLabel('Your name').fill('Ravi');
+  await page.getByLabel('State').selectOption({ label: 'Kerala' });
+  await page.getByLabel(/I have read the/).check();
+  await shot(page, 'phone-checkout');
+  await page.getByRole('button', { name: 'Pay ₹60' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you! Your files are ready' })).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.pay a[download]').click()]);
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+  await shot(page, 'phone-order');
+  const number = (await page.locator('.page-head b').textContent()).trim();
+  await page.goto('/#/track');
+  await page.getByLabel('Order or request number').fill(number);
+  await page.getByLabel('Phone number or email').fill('someone@else.test');
+  await page.getByRole('button', { name: 'Look' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel('Phone number or email').fill('guest@buyer.test');
+  await page.getByRole('button', { name: 'Look' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you! Your files are ready' })).toBeVisible();
+  // Without the link's own key, another browser gets the same answer as for a number that does not exist.
+  expect((await (await browser.newContext({ baseURL: 'http://localhost:4181' })).request.get(`/api/v1/orders/${number}?t=`)).status()).toBe(400);
+  expect(bad).toEqual([]);
+});
+
+for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+  test(`every admin page opens on a ${size}, fits the screen and can be used by everyone`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const page = await (await browser.newContext({ baseURL: 'http://localhost:4181', ...view })).newPage();
+    const bad = strict(page);
+    await signIn(page);
+    const pages = await page.locator('.side nav a').evaluateAll(links => links.map(a => a.getAttribute('href')));
+    expect(pages.length).toBeGreaterThan(28);
+    for (const address of [...pages, '#/me']) {
+      await page.goto(`/admin/${address}`);
+      await expect(page.locator('main h1')).toBeVisible();
+      await expect(page.locator('main .loading')).toHaveCount(0);
+      bad.push(...(await page.locator('main .error[role=alert]').allTextContents()).map(t => `${address}: ${t}`));
+      if (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) bad.push(`${address} is too wide`);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      bad.push(...violations.map(v => `${address} ${v.id}: ${v.nodes[0].html}`));
+      await shot(page, `${size}-${address.replace(/[#/]+/g, '') || 'dashboard'}`);
+    }
+    expect(bad).toEqual([]);
+  });
+}

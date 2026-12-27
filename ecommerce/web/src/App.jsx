@@ -8,14 +8,15 @@ import Sheet from './Sheet.jsx';
 import Icon from './Icon.jsx';
 import { FACTS } from './facts.jsx';
 import { isCalm } from './calm.js';
-import { KINDS, applyEdits, byId, cleanCart, count, withAmount } from './products.js';
-import { POLICIES, START, cleanShop, left } from './rules.js';
+import { KINDS, byId, cleanCart, count, isLive, mainBook, setCatalogue, withAmount } from './products.js';
+import { POLICIES, START, left, shopFrom } from './rules.js';
+import { call, catalogue, drop, put } from './api.js';
 
 // The home page comes first; the other pages load when somebody opens one.
 const Pages = lazy(() => import('./pages/Pages.jsx'));
 
 const SAVED = 'dhiruv-cart';
-const SHOP = 'dhiruv-demo'; // the demo's orders, requests and owner's changes, until there is a database
+const WISHES = 'dhiruv-wishes';
 const read = (key, clean) => {
   try {
     return clean(JSON.parse(localStorage.getItem(key)));
@@ -24,11 +25,6 @@ const read = (key, clean) => {
   }
 };
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* it then lasts until the page closes */ } };
-const readShop = () => {
-  const shop = read(SHOP, cleanShop);
-  applyEdits(shop.edits);
-  return shop;
-};
 // Links to parts of the first home page. Whoever kept one still gets to the right place.
 const MOVED = { books: '#/books', toys: '#/toys', gifts: '#/gifts', 'return-gifts': '#/gifts', parents: '#faq', why: '#top' };
 /** "#/books" is a page; "#party" is a part of the home page. */
@@ -51,7 +47,7 @@ function fly(from, to) {
   ], { duration: 650, easing: 'cubic-bezier(.4,0,.5,1)' }).finished.finally(() => copy.remove());
 }
 
-function Header({ items, cartButton, onCart }) {
+function Header({ items, cartButton, onCart, me }) {
   const [open, setOpen] = useState(false);
   const button = useRef(null);
   const top = useRef(null);
@@ -74,6 +70,7 @@ function Header({ items, cartButton, onCart }) {
         <a href="#/toys">Add-ons</a>
         <a href="#/about">About us</a>
         <a href="#/help">Help</a>
+        <a href="#/account">{me ? 'My account' : 'Sign in'}</a>
       </nav>
       <a className="round search-link" href="#/search" aria-label="Search"><Icon name="search" /></a>
       <button className="cart-button" ref={cartButton} onClick={onCart} aria-label={`Cart, ${items === 1 ? '1 item' : `${items} items`}`}>
@@ -104,21 +101,72 @@ const Questions = ({ faqs }) => (
   </section>
 );
 
-export default function App() {
+/** live: the shop has real products (the server then sends the page that was built for them), so no sample is ever shown. */
+export default function App({ live = false }) {
   const [savedCart, setSavedCart] = useState(null); // null until the saved cart is read
   const cart = savedCart ?? {};
   const [shop, setShop] = useState(START);
+  const [ready, setReady] = useState(!live); // the real products are here
+  const [failed, setFailed] = useState(false);
+  const [me, setMe] = useState(undefined); // undefined: not asked yet; null: a guest
+  const [wishes, setWishes] = useState([]);
   const [page, setPage] = useState('');
   const [sheet, setSheet] = useState(null);
   const [note, setNote] = useState(null);
   const cartButton = useRef(null);
   const stepped = useRef(false);
 
-  useEffect(() => { setShop(readShop()); setSavedCart(read(SAVED, cleanCart)); }, []);
+  const load = async () => {
+    setFailed(false);
+    const [saved, liked] = [read(SAVED, c => c), read(WISHES, w => (Array.isArray(w) ? w.filter(id => typeof id === 'string') : []))];
+    try {
+      const s = await call('/shop');
+      for (const c of s.categories) if (KINDS[c.slug]) { KINDS[c.slug].name = c.name; if (c.description) KINDS[c.slug].text = c.description; }
+      if (s.hasProducts) setCatalogue(await catalogue());
+      setShop(shopFrom(s));
+      setReady(true);
+    } catch {
+      if (live) { setFailed(true); return; } // without a server the page stays what it is: samples to look at
+    }
+    // What somebody chose while the server was answering stays.
+    setSavedCart(now => cleanCart({ ...cleanCart(saved), ...now }));
+    setWishes(now => [...new Set([...liked, ...now])]);
+    call('/auth/me').then(signedIn, () => setMe(null));
+  };
+  useEffect(() => { load(); }, []);
+
+  /** After signing in, the cart and wishes of this device and of the account become one. */
+  const signedIn = async user => {
+    setMe(user);
+    if (!user) return;
+    try {
+      const [items, liked] = await Promise.all([call('/account/cart'), call('/account/wishlist')]);
+      setSavedCart(now => {
+        const both = { ...now };
+        for (const i of items) if (byId(i.variantId)) both[i.variantId] = Math.max(both[i.variantId] ?? 0, i.quantity);
+        return cleanCart(both);
+      });
+      setWishes(now => {
+        for (const id of now) if (!liked.includes(id)) put(`/account/wishlist/${id}`).catch(() => {});
+        return [...new Set([...now, ...liked])];
+      });
+    } catch { /* the things of this device stay */ }
+  };
+  /** The next visitor of this device starts empty. */
+  const signedOut = () => { setMe(null); setSavedCart({}); setWishes([]); };
+  const wish = id => {
+    const has = wishes.includes(id);
+    setWishes(has ? wishes.filter(w => w !== id) : [...wishes, id]);
+    if (me) (has ? drop : put)(`/account/wishlist/${id}`).catch(() => {});
+  };
+  useEffect(() => { if (me !== undefined) keep(WISHES, wishes); }, [wishes, me]);
   useEffect(() => {
-    if (!savedCart) return;
+    if (!savedCart) return undefined;
     keep(SAVED, savedCart);
-  }, [savedCart]);
+    if (!me) return undefined;
+    const wait = setTimeout(() => put('/account/cart', Object.entries(savedCart).map(([variantId, quantity]) => ({ variantId, quantity }))).catch(() => {}), 800);
+    return () => clearTimeout(wait);
+  }, [savedCart, me]);
 
   // The back button of a phone closes an open sheet instead of leaving the shop.
   useEffect(() => {
@@ -138,18 +186,10 @@ export default function App() {
     if (stepped.current) { stepped.current = false; window.history.back(); }
   };
 
-  /** Changes the demo shop. It reads the newest copy first, so two open tabs don't undo each other's work. */
-  const change = (how, words) => {
-    const next = how(readShop());
-    const told = words ? { ...next, log: [[Date.now(), words], ...next.log].slice(0, 200) } : next;
-    applyEdits(told.edits);
-    keep(SHOP, told);
-    setShop(told);
-    setSavedCart(now => cleanCart(now));
-  };
   /** Goes to another page, also from an open sheet, without leaving the sheet's step behind. */
   const leave = to => {
     setSheet(null);
+    setNote(null);
     if (stepped.current) { stepped.current = false; window.history.replaceState(null, '', to); setPage(pageNow()); } else window.location.hash = to;
   };
 
@@ -183,7 +223,7 @@ export default function App() {
       return;
     }
     if (left(shop, id) < (cart[id] ?? 0) + n) {
-      setNote({ text: `There are only ${left(shop, id)} of ${product.name}.`, at: Date.now() });
+      setNote({ text: left(shop, id) > 0 ? `There are only ${left(shop, id)} of ${product.name}.` : `${product.name} is out of stock.`, at: Date.now() });
       return;
     }
     setSavedCart(withAmount(cart, id, (cart[id] ?? 0) + n));
@@ -193,12 +233,13 @@ export default function App() {
   /** Sets how many are in the cart, never more than there are. */
   const amount = (id, n) => setSavedCart(now => withAmount(now ?? {}, id, Math.min(n, left(shop, id))));
   const buying = { cart, shop, onAdd: add, onAmount: amount };
-  const shown = id => shop.sections.includes(id) && !shop.hidden.includes(id);
+  const shown = id => !shop.hidden.includes(id);
+  const book = mainBook();
 
   const sections = {
     cards: <Cards />,
-    shelf: <Shelf without={shown('book') ? 'book' : undefined} onLook={id => open({ look: id })} buying={buying} />,
-    book: <Book buying={buying} onLook={id => open({ look: id })} />,
+    shelf: <Shelf without={shown('book') ? book?.id : undefined} onLook={id => open({ look: id })} buying={buying} />,
+    book: book && <Book book={book} buying={buying} onLook={id => open({ look: id })} />,
     party: <Party buying={buying} />,
     request: <Else />,
     faq: <Questions faqs={shop.faqs} />,
@@ -207,17 +248,20 @@ export default function App() {
   return (
     <>
       <a className="skip" href={page ? '#main' : '#shop'} onClick={page ? e => { e.preventDefault(); document.getElementById('main').focus(); } : undefined}>Skip to the products</a>
-      <aside className="preview" aria-label="Notice">Demo shop: sample products. Ordering is not open yet.</aside>
-      <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} />
+      {ready && !shop.open && <aside className="preview" aria-label="Notice">{isLive() ? 'Welcome! Ordering is not open yet.' : 'Sample products. Ordering is not open yet.'}</aside>}
+      <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} me={me} />
       <main id="main" tabIndex={-1}>
-        {page ? (
+        {page && ready ? (
           <Suspense fallback={<p className="loading" role="status">Opening…</p>}>
-            <Pages path={page} shop={shop} change={change} cart={cart} setCart={setSavedCart} buying={buying} leave={leave} />
+            <Pages path={page} shop={shop} cart={cart} setCart={setSavedCart} buying={buying} leave={leave} me={me} onMe={signedIn} onOut={signedOut} wishes={wishes} onWish={wish} />
           </Suspense>
         ) : (
           <>
-            <Hero />
-            {shop.sections.filter(id => sections[id] && !shop.hidden.includes(id)).map(id => <Fragment key={id}>{sections[id]}</Fragment>)}
+            {!page && <Hero />}
+            {!ready && <div className="loading" id="shop" role="status">{failed
+              ? <><p>We can’t reach the shop right now.</p><button className="button" onClick={load}>Try again</button></>
+              : <p>Opening the shop…</p>}</div>}
+            {ready && shop.sections.filter(id => sections[id] && !shop.hidden.includes(id)).map(id => <Fragment key={id}>{sections[id]}</Fragment>)}
           </>
         )}
       </main>
@@ -237,20 +281,20 @@ export default function App() {
           <strong>Help</strong>
           <a href="#/help">Questions</a>
           <a href="#/track">Follow my order</a>
+          <a href="#/account">My account</a>
           <a href="#/request/help">Ask us or complain</a>
           {Object.entries(FACTS).map(([id, f]) => <button className="plain" key={id} onClick={() => open({ fact: id })}>{f.title}</button>)}
         </nav>
         <nav className="foot-policies" aria-label="Policies">
-          <strong>Policies (drafts)</strong>
+          <strong>{Object.keys(POLICIES).some(id => shop.policies[id]) ? 'Policies' : 'Policies (drafts)'}</strong>
           {Object.entries(POLICIES).filter(([id]) => id !== 'privacy').map(([id, [title]]) => <a key={id} href={`#/policy/${id}`}>{title}</a>)}
-          <a href="#/owner">Owner’s pages (demo)</a>
         </nav>
-        <p className="rights">© 2026 Dhi-Ruv’s Adventure</p>
+        <p className="rights">© 2026 Dhi-Ruv’s Adventure{shop.seller && <>. Sold by {shop.seller.name}, {shop.seller.address}. <a href={`mailto:${shop.seller.email}`}>{shop.seller.email}</a>, <a href={`tel:${shop.seller.phone}`}>{shop.seller.phone}</a></>}</p>
       </footer>
       <div className="note" role="status" data-on={Boolean(note)}>
         {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}
       </div>
-      <Sheet sheet={sheet} cart={cart} buying={buying} onCart={() => open({ cart: true })} onClose={close} leave={leave} />
+      <Sheet sheet={sheet} buying={buying} onCart={() => open({ cart: true })} onClose={close} leave={leave} />
     </>
   );
 }

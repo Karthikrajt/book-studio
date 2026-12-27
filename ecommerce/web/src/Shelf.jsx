@@ -1,11 +1,11 @@
 import Buy from './Buy.jsx';
 import Icon from './Icon.jsx';
 import { isCalm } from './calm.js';
-import { KINDS, format, onSale, rupees } from './products.js';
+import { KINDS, format, onSale, picture, rupees } from './products.js';
 import { left } from './rules.js';
 
 // The sign above each shelf.
-const SIGNS = { books: 'PDF to print', toys: 'Little add-ons to play with', gifts: 'Gifts for every guest' };
+const SIGNS = { books: 'Books to read and colour', toys: 'Little add-ons to play with', gifts: 'Gifts for every guest' };
 const ICONS = { books: 'download', toys: 'toy', gifts: 'gift' };
 
 export const Format = ({ product }) => <span className={`format ${product.kind}`}><Icon name={ICONS[product.kind]} />{format(product)}</span>;
@@ -24,9 +24,9 @@ function Product({ product: p, onLook, buying }) {
   return (
     <li className="product">
       <div className="stage">
-        <span className="sample">Sample</span>
+        {p.sample && <span className="sample">Sample</span>}
         <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
-          <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />
+          <img src={picture(p)} alt="" style={{ '--tall': p.tall }} loading="lazy" />
         </button>
         <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
       </div>

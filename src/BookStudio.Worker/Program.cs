@@ -1,5 +1,6 @@
 using BookStudio.Infrastructure;
 using BookStudio.Infrastructure.Jobs;
+using BookStudio.Infrastructure.Shop;
 using Hangfire;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -13,6 +14,14 @@ builder.Services.AddHangfireServer(options =>
 {
     options.WorkerCount = 2;
     options.ServerName = "bookstudio-worker";
+});
+
+// The gift shop's jobs are short and must not wait behind a book that is being drawn, so they have their own queue.
+builder.Services.AddHangfireServer(options =>
+{
+    options.WorkerCount = 1;
+    options.ServerName = "shop-worker";
+    options.Queues = [ShopJobs.Queue];
 });
 
 var host = builder.Build();
@@ -31,5 +40,7 @@ recurring.AddOrUpdate<SalesJobs>("etsy-sales-import", j => j.ImportEtsySales(), 
 recurring.AddOrUpdate<SalesJobs>("gumroad-sales-import", j => j.ImportGumroadSales(), "10 1 * * *"); // 6:40 AM India
 recurring.AddOrUpdate<PlannerJobs>("weekly-income-plan", j => j.PlanWeek(CancellationToken.None), "30 2 * * 1"); // Monday 8:00 AM India
 recurring.AddOrUpdate<BookJobs>("weekly-cost-summary", j => j.WeeklyCostSummary(), "30 3 * * 0"); // Sunday 9:00 AM India
+
+recurring.AddShopJobs();
 
 host.Run();

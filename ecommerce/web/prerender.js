@@ -10,7 +10,10 @@ const page = readFileSync('dist/index.html', 'utf8');
 const empty = '<div id="root"></div>';
 if (!page.includes(empty)) throw new Error('No empty root in dist/index.html');
 // The picture of the shop front goes before the script on a slow connection.
-writeFileSync('dist/index.html', page
-  .replace(empty, () => `<div id="root">${renderToString(createElement(App))}</div>`)
-  .replace('<script type="module"', '<script type="module" fetchpriority="low"'));
+const first = live => page
+  .replace(empty, () => `<div id="root">${renderToString(createElement(App, { live }))}</div>`)
+  .replace('<script type="module"', '<script type="module" fetchpriority="low"');
+writeFileSync('dist/index.html', first(false));
+// The server sends this one as soon as real products are on sale (ShopPages.cs), so that no visitor and no search engine sees a sample.
+writeFileSync('dist/open.html', first(true).replace('<html lang="en">', '<html lang="en" data-shop="live">').replace(/<meta name="claude:search"[^>]*>\s*/, ''));
 rmSync('.first-look', { recursive: true });

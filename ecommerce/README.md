@@ -1,19 +1,19 @@
 # Gift shop
 
-The owner's own shop for children's books, return gifts and toys. It is a separate product from Book Studio: outside customers use it,
-it will get its own domain, and it never reads Book Studio's database, keys or drafts. Plan: `specs/038-gift-shop`.
+The owner's own shop for children's books, return gifts and toys, with its admin portal. Outside customers use it, with accounts apart from
+Book Studio's. The pages are here; the server side is in the `Shop` folders under `src/`. Everything about it: [`docs/ecommerce`](../docs/ecommerce).
 Until it has a domain it is at the server's main address, and Book Studio is under `/studio` (`specs/039-shop-address`).
 
-Today it is one static page with sample products and a cart that stops before ordering. Nothing can be bought yet.
+Until a real product is on sale it shows samples, and nothing can be ordered.
 The design is in `specs/040-shop-redesign`.
 
 ## Folders
 
 - `web/`: the page (React and Vite). `npm ci`, then `npm run dev`, `npm run build` or `npm test`.
-  Products and prices are in `web/src/products.js`; the facts for parents are in `web/src/facts.jsx`. A fact added there shows on the page and in the footer.
-- `web/src/rules.js` and `web/src/pricing.js`: the shop's rules and sums (26-book rule, gift prices, stock, order steps, smart pricing), without
-  a screen, so a server can use the same ones later. `web/src/pages/`: every page except the home page. The demo keeps orders in the browser.
-- `web/prerender.js`: writes the page's first look into `index.html` after the build.
+  `npm run test:full` tries the whole shop with the real server. The sample products and prices are in `web/src/products.js`; the facts for parents are in `web/src/facts.jsx`. A fact added there shows on the page and in the footer.
+- `web/src/api.js`: every call to the server. `web/src/rules.js`: the gift pack's rules (26 books and so on). `web/src/pages/`: every page except the home page.
+- `web/src/admin/` and `web/admin/`: the admin portal, a page of its own that customers never load.
+- `web/prerender.js`: writes the first look into `index.html` (with samples) and `open.html` (sent once real products are on sale) after the build.
 - `scenes/`: `hero.py` makes the first screen and its two doors from the owner's three pictures. `children.py` cuts out the
   brothers and their three friends from the owner's two pictures of the children. The other scripts draw the cards, the promotion, the party table and the sample products in Blender. They never run on the website.
 

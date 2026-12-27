@@ -1,6 +1,4 @@
-// Only what is true today. The footer shows every fact in this list, and nothing that is missing.
-// Still to come from the owner, each as one more entry here: contact (phone or WhatsApp, email, name and address), delivery of toys and gifts
-// (where, how long, how much), ways to pay, returns and refunds, and terms and conditions.
+// Only what is true today. The footer shows every fact in this list, and nothing that is missing. short may depend on the shop's state.
 export const FACTS = {
   pdf: {
     title: 'PDF books',
@@ -15,12 +13,14 @@ export const FACTS = {
   prices: {
     title: 'Prices',
     icon: 'rupee',
-    short: 'Every price is in rupees, and the cart adds them up for you. You can try the checkout, but you can’t order or pay yet.',
+    short: shop => (shop.open
+      ? 'Every price is in rupees, and the cart adds them up for you. Any tax is already inside the price.'
+      : 'Every price is in rupees, and the cart adds them up for you. Ordering is not open yet, so you can’t pay for anything.'),
   },
   privacy: {
     title: 'Privacy policy',
     icon: 'lock',
-    short: 'No ads and no tracking on this website. Your cart and your demo orders are kept only on your own phone or computer.',
-    more: ['This is a demo. What you type in the forms stays in your own browser and is not sent to us, so please use made-up details. We never ask for payment details.', 'Like most websites, our server notes the internet address and time of each visit, to keep the site working and safe.'],
+    short: 'No ads and no tracking on this website. Your cart is kept on your own phone or computer, and in your account when you sign in.',
+    more: ['What you type into a form is sent to us, so that we can answer you or send your order. You pay in the window of a payment company, so we never see your card number, UPI PIN or OTP.', 'Like most websites, our server notes the internet address and time of each visit, to keep the site working and safe.'],
   },
 };

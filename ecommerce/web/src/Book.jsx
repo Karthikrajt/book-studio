@@ -3,7 +3,8 @@ import Icon from './Icon.jsx';
 import { useEffect, useRef } from 'react';
 import { Format } from './Shelf.jsx';
 import { isCalm } from './calm.js';
-import { byId, rupees } from './products.js';
+import { bigPicture, rupees } from './products.js';
+import { left } from './rules.js';
 
 const FRONT = -28;
 const BACK = 152;
@@ -26,8 +27,7 @@ function Kolam() {
 }
 
 /** A book made of six flat sides that the browser turns in 3D. It needs no 3D library, and the price is beside it. */
-export default function Book({ buying, onLook }) {
-  const book = byId('book');
+export default function Book({ book, buying, onLook }) {
   const box = useRef(null);
   const angle = useRef(FRONT);
   const drag = useRef(null);
@@ -65,7 +65,7 @@ export default function Book({ buying, onLook }) {
         onPointerMove={e => { if (drag.current) turn(drag.current.from + (e.clientX - drag.current.x) * 0.6, false); }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
         <div className="turning" ref={box} data-side="front">
-          <img className="side cover" src="./pictures/kaanum-pongal.webp" alt="Front cover: two brothers at a Pongal picnic by a lake with their family" width="640" height="912" loading="lazy" draggable="false" />
+          <img className="side cover" src={bigPicture(book)} alt={book.sample ? 'Front cover: two brothers at a Pongal picnic by a lake with their family' : `Front cover: ${book.name}`} width="640" height="912" loading="lazy" draggable="false" />
           <div className="side rear" aria-hidden="true">
             <img src="./pictures/logo-emblem.webp" alt="" width="420" height="431" loading="lazy" draggable="false" />
             <span>Dhi-Ruv’s Adventure</span>
@@ -79,21 +79,21 @@ export default function Book({ buying, onLook }) {
       </div>
       <div className="book-words">
         <h2>Pick it up and look around</h2>
-        <p>{book.name}. {book.about} You get a PDF file, print it at home and start colouring.</p>
-        <ul className="steps">
+        <p>{book.name}. {book.about}{book.pdf && ' You get a PDF file, print it at home and start colouring.'}</p>
+        {book.pdf && <ul className="steps">
           <li><Icon name="download" />One PDF file</li>
           <li><Icon name="printer" />Print at home</li>
           <li><Icon name="crayon" />Colour it in</li>
-        </ul>
+        </ul>}
         <div className="actions">
           <button className="button line" onClick={() => to(FRONT)}>Front</button>
           <button className="button line" onClick={() => to(BACK)}>Back</button>
         </div>
         <div className="book-buy">
           <Format product={book} />
-          <span className="sample">Sample</span>
+          {book.sample && <span className="sample">Sample</span>}
           <p className="price"><b>{rupees(book.price)}</b></p>
-          <Buy product={book} most={1} {...buying} small={false} picture={() => box.current.querySelector('.cover')} />
+          {left(buying.shop, book.id) === 0 && !buying.cart[book.id] ? <a className="button" href={`#/request/back/${book.id}`}>Tell me when it is back</a> : <Buy product={book} most={left(buying.shop, book.id)} {...buying} small={false} picture={() => box.current.querySelector('.cover')} />}
           <button className="button line" onClick={() => onLook(book.id)}>What you get</button>
         </div>
       </div>

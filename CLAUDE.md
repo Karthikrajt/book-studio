@@ -34,7 +34,8 @@ src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
 data/character-library          2,000+ classic characters: source lines, build script and the files it makes
-ecommerce/                     the owner's gift shop: its own plain website, sent out with the app and served at the main address
+ecommerce/                     the owner's online shop: customers' pages and the admin portal (React), served at the main address and /admin.
+                               Its server side is in the Shop folders of Core, Infrastructure and Web (docs/ecommerce)
 deploy/                        VPS setup script, systemd units, nginx config
 .github/workflows/             ci.yml (PR build and test), deploy.yml (main → VPS)
 ```
@@ -70,6 +71,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **BookProposal**: a book the income planner or the daily topic search suggests (Waiting, Made or Skipped). It is not a book until the owner chooses it.
 - **TrendRun**: one daily topic search: the day, what came of it and its cost.
 - **PictureOrder**: one page picture ordered at half price, drawn within a day (`Book.HalfPricePictures`, the owner's choice at Gate 1).
+- **Online shop**: products, stock, orders, payments, parcels and its own accounts, in the database schema `shop` (`ShopDbContext`,
+  `docs/ecommerce/ECOMMERCE_DATABASE_DESIGN.md`). It only reads Book Studio's tables, and only takes books past all three gates.
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
 
 ## Hard rules (never break these)
@@ -89,7 +92,7 @@ deploy/                        VPS setup script, systemd units, nginx config
    A second exception (the owner's decision of 2026-12-26): a story book, comic or (from 2026-12-28) colouring or how to draw book may star **characters of old tales** from the character
    library (`data/character-library`), only those marked ready to use. Folk-tale heroes who were real people (Birbal, Tenali Raman) are allowed.
    Every drawing is a new design, never a copy of a film's or studio's look.
-6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
+6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings, and the online shop's connections (Razorpay, Google, couriers, email), entered in its admin portal: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
 
