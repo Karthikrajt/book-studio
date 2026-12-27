@@ -130,6 +130,21 @@ test('B. cards of one kind have the same size', async ({ page }) => {
   expect(await sizes('.product:not(:first-child) .button')).toBe(1);
 });
 
+test('B. the children never cover a button, a heading or a product name', async ({ page }) => {
+  await page.goto('/');
+  const covered = await page.evaluate(() => {
+    const words = [...document.querySelectorAll('.shelf :is(.button, .tabs button, h2, h3, h4), .party :is(h2, p, label)')];
+    return [...document.querySelectorAll('.to-party > img, .party-head img')].flatMap(img => {
+      const a = img.getBoundingClientRect();
+      return words.filter(e => {
+        const b = e.getBoundingClientRect();
+        return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+      }).map(e => e.textContent);
+    });
+  });
+  expect(covered).toEqual([]);
+});
+
 test('B. every product is marked as a sample', async ({ page }) => {
   await page.goto('/');
   await expect(products(page).locator('.sample')).toHaveCount(PRODUCTS.length);

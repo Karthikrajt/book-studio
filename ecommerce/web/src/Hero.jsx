@@ -34,6 +34,7 @@ function Doorway() {
       </picture>
       <img className="sign" src="./pictures/logo.webp" alt="" width="192" height="210" />
       <i className="glow lantern" /><i className="glow star" /><i className="glow star two" />
+      <img className="brothers" src="./pictures/brothers.webp" alt="Two little brothers wait in the doorway, one with a gift and one with a book." width="540" height="760" />
       {doors && <div className="doorway" aria-hidden="true">{leaf('left')}{leaf('right')}</div>}
     </div>
   );

@@ -34,8 +34,11 @@ export default function Party({ onAdd }) {
   return (
     <section className="party" id="party">
       <div className="party-head">
-        <h2>Find return gifts for a party</h2>
-        <p>Choose for one child, and see a gift for every guest on the table.</p>
+        <div>
+          <h2>Find return gifts for a party</h2>
+          <p>Choose for one child, and see a gift for every guest on the table.</p>
+        </div>
+        <img src="./pictures/friend-girl.webp" alt="" width="295" height="620" loading="lazy" />
       </div>
       <form className="party-ask" onSubmit={e => e.preventDefault()}>
         <Choice step="1" legend="How old are the children?" name="age" options={AGES} value={age} onChange={setAge} />

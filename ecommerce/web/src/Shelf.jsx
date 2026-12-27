@@ -20,15 +20,17 @@ const rest = e => { e.currentTarget.style.removeProperty('--x'); e.currentTarget
 function Product({ product: p, onLook, onAdd }) {
   return (
     <li className="product">
-      <span className="sample">Sample</span>
-      <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
-        <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />
-      </button>
+      <div className="stage">
+        <span className="sample">Sample</span>
+        <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
+          <img src={`./pictures/${p.id}.webp`} alt="" style={{ '--tall': p.tall }} loading="lazy" />
+        </button>
+        <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
+      </div>
       <div className="product-words">
         <h4>{p.name}</h4>
         <p className="about">{p.about}</p>
-        <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
-        <button className="button small" aria-label={`Add to cart: ${p.name}`} onClick={e => onAdd(p.id, 1, e.currentTarget.closest('.product').querySelector('img'))}>Add to cart</button>
+        <button className="button small" aria-label={`Add to cart: ${p.name}`} onClick={e => onAdd(p.id, 1, e.currentTarget.closest('.product').querySelector('img'))}><Icon name="cart" />Add to cart</button>
       </div>
     </li>
   );
@@ -58,10 +60,10 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
         ))}
         {(show === 'all' || show === 'gifts') && (
           <a className="to-party" href="#party">
-            <Icon name="gift" />
+            <img src="./pictures/friend-boy.webp" alt="" width="466" height="560" loading="lazy" />
             <strong>Having a party?</strong>
             <span>Tell us the age, the number of children and the budget.</span>
-            <span className="button small">Find return gifts<Icon name="arrow" /></span>
+            <span className="button small">Find return gifts</span>
           </a>
         )}
       </div>

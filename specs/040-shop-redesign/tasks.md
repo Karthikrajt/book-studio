@@ -12,3 +12,4 @@
 - [x] T010 Landing screen finalized: second hero link, card links, product niches, book showcase, return gift promotion, reasons, facts, footer
 - [ ] T011 The owner approves putting T010 live
 - [x] T012 The owner's notes: friendlier font and six text sizes, products on one shelf for each kind, a clearer return gift finder
+- [x] T013 The owner's note "too professional": a look for kids with toy-block buttons, price stickers, bright cards, an awning, the children, and even text sizes
