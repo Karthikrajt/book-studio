@@ -46,14 +46,14 @@ function Doorway() {
 }
 
 /** The first screen: what the shop is, and the way in. The words never wait for the doors. */
-export default function Hero({ go }) {
+export default function Hero() {
   return (
     <section className="hero" id="top">
       <Doorway />
       <div className="hero-words">
         <h1>Little gifts. <span>Big adventures.</span></h1>
         <p>Books, toys and return gifts for happy children.</p>
-        <a className="button" href="#shop" onClick={go('all')}>Explore gifts<Icon name="arrow" /></a>
+        <a className="button" href="#shop">Explore gifts<Icon name="arrow" /></a>
         <a className="hero-more" href="#book">Discover our books</a>
       </div>
     </section>

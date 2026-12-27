@@ -44,6 +44,19 @@ Watch: no real products, prices or policies yet, so it can't sell. Do next: the 
 - **FR-006** What people type stays in their own browser. The demo asks for made-up details, and takes no photos or children's names.
 - **FR-007** Buyers never download the owner's pages, and the home page loads no other page's code.
 
+## Changes after the owner used it (2026-12-27)
+
+The owner's words: the home page repeats itself; a product should show how many are in the cart, with remove, on the same page; the cart should
+be in categories; there is no way back to the home page.
+
+- **FR-008** The home page shows each thing once: three cards (they open the pages of their kind), the shelf, the book, the party gift finder, a
+  question to us, and four questions. Gone: the return gift promotion, "Having a party?", "Why choose us", "Good to know" (its facts are in the
+  footer) and the shelf's filter buttons. The book is not on the shelf while it has its own part. Old links still lead somewhere sensible.
+- **FR-009** After "Add to cart" the same place shows how many are in the cart, with fewer, more and Remove, never more than the stock: on the
+  shelf, the lists, the product page, the details, the book and the party gift finder.
+- **FR-010** The cart and the checkout list the products under Books, Add-ons and Return gifts.
+- **FR-011** Every inner page has a Home button at the top and at the end; Home is in the menu, and the logo leads there too.
+
 ## Later, with a database and a server (each step needs the owner's approval)
 
 - Orders, stock and prices checked and kept on the server; the same rules move there. In the browser anybody could change them.

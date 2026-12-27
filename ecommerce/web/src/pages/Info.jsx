@@ -104,7 +104,7 @@ export function Policy({ id, shop }) {
   const [title, text, open] = POLICIES[id];
   return (
     <>
-      <Head title={title} trail={[['Help', '#/help']]} />
+      <Head title={title} />
       <div className="panel policy">
         <p className="rule"><Icon name="lock" /><span><b>Draft.</b> The owner has not approved this text yet, so it is not a promise.</span></p>
         {(shop.policies[id] ?? text).split('\n').filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}

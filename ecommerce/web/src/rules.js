@@ -30,7 +30,7 @@ export const QUESTIONS = [
   ['Returns', 'What if something arrives broken?', 'Write to us from the help page with your order number. Your legal rights always stay.'],
 ];
 
-export const SECTIONS = { cards: 'Three cards', shelf: 'All our little gifts', book: 'The book to turn', gifts: 'Return gift promotion', party: 'Party gift finder', why: 'Why choose us', request: 'Something else in mind', faq: 'Questions', parents: 'Good to know' };
+export const SECTIONS = { cards: 'Three cards', shelf: 'All our little gifts', book: 'The book to turn', party: 'Party gift finder', request: 'Something else in mind', faq: 'Questions' };
 
 export const START = {
   edits: {}, giftPrices: {}, stock: {}, low: 10,
@@ -48,6 +48,7 @@ export const cleanShop = saved => Object.fromEntries(Object.entries(START).map((
   const kept = saved?.[key];
   const same = kept !== null && typeof kept === typeof first && Array.isArray(kept) === Array.isArray(first);
   if (!same) return [key, first];
+  if (key === 'sections') return [key, [...new Set([...kept.filter(id => SECTIONS[id]), ...first])]]; // the parts of the home page may have changed since
   return [key, key === 'charges' ? { ...first, ...kept } : kept];
 }));
 

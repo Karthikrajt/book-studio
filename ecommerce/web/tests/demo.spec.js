@@ -44,6 +44,7 @@ test('F. from a product to a delivered order, with a payment that fails first', 
   await page.getByRole('link', { name: 'Brown teddy' }).click();
   await page.getByRole('button', { name: 'One more' }).click();
   await page.locator('.buy-row').getByRole('button', { name: 'Add to cart' }).click();
+  await expect(page.locator('.buy-row')).toContainText('2 in cart');
   await page.getByRole('button', { name: 'Cart, 2 items' }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Try the checkout' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -149,10 +150,11 @@ test('I. the owner changes a price, a stock and the home page, and the shop foll
   await expect(page.getByRole('button', { name: 'Add to cart' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Tell me when it is back' })).toBeVisible();
   await open(page, 'owner/pages');
-  await page.getByRole('checkbox', { name: 'Why choose us' }).uncheck();
+  await page.getByRole('checkbox', { name: 'The book to turn' }).uncheck();
   await page.goto('/');
   await expect(page.locator('#party')).toBeVisible();
-  await expect(page.locator('#why')).toHaveCount(0);
+  await expect(page.locator('#book')).toHaveCount(0);
+  await expect(page.locator('.product h4').first()).toHaveText('Kaanum Pongal colouring book'); // now the shelf has it
   await open(page, 'owner/reports');
   await expect(page.locator('.owner')).toContainText('Brown teddy: price ₹199 to ₹210');
 });
@@ -182,6 +184,31 @@ test('K. the back button, a sheet and the parts of the home page work together',
   await open(page, 'help');
   await page.getByRole('link', { name: 'Party gift finder' }).click();
   await expect(page.locator('#party h2')).toBeInViewport({ timeout: 10_000 });
+});
+
+test('K. every page leads back to the top of the home page', async ({ page }) => {
+  const home = async () => {
+    await expect(page.locator('.hero h1')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await expect(page.locator('.page')).toHaveCount(0);
+  };
+  for (const path of PAGES) {
+    await open(page, path);
+    await expect(page.locator('.ways').getByRole('link', { name: 'Home' })).toBeInViewport();
+  }
+  await open(page, 'product/teddy');
+  await page.locator('.ways').getByRole('link', { name: 'Home' }).click();
+  await home();
+  await open(page, 'toys');
+  await page.getByRole('link', { name: 'Back to the home page' }).click();
+  await home();
+  await open(page, 'help');
+  await page.locator('.brand').click();
+  await home();
+  await open(page, 'about');
+  if (page.viewportSize().width < 860) await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Home' }).click();
+  await home();
 });
 
 test('L. buyers don’t download the owner’s pages, and the home page loads no other page', async ({ page }) => {

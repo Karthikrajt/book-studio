@@ -68,7 +68,7 @@ export default function Builder({ shop, change, leave }) {
 
   return (
     <>
-      <Head title="Build a gift pack" trail={[['Return gifts', '#/gifts']]}>One pack for every guest. You see the price change as you choose.</Head>
+      <Head title="Build a gift pack">One pack for every guest. You see the price change as you choose.</Head>
       <ol className="steps-bar" aria-label="Steps">
         {STEPS.map((name, i) => <li key={name} data-done={i < at}><button aria-current={i === at ? 'step' : undefined} disabled={i > at} onClick={() => go(i)}><i>{i + 1}</i><span>{name}</span></button></li>)}
       </ol>

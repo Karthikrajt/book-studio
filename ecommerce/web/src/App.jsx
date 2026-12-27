@@ -3,9 +3,7 @@ import Hero from './Hero.jsx';
 import Cards from './Cards.jsx';
 import Shelf from './Shelf.jsx';
 import Book from './Book.jsx';
-import Gifts from './Gifts.jsx';
 import Party from './Party.jsx';
-import Why from './Why.jsx';
 import Sheet from './Sheet.jsx';
 import Icon from './Icon.jsx';
 import { FACTS } from './facts.jsx';
@@ -31,7 +29,9 @@ const readShop = () => {
   applyEdits(shop.edits);
   return shop;
 };
-/** "#/books" is a page; "#why" is a part of the home page. */
+// Links to parts of the first home page. Whoever kept one still gets to the right place.
+const MOVED = { books: '#/books', toys: '#/toys', gifts: '#/gifts', 'return-gifts': '#/gifts', parents: '#faq', why: '#top' };
+/** "#/books" is a page; "#party" is a part of the home page. */
 const pageNow = () => (window.location.hash.startsWith('#/') ? window.location.hash.slice(2) : '');
 
 /** The picture of a product flies into the cart, so the visitor sees where it went. */
@@ -68,6 +68,7 @@ function Header({ items, cartButton, onCart }) {
         <img src="./pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure" width="560" height="218" />
       </a>
       <nav id="menu" className={open ? 'open' : ''} aria-label="Shop" onClick={() => setOpen(false)}>
+        <a href="#top">Home</a>
         <a href="#/books">Books</a>
         <a href="#/gifts">Return gifts</a>
         <a href="#/toys">Add-ons</a>
@@ -76,26 +77,12 @@ function Header({ items, cartButton, onCart }) {
       </nav>
       <a className="round search-link" href="#/search" aria-label="Search"><Icon name="search" /></a>
       <button className="cart-button" ref={cartButton} onClick={onCart} aria-label={`Cart, ${items === 1 ? '1 item' : `${items} items`}`}>
-        <Icon name="cart" /><span>Cart</span>{items > 0 && <b key={items}>{items}</b>}
+        <Icon name="cart" /><span>Cart</span>{' '}{items > 0 && <b key={items}>{items}</b>}
       </button>
       <button className="round menu" ref={button} aria-label="Menu" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} /></button>
     </header>
   );
 }
-
-const Parents = () => (
-  <section className="parents" id="parents">
-    <h2>Good to know before you buy</h2>
-    <dl>
-      {Object.entries(FACTS).map(([id, f]) => (
-        <div key={id}>
-          <dt><Icon name={f.icon} />{f.title}</dt>
-          <dd>{f.short}</dd>
-        </div>
-      ))}
-    </dl>
-  </section>
-);
 
 const Else = () => (
   <section className="else" id="request">
@@ -111,14 +98,13 @@ const Questions = ({ faqs }) => (
   <section className="faq" id="faq">
     <h2>Questions parents ask</h2>
     <div className="questions">
-      {faqs.slice(1, 5).map(f => <details key={f.id}><summary>{f.ask}</summary><p>{f.answer}</p></details>)}
+      {faqs.slice(0, 4).map(f => <details key={f.id}><summary>{f.ask}</summary><p>{f.answer}</p></details>)}
     </div>
     <a className="button line" href="#/help">All questions</a>
   </section>
 );
 
 export default function App() {
-  const [show, setShow] = useState('all');
   const [savedCart, setSavedCart] = useState(null); // null until the saved cart is read
   const cart = savedCart ?? {};
   const [shop, setShop] = useState(START);
@@ -167,26 +153,15 @@ export default function App() {
     if (stepped.current) { stepped.current = false; window.history.replaceState(null, '', to); setPage(pageNow()); } else window.location.hash = to;
   };
 
-  // Links such as #toys show only the toys on the shelf.
-  const goTo = kind => {
-    setShow(kind);
-    requestAnimationFrame(() => {
-      document.getElementById('shop').scrollIntoView();
-      document.getElementById('shop-title').focus({ preventScroll: true });
-    });
-  };
-  const go = kind => e => {
-    e.preventDefault();
-    goTo(kind);
-  };
   useEffect(() => {
     let wait;
     const look = () => {
+      const id = window.location.hash.slice(1);
+      if (MOVED[id]) { window.location.replace(MOVED[id]); return; }
       setPage(pageNow());
       clearTimeout(wait);
       wait = setTimeout(() => { // the parts are drawn after the browser looked for them
-        const id = window.location.hash.slice(1).replace('return-gifts', 'gifts');
-        if (KINDS[id]) goTo(id);
+        if (id === 'top') window.scrollTo({ top: 0, behavior: 'instant' });
         else if (id && !id.startsWith('/')) document.getElementById(id)?.scrollIntoView();
       }, 60);
     };
@@ -215,17 +190,18 @@ export default function App() {
     setNote({ text: `${n > 1 ? `${n} × ` : ''}${product.name} added.`, at: Date.now() });
     fly(picture, cartButton.current);
   };
+  /** Sets how many are in the cart, never more than there are. */
+  const amount = (id, n) => setSavedCart(now => withAmount(now ?? {}, id, Math.min(n, left(shop, id))));
+  const buying = { cart, shop, onAdd: add, onAmount: amount };
+  const shown = id => shop.sections.includes(id) && !shop.hidden.includes(id);
 
   const sections = {
-    cards: <Cards go={go} />,
-    shelf: <Shelf show={show} setShow={setShow} onLook={id => open({ look: id })} onAdd={add} />,
-    book: <Book onAdd={add} onLook={id => open({ look: id })} />,
-    gifts: <Gifts go={go} />,
-    party: <Party onAdd={add} />,
-    why: <Why />,
+    cards: <Cards />,
+    shelf: <Shelf without={shown('book') ? 'book' : undefined} onLook={id => open({ look: id })} buying={buying} />,
+    book: <Book buying={buying} onLook={id => open({ look: id })} />,
+    party: <Party buying={buying} />,
     request: <Else />,
     faq: <Questions faqs={shop.faqs} />,
-    parents: <Parents />,
   };
 
   return (
@@ -236,11 +212,11 @@ export default function App() {
       <main id="main" tabIndex={-1}>
         {page ? (
           <Suspense fallback={<p className="loading" role="status">Opening…</p>}>
-            <Pages path={page} shop={shop} change={change} cart={cart} setCart={setSavedCart} add={add} leave={leave} />
+            <Pages path={page} shop={shop} change={change} cart={cart} setCart={setSavedCart} buying={buying} leave={leave} />
           </Suspense>
         ) : (
           <>
-            <Hero go={go} />
+            <Hero />
             {shop.sections.filter(id => sections[id] && !shop.hidden.includes(id)).map(id => <Fragment key={id}>{sections[id]}</Fragment>)}
           </>
         )}
@@ -274,7 +250,7 @@ export default function App() {
       <div className="note" role="status" data-on={Boolean(note)}>
         {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}
       </div>
-      <Sheet sheet={sheet} cart={cart} onAmount={(id, n) => setSavedCart(withAmount(cart, id, n))} onAdd={(id, n) => { close(); add(id, n); }} onClose={close} leave={leave} />
+      <Sheet sheet={sheet} cart={cart} buying={buying} onCart={() => open({ cart: true })} onClose={close} leave={leave} />
     </>
   );
 }

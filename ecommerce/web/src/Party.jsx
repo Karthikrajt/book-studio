@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import Buy from './Buy.jsx';
 import Icon from './Icon.jsx';
 import { AGES, BUDGETS, CHILDREN, MOST_CHILDREN, matches, places, rupees } from './products.js';
+import { left } from './rules.js';
 
 function Choice({ step, legend, name, options, value, onChange }) {
   return (
@@ -19,7 +21,7 @@ function Choice({ step, legend, name, options, value, onChange }) {
 }
 
 /** The return gift helper. The chosen gift is laid on the party table, one for each guest. */
-export default function Party({ onAdd }) {
+export default function Party({ buying }) {
   const [age, setAge] = useState('4');
   const [children, setChildren] = useState(20);
   const [budget, setBudget] = useState('mid');
@@ -28,6 +30,7 @@ export default function Party({ onAdd }) {
   const found = matches(AGES.find(a => a.id === age), BUDGETS.find(b => b.id === budget));
   // Keeps the visitor's gift while it still fits; if not, the first one that fits.
   const gift = found.find(p => p.id === wanted) ?? found[0];
+  const have = buying.cart[gift.id] ?? 0;
   const sum = rupees(gift.price * children);
   const change = n => setChildren(Math.max(1, Math.min(MOST_CHILDREN, n)));
 
@@ -37,6 +40,7 @@ export default function Party({ onAdd }) {
         <div>
           <h2>Find return gifts for a party</h2>
           <p>Choose for one child, and see a gift for every guest on the table.</p>
+          <a className="build-link" href="#/gift-builder">Or build your own gift pack<Icon name="next" /></a>
         </div>
         <img src="./pictures/friend-girl.webp" alt="" width="295" height="620" loading="lazy" />
       </div>
@@ -88,7 +92,14 @@ export default function Party({ onAdd }) {
         </div>
         <div className="bill">
           <p role="status"><strong>{sum}</strong> for {children} × {gift.name}</p>
-          <button className="button" onClick={() => onAdd(gift.id, children, table.current.querySelector('i img'))}>Add {children} to cart</button>
+          {have === 0
+            ? <button className="button" onClick={() => buying.onAdd(gift.id, children, table.current.querySelector('i img'))}>Add {children} to cart</button>
+            : (
+              <div className="bill-has">
+                <Buy product={gift} most={left(buying.shop, gift.id)} {...buying} />
+                {have !== children && <button className="button small line" onClick={() => buying.onAmount(gift.id, children)}>Make it {children}</button>}
+              </div>
+            )}
         </div>
       </div>
     </section>

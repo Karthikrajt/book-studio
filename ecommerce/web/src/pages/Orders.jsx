@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from '../Icon.jsx';
-import { byId, rupees, total } from '../products.js';
+import { byId, byKind, rupees, total } from '../products.js';
 import { STATUS, canCancel, cancel, find, left, nextStep, orderCart, step, surpriseText, wayOf, wrong } from '../rules.js';
 import { Demo, Empty, Field, Head, Tick, day, toMistake } from './bits.jsx';
 
@@ -45,7 +45,7 @@ export function Checkout({ shop, change, cart, setCart, leave }) {
         </form>
         <aside className="panel sum-up" aria-label="Your order">
           <h2>Your order <span className="sample">Sample prices</span></h2>
-          <Lines lines={ids.map(id => ({ id, n: cart[id], name: byId(id).name, price: byId(id).price }))} />
+          {byKind(cart).map(g => <div className="group" key={g.kind}><h3>{g.name}</h3><Lines lines={g.lines.map(([p, n]) => ({ id: p.id, n, name: p.name, price: p.price }))} /></div>)}
           <p className="row"><span>Delivery</span><b>{posted ? rupees(delivery) : 'None'}</b></p>
           <p className="row all"><span>Total</span><b>{rupees(total(cart) + delivery)}</b></p>
           <p className="hint">Tax is not worked out in this demo.</p>
@@ -84,7 +84,7 @@ export function Order({ id, shop, change }) {
   const g = order.gift;
   return (
     <>
-      <Head title={order.status === 'enquiry' ? 'We have your enquiry' : order.status === 'waiting' ? 'Almost done' : STATUS[order.status]} trail={[['My order', '#/track']]}>
+      <Head title={order.status === 'enquiry' ? 'We have your enquiry' : order.status === 'waiting' ? 'Almost done' : STATUS[order.status]}>
         {order.kind === 'gift' ? 'Enquiry' : 'Order'} number <b>{order.id}</b>, {day(order.at)}. Keep the number to follow it.
       </Head>
       {next?.by === 'buyer' && ['confirmed', 'paid'].includes(next.to) && <Pay order={order} onPaid={move} />}
