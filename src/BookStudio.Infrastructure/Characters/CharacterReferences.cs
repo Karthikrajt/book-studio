@@ -35,14 +35,14 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
     /// <summary>At most this many pictures go with one drawing, whatever the count per character.</summary>
     public const int MaxPictures = 4;
 
-    /// <summary>The same for a book with the anime-style team, so that every child of it can be sent.</summary>
+    /// <summary>The same for a book with the anime-style team, or with Dishu and Ruva's friends, so that every child of it can be sent.</summary>
     public const int MaxSquadPictures = 6;
 
     /// <summary>A colouring page shows one or two of the team, so its drawings carry two pictures.</summary>
     private const int SquadPagePictures = 2;
 
     /// <summary>The most character pictures one drawing of this book carries.</summary>
-    public static int MaxFor(Book book) => book.KiteSquad ? MaxSquadPictures : MaxPictures;
+    public static int MaxFor(Book book) => book.KiteSquad || book.FriendsLook is not null ? MaxSquadPictures : MaxPictures;
 
     private static int MostFor(Book book, bool forCover, int wanted) =>
         Math.Min(book.KiteSquad && !forCover && !BookTypes.IsStory(book.Type) ? SquadPagePictures : MaxFor(book), wanted);
@@ -81,7 +81,7 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             perCharacter = most / characters.Count;
         }
 
-        if (book.KiteSquad && most > 0)
+        if ((book.KiteSquad || book.FriendsLook is not null) && most > 0)
         {
             // Everyone in the picture is sent at least once, before anyone gets a second view.
             most = Math.Max(most, Math.Min(characters.Count, MaxSquadPictures));
@@ -120,7 +120,7 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
             }
         }
 
-        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type) || book.Type == BookType.ColourByExample) + EverydayClothes(book, characters)) { Shown = shown, EverydayOnly = book.Superheroes ? [.. characters.Where(c => c.IsBrand).Select(c => c.Name)] : [] };
+        return pictures.Count == 0 ? new BookReferences(ids, [], "") : new BookReferences(ids, pictures, WhoIsWho(names, inColour: forCover || BookTypes.IsStory(book.Type) || book.Type == BookType.ColourByExample) + EverydayClothes(book, characters) + OnlyWhoTheyAre(book)) { Shown = shown, EverydayOnly = book.Superheroes ? [.. characters.Where(c => c.IsBrand).Select(c => c.Name)] : [] };
     }
 
     /// <summary>Who is in the picture. A colouring page of the team names everyone on it, so "the children" there means
@@ -171,10 +171,12 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         var superheroes = brand && book.Superheroes;
         var history = HistoryRules.IsHistory(book);
         var kiteSquad = book.KiteSquad;
+        var friends = brand && book.FriendsLook is not null;
         var locked = await db.Characters.AsNoTracking()
             .Where(c => c.State == CharacterState.Locked && ((brand && c.IsBrand) || (seriesId != null && c.SeriesId == seriesId)
                 || (superheroes && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == Superheroes.SeriesName))
                 || (kiteSquad && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == KiteSquad.SeriesName))
+                || (friends && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == Friends.SeriesName))
                 || (history && c.SeriesId != null && db.Series.Any(s => s.Id == c.SeriesId && s.Name == HistoryRules.SeriesName))))
             .ToListAsync(cancellationToken);
 
@@ -212,6 +214,18 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         return (await squad.MembersAsync(cancellationToken)).Any(m => m.Name != KiteSquad.Pet.Name && !locked.Contains(m.Name, StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>True when one of the friends in this book has no locked pictures yet. Gate 1 tells the owner.</summary>
+    public async Task<bool> FriendsPicturesMissingAsync(Book book, CancellationToken cancellationToken = default)
+    {
+        if (book.FriendsLook is null)
+        {
+            return false;
+        }
+
+        var locked = (await CharactersForAsync(book, await defaults.GetAsync(cancellationToken), cancellationToken)).Select(c => c.Name).ToList();
+        return Friends.Names(book.FriendsLook).Any(n => !locked.Contains(n, StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <summary>True when this history book's Grandpa or Grandma has no locked pictures yet. Gate 1 tells the owner.</summary>
     public async Task<bool> GrandparentsMissingAsync(Book book, CancellationToken cancellationToken = default)
     {
@@ -223,6 +237,10 @@ public sealed class CharacterReferences(BookStudioDbContext db, IFileStore files
         var names = (await CharactersForAsync(book, await defaults.GetAsync(cancellationToken), cancellationToken)).Select(c => c.Name).ToList();
         return HistoryRules.Grandparents.Any(g => !names.Contains(g, StringComparer.OrdinalIgnoreCase));
     }
+
+    /// <summary>The friends' pictures show them with gift boxes and a teddy, which don't belong in every scene.</summary>
+    private static string OnlyWhoTheyAre(Book book) => book.FriendsLook is null ? ""
+        : " Take only the faces, hair, clothes and sizes from the reference pictures: leave out what the children hold there, and how they sit or stand, unless the scene asks for it.";
 
     /// <summary>In a superhero book, a hero's everyday pictures are for the face, hair and size only.</summary>
     private static string EverydayClothes(Book book, IReadOnlyList<Character> characters)

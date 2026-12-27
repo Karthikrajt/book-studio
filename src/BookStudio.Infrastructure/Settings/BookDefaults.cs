@@ -68,6 +68,11 @@ public sealed record BookDefaults
             return $"{heroes} {GrandparentsLook.Trim()}".Trim();
         }
 
+        if (heroes.Length > 0 && book.FriendsLook is { Length: > 0 } friends)
+        {
+            return $"{heroes} {Friends.LookLine(friends)}";
+        }
+
         return heroes.Length > 0 && book.Superheroes && SuperheroLook.Trim().Length > 0 ? $"{heroes} In this book they wear superhero outfits instead of the clothes above. {SuperheroLook.Trim()}" : heroes;
     }
 

@@ -223,6 +223,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<bool>("FinerPictures")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("FriendsLook")
+                        .HasMaxLength(1200)
+                        .HasColumnType("character varying(1200)");
+
                     b.Property<bool>("HalfPricePictures")
                         .HasColumnType("boolean");
 

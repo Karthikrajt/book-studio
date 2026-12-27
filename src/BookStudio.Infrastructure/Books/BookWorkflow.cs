@@ -22,6 +22,7 @@ public sealed class BookWorkflow(
     StoreRelease release,
     HistoryResearcher researcher,
     LibraryCast library,
+    BookStudio.Infrastructure.Characters.FriendsCast friends,
     TimeProvider clock)
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
@@ -70,6 +71,11 @@ public sealed class BookWorkflow(
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
+        if (idea.Friends && !kiteSquad && stars is null && !book.Superheroes && !HistoryRules.IsHistory(book) && settings.Heroes.Trim().Length > 0 && Friends.CanBe(book.Type, book.HeroPresence))
+        {
+            book.FriendsLook = await friends.LookAsync(cancellationToken);
+        }
+
         // Superhero, team and history books join their own series, so they share a look and their characters' reference pictures.
         var seriesName = !string.IsNullOrWhiteSpace(idea.SeriesName) ? idea.SeriesName
             : book.Superheroes ? Superheroes.SeriesName
@@ -148,6 +154,7 @@ public sealed class BookWorkflow(
             Superheroes = source.Superheroes,
             KiteSquad = source.KiteSquad,
             LibraryCharacterIds = source.LibraryCharacterIds,
+            FriendsLook = source.FriendsLook,
             FinerPictures = source.FinerPictures,
             StoryKind = source.StoryKind,
             StoryConcepts = source.StoryConcepts,
@@ -606,4 +613,5 @@ public sealed record NewIdea(
     string? StoryConcepts = null,
     bool FinerPictures = false,
     bool KiteSquad = false,
-    IReadOnlyList<string>? LibraryCharacters = null);
+    IReadOnlyList<string>? LibraryCharacters = null,
+    bool Friends = false);
