@@ -174,7 +174,7 @@ public sealed class BookWorkflow(
     // ---- Gate 1: idea ----
 
     /// <summary>The notes on a book while the AI writes at Gate 1.</summary>
-    public const string NewStoryNote = "Making a new page list";
+    public const string NewStoryNote = BookJourney.NewPlanNote;
     public const string NewLookNote = "Writing a new look of the book";
 
     public async Task ApproveIdeaAsync(Guid bookId, string by, string? note, CancellationToken cancellationToken = default)
@@ -185,7 +185,7 @@ public sealed class BookWorkflow(
             throw new InvalidOperationException("Wait for the page list before approving.");
         }
 
-        StoryReviewer.EnsureNotBusy(book);
+        EnsureNotRewriting(book);
 
         if (BookTypes.IsStory(book.Type) && book.Type != BookType.StoryCollection && book.CurrentVersion.StorySafetyFailed(null))
         {
@@ -207,6 +207,8 @@ public sealed class BookWorkflow(
     {
         var book = await LoadAsync(bookId, cancellationToken);
         BookStatusRules.EnsureCanMove(book.Status, BookStatus.IdeaApproved);
+        // A second press must not pay for a second script.
+        EnsureNotRewriting(book);
         Log(book, 1, ApprovalDecision.Redo, by, note);
         book.StatusNote = NewStoryNote;
         await db.SaveChangesAsync(cancellationToken);
@@ -416,9 +418,19 @@ public sealed class BookWorkflow(
         jobs.Enqueue<BookJobs>(j => j.CheckStory(book.Id, storyNumber, CancellationToken.None));
     }
 
-    private static BookVersion AtGateOne(Book book)
+    /// <summary>Stops a change at Gate 1 while the AI writes, checks or improves the book.</summary>
+    private static void EnsureNotRewriting(Book book)
     {
         StoryReviewer.EnsureNotBusy(book);
+        if (BookJourney.IsRewriting(book))
+        {
+            throw new InvalidOperationException($"The new {BookActivity.PlanName(book.Type)} is still being written. Wait a few minutes, then try again.");
+        }
+    }
+
+    private static BookVersion AtGateOne(Book book)
+    {
+        EnsureNotRewriting(book);
         return book.Status == BookStatus.Idea && book.CurrentVersion is { } current
             ? current
             : throw new InvalidOperationException("The look of the book can only be changed while the idea waits at Gate 1.");
@@ -541,19 +553,61 @@ public sealed class BookWorkflow(
     public async Task ApproveOverBudgetAsync(Guid bookId, string by, CancellationToken cancellationToken = default)
     {
         var book = await LoadAsync(bookId, cancellationToken);
+        var before = book.StatusNote;
         book.OverBudgetApproved = true;
         book.StatusNote = $"Over-budget spending OK'd by {by}";
-        await db.SaveChangesAsync(cancellationToken);
-        Resume(book);
+        await ResumeStepAsync(book, before, cancellationToken);
     }
 
-    /// <summary>Starts the step the book is waiting on again (after a spending stop or a failed job).</summary>
-    public void Resume(Book book)
+    /// <summary>Starts the step the book is waiting on again (after a spending stop or a failed job). False when no step
+    /// was left to do, so nothing was started and nothing is charged.</summary>
+    public async Task<bool> ResumeAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var before = book.StatusNote;
+        book.StatusNote = "Trying again";
+        return await ResumeStepAsync(book, before, cancellationToken);
+    }
+
+    /// <summary>The page list is there, but the sample drawing that comes with it is not.</summary>
+    private async Task<bool> SampleMissingAsync(Book book, BookVersion version, CancellationToken cancellationToken) =>
+        !BookTypes.IsStory(book.Type) && book.Type != BookType.Activity
+        && version.Pages.OrderBy(p => p.Number).FirstOrDefault()?.ImageAssetId is null
+        && (book.Type == BookType.ColourByExample || (await defaults.GetAsync(cancellationToken)).SampleAtGate1);
+
+    private async Task<bool> ResumeStepAsync(Book book, string? before, CancellationToken cancellationToken)
+    {
+        string? note = null;
+        if (book.Status == BookStatus.Idea && book.CurrentVersion is { } version)
+        {
+            if (before == StoryReviewer.CheckingNote)
+            {
+                // The words are saved: the job only checks them.
+                book.StatusNote = before;
+            }
+            else if (BookJourney.PendingRewrite(book) is not null)
+            {
+                book.StatusNote = NewStoryNote;
+            }
+            else if (!await SampleMissingAsync(book, version, cancellationToken))
+            {
+                // The plan is there and nobody asked for another: writing it again would only cost money.
+                book.StatusNote = null;
+                await db.SaveChangesAsync(cancellationToken);
+                return false;
+            }
+        }
+
+        if (book.Status == BookStatus.Idea)
+        {
+            note = BookJourney.LastRewrite(book)?.Note;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
         switch (book.Status)
         {
             case BookStatus.Idea:
-                jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, null, CancellationToken.None));
+                jobs.Enqueue<BookJobs>(j => j.PrepareIdea(book.Id, note, CancellationToken.None));
                 break;
             case BookStatus.IdeaApproved:
             case BookStatus.ChecksFailed:
@@ -574,6 +628,8 @@ public sealed class BookWorkflow(
                 jobs.Enqueue<BookJobs>(j => j.BuildListing(book.Id, null));
                 break;
         }
+
+        return true;
     }
 
     private void Log(Book book, int gate, ApprovalDecision decision, string by, string? note)

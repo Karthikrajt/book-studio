@@ -10,7 +10,7 @@
         </summary>
         @if (report.OutOfDate)
         {
-            <p class="form-error">Out of date: the words changed after this review.</p>
+            <p class="form-error">Out of date: the words or a picture description changed after this review.@(report.SafetyFailed ? " Check the story again: when nothing is found, you can approve it." : "")</p>
         }
         @if (report.SafetyFailed)
         {

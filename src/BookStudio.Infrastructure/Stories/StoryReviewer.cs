@@ -54,7 +54,14 @@ public sealed class StoryReviewer(
     public async Task<BookVersion> CheckAsync(Book book, BookVersion version, int? storyNumber, Func<BookVersion, Task>? wordChecks, CancellationToken cancellationToken)
     {
         var options = await defaults.GetAsync(cancellationToken);
+        var known = version.StoryReviews.For(storyNumber);
         var review = await ReviewAsync(book, version, storyNumber, options, cancellationToken);
+        if (review.Safe is null && known?.Safe == false)
+        {
+            // The new safety check did not run, so what the last one found still holds the story.
+            review = review with { Safe = false, SafetyIssues = known.SafetyIssues, UnsafePages = known.UnsafePages };
+        }
+
         version.StoryReviewJson = version.StoryReviews.With(review).ToJson();
         await db.SaveChangesAsync(cancellationToken);
 
@@ -118,7 +125,7 @@ public sealed class StoryReviewer(
             var answer = await editor.AskAsync(book, $"{purpose} safety check", safety, new Dictionary<string, string>
             {
                 ["ageRange"] = book.AgeRange,
-                ["text"] = $"{title}\n{story}\nPictures: {string.Join(" ", pages.Select(p => $"Page {p.Number}: {p.Subject}"))}",
+                ["text"] = $"{title}\n{story}\nPictures: {string.Join(" ", pages.Select(p => $"Page {p.Number}: {StoryWords.Scene(p)}"))}",
             }, await history.PeopleTextAsync(book, version, storyNumber, cancellationToken), _ => [], cancellationToken);
             review = review.WithSafety(answer.Text, numbers);
             review = await CheckFactsAsync(book, version, storyNumber, review, cancellationToken);

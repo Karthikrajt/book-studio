@@ -86,6 +86,7 @@ public static class BookJourney
         {
             BookStatus.Idea when stopped => new("plan", "Plan", StepState.Failed, "Stopped", $"books/{id}/idea"),
             BookStatus.Idea when version is null => new("plan", "Plan", StepState.Working, "Writing the page list", $"books/{id}/idea"),
+            BookStatus.Idea when IsRewriting(book) => new("plan", "Plan", StepState.Working, $"Writing the new {BookActivity.PlanName(book.Type)}", $"books/{id}/idea"),
             BookStatus.Idea => new("plan", "Plan", StepState.YourTurn, "Your turn", $"books/{id}/idea"),
             _ => new("plan", "Plan", reached >= 1 ? StepState.Done : StepState.Pending, reached >= 1 ? "Approved" : "", null),
         };
@@ -140,6 +141,21 @@ public static class BookJourney
     /// limit was reached ("Waiting:").</summary>
     public static bool IsStopped(string? note) =>
         note is not null && (note.StartsWith("Stopped:", StringComparison.Ordinal) || note.StartsWith("Waiting:", StringComparison.Ordinal));
+
+    /// <summary>The note on an idea while the AI writes it again with the owner's note.</summary>
+    public const string NewPlanNote = "Making a new page list";
+
+    /// <summary>The AI is writing the idea again (a new script, story or page list) with the owner's note.</summary>
+    public static bool IsRewriting(Book book) => book.Status == BookStatus.Idea && book.StatusNote == NewPlanNote;
+
+    /// <summary>The owner's last request at Gate 1 for a new script, story or page list, while no newer version has
+    /// answered it. Null when there is none, or the approvals are not loaded.</summary>
+    public static Approval? PendingRewrite(Book book) =>
+        book.Status == BookStatus.Idea && LastRewrite(book) is { } last && last.VersionNumber == (book.CurrentVersion?.Number ?? 0) ? last : null;
+
+    /// <summary>The owner's last request at Gate 1 for a new script, story or page list, answered or not.</summary>
+    public static Approval? LastRewrite(Book book) =>
+        book.Approvals.Where(a => a is { Gate: 1, Decision: ApprovalDecision.Redo }).OrderBy(a => a.At).ThenBy(a => a.VersionNumber).LastOrDefault();
 
     /// <summary>The highest gate approved, from the approval log (0 when none or not loaded).</summary>
     private static int ApprovedGates(Book book) =>
