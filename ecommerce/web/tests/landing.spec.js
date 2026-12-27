@@ -1,22 +1,10 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { END, STOPS, SETS, TIMES, frameAt, loadOrder, nearestLoaded, placeAt } from '../src/walk.js';
-import { AGES, BUDGETS, CHILDREN, matches, sum } from '../src/products.js';
+import { AGES, BUDGETS, CHILDREN, KINDS, MOST_CHILDREN, PRODUCTS, byId, cleanCart, from, matches, places, rupees, total, withAmount } from '../src/products.js';
 
-const film = page => page.locator("[data-walk=film]");
-const frame = page => page.locator('canvas[data-frame]').getAttribute('data-frame').then(Number);
-const loaded = (page, set) =>
-  expect.poll(() => page.locator('.walk canvas').getAttribute('data-loaded').then(Number), { timeout: 30_000 }).toBe(set.count);
-// The scroll stops on whole pixels, so the picture may be one away from the exact sum.
-const showsFrame = (page, n) => expect.poll(async () => Math.abs((await frame(page)) - n)).toBeLessThanOrEqual(1);
-const setFor = page => (page.viewportSize().width >= page.viewportSize().height ? SETS.wide : SETS.phone);
-const goTo = (page, time) =>
-  page.evaluate(([t, end]) => {
-    const walk = document.querySelector('[data-walk]');
-    window.scrollTo({ top: walk.offsetTop + ((walk.offsetHeight - innerHeight) * t) / end, behavior: 'instant' });
-  }, [time, END]);
-
-const INK = 0.0125; // how light the ink colour #1f1650 is
+const phone = page => page.viewportSize().width < 860;
+const cartButton = page => page.getByRole('button', { name: /^Cart, / });
+const products = page => page.locator('.product:not(.to-party)');
 
 function watchErrors(page) {
   const errors = [];
@@ -25,64 +13,86 @@ function watchErrors(page) {
   return errors;
 }
 
+const cutWords = page => page.evaluate(() =>
+  [...document.querySelectorAll('h1,h2,h3,p,dt,dd,a,button,legend,strong,label span')]
+    .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.skip,.note'))
+    .filter(e => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline');
+    })
+    .map(e => e.textContent));
+
 test('A. nothing is wider than the screen and no words are cut', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const cut = await page.evaluate(() =>
-    [...document.querySelectorAll('h1,h2,h3,p,dt,dd,a,button,legend,.choice span')]
-      .filter(e => e.offsetParent && !e.closest('.skip,dialog,.stop:not(.on)'))
-      .filter(e => {
-        const r = e.getBoundingClientRect();
-        return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2);
-      })
-      .map(e => e.textContent));
-  expect(cut).toEqual([]);
+  expect(await cutWords(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('A. at every stop the words and the button fit on the screen', async ({ page }) => {
+test('A. the first screen says what the shop sells and shows the way in', async ({ page }) => {
   await page.goto('/');
-  for (const stop of STOPS) {
-    await goTo(page, stop.at);
-    const part = page.locator('.stop.on');
-    await expect(part.getByRole('heading')).toHaveText(stop.title);
-    const words = await part.locator('.words').boundingBox();
-    const actions = await part.locator('.actions').boundingBox();
-    const header = await page.locator('header').boundingBox();
-    expect(words.y).toBeGreaterThanOrEqual(header.y + header.height - 4);
-    expect(words.y + words.height).toBeLessThanOrEqual(actions.y);
-    expect(actions.y + actions.height).toBeLessThanOrEqual(page.viewportSize().height);
-  }
+  const height = page.viewportSize().height;
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Little gifts. Big adventures.');
+  await expect(page.locator('.hero p')).toHaveText(/books, toys and return gifts/i);
+  const box = await page.getByRole('link', { name: 'Explore gifts' }).boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(height);
+});
+
+test('A. a price is seen within two screens, and products within three', async ({ page }) => {
+  await page.goto('/');
+  const place = async sel => ((await page.locator(sel).first().boundingBox()).y) / page.viewportSize().height;
+  expect(await place('.card b')).toBeLessThan(2);
+  expect(await place('.product .price')).toBeLessThan(3);
 });
 
 test('B. every button and link has a name and is at least 48 px high', async ({ page }) => {
   await page.goto('/');
-  const bad = await page.evaluate(() =>
-    [...document.querySelectorAll('a[href],button,.choice label')]
-      .filter(e => e.offsetParent || getComputedStyle(e).position === 'fixed')
+  const bad = () => page.evaluate(() =>
+    [...document.querySelectorAll('a[href],button,.party label')]
+      .filter(e => e.checkVisibility({ visibilityProperty: true }))
       .filter(e => e.offsetHeight < 48 || !(e.getAttribute('aria-label') || e.textContent.trim()))
       .map(e => e.outerHTML.slice(0, 90)));
-  expect(bad).toEqual([]);
+  expect(await bad()).toEqual([]);
+  await products(page).first().getByRole('button', { name: /Add to cart/ }).click();
+  await cartButton(page).click();
+  expect(await bad()).toEqual([]);
 });
 
-test('B. every link leads to a part of the page', async ({ page }) => {
+test('B. every link leads to a part of the page or to a kind of product', async ({ page }) => {
   await page.goto('/');
-  const missing = await page.evaluate(() =>
-    [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !document.getElementById(id)));
+  const missing = await page.evaluate(kinds =>
+    [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !kinds.includes(id) && !document.getElementById(id)), Object.keys(KINDS));
   expect(missing).toEqual([]);
 });
 
-test('B. the menu goes to the toys, by touch or click', async ({ page }) => {
+test('B. the menu, a card and an old link each show only that kind on the shelf', async ({ page }) => {
+  const shows = async kind => {
+    await expect(products(page).locator('h3')).toHaveText(PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
+    await expect(page.locator('#shop-title')).toHaveText(KINDS[kind].name);
+    await expect(page.locator('#shop-title')).toBeInViewport({ timeout: 10_000 });
+  };
   await page.goto('/');
-  if (page.viewportSize().width < 768) await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Toys' }).click();
-  await expect(page.locator('.stop.on').getByRole('heading')).toHaveText('Toys', { timeout: 10_000 });
+  if (phone(page)) await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Toys' }).click();
+  await shows('toys');
+  await page.locator('.card.books').click();
+  await shows('books');
+  await page.goto('about:blank');
+  await page.goto('/#return-gifts');
+  await shows('gifts');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(products(page)).toHaveCount(PRODUCTS.length);
 });
 
-test('B. a link to one part opens the page there', async ({ page }) => {
-  await page.goto('/#toys');
-  await expect(page.locator('.stop.on').getByRole('heading')).toHaveText('Toys', { timeout: 10_000 });
+test('B. every product is marked as a sample', async ({ page }) => {
+  await page.goto('/');
+  await expect(products(page).locator('.sample')).toHaveCount(PRODUCTS.length);
+});
+
+test('B. an old link to the parents\' part still works', async ({ page }) => {
+  await page.goto('/#parents');
+  await expect(page.locator('#parents h2')).toBeInViewport({ timeout: 10_000 });
 });
 
 test('B. the page works with the keyboard alone', async ({ page }) => {
@@ -91,285 +101,277 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to the products' })).toBeFocused();
   const names = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 62; i++) {
     await page.keyboard.press('Tab');
     names.push(await page.evaluate(() => {
       const e = document.activeElement;
-      return e.value && e.name ? e.name : e.getAttribute('aria-label') || e.textContent.trim();
+      if (e === document.body) return 'the end';
+      const ring = e.matches('input') ? e.nextElementSibling : e;
+      return `${e.name || e.getAttribute('aria-label') || e.textContent.trim()}${getComputedStyle(ring).outlineStyle === 'none' ? ' WITHOUT A RING' : ''}`;
     }));
   }
-  for (const name of ['Cart', 'Open the doors', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'Choose Silk potli gift bags', 'Contact']) expect(names).toContain(name);
-  // Words that can't be seen must not take the focus.
-  expect(names).not.toContain('See toys');
+  for (const name of ['Cart, 0 items', 'Explore gifts', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'gift', 'Add 20 to cart', 'Contact']) expect(names).toContain(name);
+  expect(names.filter(n => n.includes('WITHOUT A RING'))).toEqual([]);
 });
 
-test('B. the cart opens a message that closes with Escape', async ({ page }) => {
+test('B. the phone menu closes with Escape and gives the focus back', async ({ page }) => {
+  test.skip(!phone(page), 'computers show the whole menu');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Cart', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Coming soon');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('button', { name: 'Cart', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu).toBeFocused();
 });
 
-test('C. every mix of age, children and budget shows the gifts that fit', async ({ page }) => {
-  await page.goto('/');
-  const cards = page.locator('.finder li');
-  for (const age of AGES)
-    for (const budget of BUDGETS) {
-      await page.getByRole('radio', { name: age.label, exact: true }).check();
-      await page.getByRole('radio', { name: budget.label, exact: true }).check();
-      const found = matches(age, budget);
-      expect(found.length).toBeGreaterThan(0);
-      for (const p of found) expect(p.price <= budget.to && p.ages.includes(age.id)).toBe(true);
-      await expect(cards.getByRole('heading')).toHaveText(found.map(p => p.name));
-      for (const children of CHILDREN) {
-        await page.getByRole('radio', { name: children.label, exact: true }).check();
-        await expect(cards.first().locator('p')).toHaveText(sum(found[0], children));
-      }
-    }
-  expect(sum({ price: 199 }, { count: 50 })).toBe('₹199 × 50 = ₹9,950');
-  await cards.first().getByRole('button').click();
-  await expect(page.getByRole('dialog')).toContainText('50 × Brown teddy');
-});
-
-test('D. no accessibility problems are found', async ({ page }) => {
+test('C. the party helper shows the gifts that fit, one for each guest, and the right total', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
-});
-
-test('D. dark words on the pictures have a contrast of at least 4.5', async ({ page }) => {
-  await page.goto('/');
-  await loaded(page, setFor(page));
-  await page.addStyleTag({ content: '.words *{color:transparent!important}.stop{transition:none!important}' });
-  for (const stop of STOPS)
-    for (const time of [stop.from < 0 ? 0 : stop.from + 1, stop.at, Math.min(END, stop.to - 1)]) {
-      await goTo(page, time);
-      await showsFrame(page, frameAt(time));
-      const boxes = await page.locator('.stop.on .words > *').evaluateAll(all =>
-        all.map(e => {
-          const r = document.createRange();
-          r.selectNodeContents(e);
-          const b = r.getBoundingClientRect();
-          return { x: b.x, y: b.y, width: b.width, height: b.height };
-        }));
-      for (const clip of boxes) {
-        const shot = (await page.screenshot({ clip })).toString('base64');
-        const darkest = await page.evaluate(async data => {
-          const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-          const c = new OffscreenCanvas(image.width, image.height);
-          const g = c.getContext('2d');
-          g.drawImage(image, 0, 0);
-          const d = g.getImageData(0, 0, c.width, c.height).data;
-          const lin = v => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-          const all = [];
-          for (let i = 0; i < d.length; i += 4) all.push(0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]));
-          all.sort((a, b) => a - b);
-          return all[Math.floor(all.length * 0.02)];
-        }, shot);
-        expect.soft((darkest + 0.05) / (INK + 0.05), `${stop.title} at ${time}`).toBeGreaterThanOrEqual(4.5);
+  const party = page.locator('#party');
+  const pick = label => party.getByRole('radio', { name: label, exact: true }).check();
+  for (const age of AGES)
+    for (const budget of BUDGETS) {
+      await pick(age.label);
+      await pick(budget.label);
+      const found = matches(age, budget);
+      expect(found.length).toBeGreaterThan(0);
+      for (const p of found) expect(p.price <= budget.to && p.ages.includes(age.id) && !p.pdf).toBe(true);
+      await expect(party.locator('.gifts strong')).toHaveText(found.map(p => p.name));
+      await party.locator('.gifts label').last().click();
+      const last = found.at(-1);
+      for (const n of CHILDREN) {
+        await pick(String(n));
+        await expect(party.getByRole('status')).toHaveText(`${rupees(last.price * n)} for ${n} × ${last.name}`);
+        await expect(party.locator('.table i')).toHaveCount(n);
       }
     }
+  await party.getByRole('button', { name: 'One child fewer' }).click();
+  await expect(party.getByRole('button', { name: 'Add 49 to cart' })).toBeVisible();
+  for (let n = 49; n < MOST_CHILDREN; n++) await party.getByRole('button', { name: 'One child more' }).click();
+  await expect(party.getByRole('button', { name: 'One child more' })).toBeDisabled();
 });
 
-test('E. the doors show the right picture, forwards and backwards', async ({ page }) => {
-  const errors = watchErrors(page);
+test('C. the cart: add, change, remove, and it is still there after a reload', async ({ page }) => {
   await page.goto('/');
-  const set = setFor(page);
-  await loaded(page, set);
-  for (const time of [0, 20, 44, 76, 108, 125, 76, 44, 0]) {
-    await goTo(page, time);
-    await showsFrame(page, frameAt(time));
+  await page.getByRole('button', { name: 'Add to cart: Brown teddy' }).click();
+  await expect(page.locator('.note')).toContainText('Brown teddy added.');
+  await expect(page.locator('.flying')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add 20 to cart' }).click();
+  await expect(cartButton(page)).toHaveAccessibleName('Cart, 21 items');
+  await page.reload();
+  await expect(cartButton(page)).toHaveAccessibleName('Cart, 21 items');
+  await cartButton(page).click();
+  const cart = page.getByRole('dialog');
+  await expect(cart.locator('.sum b')).toHaveText('₹1,399');
+  await cart.getByRole('button', { name: 'One more: Brown teddy' }).click();
+  await expect(cart.locator('.sum b')).toHaveText('₹1,598');
+  await cart.getByRole('button', { name: 'Remove Silk potli gift bags' }).click();
+  await expect(cart.locator('.sum b')).toHaveText('₹398');
+  await expect(cart).toContainText('Ordering is not open yet');
+  await cart.getByRole('button', { name: 'Remove Brown teddy' }).click();
+  await expect(cart).toContainText('Your cart is empty');
+  await cart.getByRole('button', { name: 'Back to the shop' }).click();
+  await expect(cart).toBeHidden();
+});
+
+test('C. a PDF book goes into the cart once, and says that nothing is posted', async ({ page }) => {
+  await page.goto('/');
+  const add = products(page).getByRole('button', { name: `Add to cart: ${byId('book').name}` });
+  await add.click();
+  await expect(page.locator('.note')).toContainText('added.');
+  await add.click();
+  await expect(page.locator('.note')).toContainText('already in your cart');
+  await expect(cartButton(page)).toHaveAccessibleName('Cart, 1 item');
+  await cartButton(page).click();
+  await expect(page.getByRole('dialog')).toContainText('No delivery charge: a PDF is a file.');
+});
+
+test('C. a product opens with what you get, and closes with Escape, the cross and the back button', async ({ page }) => {
+  await page.goto('/');
+  const look = page.getByRole('button', { name: 'Look at Little wooden train' });
+  const sheet = page.getByRole('dialog');
+  await look.click();
+  await expect(sheet).toContainText('One engine and two wagons');
+  await expect(sheet).toContainText('To be confirmed: size and safe age');
+  expect(await cutWords(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(look).toBeFocused();
+  await look.click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  await page.waitForTimeout(200);
+  await look.click();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL('/');
+  await look.click();
+  await sheet.getByRole('button', { name: 'Add to cart' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(cartButton(page)).toHaveAccessibleName('Cart, 1 item');
+});
+
+test('C. every help button opens its own text', async ({ page }) => {
+  await page.goto('/');
+  for (const name of ['Contact', 'Delivery', 'Returns and refunds', 'Privacy']) {
+    await page.getByRole('navigation', { name: 'Help' }).getByRole('button', { name }).click();
+    await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(name);
+    await expect(page.getByRole('dialog')).toContainText('To be confirmed');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.waitForTimeout(150);
   }
-  expect(errors).toEqual([]);
 });
 
-test('E. a slow scroll glides: the picture changes with every small step', async ({ page }) => {
+test('D. no accessibility problems are found, on the page, in the details and in the cart', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const set = setFor(page);
-  await loaded(page, set);
-  await expect(page.locator('canvas[data-smooth=true]')).toBeVisible();
-  const place = async () => (await page.locator('canvas[data-place]').getAttribute('data-place')).split('+').reduce((a, b) => +a + +b);
-  const looks = new Set();
-  let last = 0;
-  for (let time = 38; time < 39.4; time += 0.3) {
-    await goTo(page, time);
-    await expect.poll(async () => Math.abs((await place()) - placeAt(time))).toBeLessThan(0.4);
-    await page.waitForTimeout(500); // the picture follows the scroll softly
-    const now = await place();
-    if (last) {
-      // Two pictures for one step of time here, so 0.3 of time is 0.6 of a picture.
-      expect(now - last).toBeGreaterThan(0.45);
-      expect(now - last).toBeLessThan(0.75);
-    }
-    last = now;
-    looks.add((await page.locator('.walk .stage').screenshot()).toString('base64'));
+  const check = async () => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
+  };
+  await check();
+  await page.getByRole('button', { name: 'Look at Brown teddy' }).click();
+  await check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await cartButton(page).click();
+  await check();
+});
+
+const swing = page => page.locator('.leaf.right').evaluate(e => {
+  const m = new DOMMatrix(getComputedStyle(e).transform);
+  return Math.abs(Math.round(Math.atan2(-m.m13, m.m11) * 180 / Math.PI));
+});
+
+test('E. the blue doors start shut and open once by themselves; words and button are there from the start', async ({ page }) => {
+  let free;
+  const held = new Promise(done => { free = done; });
+  await page.route(/door-.*webp/, async r => { await held; await r.continue(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByRole('link', { name: 'Explore gifts' })).toBeVisible();
+  expect(await swing(page)).toBe(0);
+  free();
+  await expect.poll(() => swing(page)).toBe(98);
+});
+
+test('E. the open doors cover no words', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const [door, top] = await page.locator('.leaf.left').evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top]; });
+  for (const part of ['.hero h1 span', '.hero p', '.hero .button']) {
+    const box = await page.locator(part).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { right: b.right, bottom: b.bottom }; });
+    expect(box.right <= door || box.bottom <= top + 1).toBe(true);
   }
-  expect(looks.size).toBe(5);
-});
-
-test('F. where fetch is refused, the doors still glide', async ({ page }) => {
-  await page.addInitScript(() => { window.fetch = () => Promise.reject(new TypeError('refused')); });
-  await page.goto('/');
-  await loaded(page, setFor(page));
-  await expect(page.locator('canvas[data-smooth=true]')).toBeVisible();
-  await goTo(page, 76);
-  await showsFrame(page, frameAt(76));
-});
-
-test('F. without WebGL the walk still shows its pictures', async ({ page }) => {
-  await page.addInitScript(() => {
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
-  });
-  await page.goto('/');
-  const set = setFor(page);
-  await loaded(page, set);
-  await goTo(page, 76);
-  await showsFrame(page, frameAt(76));
-});
-
-test('E. the children\'s film plays, then goes on in a loop, and rests out of sight', async ({ page }) => {
-  await page.goto('/');
-  const [loop, first] = [page.locator('.film video').first(), page.locator('.film video').last()];
-  await expect.poll(() => first.evaluate(v => v.currentTime)).toBeGreaterThan(0.3);
-  await expect.poll(() => loop.evaluate(v => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
-  await expect(first).toBeHidden();
-  await goTo(page, 60);
-  await expect.poll(() => loop.evaluate(v => v.paused)).toBe(true);
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-  await expect.poll(() => loop.evaluate(v => v.paused)).toBe(false);
-});
-
-test('E. "Open the doors" leads to the doors, and a door button to its room', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Open the doors' }).click();
-  const heading = page.locator('.stop.on').getByRole('heading');
-  await expect(heading).toHaveText(STOPS[0].title, { timeout: 15_000 });
-  await page.locator('.stop.on').getByRole('link', { name: 'Return gifts' }).click();
-  await expect(heading).toHaveText('Return gifts', { timeout: 15_000 });
-});
-
-test('F. if the children\'s film can\'t load, its still picture shows', async ({ page }) => {
-  await page.route(/film\/.*\.mp4/, r => r.abort());
-  await page.goto('/');
-  await expect(page.locator('[data-opening=still] img')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 test('E. the book turns to its back and front, and by dragging', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#turn').scrollIntoViewIfNeeded();
-  const stage = page.locator('[data-book]');
-  await expect(stage).toHaveAttribute('data-book', '3d', { timeout: 20_000 });
-  await expect(stage.locator('canvas')).toBeVisible({ timeout: 20_000 });
-  await stage.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(2500);
-  const front = await stage.screenshot();
-  await page.getByRole('button', { name: 'Back' }).click();
-  await page.waitForTimeout(2500);
-  const back = await stage.screenshot();
-  expect(back.equals(front)).toBe(false);
-  const box = await stage.boundingBox();
+  const book = page.locator('.turning');
+  await page.locator('.book-stage').scrollIntoViewIfNeeded();
+  await expect(book).toHaveAttribute('data-side', 'front');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(book).toHaveAttribute('data-side', 'back');
+  await page.getByRole('button', { name: 'Front', exact: true }).click();
+  await expect(book).toHaveAttribute('data-side', 'front');
+  await page.locator('.book-stage').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const box = await page.locator('.book-stage').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 - 150, box.y + box.height / 2, { steps: 5 });
   await page.mouse.up();
-  await page.waitForTimeout(2000);
-  expect((await stage.screenshot()).equals(back)).toBe(false);
+  await expect(book).toHaveAttribute('data-side', 'back');
 });
 
-async function expectStills(page) {
-  const stills = page.locator('[data-walk=stills] .still');
-  await expect(stills).toHaveCount(STOPS.length, { timeout: 15_000 });
-  for (const [i, stop] of STOPS.entries()) {
-    await stills.nth(i).scrollIntoViewIfNeeded();
-    await expect(stills.nth(i).getByRole('heading')).toHaveText(stop.title);
-    await expect(stills.nth(i).locator('.actions > *').last()).toBeVisible();
-  }
-}
-
-test('F. if the film pictures are blocked, still pages take over', async ({ page }) => {
-  await page.route(/doors\/.*\.webp/, r => r.abort());
+test('F. if the door pictures can\'t load, the way into the shop is open', async ({ page }) => {
+  await page.route(/door-.*webp/, r => r.abort());
   await page.goto('/');
-  await expectStills(page);
+  await expect(page.locator('.leaf')).toHaveCount(0);
+  await expect(page.locator('.wall')).toBeVisible();
 });
 
-test('F. with the data saver on, the film is never fetched', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
-  const fetched = new Set();
-  page.on('request', r => /doors\/|\.mp4/.test(r.url()) && fetched.add(r.url()));
+test('F. the shop front, its words and the products show before the script arrives', async ({ page }) => {
+  await page.route(/assets\/.*\.js/, r => r.abort());
   await page.goto('/');
-  await expectStills(page);
-  expect(fetched.size).toBeLessThanOrEqual(STOPS.length);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(products(page)).toHaveCount(PRODUCTS.length);
 });
 
-test('F. without 3D the book is a still picture', async ({ page }) => {
+test('F. a visitor who scrolls before the script arrives stays where they are', async ({ page }) => {
+  const errors = watchErrors(page);
+  let free;
+  const held = new Promise(done => { free = done; });
+  await page.route(/assets\/.*\.js/, async r => { await held; await r.continue(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('#party h2')).toBeVisible();
+  await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
+  const before = await page.evaluate(() => scrollY);
+  free();
+  await page.waitForFunction(() => document.querySelector('.scene').dataset.ready === 'true');
+  expect(Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThan(5);
+  expect(errors).toEqual([]);
+});
+
+test('F. where the browser refuses to keep things, the cart still works', async ({ page }) => {
+  const errors = watchErrors(page);
   await page.addInitScript(() => {
-    const get = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('refused', 'SecurityError'); } });
+    history.pushState = () => { throw new DOMException('refused', 'SecurityError'); };
   });
   await page.goto('/');
-  await page.locator('#turn').scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-book=flat] img')).toBeVisible();
+  await page.getByRole('button', { name: 'Add to cart: Brown teddy' }).click();
+  await cartButton(page).click();
+  await expect(page.getByRole('dialog').locator('.sum b')).toHaveText('₹199');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
-test('G. with reduced motion nothing moves', async ({ page }) => {
+test('G. with reduced motion nothing moves and everything still works', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(film(page)).toHaveCount(0);
-  await expectStills(page);
-  await page.evaluate(() => scrollTo(0, 0));
+  expect(await swing(page)).toBe(98);
   await page.waitForTimeout(500);
   const one = await page.screenshot();
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(800);
   expect((await page.screenshot()).equals(one)).toBe(true);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.locator('.turning')).toHaveAttribute('data-side', 'back');
 });
 
-test('H. the page and both films stay within their limits', async ({ page }) => {
-  const sizes = { page: 0, film: 0, doors: 0 };
-  page.on('response', async r => {
-    const size = (await r.request().sizes().catch(() => null))?.responseBodySize ?? 0;
-    sizes[/\.mp4/.test(r.url()) ? 'film' : /doors\//.test(r.url()) ? 'doors' : 'page'] += size;
-  });
+test('H. the page is light: under 1 MB', async ({ page }) => {
+  let size = 0;
+  page.on('response', async r => { size += (await r.request().sizes().catch(() => null))?.responseBodySize ?? 0; });
   await page.goto('/', { waitUntil: 'load' });
-  await loaded(page, setFor(page));
-  expect(sizes.page).toBeLessThan(1_000_000);
-  expect(sizes.film).toBeLessThan(3_200_000);
-  expect(sizes.doors).toBeLessThan(setFor(page) === SETS.phone ? 4_000_000 : 6_000_000);
+  await page.waitForTimeout(500);
+  expect(size).toBeGreaterThan(100_000);
+  expect(size).toBeLessThan(1_000_000);
 });
 
-test('the page loads nothing from other sites and stays out of search engines', async ({ page }) => {
+test('the page loads nothing from other sites, sets no cookies and stays out of search engines', async ({ page }) => {
   const others = [];
   page.on('request', r => { if (!/^(http:\/\/localhost:4173|data:|blob:)/.test(r.url())) others.push(r.url()); });
   await page.goto('/');
-  await page.locator('#turn').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(1500);
+  await page.locator('#parents').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
   expect(others).toEqual([]);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
   expect(await page.context().cookies()).toEqual([]);
 });
 
-test('the walk rules: loading order and nearest picture', () => {
-  for (const set of Object.values(SETS)) {
-    expect(TIMES).toHaveLength(set.count);
-    const order = loadOrder(set.count);
-    expect([...order].sort((a, b) => a - b)).toEqual([...Array(set.count).keys()]);
-    expect(frameAt(0)).toBe(0);
-    expect(frameAt(END)).toBe(set.count - 1);
-    // The places never jump or go back.
-    for (let t = 0; t < END; t += 0.1) {
-      const step = placeAt(t + 0.1) - placeAt(t);
-      expect(step).toBeGreaterThanOrEqual(0);
-      expect(step).toBeLessThan(0.21);
-    }
+test('the rules: cart, prices and places at the table', () => {
+  expect(withAmount({}, 'teddy', 2)).toEqual({ teddy: 2 });
+  expect(withAmount({ teddy: 2, book: 1 }, 'teddy', 0)).toEqual({ book: 1 });
+  expect(withAmount({}, 'book', 5)).toEqual({ book: 1 });
+  expect(total({ teddy: 2, book: 1 })).toBe(477);
+  expect(cleanCart({ teddy: 3, gone: 1, rings: -2, train: 1.5, book: 9 })).toEqual({ teddy: 3, book: 1 });
+  for (const broken of [null, 'x', [1], 4]) expect(cleanCart(broken)).toEqual({});
+  expect(from('gifts')).toBe(45);
+  for (let n = 1; n <= MOST_CHILDREN; n++) {
+    const all = places(n);
+    expect(all).toHaveLength(n);
+    for (const p of all) expect(p.across > 0.05 && p.across < 0.95 && p.down > 0.5 && p.down < 0.75 && p.size > 0.03).toBe(true);
   }
-  const some = new Array(10);
-  some[2] = some[8] = {};
-  expect(nearestLoaded(some, 4)).toBe(2);
-  expect(nearestLoaded(some, 9)).toBe(8);
-  expect(nearestLoaded(new Array(3), 1)).toBe(-1);
 });

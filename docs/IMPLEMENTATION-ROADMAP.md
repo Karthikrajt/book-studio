@@ -59,6 +59,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 37 | Classic character library (characters of old tales, with their sources, to star in story books and comics) | **Built** (approved and built 2026-12-26; not tried with a real book) | [`specs/037-character-library`](../specs/037-character-library/spec.md) | M |
 | 38 | Kids' gift shop (books, return gifts, toys) in `ecommerce/`, landing page first | **Phase A built** (landing page); selling not approved | [`specs/038-gift-shop`](../specs/038-gift-shop/spec.md) | L |
 | 39 | The shop at the main address, Book Studio at `/studio` | **Built** | [`specs/039-shop-address`](../specs/039-shop-address/spec.md) | S |
+| 40 | Gift shop redesigned: storybook shop with blue doors, three cards, cart, return gift finder | **Built as a preview**; waits for the owner's yes to go live | [`specs/040-shop-redesign`](../specs/040-shop-redesign/spec.md) | M |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -486,6 +487,11 @@ production-readiness report.
 
 - **Status:** approved and built 2026-12-27. Old Book Studio links are sent on. **Database changes:** none. **AI cost:** none.
 - **Known issues:** both sites share one address, so the shop should get its own domain before it takes orders.
+
+### Phase 40 – Gift shop redesigned
+
+- **Status:** built as a private preview 2026-12-27, not live. **Database changes:** none. **AI cost:** none.
+- **Known issues:** sample products only; delivery, payment, returns and contact are marked "To be confirmed"; ordering is not built.
 
 ## Dependencies
 

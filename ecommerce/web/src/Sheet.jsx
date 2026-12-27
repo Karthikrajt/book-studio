@@ -1,0 +1,99 @@
+import { useEffect, useRef } from 'react';
+import Icon from './Icon.jsx';
+import { Format } from './Shelf.jsx';
+import { FACTS, Gap } from './facts.jsx';
+import { byId, count, rupees, total } from './products.js';
+
+function Look({ product: p, onAdd }) {
+  return (
+    <div className="look">
+      <div className="look-picture"><img src={`./pictures/${p.id === 'book' ? 'kaanum-pongal' : p.id}.webp`} alt={p.name} /></div>
+      <div className="look-words">
+        <p className="kind"><Format product={p} /><span className="sample">Sample</span></p>
+        <h2 id="sheet-title">{p.name}</h2>
+        <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
+        <p>{p.about}{p.age && ` For ages ${p.age}.`}</p>
+        <h3>What you get</h3>
+        <ul className="gets">
+          {p.gets.map(g => <li key={g}>{g}</li>)}
+          <li><Gap>{new Intl.ListFormat('en-IN').format(p.gaps.map(g => g.toLowerCase()))}</Gap></li>
+        </ul>
+        <button className="button" onClick={() => onAdd(p.id, 1)}>Add to cart</button>
+      </div>
+    </div>
+  );
+}
+
+function Cart({ cart, onAmount, onClose }) {
+  const lines = Object.entries(cart).map(([id, n]) => [byId(id), n]);
+  if (!lines.length)
+    return (
+      <>
+        <h2 id="sheet-title">Your cart is empty</h2>
+        <p>Pick a book, a toy or a return gift, and it will wait for you here.</p>
+        <button className="button" onClick={onClose}>Back to the shop</button>
+      </>
+    );
+  const posted = lines.some(([p]) => !p.pdf);
+  return (
+    <>
+      <h2 id="sheet-title">Your cart</h2>
+      <ul className="lines">
+        {lines.map(([p, n]) => (
+          <li key={p.id}>
+            <img src={`./pictures/${p.id}.webp`} alt="" />
+            <div>
+              <strong>{p.name}</strong>
+              <span>{p.pdf ? 'PDF file' : `${rupees(p.price)} each`}</span>
+              {!p.pdf && (
+                <div className="stepper" role="group" aria-label={`Number of ${p.name}`}>
+                  <button aria-label={`One fewer: ${p.name}`} disabled={n <= 1} onClick={() => onAmount(p.id, n - 1)}><Icon name="minus" /></button>
+                  <b>{n}</b>
+                  <button aria-label={`One more: ${p.name}`} onClick={() => onAmount(p.id, n + 1)}><Icon name="plus" /></button>
+                </div>
+              )}
+            </div>
+            <div className="line-end">
+              <b>{rupees(p.price * n)}</b>
+              <button className="plain" aria-label={`Remove ${p.name}`} onClick={() => onAmount(p.id, 0)}>Remove</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="sum" role="status"><span>{count(cart) === 1 ? '1 item' : `${count(cart)} items`}</span><b>{rupees(total(cart))}</b></p>
+      <p>{posted ? <Gap>delivery charge</Gap> : 'No delivery charge: a PDF is a file.'}</p>
+      <p className="not-yet"><strong>Ordering is not open yet.</strong> These are sample products, so you can’t pay here for now.</p>
+    </>
+  );
+}
+
+function Fact({ id }) {
+  const f = FACTS[id];
+  return (
+    <>
+      <h2 id="sheet-title">{f.title}</h2>
+      <p>{f.short}</p>
+      {f.gaps.map(g => <p key={g}><Gap>{g}</Gap></p>)}
+    </>
+  );
+}
+
+/** The cart, a product's details, or one of the shop's facts. It rises from the bottom on a phone. */
+export default function Sheet({ sheet, cart, onAmount, onAdd, onClose }) {
+  const box = useRef(null);
+  useEffect(() => {
+    if (sheet && !box.current.open) box.current.showModal();
+    if (!sheet && box.current.open) box.current.close();
+    box.current.scrollTop = 0;
+  }, [sheet]);
+  return (
+    <dialog ref={box} className={sheet?.look ? 'wide' : ''} onClose={onClose} aria-labelledby="sheet-title" onClick={e => { if (e.target === box.current) box.current.close(); }}>
+      <div className="sheet">
+        <button className="round close" aria-label="Close" onClick={() => box.current.close()}><Icon name="close" /></button>
+        {sheet?.look && <Look product={byId(sheet.look)} onAdd={onAdd} />}
+        {sheet?.cart && <Cart cart={cart} onAmount={onAmount} onClose={() => box.current.close()} />}
+        {sheet?.fact && <Fact id={sheet.fact} />}
+      </div>
+    </dialog>
+  );
+}

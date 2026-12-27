@@ -1,6 +1,6 @@
 # Implementation Plan: Gift shop landing page (Phase A)
 
-**Status**: Approved by the owner on 2026-12-27 (Phase A only).
+**Status**: Approved by the owner on 2026-12-27 (Phase A only). The page and tools below are replaced by [`040`](../040-shop-redesign/plan.md).
 
 ## The page, top to bottom
 

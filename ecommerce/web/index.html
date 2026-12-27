@@ -2,18 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Gift shop landing page</title>
-    <meta name="claude:search" content="Landing page of a gift shop for children's books, toys and return gifts. A short cartoon film of four children opens from the clouds, then scrolling leads through three 3D doors that swing open. Below are sample products, a 3D book to turn and a return gift helper." />
+    <title>Dhi-Ruv’s Adventure: books, toys and return gifts</title>
+    <meta name="claude:search" content="Shop page for children's books, toys and return gifts. Three cards lead to books, toys and return gifts, with sample products and prices. There is a book to turn, a return gift finder with a party table that shows one return gift for each guest, and a cart. Ordering is not open yet." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Books, toys and return gifts for children, in rupees." />
     <!-- Sample products and prices: keep the page out of search engines until the shop opens (FR-001). -->
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#fdfafc" />
+    <meta name="theme-color" content="#14234f" />
+    <link rel="preload" as="image" href="./pictures/scene-wide.avif" type="image/avif" media="(min-width: 960px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="./pictures/scene-tall.avif" type="image/avif" media="(max-width: 959.98px)" fetchpriority="high" />
     <link rel="icon" href="./pictures/logo.webp" type="image/webp" />
   </head>
   <body>
     <div id="root"></div>
-    <noscript>This page needs JavaScript. Please switch it on in your browser to see the shop.</noscript>
+    <noscript><style>.leaf { animation: none; }</style>This page needs JavaScript. Please switch it on in your browser to see the shop.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
