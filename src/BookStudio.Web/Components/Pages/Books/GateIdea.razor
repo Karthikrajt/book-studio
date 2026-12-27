@@ -142,6 +142,22 @@ else
                             {
                                 <text>@(i > 0 ? ", " : "")<a href="ideas/characters/@stars[i].Id">@stars[i].Name</a></text>
                             }. They have a fixed look that is this book's own.</p>
+                            @if (stars.Count > 1 && BookStudio.Core.Characters.LibraryStars.HasOwnPages(book.Type))
+                            {
+                                <details>
+                                    <summary>Take a character out</summary>
+                                    <p class="muted small">The AI then writes a new page list (a small text cost).</p>
+                                    <ul class="list">
+                                        @foreach (var star in stars)
+                                        {
+                                            <li class="row" @key="star.Id">
+                                                <span class="book-row-text"><strong>@star.Name</strong></span>
+                                                <ConfirmButton Class="button-small" Label="Take out" Question="@($"Take out {star.Name} and write a new page list?")" ConfirmLabel="Yes, take out" OnConfirm="() => TakeOutAsync(star.Id)" Disabled="@Busy" />
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
                         }
                         @if (!story && !book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
                         {
@@ -596,6 +612,18 @@ else
         var by = await UserNameAsync();
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoIdeaAsync(Id, by, note!), "Making a new page list with your note.");
         note = null;
+        await WatchPageListAsync();
+    }
+
+    private async Task TakeOutAsync(string characterId)
+    {
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().TakeOutCharacterAsync(Id, characterId, by), "Making a new page list without this character.");
+        await WatchPageListAsync();
+    }
+
+    private async Task WatchPageListAsync()
+    {
         await LoadAsync();
         var current = version?.Number;
         PollWhile(() => book?.Status == BookStatus.Idea && (version?.Number == current || !Ready || Checking || LookingUp), LoadAsync);

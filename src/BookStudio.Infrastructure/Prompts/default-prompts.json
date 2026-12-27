@@ -2193,6 +2193,17 @@
     }
   },
   {
+    "key": "library.draw-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a \"how to draw\" book with characters from the character library. {pages} says which character each page teaches, with its look and old tale; {steps} is the number of steps per drawing.",
+    "text": "This is a \"how to draw\" book of characters from old tales. Each page teaches ONE character, alone, with no scene and no background, in {steps} easy steps. The app has already chosen who is on each page, so keep this order: {pages} Write each subject in English as the character's exact name as given here, then one simple pose that shows who it is, such as \"Tortoise walking slowly with a proud smile\". When a character has more than one page, every pose is clearly different: standing, sitting, waving, running, asleep, seen from the side. When two characters are the same kind of animal, give them clearly different poses. The name is the character's name; when it has more than one page, add the pose in one or two words, such as \"Tortoise Runs\". The fact is one gentle sentence about the character's old tale, only from the notes given here. Nobody is hurt, eaten or frightened, and nobody holds a weapon. Don't invent other characters.",
+    "samples": {
+      "steps": "4",
+      "pages": "Page 1: Tortoise: a small old tortoise with a green shell. Tortoise is patient, from the old tale \"The Tortoise and the Hare\" (Greek): a slow tortoise wins a race against a hare who naps."
+    }
+  },
+  {
     "key": "library.allowed",
     "category": "Checks",
     "outputFormat": "text",

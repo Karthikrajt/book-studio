@@ -91,6 +91,10 @@
             @if (whyNot is null)
             {
                 <a class="button" href="ideas/new?character=@character.Id"><Icon Name="sparkles" />Make a story</a>
+                @if (LibraryStars.Problem(BookStudio.Core.Books.BookType.HowToDraw, [character], Safety) is null)
+                {
+                    <a class="button button-secondary" href="ideas/new?characters=@character.Id"><Icon Name="pencil" />Make a drawing book</a>
+                }
             }
             else
             {

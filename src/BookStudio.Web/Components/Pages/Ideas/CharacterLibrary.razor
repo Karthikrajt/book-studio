@@ -2,6 +2,7 @@
 @using BookStudio.Core.Characters
 @inherits StudioPage
 @inject ClassicCharacters Library
+@inject BookStudio.Core.Books.ContentSafety Safety
 
 <PageTitle>Character library · Book Studio</PageTitle>
 
@@ -67,7 +68,8 @@
             <ul class="list">
                 @foreach (var character in found.Take(shown))
                 {
-                    <li @key="character.Id">
+                    var picked = chosen.Contains(character.Id);
+                    <li class="pick-row" @key="character.Id">
                         <a class="list-link" href="ideas/characters/@character.Id">
                             <span class="book-row-text">
                                 <strong>@character.Name</strong>
@@ -78,6 +80,13 @@
                                 <Icon Name="chevron-right" Class="icon-sm" />
                             </span>
                         </a>
+                        @if (picked || CanDraw(character))
+                        {
+                            <button type="button" class="button button-small @(picked ? "" : "button-secondary")" aria-pressed="@(picked ? "true" : "false")" aria-label="@($"{(picked ? "Take out" : "Choose")} {character.Name} for a drawing book")"
+                                    @onclick="() => Pick(character.Id)" disabled="@(!picked && chosen.Count >= LibraryStars.MaxInDrawingBook)">
+                                <Icon Name="@(picked ? "check" : "plus")" Class="icon-sm" />
+                            </button>
+                        }
                     </li>
                 }
             </ul>
@@ -87,6 +96,14 @@
             }
         }
     </section>
+
+    @if (chosen.Count > 0)
+    {
+        <div class="action-bar">
+            <button type="button" class="button button-secondary" @onclick="ClearChosen">Clear @chosen.Count chosen</button>
+            <a class="button" href="ideas/new?characters=@string.Join(',', chosen)"><Icon Name="pencil" />Make a drawing book</a>
+        </div>
+    }
 </div>
 
 @code {
@@ -99,6 +116,26 @@
     [SupplyParameterFromQuery(Name = "age")] public string? Age { get; set; }
     [SupplyParameterFromQuery(Name = "ready")] public bool ReadyOnly { get; set; }
 
+    /// <summary>The characters chosen for a drawing book, as IDs with commas. In the address too, so they stay chosen while the
+    /// owner searches or looks at a character.</summary>
+    [SupplyParameterFromQuery(Name = "chosen")] public string? Chosen { get; set; }
+
+    private IReadOnlyList<string> chosen = [];
+
+    private bool CanDraw(ClassicCharacter character) => LibraryStars.Problem(BookStudio.Core.Books.BookType.HowToDraw, [character], Safety) is null;
+
+    private void Pick(string id)
+    {
+        chosen = chosen.Contains(id) ? [.. chosen.Where(c => c != id)] : [.. chosen, id];
+        SaveAddress();
+    }
+
+    private void ClearChosen()
+    {
+        chosen = [];
+        SaveAddress();
+    }
+
     private IReadOnlyList<ClassicCharacter> found = [];
     private int shown = PageSize;
 
@@ -107,8 +144,11 @@
 
     protected override void OnInitialized() => filtersOpen = (Category ?? Country ?? Age) is not null;
 
-    protected override void OnParametersSet() =>
+    protected override void OnParametersSet()
+    {
+        chosen = LibraryStars.Ids(Chosen);
         found = Library.Search(new CharacterSearch(Text, Category, Country, Age, ReadyOnly));
+    }
 
     private static string? Value(ChangeEventArgs e) => e.Value is string { Length: > 0 } value ? value : null;
 
@@ -128,6 +168,10 @@
     private void Narrow()
     {
         shown = PageSize;
+        SaveAddress();
+    }
+
+    private void SaveAddress() =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["q"] = Text,
@@ -135,6 +179,6 @@
             ["country"] = Country,
             ["age"] = Age,
             ["ready"] = ReadyOnly ? true : null,
+            ["chosen"] = chosen.Count > 0 ? string.Join(',', chosen) : null,
         }), replace: true);
-    }
 }

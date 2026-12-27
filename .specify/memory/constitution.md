@@ -78,7 +78,8 @@ The existing repository is the source of truth. Work extends what is there; it d
   app's character library, and only those marked ready to use there (public domain or traditional folklore, with the source
   on record). Folk-tale heroes who were real people, such as Birbal and Tenali Raman, are allowed; Gandhi, Nehru and
   Shivaji are not. Every drawing is a new design: a copy of a film, studio or modern illustrator's design still fails the
-  picture check. Gods and sacred figures are told with respect.
+  picture check. Gods and sacred figures are told with respect. Extended by the owner on 2026-12-28 to how to draw books,
+  which leave out gods and sacred figures, because the steps would show them half-drawn.
 - AI-disclosure answers are stored per book and format and always included in listings and the KDP pack.
 - The owner's edits are recorded as `HumanEdit` rows: they are the evidence of human creative input.
 
@@ -120,4 +121,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-26
+**Version**: 1.6.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-28
