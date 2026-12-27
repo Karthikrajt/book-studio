@@ -95,6 +95,27 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
     }
 
     [Fact]
+    public async Task Every_admin_address_asks_who_you_are_and_what_you_may_do()
+    {
+        await site.RunAsync(async sp => Assert.True((await sp.GetRequiredService<RoleManager<ShopRole>>().CreateAsync(new ShopRole { Name = "May nothing" })).Succeeded));
+        var (staff, guest) = (await site.StaffAsync("May nothing"), site.Browser());
+        string[] own = ["/api/v1/admin/me", "/api/v1/admin/notices", "/api/v1/admin/notices/read",
+            // Lists that fill the choices on many pages. Reading only; the settings hold nothing secret.
+            "/api/v1/admin/settings", "/api/v1/admin/products/variants", "/api/v1/admin/categories", "/api/v1/admin/taxes", "/api/v1/admin/warehouses"];
+        var addresses = site.AdminAddresses().Where(a => !a.Path.StartsWith("/api/v1/admin/auth/", StringComparison.Ordinal)).ToList();
+        Assert.True(addresses.Count > 80, $"{addresses.Count} addresses");
+        var open = new List<string>();
+        foreach (var (method, path) in addresses)
+        {
+            async Task<HttpStatusCode> AskAsync(HttpClient http) => (await http.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = method == "GET" ? null : JsonContent.Create(new { }) })).StatusCode;
+            if (await AskAsync(guest) != HttpStatusCode.Unauthorized) open.Add($"guest {method} {path}");
+            if (!(own.Contains(path) && (method == "GET" || path.EndsWith("/read", StringComparison.Ordinal))) && !path.StartsWith("/api/v1/admin/own/", StringComparison.Ordinal) && await AskAsync(staff) is var answer and not HttpStatusCode.Forbidden) open.Add($"staff {method} {path}: {answer}");
+        }
+
+        Assert.Empty(open);
+    }
+
+    [Fact]
     public async Task A_request_from_another_site_changes_nothing()
     {
         var other = site.Browser(ownHeader: false);
@@ -249,7 +270,9 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
         var admin = await site.StaffAsync(Permissions.SuperAdmin);
         var (_, _, slug) = await ProductAsync(admin, "Tom & <b>Jo</b>");
         var home = await site.Browser().GetAsync("/");
-        Assert.DoesNotContain("noindex", await home.Content.ReadAsStringAsync());
+        var words = await home.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("noindex", words);
+        Assert.Contains("data-shop=\"live\"", words); // The page without samples.
         Assert.Contains("script-src 'self'", home.Headers.GetValues("Content-Security-Policy").Single());
         var page = await (await site.Browser().GetAsync("/product/" + slug)).Content.ReadAsStringAsync();
         Assert.Contains("Tom &amp; &lt;b&gt;Jo&lt;/b&gt; | ", page);
@@ -258,6 +281,27 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
         Assert.Equal(HttpStatusCode.NotFound, (await site.Browser().GetAsync("/product/nothing")).StatusCode);
         Assert.Contains("Disallow: /admin", await (await site.Browser().GetAsync("/robots.txt")).Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Redirect, (await site.Browser().GetAsync("/studio/shop-admin")).StatusCode); // To Book Studio's sign-in.
+    }
+
+    [Fact]
+    public async Task Book_studios_owner_becomes_super_admin_and_an_old_password_for_that_address_stops_working()
+    {
+        // Somebody made a customer account with the owner's address before the owner came.
+        var email = ShopWorld.NewEmail();
+        var stranger = site.Browser();
+        await site.RunAsync(async sp => Assert.True((await sp.GetRequiredService<UserManager<ShopUser>>().CreateAsync(new ShopUser { UserName = email, Email = email }, "strangers password")).Succeeded));
+        var owner = await site.StudioAsync(email);
+        var withoutCode = await site.StudioAsync(ShopWorld.NewEmail(), withCode: false);
+        var second = await site.StudioAsync(ShopWorld.NewEmail());
+
+        var opened = await owner.GetAsync("/studio/shop-admin");
+        Assert.Equal("/admin/", opened.Headers.Location?.ToString());
+        owner.DefaultRequestHeaders.Remove("Cookie");
+        owner.DefaultRequestHeaders.Add("Cookie", string.Join("; ", opened.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0])));
+        Assert.Equal(Permissions.All.Count, (await owner.GetAsync("/api/v1/admin/me", Ok)).GetProperty("permissions").GetArrayLength());
+        Assert.NotEqual(Ok, (await stranger.PostAsJsonAsync("/api/v1/admin/auth/login", new { email, password = "strangers password" })).StatusCode);
+        Assert.Contains("/account/authenticator", (await withoutCode.GetAsync("/studio/shop-admin")).Headers.Location!.ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/studio/shop-admin")).StatusCode);
     }
 
     [Fact]

@@ -1,18 +1,25 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Web;
 using BookStudio.Core.Shop;
+using BookStudio.Infrastructure.Identity;
 using BookStudio.Infrastructure.Shop;
 using BookStudio.Tests.Support;
+using BookStudio.Web.Auth;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -62,6 +69,14 @@ public sealed class ShopSite : IAsyncLifetime
         await work(scope.ServiceProvider);
     }
 
+    /// <summary>Every address of the admin's API, with a number in place of each name in it.</summary>
+    public List<(string Method, string Path)> AdminAddresses() =>
+        [.. from endpoint in app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            let path = "/" + endpoint.RoutePattern.RawText!.Trim('/')
+            where path.StartsWith("/api/v1/admin/", StringComparison.Ordinal)
+            from method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? []
+            select (method, System.Text.RegularExpressions.Regex.Replace(path, @"\{[^}]+\}", Guid.Empty.ToString()))];
+
     /// <summary>A browser with its own cookies, that sends what the shop's own pages send.</summary>
     public HttpClient Browser(bool ownHeader = true)
     {
@@ -82,6 +97,24 @@ public sealed class ShopSite : IAsyncLifetime
         });
         var http = Browser();
         await http.PostAsync("/api/v1/admin/auth/login", new { email, password = "long enough" }, HttpStatusCode.OK);
+        return http;
+    }
+
+    /// <summary>A browser signed in to Book Studio, as after the password, and the authenticator code unless told otherwise.</summary>
+    public async Task<HttpClient> StudioAsync(string email, bool withCode = true)
+    {
+        var http = Browser();
+        await RunAsync(async sp =>
+        {
+            var users = sp.GetRequiredService<UserManager<AppUser>>();
+            var user = new AppUser { UserName = email, Email = email };
+            Assert.True((await users.CreateAsync(user, "Long-Enough-Pass-1")).Succeeded);
+            var who = await sp.GetRequiredService<IUserClaimsPrincipalFactory<AppUser>>().CreateAsync(user);
+            if (withCode) ((ClaimsIdentity)who.Identity!).AddClaim(new Claim(AuthPolicies.AmrClaim, AuthPolicies.MfaValue));
+            var cookie = sp.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+            var ticket = new AuthenticationTicket(who, new AuthenticationProperties { IssuedUtc = DateTimeOffset.UtcNow, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1) }, IdentityConstants.ApplicationScheme);
+            http.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={cookie.TicketDataFormat.Protect(ticket)}");
+        });
         return http;
     }
 

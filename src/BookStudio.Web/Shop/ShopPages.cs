@@ -40,7 +40,7 @@ public static partial class ShopPages
         {
             // The database is down: the landing page itself is a plain file and still opens.
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BookStudio.Shop").LogError(ex, "The home page was sent as it is");
-            http.Response.ContentType = "text/html; charset=utf-8";
+            (http.Response.ContentType, http.Response.Headers.CacheControl) = ("text/html; charset=utf-8", "no-cache");
             await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling)), http.RequestAborted), http.RequestAborted);
         }
     });
