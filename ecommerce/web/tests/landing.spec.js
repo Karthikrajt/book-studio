@@ -70,11 +70,11 @@ test('B. every button and link has a name and is at least 48 px high', async ({ 
 test('B. every link leads to a part of the page or to a kind of product', async ({ page }) => {
   await page.goto('/');
   const missing = await page.evaluate(kinds =>
-    [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !kinds.includes(id) && !document.getElementById(id)), Object.keys(KINDS));
+    [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !id.startsWith('/') && !kinds.includes(id) && !document.getElementById(id)), Object.keys(KINDS));
   expect(missing).toEqual([]);
 });
 
-test('B. the menu, a card and an old link each show only that kind on the shelf', async ({ page }) => {
+test('B. the menu opens a page; a card and an old link each show only that kind on the shelf', async ({ page }) => {
   const shows = async kind => {
     await expect(products(page).locator('h4')).toHaveText(PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
     await expect(page.locator('#shop-title')).toHaveText(KINDS[kind].name);
@@ -82,9 +82,9 @@ test('B. the menu, a card and an old link each show only that kind on the shelf'
   };
   await page.goto('/');
   if (phone(page)) await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Toys' }).click();
-  await shows('toys');
-  await atRest(page);
+  await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Add-ons' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Add-ons');
+  await page.goto('/');
   await page.locator('.card.books').click();
   await shows('books');
   await page.goto('about:blank');

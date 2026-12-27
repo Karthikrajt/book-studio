@@ -1,9 +1,9 @@
 import Icon from './Icon.jsx';
 import { isCalm } from './calm.js';
-import { KINDS, PRODUCTS, format, rupees } from './products.js';
+import { KINDS, format, onSale, rupees } from './products.js';
 
 // The sign above each shelf.
-const SIGNS = { books: 'PDF to print', toys: 'Toys to play with', gifts: 'Gifts for every guest' };
+const SIGNS = { books: 'PDF to print', toys: 'Little add-ons to play with', gifts: 'Gifts for every guest' };
 const ICONS = { books: 'download', toys: 'toy', gifts: 'gift' };
 
 export const Format = ({ product }) => <span className={`format ${product.kind}`}><Icon name={ICONS[product.kind]} />{format(product)}</span>;
@@ -38,7 +38,7 @@ function Product({ product: p, onLook, onAdd }) {
 
 /** All products, on one shelf for each kind. The buttons above show one shelf alone. */
 export default function Shelf({ show, setShow, onLook, onAdd }) {
-  const kinds = Object.keys(KINDS).filter(kind => show === 'all' || show === kind);
+  const kinds = Object.keys(KINDS).filter(kind => (show === 'all' || show === kind) && onSale().some(p => p.kind === kind));
   return (
     <section className="shelf" id="shop" aria-labelledby="shop-title">
       <div className="shelf-head">
@@ -54,7 +54,7 @@ export default function Shelf({ show, setShow, onLook, onAdd }) {
           <div className={`rack ${kind}`} key={kind}>
             <h3><Icon name={ICONS[kind]} />{SIGNS[kind]}</h3>
             <ul className="products">
-              {PRODUCTS.filter(p => p.kind === kind).map(p => <Product key={p.id} product={p} onLook={onLook} onAdd={onAdd} />)}
+              {onSale().filter(p => p.kind === kind).map(p => <Product key={p.id} product={p} onLook={onLook} onAdd={onAdd} />)}
             </ul>
           </div>
         ))}

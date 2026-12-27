@@ -12,6 +12,7 @@ export default function Gifts({ go }) {
           <a className="button" href="#gifts" onClick={go('gifts')}>Explore return gifts<Icon name="arrow" /></a>
           <a className="button clear" href="#party">Plan a party table</a>
         </div>
+        <a className="build-link" href="#/gift-builder">Build your own gift pack<Icon name="next" /></a>
       </div>
     </section>
   );

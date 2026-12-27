@@ -1,14 +1,19 @@
 // Sample products and prices, to show the shop. Only the Kaanum Pongal cover is real. The real list comes from the owner.
 export const KINDS = {
   books: { name: 'Books', icon: 'book', text: 'Colouring books to print at home.', see: 'See books' },
-  toys: { name: 'Toys', icon: 'train', text: 'Soft and wooden toys for little hands.', see: 'See toys' },
+  toys: { name: 'Add-ons', icon: 'train', text: 'Little toys to give alone or with a book.', see: 'See add-ons' },
   gifts: { name: 'Return gifts', icon: 'gift', text: 'One small gift for every party guest.', see: 'See gifts' },
 };
 
 // gaps: what the owner still has to tell us. Not shown, but needed before the thing can be sold.
 // tall: how much of the shelf it fills, so a train is not as high as a teddy.
 export const PRODUCTS = [
-  { id: 'book', kind: 'books', pdf: true, name: 'Kaanum Pongal colouring book', price: 79, tall: 0.94, about: 'Dishu and Ruva go on a Kaanum Pongal picnic with the family.', gets: ['One PDF file to print at home', 'Nothing is sent by post'], gaps: ['Number of pages', 'Paper size'], age: '4 and up' },
+  { id: 'book', kind: 'books', pdf: true, name: 'Kaanum Pongal colouring book', price: 79, tall: 0.94, about: 'Dishu and Ruva go on a Kaanum Pongal picnic with the family.', gets: ['One PDF file to print at home', 'Nothing is sent by post'], gaps: ['Number of pages'], age: '4 and up', ages: ['4', '7'], theme: 'Festivals', language: 'Tamil and English title',
+    // The same book on paper. Return gift packs always take a printed book.
+    variants: [
+      { id: 'book-a5', name: 'Kaanum Pongal colouring book, printed A5', label: 'Printed, A5', price: 99, size: 'A5' },
+      { id: 'book-a4', name: 'Kaanum Pongal colouring book, printed A4', label: 'Printed, A4', price: 149, size: 'A4' },
+    ] },
   { id: 'teddy', kind: 'toys', name: 'Brown teddy', price: 199, tall: 1, about: 'A soft teddy with a red ribbon.', gets: ['One teddy'], gaps: ['Size', 'Material', 'Safe age'], ages: ['1', '4', '7'] },
   { id: 'potli', kind: 'gifts', each: true, name: 'Silk potli gift bags', price: 60, tall: 0.8, singles: ['potli-1', 'potli-2', 'potli-3'], about: 'Bright drawstring bags with gold trim.', gets: ['One bag for each child, in mixed colours'], gaps: ['Size', 'What is inside'], ages: ['1', '4', '7'] },
   { id: 'rings', kind: 'toys', name: 'Wooden stacking rings', price: 149, tall: 0.9, about: 'Five rings to stack, from big to small.', gets: ['One stand and five rings'], gaps: ['Size', 'Safe age'], ages: ['1'] },
@@ -17,9 +22,21 @@ export const PRODUCTS = [
   { id: 'mini-potli', kind: 'gifts', each: true, name: 'Small potli bag', price: 45, tall: 0.72, about: 'One small drawstring bag.', gets: ['One bag for each child'], gaps: ['Size', 'What is inside'], ages: ['1', '4', '7'] },
 ];
 
-export const byId = id => PRODUCTS.find(p => p.id === id);
-export const format = p => (p.pdf ? 'PDF to print' : p.kind === 'toys' ? 'Toy' : 'Ready gift');
-export const from = kind => Math.min(...PRODUCTS.filter(p => p.kind === kind).map(p => p.price));
+const printed = PRODUCTS.flatMap(p => (p.variants ?? []).map(v => ({ ...p, pdf: false, variants: undefined, of: p.id, picture: p.id, gets: ['One printed book', 'It is sent by post'], ...v })));
+/** Everything with its own price and stock: the products, and each printed size of a book. */
+export const ITEMS = [...PRODUCTS, ...printed];
+
+// What the owner changed on the owner's pages: { id: { price, hidden } }. The demo keeps it in the browser.
+let edits = {};
+export const applyEdits = next => { edits = next ?? {}; };
+
+export const byId = id => {
+  const item = ITEMS.find(p => p.id === id);
+  return item && edits[id] ? { ...item, ...edits[id] } : item;
+};
+export const onSale = () => PRODUCTS.map(p => byId(p.id)).filter(p => !p.hidden);
+export const format = p => (p.pdf ? 'PDF to print' : p.size ? `Printed, ${p.size}` : p.kind === 'toys' ? 'Add-on' : 'Ready gift');
+export const from = kind => Math.min(...onSale().filter(p => p.kind === kind).map(p => p.price));
 export const rupees = n => `₹${n.toLocaleString('en-IN')}`;
 
 export const AGES = [
@@ -37,7 +54,7 @@ export const BUDGETS = [
 
 /** The gifts that suit the age and the budget for each child, dearest first. A PDF can't be handed to a guest, so it is left out. */
 export const matches = (age, budget) =>
-  PRODUCTS.filter(p => !p.pdf && p.ages.includes(age.id) && p.price <= budget.to).sort((a, b) => b.price - a.price).slice(0, 4);
+  onSale().filter(p => !p.pdf && p.ages.includes(age.id) && p.price <= budget.to).sort((a, b) => b.price - a.price).slice(0, 4);
 
 export const total = cart => Object.entries(cart).reduce((sum, [id, n]) => sum + (byId(id)?.price ?? 0) * n, 0);
 export const count = cart => Object.values(cart).reduce((a, b) => a + b, 0);
@@ -53,7 +70,7 @@ export const withAmount = (cart, id, n) => {
 export const cleanCart = saved => {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
   return Object.fromEntries(Object.entries(saved)
-    .filter(([id, n]) => byId(id) && Number.isInteger(n) && n > 0)
+    .filter(([id, n]) => byId(id) && !byId(id).hidden && Number.isInteger(n) && n > 0)
     .map(([id, n]) => [id, Math.min(byId(id).pdf ? 1 : 999, n)]));
 };
 
