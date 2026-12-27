@@ -16,11 +16,14 @@ public static partial class LibraryStars
     /// <summary>The longest list of character IDs kept with a book.</summary>
     public const int MaxIdsLength = 400;
 
+    /// <summary>Said to the owner when the chosen kind of book can't have library characters.</summary>
+    public const string OnlyInThese = "Characters from the library can be in picture stories, comics, colouring books (also with example) and How to draw books only.";
+
     /// <summary>Which books can star library characters.</summary>
     public static bool CanBe(BookType type) => type is BookType.PictureStory or BookType.Comic || HasOwnPages(type);
 
     /// <summary>Books where every page shows one character, instead of a story they are all in.</summary>
-    public static bool HasOwnPages(BookType type) => type is BookType.HowToDraw or BookType.Colouring;
+    public static bool HasOwnPages(BookType type) => type is BookType.HowToDraw or BookType.Colouring or BookType.ColourByExample;
 
     /// <summary>The most characters a kind of book can have.</summary>
     public static int MaxIn(BookType type) => HasOwnPages(type) ? MaxInDrawingBook : Max;
@@ -35,7 +38,7 @@ public static partial class LibraryStars
 
         if (!CanBe(type))
         {
-            return "Characters from the library can be in picture stories, comics, colouring books and How to draw books only.";
+            return OnlyInThese;
         }
 
         if (characters.Count > MaxIn(type))
@@ -53,6 +56,20 @@ public static partial class LibraryStars
             ? $"Take out {string.Join(" and ", sacred)}: How to draw books don't have gods and sacred figures, because the steps would show them half-drawn."
             : null;
     }
+
+    /// <summary>The most characters offered for one idea (see <see cref="NamedIn"/>).</summary>
+    public const int MaxOffered = 4;
+
+    /// <summary>Well-known library characters that the owner's idea names, such as "a colouring book of hanuman". Without
+    /// them in the book, the rule against known characters makes the AI invent others in their place. A short name needs its
+    /// capital letter, because "set" and "echo" are usually only words.</summary>
+    public static IReadOnlyList<ClassicCharacter> NamedIn(string idea, BookType type, ClassicCharacters library, ContentSafety safety) =>
+        !HasOwnPages(type) ? []
+        : [.. library.Search(new CharacterSearch(ReadyOnly: true))
+            .Where(c => c.Popularity is "World famous" or "Very well known" && !c.Name.StartsWith("The ", StringComparison.Ordinal)
+                && new Regex($@"(?<![\p{{L}}\p{{M}}]){Regex.Escape(c.Name)}(?![\p{{L}}\p{{M}}])", (c.Name.Length < 5 ? RegexOptions.None : RegexOptions.IgnoreCase) | RegexOptions.CultureInvariant).IsMatch(idea)
+                && Problem(type, [c], safety) is null)
+            .DistinctBy(c => c.Name).Take(MaxOffered)];
 
     /// <summary>Which character each page shows, as positions in the chosen list: every character gets the same number of
     /// pages, side by side, and the first ones get the pages left over. There is at least one page for each.</summary>

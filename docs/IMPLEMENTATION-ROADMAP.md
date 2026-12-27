@@ -441,7 +441,8 @@ production-readiness report.
 - **Status:** built 2026-12-25. New book → "Colouring with example". The AI draws one flat-colour picture with black
   outlines for each page; the app traces the drawing to colour from it and reads the colour guide from its colours. The
   colour picture is small at the top and the drawing fills the rest (the owner's change on the same day). Gate 1 always shows
-  one real page. New, original characters only.
+  one real page. New, original characters, or (since 2026-12-28) characters of old tales from the character library.
+  Since the same day the colour picture stands at the top right, and Gates 1 and 2 show the page as it is printed.
 - **Database changes:** none. **AI cost:** about ₹196 for 30 pictures (limit ₹300), the same as 30 normal drawings.
 - **Known issues:** not tried with the real AI: how cleanly its outlines trace is the main unknown. The income planner
   doesn't suggest this kind yet.

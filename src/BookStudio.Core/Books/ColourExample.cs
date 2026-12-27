@@ -1,7 +1,7 @@
 namespace BookStudio.Core.Books;
 
-/// <summary>The rules for "colouring with example" books (Phase 33): a small finished colour picture and its colour
-/// guide stand at the top of the page, and the same picture to colour fills the rest. The AI draws one colour picture with
+/// <summary>The rules for "colouring with example" books (Phase 33): a small finished colour picture stands at the
+/// top right of the page, beside its colour guide, and the same picture to colour fills the rest. The AI draws one colour picture with
 /// black outlines; the app takes the drawing to colour from those outlines, so both always match.</summary>
 public static class ColourExample
 {

@@ -1,9 +1,13 @@
 @* The inside of one page tile: the drawing at the page's real shape, or a skeleton while it is being drawn, or a
    plain "not drawn yet" sheet, plus its status tag. Used by the Gate 2 gallery and the book page. *@
-<span class="sheet @(State is PictureState.Drawing or PictureState.Redrawing or PictureState.RedrawQueued ? "is-working" : "")">
+<span class="sheet @(State is PictureState.Drawing or PictureState.Redrawing or PictureState.RedrawQueued ? "is-working" : "") @(Src is not null && Corner is not null ? "has-corner" : "")">
     @if (Src is not null)
     {
         <img src="@Src" alt="@Alt" loading="lazy" />
+        @if (Corner is not null)
+        {
+            <img class="sheet-corner" src="@Corner" alt="" loading="lazy" />
+        }
     }
     else if (State is PictureState.Drawing)
     {
@@ -34,6 +38,9 @@
 
 @code {
     [Parameter] public string? Src { get; set; }
+
+    /// <summary>A small picture at the top right: the finished picture of a "colouring with example" page.</summary>
+    [Parameter] public string? Corner { get; set; }
     [Parameter] public string Alt { get; set; } = "";
     [Parameter] public PictureState State { get; set; }
 

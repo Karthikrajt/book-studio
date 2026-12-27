@@ -67,7 +67,7 @@
                         BookType.Comic => "A full-colour comic: 3 or 4 panels a page with speech bubbles. You read the whole script before any picture is drawn; the app writes every word in the bubbles, so they are always spelled right.",
                         BookType.StoryCollection => "Several short stories in one book. You give the idea for each story; each one is written, then drawn, and waits for your OK before the next.",
                         BookType.Activity => "Puzzles on one theme: mazes, dot-to-dot, spot the difference, matching and more, with the answers at the back. Most puzzles are made by the app for free; only a few pages need an AI picture.",
-                        BookType.ColourByExample => "Each page has a small finished picture in colour at the top, with a colour guide, and the same picture big below it to colour. Name the characters or the feeling you want. The app invents new characters; real film stars and known characters can't be sold.",
+                        BookType.ColourByExample => "Each page has a small finished picture in colour at the top right, with a colour guide, and the same picture big below it to colour. Characters of old tales, such as Hanuman, come from the character library. For any other idea the app invents new characters; real film stars and film characters can't be sold.",
                         _ => "Black-and-white pictures for children to colour.",
                     })</span>
                 </label>
@@ -142,7 +142,7 @@
                         }
                         else
                         {
-                            <span class="field-hint">Characters from the library can be in picture stories, comics, colouring books and How to draw books only. This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
+                            <span class="field-hint">@LibraryStars.OnlyInThese This book will be made without @string.Join(" and ", stars.Select(s => s.Name)).</span>
                         }
                     </div>
                 }

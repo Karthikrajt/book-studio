@@ -17,7 +17,7 @@ public sealed class LibraryStarsTests
 
     [Fact]
     public void Only_stories_comics_colouring_and_how_to_draw_books_can_have_library_characters() =>
-        Assert.All(Enum.GetValues<BookType>(), t => Assert.Equal(t is BookType.PictureStory or BookType.Comic or BookType.HowToDraw or BookType.Colouring, LibraryStars.CanBe(t)));
+        Assert.All(Enum.GetValues<BookType>(), t => Assert.Equal(t is BookType.PictureStory or BookType.Comic or BookType.HowToDraw or BookType.Colouring or BookType.ColourByExample, LibraryStars.CanBe(t)));
 
     [Theory]
     [InlineData(1, 12, new[] { 12 })]
@@ -49,6 +49,22 @@ public sealed class LibraryStarsTests
         Assert.Contains("Ganesha", LibraryStars.Problem(BookType.HowToDraw, [some[0], new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
         Assert.Null(LibraryStars.Problem(BookType.Colouring, [new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
         Assert.Null(LibraryStars.Problem(BookType.PictureStory, [new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
+    }
+
+    [Theory]
+    [InlineData("Colour Hanuman from \"Ramayana\", in a new scene on every page", "Hanuman")]
+    [InlineData("a hanuman book for my son", "Hanuman")]
+    [InlineData("Krishna and Hanuman playing", "Hanuman, Krishna")]
+    [InlineData("a set of toys and an echo in the hills", "")]
+    [InlineData("a fox and a crow in the forest", "")]
+    public void The_characters_an_idea_names_are_found(string idea, string names)
+    {
+        var library = ClassicCharacterFile.Load();
+
+        Assert.Equal(names, string.Join(", ", LibraryStars.NamedIn(idea, BookType.ColourByExample, library, Safety).Select(c => c.Name).Order(StringComparer.Ordinal)));
+        // A god is not taught in half-drawn steps, and a story is written from its idea in another way.
+        Assert.Empty(LibraryStars.NamedIn(idea, BookType.HowToDraw, library, Safety));
+        Assert.Empty(LibraryStars.NamedIn(idea, BookType.PictureStory, library, Safety));
     }
 
     [Fact]
@@ -187,6 +203,7 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
     [InlineData(BookType.HowToDraw, "3-5", "howtodraw.steps", "howtodraw.vision-check")]
     [InlineData(BookType.HowToDraw, "9-12", "howtodraw.steps", "howtodraw.vision-check")]
     [InlineData(BookType.Colouring, "4-8", "colouring.line-art", "colouring.vision-check")]
+    [InlineData(BookType.ColourByExample, "3-6", "example.picture", "example.vision-check")]
     public async Task A_drawing_book_shows_each_chosen_character_on_its_own_pages(BookType type, string ages, string drawing, string check)
     {
         var models = new RecordingModels();
@@ -218,6 +235,7 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
         Assert.Contains("Pages 1 to 5: Cinderella:", plan);
         Assert.Equal(type == BookType.HowToDraw, plan.Contains($"in {HowToDraw.Steps(ages)} easy steps"));
         Assert.DoesNotContain("other people", plan);
+        Assert.DoesNotContain("invent a new character", plan);
         Assert.Equal(HeroPresence.CoverOnly, book.HeroPresence);
 
         var look = LibraryStars.Cast([Library.Find(Id(names[0]))!], new ContentSafety())[0].Describe();
@@ -225,6 +243,7 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
         Assert.Equal(5, drawings.Count(i => i.Prompt.Contains(look.TrimEnd('.')) && i.Prompt.Contains("Cinderella come from old tales") && !i.Prompt.Contains(names[1])));
         var checks = models.Checks.Where(c => c.PromptKey == check).ToList();
         Assert.Equal(5, checks.Count(c => c.Question.Contains(look) && c.Question.Contains("Cinderella come from old tales")));
+        Assert.All(drawings, i => Assert.DoesNotContain(ColourExample.OwnCharacterLine, i.Prompt));
         Assert.All(checks, c => Assert.DoesNotContain(HeroPresenceRules.NoPeopleRule, c.Question));
         Assert.Contains(look, models.Images.Single(i => i.PromptKey == "colouring.cover-art").Prompt);
     }
@@ -251,6 +270,33 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
         Assert.Equal(11, book.CurrentVersion!.Pages.Count);
         await workflow.ApproveIdeaAsync(id, "owner", null);
         Assert.Equal(BookStatus.IdeaApproved, book.Status);
+    }
+
+    [Fact]
+    public async Task A_character_the_idea_names_can_be_put_in_at_gate_one()
+    {
+        var models = new RecordingModels();
+        await using var services = Services(models);
+        using var scope = services.Scope();
+        await services.Get<PromptLibrary>(scope).SeedAsync();
+        var workflow = services.Get<BookWorkflow>(scope);
+        var book = await workflow.CreateIdeaAsync(new NewIdea(BookType.ColourByExample, "Colour Hanuman from \"Ramayana\", in a new scene on every page", "", "Ramayana", "3-6", 10, null, null), "owner");
+        await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(book.Id, null);
+        Assert.NotEqual("", book.Title);
+        Assert.DoesNotContain(book.CurrentVersion!.Pages, p => p.Subject.Contains("Hanuman"));
+        book.Subtitle = "My own subtitle";
+
+        await workflow.PutInNamedCharactersAsync(book.Id, "owner");
+
+        Assert.Equal(Id("Hanuman"), book.LibraryCharacterIds);
+        Assert.Equal("", book.Title);
+        Assert.Equal("My own subtitle", book.Subtitle);
+        await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(book.Id, null);
+        Assert.Equal(10, book.CurrentVersion!.Pages.Count);
+        Assert.All(book.CurrentVersion.Pages, p => Assert.Contains("Hanuman", p.Subject));
+        Assert.All(book.CurrentVersion.Pages, p => Assert.DoesNotContain(p.Checks, c => c.Name == "Safe subject" && !c.Passed));
+        Assert.Contains("Hanuman come from old tales", models.Images[^1].Prompt);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => workflow.PutInNamedCharactersAsync(book.Id, "owner"));
     }
 
     [Fact]

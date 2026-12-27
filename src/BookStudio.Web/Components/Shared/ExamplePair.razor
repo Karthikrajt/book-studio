@@ -1,19 +1,22 @@
 @using BookStudio.Infrastructure.Books
 
-@* The two halves of a "colouring with example" page: the picture printed small at the top, and the drawing to colour. Tap one to see it full size. *@
-<div class="example-pair">
-    <figure>
+@* A "colouring with example" page as it is printed: the finished picture small at the top right, and the drawing to colour large below it. Tap one to see it full size. *@
+<div class="example-page">
+    <div class="example-strip">
+        <div class="example-words">
+            @if (!string.IsNullOrWhiteSpace(Name))
+            {
+                <strong>@Name</strong>
+            }
+            <span class="muted small">The colour names are printed here.</span>
+        </div>
         <button type="button" class="sheet-zoom" aria-label="View the finished picture full size" @onclick="() => open = Coloured">
             <img src="@Ui.FileUrl(Coloured)" alt="Finished in colour: @Subject" />
         </button>
-        <figcaption class="small">Small at the top</figcaption>
-    </figure>
-    <figure>
-        <button type="button" class="sheet-zoom" aria-label="View the page to colour full size" @onclick="() => open = PagePath">
-            <img src="@Ui.FileUrl(PagePath)" alt="To colour: @Subject" />
-        </button>
-        <figcaption class="small">Large, to colour</figcaption>
-    </figure>
+    </div>
+    <button type="button" class="sheet-zoom" aria-label="View the page to colour full size" @onclick="() => open = PagePath">
+        <img src="@Ui.FileUrl(PagePath)" alt="To colour: @Subject" />
+    </button>
 </div>
 <ImagePreview Src="@(open is null ? null : Ui.FileUrl(open))" Title="@(open == PagePath ? "Page to colour" : "Finished picture")" Alt="@Subject" Caption="@Subject"
               DownloadHref="@(open is null ? null : Ui.FileUrl(open, download: true))" OnClose="() => open = null" />
@@ -21,6 +24,7 @@
 @code {
     /// <summary>The file of the page to colour. The coloured picture lies next to it.</summary>
     [Parameter, EditorRequired] public string PagePath { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
     [Parameter] public string Subject { get; set; } = "";
 
     private string? open;

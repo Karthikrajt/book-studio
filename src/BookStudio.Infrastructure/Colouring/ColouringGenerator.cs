@@ -1131,6 +1131,22 @@ public sealed partial class ColouringGenerator(
         return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), Text(node["blurb"]), pages) { Helps = helps };
     }
 
+    /// <summary>The title and subtitle that the AI gave with a page list, as they were saved with the book.</summary>
+    internal static (string? Title, string? Subtitle) PlannedTitles(string? pageList)
+    {
+        try
+        {
+            var node = JsonNode.Parse(pageList ?? "{}") as JsonObject;
+            return (Saved(node?["title"]), Saved(node?["subtitle"]));
+        }
+        catch (JsonException)
+        {
+            return (null, null);
+        }
+
+        static string? Saved(JsonNode? node) => Text(node) is { } text ? Truncate(text, 200) : null;
+    }
+
     /// <summary>The pages of a drawing book with library characters: each character gets its share, with the AI's own page
     /// about it where there is one. A page that names nobody keeps its place and gets the name; a missing one is only the name.</summary>
     internal static List<PlannedPage> PagesOf(IReadOnlyList<BibleCharacter> cast, IReadOnlyList<PlannedPage> planned, int count)

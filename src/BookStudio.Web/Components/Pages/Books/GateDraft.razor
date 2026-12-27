@@ -123,7 +123,7 @@ else
                 {
                     var n = p.Number;
                     <button type="button" class="page-tile selectable @(selected.Contains(n) ? "selected" : "") @(p.Flagged ? "flagged" : "")" aria-pressed="@selected.Contains(n)" aria-label="@TileLabel(p)" @onclick="@(() => Toggle(n))">
-                        <PageSheet Src="@src" State="state">
+                        <PageSheet Src="@src" Corner="@Corner(p)" State="state">
                             <span class="tick" aria-hidden="true">@(selected.Contains(n) ? "✓" : "")</span>
                             @if (p.Locked)
                             {
@@ -137,7 +137,7 @@ else
 
                 <div class="tile-wrap">
                     <a class="page-tile @(p.Flagged ? "flagged" : "") @(p.RedoRequested ? "marked" : "")" href="books/@book.Id/pages/@p.Number" aria-label="@TileLabel(p)">
-                        <PageSheet Src="@src" State="state">
+                        <PageSheet Src="@src" Corner="@Corner(p)" State="state">
                             @if (p.RedoRequested && state is not (PictureState.Redrawing or PictureState.RedrawQueued))
                             {
                                 <span class="tag tag-redo">Redraw</span>
@@ -296,13 +296,15 @@ else
 
     private decimal EstimateFor(int pages) => Math.Ceiling(pagePrice * pages);
 
-    /// <summary>A page's picture for the grid: a comic page as the app lettered it, once laid out; the coloured
-    /// half of a page with an example.</summary>
+    /// <summary>A page's picture for the grid: a comic page as the app lettered it, once laid out.</summary>
     private string? Picture(Page p) =>
         p.Image is null ? null
         : book?.Type == BookType.Comic && version?.InteriorPdfPath is not null ? Ui.FileUrl(BookStudio.Infrastructure.Books.BookFiles.ComicPage(book.Id, version.Number, p.Number))
-        : book?.Type == BookType.ColourByExample ? Ui.FileUrl(BookStudio.Infrastructure.Books.BookFiles.Coloured(p.Image.FilePath))
         : Ui.FileUrl(p.Image.FilePath);
+
+    /// <summary>The finished picture of a page with an example, small at its top right as in the printed book.</summary>
+    private string? Corner(Page p) =>
+        p.Image is not null && book?.Type == BookType.ColourByExample ? Ui.FileUrl(BookStudio.Infrastructure.Books.BookFiles.Coloured(p.Image.FilePath)) : null;
 
     private static string Caption(Page p)
     {

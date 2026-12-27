@@ -79,7 +79,8 @@ The existing repository is the source of truth. Work extends what is there; it d
   on record). Folk-tale heroes who were real people, such as Birbal and Tenali Raman, are allowed; Gandhi, Nehru and
   Shivaji are not. Every drawing is a new design: a copy of a film, studio or modern illustrator's design still fails the
   picture check. Gods and sacred figures are told with respect. Extended by the owner on 2026-12-28 to colouring and how to
-  draw books; how to draw books leave out gods and sacred figures, because the steps would show them half-drawn.
+  draw books; how to draw books leave out gods and sacred figures, because the steps would show them half-drawn. Extended
+  the same day to colouring with example, when the owner asked for Hanuman in one.
 - AI-disclosure answers are stored per book and format and always included in listings and the KDP pack.
 - The owner's edits are recorded as `HumanEdit` rows: they are the evidence of human creative input.
 
@@ -122,4 +123,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.7.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-28
+**Version**: 1.7.1 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-28

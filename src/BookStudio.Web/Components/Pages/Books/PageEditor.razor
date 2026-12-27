@@ -52,7 +52,7 @@ else
                     <div class="sheet-view @(current.Flagged ? "flagged" : "") @(justDrawn ? "fresh" : "")">
                         @if (current.Image is not null && Example)
                         {
-                            <ExamplePair PagePath="@current.Image.FilePath" Subject="@current.Subject" />
+                            <ExamplePair PagePath="@current.Image.FilePath" Name="@current.Name" Subject="@current.Subject" />
                         }
                         else if (current.Image is not null)
                         {

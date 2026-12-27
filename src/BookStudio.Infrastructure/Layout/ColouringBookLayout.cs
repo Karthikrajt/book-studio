@@ -524,8 +524,8 @@ public static class ColouringBookLayout
         });
     }
 
-    /// <summary>A page to colour with its example: the small finished picture at the top, next to the page's name, the colour
-    /// guide and the fact, and the drawing to colour across the rest of the page.</summary>
+    /// <summary>A page to colour with its example: the small finished picture at the top right, beside the page's name, the
+    /// colour guide and the fact, and the drawing to colour across the rest of the page.</summary>
     private static void ExamplePage(IContainer container, LayoutBook book, int index)
     {
         var example = book.Examples[index];
@@ -536,7 +536,6 @@ public static class ColouringBookLayout
             {
                 strip.Spacing(12);
                 var (w, h) = ColourPicture.Size(example.Coloured);
-                strip.ConstantItem((ExampleStripInches - ExampleGapInches) * w / h, Unit.Inch).Border(1.5f).BorderColor(SoftLine).Image(example.Coloured).FitArea();
                 strip.RelativeItem().AlignMiddle().ScaleToFit().Column(col =>
                 {
                     col.Spacing(5);
@@ -571,6 +570,7 @@ public static class ColouringBookLayout
                         });
                     }
                 });
+                strip.ConstantItem((ExampleStripInches - ExampleGapInches) * w / h, Unit.Inch).Border(1.5f).BorderColor(SoftLine).Image(example.Coloured).FitArea();
             });
             page.Content().AlignCenter().AlignTop().Border(1.5f).BorderColor(SoftLine).Image(book.Drawings[index]).FitArea();
         });
