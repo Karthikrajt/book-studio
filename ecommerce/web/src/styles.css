@@ -42,7 +42,7 @@ button { cursor: pointer; }
 footer :focus-visible { outline-color: var(--sun); }
 .icon { width: 24px; height: 24px; flex: none; }
 
-.button, .tabs button, header nav a, .cart-button, .sample, h3, h4, dt, legend, .card-words strong, .card-words em, .party .gifts strong { font-family: var(--display); font-weight: 600; }
+.button, header nav a, .cart-button, .sample, h3, h4, dt, legend, .card-words strong, .card-words em, .party .gifts strong { font-family: var(--display); font-weight: 600; }
 /* Buttons are toy blocks: they stand on a thick edge, and go down when pressed. */
 .button { --face: var(--red); --edge: #a3231c; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 8px 24px; border: 0; border-radius: 18px; background: var(--face); color: #fff; font-size: var(--m); line-height: 1.15; text-align: center; text-decoration: none; box-shadow: inset 0 2px 0 #ffffff4d, 0 5px 0 var(--edge); transition: translate 0.12s, box-shadow 0.12s, filter 0.18s; }
 .button:hover, a:hover > .button { filter: brightness(1.07); }
@@ -202,12 +202,8 @@ li:nth-child(even) > .card { rotate: 0.7deg; }
 .shelf { position: relative; margin-top: 44px; padding: calc(var(--space) + 50px) var(--gutter) calc(var(--space) + 10px); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M22 56a16 16 0 0 1-2-32 24 24 0 0 1 44-8 18 18 0 0 1 29 13 14 14 0 0 1 5 27z' fill='%23fff'/%3E%3C/svg%3E") var(--cloud, -200px) 150px / 130px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M22 56a16 16 0 0 1-2-32 24 24 0 0 1 44-8 18 18 0 0 1 29 13 14 14 0 0 1 5 27z' fill='%23fff'/%3E%3C/svg%3E") 97% 84px / 96px no-repeat, linear-gradient(#bfe3f6, #e6f5fc); }
 /* The shop's awning */
 .shelf::before { content: ''; position: absolute; inset: 0 0 auto; height: 58px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 58'%3E%3Cpath d='M0 0h48v36a24 20 0 0 1-48 0z' fill='%23d8372f'/%3E%3Cpath d='M48 0h48v36a24 20 0 0 1-48 0z' fill='%23fffaf0'/%3E%3Cpath d='M0 0h96v7H0z' fill='%2314234f' opacity='.14'/%3E%3C/svg%3E") 50% 0 / 96px 58px repeat-x; filter: drop-shadow(0 5px 3px #14234f2e); }
-.shelf-head { display: grid; gap: 16px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.tabs button { min-height: 48px; padding: 6px clamp(10px, 3.2vw, 20px); white-space: nowrap; border: 0; border-radius: 16px; background: #fff; line-height: 1; box-shadow: 0 4px 0 #9fc9df; }
-.tabs button:hover { background: #fff6dc; }
-.tabs button[aria-pressed=true] { translate: 0 3px; background: var(--sun); box-shadow: 0 1px 0 #d99a12; }
 .racks { display: grid; gap: 34px; margin-top: 26px; }
+.product .buy .button, .product .buy .amount { width: 100%; min-width: 0; }
 .rack h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font: 600 var(--xl)/1.2 var(--display); }
 .rack h3 .icon { width: 28px; height: 28px; color: var(--kind); }
 .rack.books { --a: #fdf3df; --b: #f7e2bd; }
@@ -229,10 +225,6 @@ li:nth-child(even) > .card { rotate: 0.7deg; }
 .product .sample { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 1px 8px; background: #fff; }
 .product .button { --face: var(--kind); --edge: var(--kind-edge); width: 100%; padding-inline: 6px; gap: 7px; }
 .product .button .icon { width: 22px; height: 22px; }
-.to-party { position: relative; display: grid; align-content: center; justify-items: start; gap: 10px; padding: 24px 42% 28px 20px; border-radius: 26px; background: var(--navy); color: #fff; line-height: 1.4; text-decoration: none; }
-.to-party > img { position: absolute; right: 8px; bottom: 0; width: 41%; max-width: 240px; }
-.to-party strong { font: 600 var(--xl)/1.1 var(--display); }
-.to-party .button { margin-top: 6px; }
 @media (min-width: 600px) and (max-width: 859px) {
   .products { grid-template-columns: repeat(3, 1fr); }
   .stand { height: 27vw; }
@@ -240,7 +232,6 @@ li:nth-child(even) > .card { rotate: 0.7deg; }
   .rack.books .product-words { grid-template-rows: none; justify-items: start; }
   .rack.books .about { display: block; color: var(--soft); }
   .rack.books .button { width: auto; padding-inline: 26px; }
-  .to-party > img { right: 28px; width: 150px; }
 }
 @media (max-width: 599px) {
   /* The first thing of each kind lies across the whole shelf, so no shelf has a hole. */
@@ -250,28 +241,22 @@ li:nth-child(even) > .card { rotate: 0.7deg; }
 }
 @media (min-width: 860px) {
   .shelf { --cloud: 46%; }
-  .shelf-head { grid-template-columns: 1fr auto; align-items: center; }
   .racks { grid-template-columns: repeat(4, 1fr); gap: 44px 24px; margin-top: 34px; }
   .rack { display: grid; grid-template-rows: auto 1fr; }
-  .rack.toys, .rack.gifts { grid-column: span 3; }
+  .rack.gifts, .rack.toys:first-child { grid-column: 1 / -1; }
+  .rack.toys { grid-column: span 3; }
   .products { grid-template-columns: repeat(3, 1fr); gap: 24px; }
   .rack.books .products { grid-template-columns: 1fr; }
   .stand { height: clamp(200px, 19vw, 260px); }
-  .to-party { display: flex; flex-direction: column; align-items: start; margin-top: calc(var(--xl) * 1.2 + 12px); padding: 24px 22px 0; }
-  /* The boy takes the space that the words leave, so he can't cover the button */
-  .to-party > img { position: static; order: 1; flex: 1 1 0; min-height: 90px; width: 100%; max-width: none; object-fit: contain; object-position: 50% 100%; }
 }
 
 /* Each part of the page has its own colour, and a cloud edge where it begins. */
 .book { --bg: #ffe9a9; }
-.promo { --bg: var(--night); }
 .party { --bg: #ffdcd5; }
-.why { --bg: #fff8ea; }
 .else { --bg: #fdeecb; }
 .faq { --bg: #dff3e4; }
-.parents { --bg: #d6edf9; }
 footer { --bg: var(--navy); }
-:is(.book, .promo, .party, .why, .else, .faq, .parents, footer)::before { content: ''; position: absolute; z-index: 1; inset: auto 0 calc(100% - 1px); height: 16px; background: radial-gradient(25px 16px at 50% 100%, var(--bg) 97%, #0000) 50% 100% / 46px 16px repeat-x; pointer-events: none; }
+:is(.book, .party, .else, .faq, footer)::before { content: ''; position: absolute; z-index: 1; inset: auto 0 calc(100% - 1px); height: 16px; background: radial-gradient(25px 16px at 50% 100%, var(--bg) 97%, #0000) 50% 100% / 46px 16px repeat-x; pointer-events: none; }
 
 /* A book to pick up */
 .book { position: relative; display: grid; gap: 26px; padding: var(--space) var(--gutter); --mark: var(--red); background: var(--bg); overflow-x: clip; }
@@ -309,20 +294,18 @@ footer { --bg: var(--navy); }
 }
 
 /* The invitation to the return gifts. The picture's wall is the colour of the section. */
-.promo { position: relative; display: grid; background: var(--bg); color: #fff; }
-.promo > img { grid-row: 2; width: 100%; aspect-ratio: 1.3; object-fit: cover; object-position: 50% 100%; mask: linear-gradient(#0000, #000 16%); }
-.promo-words { position: relative; display: grid; gap: 14px; padding: var(--space) var(--gutter) 6px; }
-.promo-words p { max-width: 27em; font-size: var(--m); line-height: 1.4; }
-.promo .actions { margin-top: 6px; }
-.promo :focus-visible { outline-color: var(--sun); }
 .button.clear { --face: var(--sun); --edge: #c98a0b; color: var(--navy); }
-@media (min-width: 860px) {
-  .promo { align-items: center; min-height: 440px; }
-  .promo > * { grid-area: 1 / 1; }
-  .promo > img { grid-row: 1; justify-self: end; align-self: end; width: 64%; aspect-ratio: 1400 / 830; mask: linear-gradient(90deg, #0000, #000 24%); }
-  .promo-words { gap: 20px; width: calc(var(--gutter) + min(43vw, 560px)); padding-block: 40px; padding-right: 0; }
-  .promo-words p { max-width: 20em; }
-}
+
+/* The button of a product, and what takes its place once the product is in the cart */
+.buy { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.buy.has { gap: 2px 14px; }
+.amount { display: flex; align-items: center; justify-content: space-between; min-height: 52px; min-width: 164px; border-radius: 18px; background: #e3f4e8; box-shadow: inset 0 0 0 2px #1f6b3a; color: #17552d; }
+p.amount { justify-content: center; gap: 8px; padding: 0 16px; }
+.amount button { display: grid; place-items: center; flex: none; width: 48px; height: 52px; padding: 0; border: 0; background: none; color: inherit; }
+.amount button:disabled { opacity: 0.35; cursor: default; }
+.amount b { font-weight: 800; line-height: 1.05; text-align: center; }
+.buy .plain { color: var(--red-dark); }
+.bill-has { display: grid; justify-items: start; gap: 8px; }
 
 /* The party table: three short questions, the gifts that fit, and the table */
 .party { position: relative; display: grid; gap: 22px; padding: calc(var(--space) * 0.6) var(--gutter) var(--space); --mark: var(--red); background: var(--bg); }
@@ -374,28 +357,6 @@ input:checked + span .tick .icon { opacity: 1; }
   .table i img { max-height: 11vw; }
 }
 
-/* Five stops on a trail */
-.why { position: relative; padding: var(--space) var(--gutter); background: var(--bg); }
-.why ol { display: grid; margin: 28px 0 0; padding: 0; list-style: none; }
-.why li { --side: 92px; position: relative; display: grid; grid-template-columns: var(--side) 1fr; align-content: center; gap: 4px 18px; min-height: 92px; padding-bottom: 26px; }
-.why li:last-child { padding-bottom: 0; }
-.why li:not(:last-child)::before { content: ''; position: absolute; left: calc(var(--side) / 2 - 2px); top: 50%; height: 100%; border-left: 4px dotted var(--sun); }
-.stop { position: relative; grid-row: 1 / 3; align-self: center; display: grid; place-items: center; width: var(--side); aspect-ratio: 1; border: 5px solid #fff; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 3px var(--sun); }
-.why li:nth-child(even) .stop { background: var(--cream-dark); }
-.stop img { max-width: 72%; max-height: 72%; width: auto; }
-.why h3 { align-self: end; }
-.why p { color: var(--soft); line-height: 1.35; }
-@media (min-width: 860px) {
-  .why > h2 { text-align: center; }
-  .why > h2::after { margin-inline: auto; }
-  .why ol { grid-template-columns: repeat(5, 1fr); gap: 24px; margin-top: 48px; }
-  .why li { --side: min(13vw, 158px); grid-template-columns: 1fr; align-content: start; justify-items: center; padding: 0; text-align: center; }
-  .why li:nth-child(even) { translate: 0 26px; }
-  .why ol { padding-bottom: 26px; }
-  .why li:not(:last-child)::before { left: 50%; top: calc(var(--side) / 2); width: calc(100% + 24px); height: 0; border: 0; border-top: 4px dotted var(--sun); transform-origin: 0 0; rotate: 6.5deg; }
-  .why li:nth-child(even)::before { rotate: -6.5deg; }
-  .stop { grid-row: auto; margin-bottom: 14px; }
-}
 
 /* A question to us, and the answers to common ones */
 .else, .faq { position: relative; padding: var(--space) var(--gutter); background: var(--bg); }
@@ -411,20 +372,14 @@ input:checked + span .tick .icon { opacity: 1; }
 .questions [open] > summary::before { content: '–'; }
 .questions details p { padding: 0 18px 16px 58px; color: var(--soft); }
 @media (min-width: 860px) { .faq .questions { grid-template-columns: 1fr 1fr; align-items: start; } }
-.build-link { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; color: var(--sun); font-weight: 800; }
+.build-link { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; color: var(--red-dark); font-weight: 800; }
 .search-link { border-radius: 16px; box-shadow: 0 4px 0 #b9d6e6; color: inherit; }
 main:focus { outline: none; }
 .loading { min-height: 60vh; padding: 60px var(--gutter); }
 
 /* Facts for parents, and the end of the page */
-.parents { position: relative; padding: var(--space) var(--gutter); background: var(--bg); }
-.parents dl { display: grid; gap: 30px; margin-top: 26px; }
-.parents dl > div { display: grid; align-content: start; justify-items: start; gap: 8px; }
 dt { display: flex; align-items: center; gap: 10px; font-size: var(--xl); font-weight: 800; line-height: 1.2; }
 dt .icon { width: 30px; height: 30px; color: var(--red); }
-.parents dd { max-width: 34em; color: var(--soft); }
-@media (min-width: 700px) { .parents dl { grid-template-columns: 1fr 1fr; gap: 40px 60px; margin-top: 36px; } }
-@media (min-width: 1180px) { .parents dl { grid-template-columns: repeat(4, 1fr); gap: 40px; } }
 footer { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 20px; padding: 62px var(--gutter) 44px; background: var(--bg); color: #fff; }
 .foot-brand { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; font: 600 var(--xl)/1.2 var(--display); }
 .foot-brand img { width: 132px; }
@@ -460,6 +415,10 @@ dialog[open] { animation: rise 0.28s ease-out; }
 .look-words h2 { padding-right: 0; }
 .gets { display: grid; gap: 8px; }
 .look .button { width: 100%; margin-top: 6px; }
+.cart-group { width: 100%; }
+.cart-group h3, .sum-up .group h3 { display: flex; align-items: center; gap: 10px; font-size: var(--m); }
+.cart-group h3 { padding: 8px 14px; border-radius: 14px; background: var(--kind); color: #fff; }
+.cart-group .lines li:first-child { border-top: 0; }
 .lines { display: grid; width: 100%; }
 .lines li { display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; padding: 16px 0; border-top: 2px solid var(--sky); }
 .lines img { width: 74px; height: 74px; object-fit: contain; }
@@ -482,7 +441,7 @@ dialog[open] { animation: rise 0.28s ease-out; }
   html { scroll-behavior: smooth; }
   /* Parts rise a little as they come into view. The browser ties it to the scroll, so no script runs; older browsers simply show them. */
   @supports (animation-timeline: view()) {
-    .rack, .why li, .parents dl > div { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+    .rack { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
   }
 }
 @keyframes arrive { from { transform: translateY(34px); } }

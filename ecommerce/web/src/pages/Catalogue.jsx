@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Buy from '../Buy.jsx';
 import Icon from '../Icon.jsx';
 import { Format } from '../Shelf.jsx';
 import { AGES, KINDS, byId, onSale, rupees } from '../products.js';
@@ -14,7 +15,7 @@ const PRICES = [['60', 'Up to ₹60', 60], ['100', 'Up to ₹100', 100], ['200',
 const uniq = list => [...new Set(list.filter(Boolean))];
 const sizes = p => [p.pdf && 'PDF', ...(p.variants ?? []).map(v => v.size)].filter(Boolean);
 
-function Tile({ p, shop, add }) {
+function Tile({ p, shop, buying }) {
   const out = left(shop, p.id) === 0;
   return (
     <li className={`tile ${p.kind}`}>
@@ -24,15 +25,15 @@ function Tile({ p, shop, add }) {
       </a>
       <p className="kind"><Format product={p} /><span className="sample">Sample</span></p>
       <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
-      {out
+      {out && !buying.cart[p.id]
         ? <a className="button small line" href={`#/request/back/${p.id}`}>Tell me when it is back</a>
-        : <button className="button small" aria-label={`Add to cart: ${p.name}`} onClick={e => add(p.id, 1, e.currentTarget.closest('.tile').querySelector('img'))}><Icon name="cart" />Add to cart</button>}
+        : <Buy product={p} most={left(shop, p.id)} {...buying} picture={box => box.closest('.tile').querySelector('img')} />}
     </li>
   );
 }
 
 /** One kind of product, or a search through all of them. */
-export function Catalogue({ kind, words = '', shop, add }) {
+export function Catalogue({ kind, words = '', shop, buying }) {
   const [text, setText] = useState(words);
   const [pick, setPick] = useState({});
   const all = onSale().filter(p => !kind || p.kind === kind);
@@ -84,13 +85,13 @@ export function Catalogue({ kind, words = '', shop, add }) {
       </search>
       <p className="found" role="status">{found.length === 1 ? '1 product' : `${found.length} products`}</p>
       {found.length > 0
-        ? <ul className="tiles">{found.map(p => <Tile key={p.id} p={p} shop={shop} add={add} />)}</ul>
+        ? <ul className="tiles">{found.map(p => <Tile key={p.id} p={p} shop={shop} buying={buying} />)}</ul>
         : <Empty as="h2" title="Nothing fits yet"><p>Try fewer filters, or tell us what you are looking for.</p><a className="button" href="#/request/other">Ask for something else</a></Empty>}
     </>
   );
 }
 
-export function Product({ id, shop, add }) {
+export function Product({ id, shop, buying }) {
   const p = byId(id);
   const forms = p && !p.hidden ? [p, ...(p.variants ?? []).map(v => byId(v.id)).filter(v => !v.hidden)] : [];
   const [form, setForm] = useState(id);
@@ -109,24 +110,23 @@ export function Product({ id, shop, add }) {
       <div className="product-page">
         <div className={`look-picture ${p.kind}`}><img src={`./pictures/${p.id === 'book' ? 'kaanum-pongal' : p.id}.webp`} alt={p.name} /></div>
         <div className="product-side">
-          <Head title={p.name} trail={[[KINDS[p.kind].name, `#/${p.kind}`]]}>{p.about}</Head>
+          <Head title={p.name}>{p.about}</Head>
           <p className="kind"><Format product={it} /><span className="sample">Sample</span></p>
           {forms.length > 1 && <div className="pick-wrap"><fieldset className="pick"><legend>How do you want it?</legend><div>{forms.map(f => <label key={f.id}><input type="radio" name="form" checked={it.id === f.id} onChange={() => setForm(f.id)} /><span><b>{f.label ?? 'PDF to print'}</b><em>{rupees(f.price)}</em></span></label>)}</div></fieldset></div>}
           <p className="price big"><b>{rupees(it.price)}</b>{p.each ? ' a child' : ''}</p>
-          {stock === 0 ? (
+          {stock === 0 && !buying.cart[it.id] ? (
             <div className="actions">
               <a className="button" href={`#/request/back/${it.id}`}>Tell me when it is back</a>
               <a className="button line" href={`#/request/product/${it.id}`}>Request this product</a>
             </div>
           ) : (
             <div className="buy-row">
-              {!it.pdf && (
+              <Buy key={it.id} product={it} most={stock} {...buying} small={false} n={amount} picture={() => document.querySelector('.look-picture img')} before={!it.pdf && (
                 <div className="stepper" role="group" aria-label="How many">
                   <button aria-label="One fewer" disabled={amount <= 1} onClick={() => setN(amount - 1)}><Icon name="minus" /></button><b>{amount}</b>
                   <button aria-label="One more" disabled={amount >= stock} onClick={() => setN(amount + 1)}><Icon name="plus" /></button>
                 </div>
-              )}
-              <button className="button" onClick={() => add(it.id, amount, document.querySelector('.look-picture img'))}><Icon name="cart" />Add to cart</button>
+              )} />
             </div>
           )}
           <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>

@@ -1,10 +1,9 @@
 import { useId } from 'react';
 import Icon from '../Icon.jsx';
 
-/** The top of every page: the way back, the heading, and one sentence. */
-export const Head = ({ title, children, trail = [] }) => (
+/** The top of every page: the heading, and one sentence. The way back stands above it (Pages.jsx). */
+export const Head = ({ title, children }) => (
   <div className="page-head">
-    <nav aria-label="You are here"><a href="#/">Home</a>{trail.map(([name, to]) => <a key={to} href={to}>{name}</a>)}</nav>
     <h1 tabIndex={-1}>{title}</h1>
     {children && <p>{children}</p>}
   </div>

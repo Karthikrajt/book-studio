@@ -1,4 +1,4 @@
-// Only what is true today. The page and the footer show every fact in this list, and nothing that is missing.
+// Only what is true today. The footer shows every fact in this list, and nothing that is missing.
 // Still to come from the owner, each as one more entry here: contact (phone or WhatsApp, email, name and address), delivery of toys and gifts
 // (where, how long, how much), ways to pay, returns and refunds, and terms and conditions.
 export const FACTS = {

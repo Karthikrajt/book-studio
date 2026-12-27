@@ -1,3 +1,4 @@
+import Buy from './Buy.jsx';
 import Icon from './Icon.jsx';
 import { useEffect, useRef } from 'react';
 import { Format } from './Shelf.jsx';
@@ -25,7 +26,7 @@ function Kolam() {
 }
 
 /** A book made of six flat sides that the browser turns in 3D. It needs no 3D library, and the price is beside it. */
-export default function Book({ onAdd, onLook }) {
+export default function Book({ buying, onLook }) {
   const book = byId('book');
   const box = useRef(null);
   const angle = useRef(FRONT);
@@ -92,7 +93,7 @@ export default function Book({ onAdd, onLook }) {
           <Format product={book} />
           <span className="sample">Sample</span>
           <p className="price"><b>{rupees(book.price)}</b></p>
-          <button className="button" aria-label={`Add to cart: ${book.name}`} onClick={() => onAdd(book.id, 1, box.current.querySelector('.cover'))}>Add to cart</button>
+          <Buy product={book} most={1} {...buying} small={false} picture={() => box.current.querySelector('.cover')} />
           <button className="button line" onClick={() => onLook(book.id)}>What you get</button>
         </div>
       </div>

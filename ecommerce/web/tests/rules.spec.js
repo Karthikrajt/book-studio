@@ -1,7 +1,7 @@
 // The shop's rules without a browser: sums, stock, order steps and smart pricing. The names in brackets are the tests of the owner's document.
 import { test, expect } from '@playwright/test';
 import { applyEdits, byId } from '../src/products.js';
-import { EMPTY_GIFT, askGift, askRequest, cancel, cleanShop, csv, find, fit, giftWrong, isCustom, kept, left, nextStep, onHand, orderCart, priceGift, step, wrong } from '../src/rules.js';
+import { START, EMPTY_GIFT, askGift, askRequest, cancel, cleanShop, csv, find, fit, giftWrong, isCustom, kept, left, nextStep, onHand, orderCart, priceGift, step, wrong } from '../src/rules.js';
 import { NO_COST, market, profit, recommend, unitCost, warnings } from '../src/pricing.js';
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone-390', 'the same on every screen'));
@@ -150,4 +150,10 @@ test('the owner is warned about a loss, a thin profit, a high price and a bad fi
   expect(warnings(cost, 105, shops).join()).toContain('below your target');
   expect(warnings(cost, 125, shops).join()).toMatch(/don’t fit the market.*more than other shops/);
   expect(warnings(cost, 125, { ...shops, high: 140 })).toEqual([]);
+});
+
+test('a home page order saved before its parts changed still works', () => {
+  const kept = cleanShop({ sections: ['why', 'party', 'gifts', 'cards'], hidden: ['why'] }).sections;
+  expect(kept.slice(0, 2)).toEqual(['party', 'cards']);
+  expect([...kept].sort()).toEqual([...START.sections].sort());
 });

@@ -59,11 +59,17 @@ export const matches = (age, budget) =>
 export const total = cart => Object.entries(cart).reduce((sum, [id, n]) => sum + (byId(id)?.price ?? 0) * n, 0);
 export const count = cart => Object.values(cart).reduce((a, b) => a + b, 0);
 
+/** The cart in the shop's order of kinds: [{ kind, name, icon, lines: [[product, how many]] }]. Kinds with nothing in them are left out. */
+export const byKind = cart => Object.entries(KINDS)
+  .map(([kind, k]) => ({ kind, name: k.name, icon: k.icon, lines: Object.entries(cart).map(([id, n]) => [byId(id), n]).filter(([p]) => p.kind === kind) }))
+  .filter(g => g.lines.length);
+
 /** The cart after a change. A PDF is one file, so it is never in the cart twice. */
 export const withAmount = (cart, id, n) => {
-  const { [id]: _, ...rest } = cart;
   const amount = Math.min(byId(id).pdf ? 1 : 999, n);
-  return amount > 0 ? { ...rest, [id]: amount } : rest;
+  if (amount > 0) return { ...cart, [id]: amount }; // a line keeps its place
+  const { [id]: _, ...rest } = cart;
+  return rest;
 };
 
 /** Reads a saved cart and drops anything that is not a product any more. */

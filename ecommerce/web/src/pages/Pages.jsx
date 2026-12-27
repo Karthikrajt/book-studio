@@ -1,5 +1,6 @@
 import { lazy, useEffect, useRef } from 'react';
-import { KINDS } from '../products.js';
+import { KINDS, byId } from '../products.js';
+import Icon from '../Icon.jsx';
 import '../pages.css';
 import { Catalogue, Product } from './Catalogue.jsx';
 import Builder from './Builder.jsx';
@@ -42,5 +43,17 @@ export default function Pages({ path, ...all }) {
       default: return <Empty title="We can’t find this page"><a className="button" href="#/search">See all products</a></Empty>;
     }
   };
-  return <div className="page" ref={root}>{page()}</div>;
+  // One step back towards the home page: from a product to its kind, for example.
+  const kind = name === 'product' ? byId(one)?.kind : name === 'gift-builder' ? 'gifts' : undefined;
+  const up = kind ? [KINDS[kind].name, `#/${kind}`] : { order: ['Follow my order', '#/track'], policy: ['Help', '#/help'] }[name];
+  return (
+    <div className="page" ref={root}>
+      <nav className="ways" aria-label="Way back">
+        <a className="button small line" href="#top"><Icon name="home" />Home</a>
+        {up && <a className="button small line" href={up[1]}>{up[0]}</a>}
+      </nav>
+      {page()}
+      <a className="button line page-end" href="#top"><Icon name="home" />Back to the home page</a>
+    </div>
+  );
 }
