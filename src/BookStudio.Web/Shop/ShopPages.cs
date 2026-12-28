@@ -18,12 +18,20 @@ public static partial class ShopPages
     public const string Policy = "default-src 'self'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.razorpay.com; font-src 'self' data:; media-src 'self'; "
         + "connect-src 'self' https://*.razorpay.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; object-src 'none'; base-uri 'self'; form-action 'self' https://api.razorpay.com; frame-ancestors 'none'";
 
+    private const string Preview = "new-year-preview";
+
     public static void UseShopPages(this IApplicationBuilder shop, string folder) => shop.Use(async (http, next) =>
     {
         var headers = http.Response.Headers;
         headers.ContentSecurityPolicy = Policy;
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         headers.XFrameOptions = "DENY";
+        if (http.Request.Path == "/" && http.Request.Query.ContainsKey(Preview))
+        {
+            // The admin portal shows the real shop front in a frame while the New Year's page is being set up. No other site can.
+            (headers.ContentSecurityPolicy, headers.XFrameOptions) = (Policy.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal), "SAMEORIGIN");
+        }
+
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         var path = http.Request.Path.Value ?? "/";
         if (!HttpMethods.IsGet(http.Request.Method) || !(path is "/" or "/index.html" or "/robots.txt" or "/sitemap.xml" || path.StartsWith("/product/", StringComparison.Ordinal)))
@@ -41,7 +49,7 @@ public static partial class ShopPages
             // The database is down: the landing page itself is a plain file and still opens.
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BookStudio.Shop").LogError(ex, "The home page was sent as it is");
             (http.Response.ContentType, http.Response.Headers.CacheControl) = ("text/html; charset=utf-8", "no-cache");
-            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling)), http.RequestAborted), http.RequestAborted);
+            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
         }
     });
 
@@ -49,7 +57,12 @@ public static partial class ShopPages
     private static volatile bool _selling;
 
     /// <summary>With real products the page built for them is sent, so that nobody ever sees a sample beside them.</summary>
-    private static string PageFile(string folder, bool selling) => selling && File.Exists(Path.Combine(folder, "open.html")) ? "open.html" : "index.html";
+    private static string PageFile(string folder, bool selling, NewYearPhase phase)
+    {
+        var name = selling && File.Exists(Path.Combine(folder, "open.html")) ? "open" : "index";
+        var festive = $"{name}-{phase.ToString().ToLowerInvariant()}.html"; // Around New Year the first look is already the night sky, so nothing jumps.
+        return phase != NewYearPhase.Off && File.Exists(Path.Combine(folder, festive)) ? festive : name + ".html";
+    }
 
     private static async Task WriteAsync(HttpContext http, string path, string folder)
     {
@@ -73,7 +86,10 @@ public static partial class ShopPages
         }
 
         _selling = await db.Products.AnyAsync(p => p.Status == ProductStatus.Active, ct);
-        var page = await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling)), ct);
+        var newYear = await http.RequestServices.GetRequiredService<ShopSettingsStore>().GetNewYearAsync(ct);
+        // A page can't know yet whether it is on a phone, so a New Year for only one of them waits for the script.
+        var phase = path is "/" or "/index.html" && !http.Request.Query.ContainsKey(Preview) && newYear is { OnComputers: true, OnPhones: true } ? newYear.PhaseAt(http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()) : NewYearPhase.Off;
+        var page = await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling, phase)), ct);
         // Only an open shop with real products belongs in a search engine.
         if (store.Open && _selling)
         {

@@ -545,6 +545,15 @@ public static class AdminApi
             return Results.NoContent();
         }, ct)).Needs(Permissions.Content);
 
+        api.MapGet("/new-year", (ShopSettingsStore settings, CancellationToken ct) => settings.GetNewYearAsync(ct)).Needs(Permissions.Marketing);
+        api.MapPut("/new-year", async (NewYearSettings input, HttpContext http, ShopSettingsStore settings, ShopDbContext db, ShopLog log, CancellationToken ct) => await db.InTransactionAsync(async () =>
+        {
+            input.Check();
+            await settings.SaveNewYearAsync(input, ct);
+            log.Audit(http.By(), "New Year page changed", "New Year", !input.Enabled ? "Switched off" : input.PreviewOnly ? "Only the team sees it" : "Shown to visitors", http.Ip());
+            return Results.NoContent();
+        }, ct)).Needs(Permissions.Marketing);
+
         var emails = api.MapGroup("/emails").WithTags("Admin emails");
         emails.MapGet("/", async (ShopDbContext db, [AsParameters] Paging paging, EmailStatus? status, CancellationToken ct) =>
         {

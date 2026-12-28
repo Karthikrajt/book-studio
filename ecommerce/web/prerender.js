@@ -10,10 +10,19 @@ const page = readFileSync('dist/index.html', 'utf8');
 const empty = '<div id="root"></div>';
 if (!page.includes(empty)) throw new Error('No empty root in dist/index.html');
 // The picture of the shop front goes before the script on a slow connection.
-const first = live => page
-  .replace(empty, () => `<div id="root">${renderToString(createElement(App, { live }))}</div>`)
+const first = (live, newYear) => page
+  .replace(empty, () => `<div id="root">${renderToString(createElement(App, { live, newYear }))}</div>`)
   .replace('<script type="module"', '<script type="module" fetchpriority="low"');
+const open = html => html.replace('<html lang="en">', '<html lang="en" data-shop="live">').replace(/<meta name="claude:search"[^>]*>\s*/, '');
 writeFileSync('dist/index.html', first(false));
 // The server sends this one as soon as real products are on sale (ShopPages.cs), so that no visitor and no search engine sees a sample.
-writeFileSync('dist/open.html', first(true).replace('<html lang="en">', '<html lang="en" data-shop="live">').replace(/<meta name="claude:search"[^>]*>\s*/, ''));
+writeFileSync('dist/open.html', open(first(true)));
+// The same two around New Year: the storybook under the night sky stands where the blue doors are, and its picture is fetched first.
+for (const phase of ['countdown', 'celebration']) {
+  const festive = live => first(live, phase)
+    .replace(/<link rel="preload" as="image"[^>]*scene-[^>]*>\s*/g, '')
+    .replace('<link rel="icon"', '<link rel="preload" as="image" href="./pictures/ny-land.webp" type="image/webp" fetchpriority="high" />\n    <link rel="icon"');
+  writeFileSync(`dist/index-${phase}.html`, festive(false).replace('<html lang="en"', `<html lang="en" data-new-year="${phase}"`));
+  writeFileSync(`dist/open-${phase}.html`, open(festive(true)).replace('<html lang="en"', `<html lang="en" data-new-year="${phase}"`));
+}
 rmSync('.first-look', { recursive: true });

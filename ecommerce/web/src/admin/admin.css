@@ -303,3 +303,8 @@ iframe.mail { width: 100%; height: 420px; border: 2px solid var(--line); border-
 .stars { color: #a35c00; } .stars i { color: #6b7391; opacity: 0.45; font-style: normal; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .address { overflow-wrap: anywhere; font-weight: 600; }
+/* The New Year's page: the form, and the real shop beside it in a frame that is made smaller. */
+.view { display: grid; align-content: start; gap: 12px; padding: 16px; border-radius: var(--corner); background: var(--sky); }
+.shop-view { overflow: hidden; border-radius: 14px; background: #fff; box-shadow: 0 0 0 2px var(--line); }
+.shop-view iframe { display: block; border: 0; transform-origin: 0 0; }
+@media (width >= 1280px) { .with-view > .form { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; } .with-view > .form > :not(.fields, .view) { grid-column: 1 / -1; } .view { position: sticky; top: 16px; } .with-view .fields { grid-template-columns: 1fr; } }

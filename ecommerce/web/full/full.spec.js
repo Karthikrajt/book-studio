@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { DEFAULTS } from '../src/newyear/rules.js';
 
 const API = '/api/v1/admin';
 const POLICIES = ['terms', 'privacy', 'shipping', 'returns', 'refunds', 'cancel', 'contact'];
@@ -71,6 +72,60 @@ test('the shop shows samples and takes no orders until it is opened', async ({ p
   await expect(page.locator('.preview')).toContainText('Sample products');
   await expect(page.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveCount(0); // no number yet
   expect((await page.request.post('/api/v1/checkout', { data: {}, headers: { 'X-Requested-With': 'shop' } })).status()).toBe(400);
+});
+
+test('the owner sets up the New Year with a live preview, and from here on the whole shop runs during the celebration', async ({ page }) => {
+  const bad = strict(page);
+  await signIn(page);
+  await page.goto('/admin/#/setup');
+  await page.getByRole('link', { name: /^New Year The countdown/ }).click();
+  await expect(page.getByLabel('The New Year begins')).toHaveValue('2027-01-01T00:00');
+  // The page's own starting values are the server's.
+  const now = await (await page.request.get(`${API}/new-year`)).json();
+  for (const [key, value] of Object.entries(DEFAULTS)) expect(typeof value === 'string' && /^20/.test(value) ? now[key].slice(0, 16) : now[key], key).toEqual(value);
+
+  // The frame shows the real shop with what the form says, before anything is saved.
+  const shop = page.frameLocator('iframe[title="Preview of the shop"]');
+  await expect(shop.getByRole('heading', { level: 1 })).toHaveText('An adventure into 2027 is coming!');
+  await page.getByLabel('Heading of the countdown').fill('Ten, nine, eight');
+  await expect(shop.getByRole('heading', { level: 1 })).toHaveText('Ten, nine, eight');
+  await page.getByLabel('Prithvik', { exact: true }).uncheck();
+  await expect(shop.locator('.ny-friend')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Last ten seconds' }).click();
+  await expect(shop.locator('.new-year')).toHaveAttribute('data-stage', 'celebration', { timeout: 20_000 }); // it really counts down to it
+  await page.getByRole('button', { name: 'Celebration', exact: true }).click();
+  await page.getByRole('button', { name: 'Phone', exact: true }).click();
+  await expect(shop.getByRole('heading', { level: 1 })).toHaveText('Happy New Year 2027!');
+  await page.waitForTimeout(1500);
+  await shot(page, 'admin-new-year');
+  expect((await (await page.request.get('/api/v1/shop')).json()).newYear.countdownHeading).toBe('An adventure into 2027 is coming!');
+
+  // What can't be is refused beside its field; preview mode hides it from visitors.
+  const day = back => new Date(Date.now() - back * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  await page.getByLabel('The New Year begins').fill(`${day(1)}T00:00`);
+  await page.getByLabel('The countdown starts').fill(`${day(0)}T00:00`);
+  await save(page).click();
+  await expect(page.getByText('The countdown has to start before the New Year does.')).toBeVisible();
+  await page.getByLabel('The countdown starts').fill(`${day(5)}T00:00`);
+  await page.getByLabel('Preview mode: only the team sees it').check();
+  await saved(page, save(page));
+  const visitor = await page.context().browser().newPage();
+  await visitor.goto('/');
+  await expect(visitor.locator('.hero .scene')).toBeVisible();
+  await visitor.goto('/?new-year-preview=party');
+  await expect(visitor.locator('.hero .scene')).toBeVisible(); // the team's preview needs the team's sign-in
+  await page.getByLabel('Preview mode: only the team sees it').uncheck();
+  await saved(page, save(page));
+  await expect(page.getByText('Celebrating now')).toBeVisible();
+  await visitor.goto('/');
+  await expect(visitor.locator('html')).toHaveAttribute('data-new-year', 'celebration'); // the server sent the right first look
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Happy New Year 2027!');
+  await expect(visitor.locator('.ny-friend')).toHaveCount(5);
+  await visitor.close();
+  await expect(page.locator('.new-year')).toHaveCount(0); // the admin portal itself has none of it
+  const { violations } = await new AxeBuilder({ page }).exclude('iframe').analyze();
+  expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
+  expect(bad).toEqual([]);
 });
 
 test('the owner sets the shop up, adds a product and opens it', async ({ page }) => {

@@ -14,8 +14,10 @@ The design is in `specs/040-shop-redesign`.
 - `web/src/api.js`: every call to the server. `web/src/rules.js`: the gift pack's rules (26 books and so on). `web/src/pages/`: every page except the home page.
 - `web/src/admin/` and `web/admin/`: the admin portal, a page of its own that customers never load.
 - `web/prerender.js`: writes the first look into `index.html` (with samples) and `open.html` (sent once real products are on sale) after the build.
+- `web/src/newyear/`: the New Year on the first screen (`specs/051-new-year`), set up in the admin portal.
 - `scenes/`: `hero.py` makes the first screen and its two doors from the owner's three pictures. `children.py` cuts out the
-  brothers and their three friends from the owner's two pictures of the children. The other scripts draw the cards, the promotion, the party table and the sample products in Blender. They never run on the website.
+  brothers and their three friends from the owner's two pictures of the children. The other scripts draw the cards, the promotion, the party table and the sample products in Blender. `new_year.py` draws the castle on the storybook and `new_year_people.py` cuts out Grandpa and Grandma.
+  They never run on the website.
 
 ## Drawing the pictures again
 

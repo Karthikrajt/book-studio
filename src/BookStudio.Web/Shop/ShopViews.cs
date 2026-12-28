@@ -26,6 +26,12 @@ public static class ShopViews
         Rating = stars?.Average, Reviews = stars?.Count ?? 0,
     };
 
+    /// <summary>The New Year on the shop front, or null when there is none to show or to come. Now: the visitor's own clock may be wrong.</summary>
+    public static object? NewYear(NewYearSettings n, DateTimeOffset now) => !n.Enabled || n.PreviewOnly || now >= n.EndsAt ? null : new
+    {
+        Now = now, n.StartsAt, n.TargetAt, n.EndsAt, n.Target.Year, n.CountdownHeading, n.Announcement, n.Heading, n.Text, n.Characters, n.Fireworks, n.Confetti, n.BackgroundMoves, n.CharactersMove, n.MatchTheme, n.OnComputers, n.OnPhones,
+    };
+
     public static object Address(PostalAddress a) => new { a.Name, a.Phone, a.Line1, a.Line2, a.City, a.StateCode, State = IndianStates.Name(a.StateCode), a.Pin };
 
     /// <summary>An order for its buyer. Notes and names of the team stay inside.</summary>

@@ -64,6 +64,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 42 | Dishu and Ruva's friends in the books, Grandpa and Grandma's pictures, and characters from the owner's own pictures | **Built** (asked for 2026-12-27); not tried with the real drawing service | [`specs/042-friends`](../specs/042-friends/spec.md) | S |
 | 43 | Colouring and how to draw books with characters of old tales | **Built** (approved 2026-12-28), not tried with the real drawing service | [`specs/043-library-drawing-books`](../specs/043-library-drawing-books/spec.md) | S |
 | 50 | Story library: 200 old and true stories, free to retell, that start a book | **Built** (approved 2026-12-28), not tried with the real AI | [`specs/050-story-library`](../specs/050-story-library/spec.md) | S |
+| 51 | New Year 2027 in the gift shop: countdown, celebration, admin page | **Built** (asked for 2026-12-28) | [`specs/051-new-year`](../specs/051-new-year/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -567,3 +568,8 @@ production-readiness report.
 
 - The owner asked for the 200 stories on 2026-12-28 and approved the plan the same day. Ideas has a page Stories: pick one story, or tick several
   small ones for a collection, and New book opens filled in. True stories open as a history book. Spec: `specs/050-story-library`.
+
+### Phase 51 – New Year 2027 in the gift shop
+
+- The owner asked for it on 2026-12-28 and said to put it live. A countdown to midnight in India on the shop's first screen, then a celebration for
+  72 hours, set up under Setup, New Year in the shop's admin. No database change, no new package. Spec: `specs/051-new-year`.
