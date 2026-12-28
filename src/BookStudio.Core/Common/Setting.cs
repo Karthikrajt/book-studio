@@ -25,4 +25,7 @@ public sealed class Alert
     public Guid? BookId { get; set; }
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
     public bool Dismissed { get; set; }
+
+    /// <summary>Whether it was handed to the owner's phone and computer (<see cref="PushDevice"/>).</summary>
+    public bool Pushed { get; set; }
 }

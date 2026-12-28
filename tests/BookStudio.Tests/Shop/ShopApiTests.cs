@@ -145,6 +145,7 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
         await site.RunAsync(async sp => Assert.True((await sp.GetRequiredService<RoleManager<ShopRole>>().CreateAsync(new ShopRole { Name = "May nothing" })).Succeeded));
         var (staff, guest) = (await site.StaffAsync("May nothing"), site.Browser());
         string[] own = ["/api/v1/admin/me", "/api/v1/admin/notices", "/api/v1/admin/notices/read",
+            "/api/v1/admin/push/look", "/api/v1/admin/push/on", "/api/v1/admin/push/off", "/api/v1/admin/push/test", // Only the person's own devices.
             // Lists that fill the choices on many pages. Reading only; the settings hold nothing secret.
             "/api/v1/admin/settings", "/api/v1/admin/products/variants", "/api/v1/admin/categories", "/api/v1/admin/taxes", "/api/v1/admin/warehouses", "/api/v1/admin/towns/names"];
         var addresses = site.AdminAddresses().Where(a => !a.Path.StartsWith("/api/v1/admin/auth/", StringComparison.Ordinal)).ToList();
@@ -154,7 +155,7 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
         {
             async Task<HttpStatusCode> AskAsync(HttpClient http) => (await http.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = method == "GET" ? null : JsonContent.Create(new { }) })).StatusCode;
             if (await AskAsync(guest) != HttpStatusCode.Unauthorized) open.Add($"guest {method} {path}");
-            if (!(own.Contains(path) && (method == "GET" || path.EndsWith("/read", StringComparison.Ordinal))) && !path.StartsWith("/api/v1/admin/own/", StringComparison.Ordinal) && await AskAsync(staff) is var answer and not HttpStatusCode.Forbidden) open.Add($"staff {method} {path}: {answer}");
+            if (!(own.Contains(path) && (method == "GET" || path.EndsWith("/read", StringComparison.Ordinal) || path.Contains("/push/", StringComparison.Ordinal))) && !path.StartsWith("/api/v1/admin/own/", StringComparison.Ordinal) && await AskAsync(staff) is var answer and not HttpStatusCode.Forbidden) open.Add($"staff {method} {path}: {answer}");
         }
 
         Assert.Empty(open);

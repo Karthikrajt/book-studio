@@ -73,6 +73,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **PictureOrder**: one page picture ordered at half price, drawn within a day (`Book.HalfPricePictures`, the owner's choice at Gate 1).
 - **Online shop**: products, stock, orders, payments, parcels and its own accounts, in the database schema `shop` (`ShopDbContext`,
   `docs/ecommerce/ECOMMERCE_DATABASE_DESIGN.md`). It only reads Book Studio's tables, and only takes books past all three gates.
+- **Alert** (Today) and the shop's **AdminNotice**: news for the owner. The worker also sends each one to the phones and computers that
+  asked for it (**PushDevice**, `specs/049-notifications`), so new news only needs a new alert or notice.
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
 
 ## Hard rules (never break these)

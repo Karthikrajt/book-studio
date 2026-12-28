@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, call, link, post } from '../api.js';
 import { install, isApp } from './install.js';
+import { forgetDevice } from './push.jsx';
 import { Card, Desk, Do, Field, Form, Head, Icon, Problem, Tile, Wait, go } from './kit.jsx';
 import Dashboard, { Notices, Reports } from './Dashboard.jsx';
 import { Books, Categories, Product, Products, Taxes } from './Goods.jsx';
@@ -184,7 +185,7 @@ export default function App() {
   useEffect(() => { document.title = `${main.current?.querySelector('h1')?.textContent ?? 'Shop'} | Shop admin`; });
 
   const desk = useMemo(() => ({ me, may: p => !p || Boolean(me?.permissions?.includes(p)), say: setNote, refresh, setUnread }), [me]);
-  const out = async () => { try { await post('/admin/auth/logout'); } catch { /* the cookie is gone or the server is */ } setMe(null); go('/'); };
+  const out = async () => { try { await forgetDevice(); } catch { /* signing out matters more */ } try { await post('/admin/auth/logout'); } catch { /* the cookie is gone or the server is */ } setMe(null); go('/'); };
 
   const [address, after] = page.split('?');
   const query = new URLSearchParams(after);

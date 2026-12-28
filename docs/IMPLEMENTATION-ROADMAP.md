@@ -553,3 +553,7 @@ production-readiness report.
 
 - The owner asked for it on 2026-12-28. Every dropdown can be searched; states, towns and areas with PIN codes are kept under Setup.
   Spec: `specs/048-shop-places`.
+
+### Phase 49 – Notifications on the owner's phone and computer
+
+- The owner asked for it on 2026-12-28, low stock included. Both installed apps send their news. Spec: `specs/049-notifications`.

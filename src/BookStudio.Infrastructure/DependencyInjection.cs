@@ -15,6 +15,7 @@ using BookStudio.Infrastructure.Listings;
 using BookStudio.Infrastructure.Planning;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Publishing;
+using BookStudio.Infrastructure.Push;
 using BookStudio.Infrastructure.Settings;
 using BookStudio.Infrastructure.Shop;
 using Hangfire;
@@ -147,6 +148,12 @@ public static class DependencyInjection
         services.AddScoped<GumroadUploadTest>();
         services.AddScoped<GumroadSalesImporter>();
         services.AddScoped<SellOnGumroad>();
+
+        // Notifications on phones and computers (specs/049-notifications). No request log: a push address is as good as a key.
+        services.AddHttpClient(PushSender.Client, http => http.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }).RemoveAllLoggers();
+        services.AddScoped<PushSender>();
+        services.AddScoped<PushNews>();
 
         // The gift shop (specs/043-online-shop).
         services.AddShop();

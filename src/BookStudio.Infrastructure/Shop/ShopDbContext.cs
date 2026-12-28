@@ -1,3 +1,4 @@
+using BookStudio.Core.Common;
 using BookStudio.Core.Shop;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,7 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : Ide
     public DbSet<EmailMessage> Emails => Set<EmailMessage>();
     public DbSet<EmailTemplate> EmailTemplates => Set<EmailTemplate>();
     public DbSet<AdminNotice> Notices => Set<AdminNotice>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<AuditEntry> Audit => Set<AuditEntry>();
     public DbSet<Enquiry> Enquiries => Set<Enquiry>();
     public DbSet<Integration> Integrations => Set<Integration>();
@@ -284,7 +286,8 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : Ide
             b.Property(x => x.Error).HasMaxLength(500);
         });
         builder.Entity<EmailTemplate>(b => { b.HasKey(x => x.Key); Long(b, x => x.Body); });
-        builder.Entity<AdminNotice>(b => { b.HasIndex(x => x.At); b.Property(x => x.Message).HasMaxLength(500); });
+        builder.Entity<PushDevice>(b => { b.HasIndex(x => x.Endpoint).IsUnique(); b.HasIndex(x => x.UserId); b.Property(x => x.Endpoint).HasMaxLength(1000); });
+        builder.Entity<AdminNotice>(b => { b.HasIndex(x => x.At); b.HasIndex(x => x.Pushed).HasFilter("NOT \"Pushed\""); b.Property(x => x.Message).HasMaxLength(500); });
         builder.Entity<AuditEntry>(b => { b.HasIndex(x => x.At); b.Property(x => x.Details).HasMaxLength(2000); });
         builder.Entity<Enquiry>(b =>
         {
