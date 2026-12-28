@@ -60,7 +60,7 @@ public static class AdminApi
         return settings.AdminsNeedCode && !await http.RequestServices.GetRequiredService<ShopDbContext>().Users.AnyAsync(u => u.Id == http.Id() && u.TwoFactorEnabled, http.RequestAborted);
     }
 
-    private static async Task<object> MeAsync(HttpContext http, ShopDbContext db, IntegrationStore integrations, CancellationToken ct)
+    private static async Task<object> MeAsync(HttpContext http, ShopDbContext db, IntegrationStore integrations, ShopSettingsStore settings, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == http.Id(), ct);
         var pending = http.User.HasClaim(ShopAccess.CodeNeeded, "yes");
@@ -68,6 +68,7 @@ public static class AdminApi
         {
             user.Email, Name = user.DisplayName, user.TwoFactorEnabled, CodeNeeded = pending, MustSetUpCode = !pending && await MustSetUpCodeAsync(http), HasPassword = user.PasswordHash is not null,
             Permissions = pending ? [] : http.User.FindAll(ShopRole.PermissionClaim).Select(c => c.Value).ToList(), Google = (await integrations.GetAsync(IntegrationStore.Google, ct)).Ready,
+            BuysFromSuppliers = !pending && (await settings.GetAsync(ct)).BuysFromSuppliers,
         };
     }
 

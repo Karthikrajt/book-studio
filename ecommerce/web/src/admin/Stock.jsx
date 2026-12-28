@@ -7,7 +7,7 @@ const choices = (list, first = 'Choose') => [['', first], ...(list ?? []).map(x 
 
 /** Every way to change a stock number. Each one is written down as a transaction. */
 const CHANGES = {
-  opening: ['First stock', 'How many are there', 'The pieces you have when you start.'], count: ['Counted', 'How many you counted', 'After counting the shelf. The difference is written down.'], adjust: ['Adjustment', 'Change, such as 3 or -2', 'For anything else. Say why.'],
+  opening: ['First stock', 'How many are there', 'The pieces you have when you start.'], made: ['New pieces made', 'How many new ones', 'Pieces you made or had printed. They are added to the stock.'], count: ['Counted', 'How many you counted', 'After counting the shelf. The difference is written down.'], adjust: ['Adjustment', 'Change, such as 3 or -2', 'For anything else. Say why.'],
   damage: ['Damaged', 'How many are damaged', 'They leave the free stock.'], transfer: ['Move to another warehouse', 'How many', 'From one warehouse to another.'],
 };
 function Change({ item, warehouses, close, reload }) {
@@ -17,8 +17,8 @@ function Change({ item, warehouses, close, reload }) {
       <Field label="What happened?" as="select" value={how} onChange={e => setHow(e.target.value)}>{Object.entries(CHANGES).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}</Field>
       <p className="hint">{CHANGES[how][2]}</p>
       <Form key={how} start={{ warehouseId: item.places[0]?.warehouseId ?? warehouses.find(w => w.isDefault)?.id, quantity: null, remarks: '', toWarehouseId: null }} done="Written down."
-        fields={[['warehouseId', how === 'transfer' ? 'From' : 'Warehouse', { type: 'select', options: choices(warehouses) }], how === 'transfer' && ['toWarehouseId', 'To', { type: 'select', options: choices(warehouses) }], ['quantity', CHANGES[how][1], { type: 'number', step: 1, min: how === 'adjust' ? undefined : 0, required: true }], ['remarks', how === 'adjust' ? 'Why?' : 'Note (optional)', { required: how === 'adjust', maxLength: 280, wide: true }]]}
-        onSave={v => post(`/admin/stock/${how}`, { ...v, variantId: item.id })} onDone={() => { close(); reload(); }} />
+        fields={[['warehouseId', how === 'transfer' ? 'From' : 'Warehouse', { type: 'select', options: choices(warehouses) }], how === 'transfer' && ['toWarehouseId', 'To', { type: 'select', options: choices(warehouses) }], ['quantity', CHANGES[how][1], { type: 'number', step: 1, min: how === 'adjust' ? undefined : how === 'made' ? 1 : 0, required: true }], ['remarks', how === 'adjust' ? 'Why?' : 'Note (optional)', { required: how === 'adjust', maxLength: 280, wide: true }]]}
+        onSave={v => post(`/admin/stock/${how === 'made' ? 'adjust' : how}`, { ...v, remarks: v.remarks || (how === 'made' ? 'New pieces made' : ''), variantId: item.id })} onDone={() => { close(); reload(); }} />
     </>
   );
 }

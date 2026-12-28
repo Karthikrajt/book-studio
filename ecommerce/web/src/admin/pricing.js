@@ -45,12 +45,12 @@ export const market = (offers, now = Date.now()) => {
 /** What the owner should know before approving a price. */
 export const warnings = (c, price, found) => {
   const best = recommend(c);
-  if (!best) return ['Type the supplier’s price, and keep the fee and margin under 100% together.'];
+  if (!best) return ['Type the price for one lot, and keep the fee and margin under 100% together.'];
   const at = profit(c, price);
   return [
     at.rupees < 0 && `This price loses ₹${Math.abs(at.rupees).toFixed(2)} on each piece.`,
     at.rupees >= 0 && (at.margin < n(c.margin) - 0.005 || at.rupees < n(c.least)) && 'The profit is below your target.',
-    found.count >= ENOUGH && best.price > found.high && 'Your costs don’t fit the market. Look for a cheaper supplier or lower costs, rather than less profit.',
+    found.count >= ENOUGH && best.price > found.high && 'Your costs don’t fit the market. Lower your costs, rather than your profit.',
     found.count >= ENOUGH && price > found.high && 'This is more than other shops ask.',
     found.count < ENOUGH && 'There are too few fresh prices from other shops to compare.',
     found.stale > 0 && `${found.stale === 1 ? '1 price from another shop is' : `${found.stale} prices from other shops are`} older than ${STALE_DAYS} days.`,

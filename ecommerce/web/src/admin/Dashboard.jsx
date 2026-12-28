@@ -152,6 +152,7 @@ export function Notices() {
 
 const cell = v => (typeof v === 'number' ? v.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : /^\d{4}-\d\d-\d\dT/.test(v ?? '') ? time(v) : words(v ?? '–'));
 export function Reports({ query }) {
+  const { me } = useDesk();
   const [kind, setKind] = useState(query.get('kind') ?? 'sales');
   const [[from, to], picker] = useSpan();
   const [kinds] = useAnswer(() => call('/admin/reports'), []);
@@ -159,7 +160,7 @@ export function Reports({ query }) {
   return (
     <>
       <Head title="Reports"><a className="button line" download href={link(`/admin/reports/${kind}/csv?from=${from}&to=${to}`)}>Download for Excel</a></Head>
-      <Field label="Report" as="select" value={kind} onChange={e => setKind(e.target.value)}>{(kinds ?? []).map(k => <option key={k.key} value={k.key}>{k.title}</option>)}</Field>
+      <Field label="Report" as="select" value={kind} onChange={e => setKind(e.target.value)}>{(kinds ?? []).filter(k => me.buysFromSuppliers || k.key !== 'suppliers').map(k => <option key={k.key} value={k.key}>{k.title}</option>)}</Field>
       {picker}
       <Card>
         {error ? <><Problem error={error} /><button className="button line" onClick={reload}>Try again</button></> : !data ? <Wait /> : <>

@@ -130,6 +130,30 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await said(page, 'Written down');
   await expect(page.locator('td[data-label="Free to sell"]')).toContainText('3');
+  // Two more are made, and one of those numbers was wrong.
+  for (const [what, label, number, total] of [['New pieces made', 'How many new ones', '2', '5'], ['Counted', 'How many you counted', '3', '3']]) {
+    await page.getByRole('button', { name: 'Change' }).click();
+    await page.getByLabel('What happened?').selectOption({ label: what });
+    await page.getByLabel(label).fill(number);
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('td[data-label="Free to sell"]')).toContainText(total);
+  }
+
+  // Suppliers stay away until the owner says that the shop buys from others.
+  const suppliers = page.locator('.side').getByRole('link', { name: 'Suppliers' });
+  await expect(page.locator('.side').getByRole('link', { name: 'Warehouses' })).toBeVisible();
+  await expect(suppliers).toHaveCount(0);
+  await page.goto('/admin/#/suppliers');
+  await expect(page.getByRole('heading', { name: 'Suppliers are switched off' })).toBeVisible();
+  await page.goto('/admin/#/reports');
+  await expect(page.getByLabel('Report').locator('option', { hasText: 'Refunds' })).toHaveCount(1);
+  await expect(page.getByLabel('Report').locator('option', { hasText: 'supplier' })).toHaveCount(0);
+  await page.goto('/admin/#/store');
+  await page.getByLabel('We also buy from suppliers').check();
+  await saved(page, save(page));
+  await page.goto('/admin/#/suppliers');
+  await expect(page.getByRole('button', { name: 'New supplier' })).toBeVisible();
+  await expect(suppliers).toBeVisible();
 
   await page.goto('/admin/#/coupons');
   await page.getByRole('button', { name: 'New coupon' }).click();

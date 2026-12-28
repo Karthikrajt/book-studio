@@ -57,9 +57,10 @@ Only write what is true: safe ages, materials and the BIS mark of toys are your 
 
 ## Stock
 
-- **Stock → Change**: count, correct, mark damaged, move between warehouses. Every change stays in **Stock history**.
+- **Stock → Change**: add new pieces you made, count, correct, mark damaged, move between warehouses. Every change stays in **Stock history**.
 - **Free to sell** = in the warehouse, less what is kept for orders.
-- **Purchase orders**: order from a supplier, book in what arrived (also in parts), note what you paid.
+- **Suppliers and purchase orders** are hidden, because everything counts as your own. If you buy from others, tick **Store details → We also buy
+  from suppliers**. Then **Purchase orders** let you order from a supplier, book in what arrived (also in parts), note what you paid.
 - Each morning you hear what is low.
 
 ## An order from start to end

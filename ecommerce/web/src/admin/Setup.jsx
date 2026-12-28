@@ -42,11 +42,13 @@ const saveStore = async part => { const { store } = await call('/admin/settings'
 const only = (fields, from) => Object.fromEntries(fields.filter(Boolean).map(f => [f[0], from[f[0]]]));
 
 export function Store() {
+  const { refresh } = useDesk();
   return (
     <Load path="/admin/settings">{({ store, missing, states }, reload) => {
       const fields = [
         ['part1', 'Your business', { type: 'part' }], ['legalName', 'Legal name of the business', { wide: true, maxLength: 150, hint: 'On invoices and at the end of every page.' }], ['address', 'Address', { wide: true, maxLength: 280 }], ['city', 'Town or city'], ['pin', 'PIN code', { inputMode: 'numeric', maxLength: 6 }], ['stateCode', 'State', { type: 'select', options: states.map(s => [s.code, s.name]) }], ['gstin', 'GSTIN', { maxLength: 15, hint: 'Empty: not registered, and no tax is shown or collected.' }],
         ['part2', 'How customers reach you', { type: 'part' }], ['email', 'Email for customers', { type: 'email' }], ['phone', 'Phone for customers', { type: 'tel' }], ['siteUrl', 'Web address of the shop', { type: 'url', placeholder: 'https://', wide: true, hint: 'For links in emails and for sign-in with Google.' }], ['part3', 'Orders', { type: 'part' }], ['invoicePrefix', 'Letters before invoice numbers', { maxLength: 5 }], ['minutesToPay', 'Minutes to pay', { type: 'number', step: 1, min: 10, hint: 'The things are kept that long.' }], ['guestCheckout', 'People can order without an account', { type: 'tick' }],
+        ['part4', 'Your products', { type: 'part' }], ['buysFromSuppliers', 'We also buy from suppliers', { type: 'tick', wide: true, hint: 'Off: everything is your own. On: Suppliers and Purchase orders show under Products.' }],
       ];
       return (
         <>
@@ -54,7 +56,7 @@ export function Store() {
             {store.open ? <Sure label="Close the shop" text="Nobody can order until you open it again. Orders already made go on." work={async () => { await saveStore({ open: false }); reload(); }} /> : <Sure className="button" label="Open the shop" text="From now on customers can order and pay. Is everything checked?" work={async () => { await saveStore({ open: true }); reload(); }} />}
           </Head>
           <Card title={store.open ? 'The shop is open' : 'The shop is closed'}><div><Sign open={store.open} /></div>{store.open ? <p>Customers can order.</p> : missing.length ? <><p>Before it can open:</p><ul className="log">{missing.map(m => <li key={m}>{m}</li>)}</ul></> : <p>Everything needed is there. Open it when you are ready.</p>}</Card>
-          <Card><Form fields={fields} start={only(fields, store)} onSave={saveStore} onDone={reload} /></Card>
+          <Card><Form fields={fields} start={only(fields, store)} onSave={saveStore} onDone={() => { reload(); refresh(); }} /></Card>
         </>
       );
     }}</Load>
