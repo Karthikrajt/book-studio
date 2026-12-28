@@ -35,7 +35,7 @@ src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
 data/character-library          2,000+ classic characters: source lines, build script and the files it makes
-data/story-library              200 old and true stories free to retell: source lines, build script and stories.json
+data/story-library              1,369 old and true stories, most of them free to retell: source lines, build script and stories.json
 ecommerce/                     the owner's online shop: customers' pages and the admin portal (React), served at the main address and /admin.
                                Its server side is in the Shop folders of Core, Infrastructure and Web (docs/ecommerce)
 deploy/                        VPS setup script, systemd units, nginx config
