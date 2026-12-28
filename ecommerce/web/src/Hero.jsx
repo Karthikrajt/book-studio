@@ -34,13 +34,13 @@ function Doorway() {
       </picture>
       <img className="sign" src="./pictures/logo-emblem.webp" alt="" width="420" height="431" />
       <i className="glow lantern" /><i className="glow star" /><i className="glow star two" />
-      <div className="children" role="img" aria-label="Four happy children at the open doors: Dishu with a gift, Ruva with a book, a girl with a big parcel and a boy untying a ribbon.">
+      <div className="children" role="img" aria-label="Five happy children inside the open doors: Dishu with a gift, Ruva with a book, a girl with a big parcel, a boy untying a ribbon and a little boy who waves with his teddy.">
         <img src="./pictures/brothers.webp" alt="" width="540" height="760" />
         <img src="./pictures/friend-girl.webp" alt="" width="295" height="620" />
         <img src="./pictures/friend-boy.webp" alt="" width="466" height="560" />
+        <img src="./pictures/friend-little.webp" alt="" width="354" height="520" />
       </div>
       {doors && <div className="doorway" aria-hidden="true">{leaf('left')}{leaf('right')}</div>}
-      <img className="little" src="./pictures/friend-little.webp" alt="A little boy sits in front of the door with his teddy and waves." width="354" height="520" />
     </div>
   );
 }
