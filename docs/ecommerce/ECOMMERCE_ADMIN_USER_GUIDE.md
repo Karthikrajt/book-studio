@@ -103,6 +103,15 @@ valid. The customer gets a link to pay, and it becomes a normal order.
 **Coupons** are codes customers type. **Promotions** work by themselves. Both can be a percentage, an amount or free delivery, for everything or for
 some categories, with a start, an end, a smallest order and a limit. One order gets one discount: the best one.
 
+## New Year
+
+**Setup → New Year.** The countdown and, from midnight in India, the celebration on the shop's first screen. It begins and ends by itself.
+
+- **Show the New Year in the shop** switches all of it off at once. **Preview mode** hides it from visitors while you try things out.
+- Dates, time zone, words, who celebrates, fireworks, confetti, movement, and whether phones or computers show it.
+- The preview beside the form is the real shop with what you just chose, before you save. "Last ten seconds" plays the change at midnight.
+- Selling goes on as always, and this portal never shows any of it.
+
 ## Papers and numbers
 
 Invoices are numbered without gaps for each Indian tax year, and a refund makes a credit note. They can't be changed. **Reports** has sales by day

@@ -38,7 +38,7 @@ public static class ShopApi
 
     private static void Catalogue(RouteGroupBuilder api)
     {
-        api.MapGet("/shop", async (ShopSettingsStore settings, IntegrationStore integrations, ShopDbContext db, CancellationToken ct) =>
+        api.MapGet("/shop", async (ShopSettingsStore settings, IntegrationStore integrations, ShopDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var s = await settings.GetAsync(ct);
             return new
@@ -47,6 +47,7 @@ public static class ShopApi
                 s.GiftCharges, s.HomeSections, s.HiddenSections, s.Policies, s.Questions, GstRegistered = s.GstRegistered, Google = (await integrations.GetAsync(IntegrationStore.Google, ct)).Ready, Payments = (await integrations.GetAsync(IntegrationStore.Razorpay, ct)).Ready,
                 States = IndianStates.All.Select(x => new { Code = x.Key, Name = x.Value }), HasProducts = await db.Products.AnyAsync(p => p.Status == ProductStatus.Active, ct),
                 Categories = await db.Categories.AsNoTracking().Where(c => c.Active).OrderBy(c => c.Sort).Select(c => new { c.Id, c.Name, c.Slug, c.Description, c.ParentId }).ToListAsync(ct),
+                NewYear = ShopViews.NewYear(await settings.GetNewYearAsync(ct), clock.GetUtcNow()),
             };
         });
 

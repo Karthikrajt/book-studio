@@ -163,6 +163,7 @@ right to use it.
 | GET | `/api/v1/admin/settings` | signed in |
 | PUT | `/api/v1/admin/settings` | `settings.edit` |
 | PUT | `/api/v1/admin/settings/content` | `content.edit` |
+| GET, PUT | `/api/v1/admin/new-year` | `marketing.edit` |
 | GET | `/api/v1/admin/emails` | `content.edit` |
 | POST | `/api/v1/admin/emails/{id}/retry` | `content.edit` |
 | GET | `/api/v1/admin/emails/templates` | `content.edit` |

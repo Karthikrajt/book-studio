@@ -10,6 +10,7 @@ import { Invoices, Order, Orders, Payments, Refunds, Returns, Shipments } from '
 import { Places, Towns } from './Places.jsx';
 import { Customers, Enquiries, Reviews, Roles, Team } from './People.jsx';
 import { Codes, Connections, Content, Delivery, Emails, Health, Log, SignInRules, Store, Templates } from './Setup.jsx';
+import NewYear from './NewYear.jsx';
 
 /** The five rooms, and what is in each: [address, name, page, the permission it needs, icon, one line for the Setup page] */
 const ROOMS = [
@@ -18,7 +19,7 @@ const ROOMS = [
   ['goods', 'Products', 'box', [['products', 'Products', Products, 'catalog.edit'], ['books', 'Books from Book Studio', Books, 'books.review'], ['inventory', 'Stock', Stock, 'inventory.edit'], ['categories', 'Categories', Categories, 'catalog.edit'], ['purchases', 'Purchase orders', Purchases, 'purchasing.edit'], ['suppliers', 'Suppliers', Suppliers, 'purchasing.edit'], ['warehouses', 'Warehouses', Warehouses, 'inventory.edit'], ['moves', 'Stock history', Moves, 'inventory.edit']]],
   ['people', 'Customers', 'people', [['customers', 'Customers', Customers, 'customers.view'], ['enquiries', 'Enquiries', Enquiries, 'customers.view'], ['reviews', 'Reviews', Reviews, 'reviews.edit'], ['coupons', 'Coupons', Codes, 'marketing.edit'], ['promotions', 'Promotions', Codes, 'marketing.edit']]],
   ['setup', 'Setup', 'tools', [
-    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, suppliers, open or close'], ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'], ['places', 'States, cities and places', Places, 'settings.edit', 'pin', 'The lists every address takes its towns from'], ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'], ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
+    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, suppliers, open or close'], ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'], ['places', 'States, cities and places', Places, 'settings.edit', 'pin', 'The lists every address takes its towns from'], ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'], ['new-year', 'New Year', NewYear, 'marketing.edit', 'star', 'The countdown and the celebration on the first screen'], ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
     ['integrations', 'Connections', Connections, 'integrations.edit', 'plug', 'Razorpay, couriers, Google, email'], ['health', 'Health check', Health, 'integrations.edit', 'pulse', 'Is everything working?'], ['templates', 'Email texts', Templates, 'content.edit', 'mail', 'What buyers and the team receive'], ['emails', 'Emails sent', Emails, 'content.edit', 'list', 'What went out, and what failed'],
     ['team', 'Team', Team, 'users.edit', 'team', 'Invite people and give them roles'], ['roles', 'Roles', Roles, 'users.edit', 'key', 'What each role may do'], ['sign-in', 'Sign-in rules', SignInRules, 'settings.edit', 'lock', 'Codes and Google addresses'], ['log', 'Who changed what', Log, 'audit.view', 'list', 'Every change, with name and time']]],
 ];

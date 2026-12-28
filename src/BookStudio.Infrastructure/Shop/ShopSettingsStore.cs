@@ -4,24 +4,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookStudio.Infrastructure.Shop;
 
-/// <summary>Reads and saves the store settings.</summary>
+/// <summary>Reads and saves the store settings, and the New Year's page beside them.</summary>
 public sealed class ShopSettingsStore(ShopDbContext db, TimeProvider clock)
 {
-    private const string Key = "store";
+    private const string Store = "store", NewYear = "new-year";
 
-    public async Task<StoreSettings> GetAsync(CancellationToken cancellationToken = default)
+    public Task<StoreSettings> GetAsync(CancellationToken cancellationToken = default) => ReadAsync<StoreSettings>(Store, cancellationToken);
+    public Task SaveAsync(StoreSettings settings, CancellationToken cancellationToken = default) => WriteAsync(Store, settings, cancellationToken);
+    public Task<NewYearSettings> GetNewYearAsync(CancellationToken cancellationToken = default) => ReadAsync<NewYearSettings>(NewYear, cancellationToken);
+    public Task SaveNewYearAsync(NewYearSettings settings, CancellationToken cancellationToken = default) => WriteAsync(NewYear, settings, cancellationToken);
+
+    private async Task<T> ReadAsync<T>(string key, CancellationToken cancellationToken) where T : class, new()
     {
-        var row = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == Key, cancellationToken);
-        return row is null ? new StoreSettings() : JsonSerializer.Deserialize<StoreSettings>(row.Json, ShopJson.Options) ?? new StoreSettings();
+        var row = await db.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
+        return row is null ? new T() : JsonSerializer.Deserialize<T>(row.Json, ShopJson.Options) ?? new T();
     }
 
-    public async Task SaveAsync(StoreSettings settings, CancellationToken cancellationToken = default)
+    private async Task WriteAsync<T>(string key, T settings, CancellationToken cancellationToken)
     {
         var json = JsonSerializer.Serialize(settings, ShopJson.Options);
-        var row = await db.Settings.FirstOrDefaultAsync(s => s.Key == Key, cancellationToken);
+        var row = await db.Settings.FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
         if (row is null)
         {
-            db.Settings.Add(new ShopSetting { Key = Key, Json = json, UpdatedAt = clock.GetUtcNow() });
+            db.Settings.Add(new ShopSetting { Key = key, Json = json, UpdatedAt = clock.GetUtcNow() });
         }
         else
         {

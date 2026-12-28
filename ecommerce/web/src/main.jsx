@@ -8,8 +8,9 @@ import App from './App.jsx';
 const product = window.location.pathname.match(/^\/product\/([^/]+)/);
 if (product) window.history.replaceState(null, '', `/#/product/${product[1]}`);
 
-const live = document.documentElement.dataset.shop === 'live'; // set in open.html (prerender.js)
+const { shop, newYear } = document.documentElement.dataset; // set in the built pages (prerender.js)
+const app = <App live={shop === 'live'} newYear={newYear} />;
 // The built page already holds its first look (prerender.js); then the script only wakes it up, so nothing jumps.
 const root = document.getElementById('root');
-if (root.hasChildNodes()) hydrateRoot(root, <App live={live} />);
-else createRoot(root).render(<App live={live} />);
+if (root.hasChildNodes()) hydrateRoot(root, app);
+else createRoot(root).render(app);

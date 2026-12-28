@@ -11,6 +11,11 @@ import { isCalm } from './calm.js';
 import { KINDS, byId, bySlug, cleanCart, count, isLive, mainBook, setCatalogue, withAmount } from './products.js';
 import { POLICIES, START, chatLink, left, shopFrom } from './rules.js';
 import { call, catalogue, drop, put } from './api.js';
+import NewYearExperience from './newyear/NewYearExperience.jsx';
+import { NewYearLine } from './newyear/MagicalCountdown.jsx';
+import { usePhase, useShownHere } from './newyear/clock.js';
+import { fromServer } from './newyear/rules.js';
+import { PREVIEW, watchPreview } from './newyear/preview.js';
 
 // The home page comes first; the other pages load when somebody opens one.
 const Pages = lazy(() => import('./pages/Pages.jsx'));
@@ -101,8 +106,12 @@ const Questions = ({ faqs }) => (
   </section>
 );
 
-/** live: the shop has real products (the server then sends the page that was built for them), so no sample is ever shown. */
-export default function App({ live = false }) {
+/** Pages where the New Year keeps quiet: somebody is paying or signing in. */
+const BUSY = ['checkout', 'order', 'login', 'reset', 'verify'];
+
+/** live: the shop has real products (the server then sends the page that was built for them), so no sample is ever shown.
+ *  newYear: "countdown" or "celebration" when the server sent the page with the New Year on it (prerender.js). */
+export default function App({ live = false, newYear }) {
   const [savedCart, setSavedCart] = useState(null); // null until the saved cart is read
   const cart = savedCart ?? {};
   const [shop, setShop] = useState(START);
@@ -115,6 +124,9 @@ export default function App({ live = false }) {
   const [note, setNote] = useState(null);
   const cartButton = useRef(null);
   const stepped = useRef(false);
+  const [season, setSeason] = useState(newYear ? undefined : null); // undefined: there is one, its settings are on their way; null: none
+  const phase = usePhase(season, newYear);
+  const festive = useShownHere(season) && phase !== 'off';
 
   const load = async () => {
     setFailed(false);
@@ -124,6 +136,7 @@ export default function App({ live = false }) {
       for (const c of s.categories) if (KINDS[c.slug]) { KINDS[c.slug].name = c.name; if (c.description) KINDS[c.slug].text = c.description; }
       if (s.hasProducts) setCatalogue(await catalogue());
       setShop(shopFrom(s));
+      if (!PREVIEW()) setSeason(fromServer(s.newYear) ?? null);
       setReady(true);
     } catch {
       if (live) { setFailed(true); return; } // without a server the page stays what it is: samples to look at
@@ -134,6 +147,7 @@ export default function App({ live = false }) {
     call('/auth/me').then(signedIn, () => setMe(null));
   };
   useEffect(() => { load(); }, []);
+  useEffect(() => watchPreview(setSeason), []);
 
   /** After signing in, the cart and wishes of this device and of the account become one. */
   const signedIn = async user => {
@@ -250,6 +264,7 @@ export default function App({ live = false }) {
       <a className="skip" href={page ? '#main' : '#shop'} onClick={page ? e => { e.preventDefault(); document.getElementById('main').focus(); } : undefined}>Skip to the products</a>
       {ready && !shop.open && <aside className="preview" aria-label="Notice">{isLive() ? 'Welcome! Ordering is not open yet.' : 'Sample products. Ordering is not open yet.'}</aside>}
       <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} me={me} />
+      {festive && season && page && !BUSY.includes(page.split(/[/?]/)[0]) && <NewYearLine season={season} phase={phase} />}
       <main id="main" tabIndex={-1}>
         {page && ready ? (
           <Suspense fallback={<p className="loading" role="status">Opening…</p>}>
@@ -257,7 +272,7 @@ export default function App({ live = false }) {
           </Suspense>
         ) : (
           <>
-            {!page && <Hero />}
+            {!page && (festive ? <NewYearExperience season={season} phase={phase} /> : <Hero />)}
             {!ready && <div className="loading" id="shop" role="status">{failed
               ? <><p>We can’t reach the shop right now.</p><button className="button" onClick={load}>Try again</button></>
               : <p>Opening the shop…</p>}</div>}

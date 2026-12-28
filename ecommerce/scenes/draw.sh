@@ -14,3 +14,5 @@ python cards.py 40 "$out/shop" "$out/cover.png"
 python party.py 40 "$out/shop"
 python promo.py 56 "$out/shop"
 python pictures.py "$out/things" "$out/shop" $public
+python new_year.py 56 "$out/new-year"
+python new_year_people.py "$out/new-year" $public
