@@ -57,7 +57,9 @@ public static partial class ShopPages
             // The database is down: the landing page itself is a plain file and still opens.
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BookStudio.Shop").LogError(ex, "The home page was sent as it is");
             (http.Response.ContentType, http.Response.Headers.CacheControl) = ("text/html; charset=utf-8", "no-cache");
-            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, _newYear.HidesShopAt(http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()) ? Soon : PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
+            // Before the opening nobody can be recognised as the team now, so everybody gets the countdown.
+            var hidden = _newYear.HidesShopAt((http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow()) && File.Exists(Path.Combine(folder, Soon));
+            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, hidden ? Soon : PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
         }
     });
 
