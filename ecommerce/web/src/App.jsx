@@ -110,12 +110,14 @@ const Questions = ({ faqs }) => (
 const BUSY = ['checkout', 'order', 'login', 'reset', 'verify'];
 
 /** live: the shop has real products (the server then sends the page that was built for them), so no sample is ever shown.
- *  newYear: "countdown" or "celebration" when the server sent the page with the New Year on it (prerender.js). */
-export default function App({ live = false, newYear }) {
+ *  newYear: "countdown" or "celebration" when the server sent the page with the New Year on it (prerender.js).
+ *  soon: the shop opens with the New Year, and until then this visitor sees only the countdown. */
+export default function App({ live = false, soon = false, newYear }) {
   const [savedCart, setSavedCart] = useState(null); // null until the saved cart is read
   const cart = savedCart ?? {};
   const [shop, setShop] = useState(START);
-  const [ready, setReady] = useState(!live); // the real products are here
+  const [ready, setReady] = useState(!live && !soon); // the real products are here
+  const [waiting, setWaiting] = useState(soon); // the server keeps the shop closed for this visitor
   const [failed, setFailed] = useState(false);
   const [me, setMe] = useState(undefined); // undefined: not asked yet; null: a guest
   const [wishes, setWishes] = useState([]);
@@ -126,19 +128,23 @@ export default function App({ live = false, newYear }) {
   const stepped = useRef(false);
   const [season, setSeason] = useState(newYear ? undefined : null); // undefined: there is one, its settings are on their way; null: none
   const phase = usePhase(season, newYear);
-  const festive = useShownHere(season) && phase !== 'off';
+  const only = waiting || Boolean(season?.onlyCountdown && phase === 'countdown' && PREVIEW()); // the preview shows what visitors will see
+  const festive = (useShownHere(season) && phase !== 'off') || only;
 
   const load = async () => {
     setFailed(false);
     const [saved, liked] = [read(SAVED, c => c), read(WISHES, w => (Array.isArray(w) ? w.filter(id => typeof id === 'string') : []))];
     try {
       const s = await call('/shop');
+      if (s.onlyCountdown) { setSeason(fromServer(s.newYear)); setWaiting(true); return; }
       for (const c of s.categories) if (KINDS[c.slug]) { KINDS[c.slug].name = c.name; if (c.description) KINDS[c.slug].text = c.description; }
       if (s.hasProducts) setCatalogue(await catalogue());
       setShop(shopFrom(s));
       if (!PREVIEW()) setSeason(fromServer(s.newYear) ?? null);
       setReady(true);
+      setWaiting(false);
     } catch {
+      if (waiting) { setTimeout(load, 5000 + Math.random() * 5000); return; }
       if (live) { setFailed(true); return; } // without a server the page stays what it is: samples to look at
     }
     // What somebody chose while the server was answering stays.
@@ -148,6 +154,12 @@ export default function App({ live = false, newYear }) {
   };
   useEffect(() => { load(); }, []);
   useEffect(() => watchPreview(setSeason), []);
+  // It is New Year: the shop opens by itself. Not everybody asks the server in the same second.
+  useEffect(() => {
+    if (!waiting || !season || phase === 'countdown') return undefined;
+    const wait = setTimeout(load, 1500 + Math.random() * 3500);
+    return () => clearTimeout(wait);
+  }, [waiting, season, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** After signing in, the cart and wishes of this device and of the account become one. */
   const signedIn = async user => {
@@ -259,28 +271,30 @@ export default function App({ live = false, newYear }) {
     faq: <Questions faqs={shop.faqs} />,
   };
 
+  // The first child of <main> stays the same when the shop opens, so the party goes on without a jump.
   return (
     <>
-      <a className="skip" href={page ? '#main' : '#shop'} onClick={page ? e => { e.preventDefault(); document.getElementById('main').focus(); } : undefined}>Skip to the products</a>
-      {ready && !shop.open && <aside className="preview" aria-label="Notice">{isLive() ? 'Welcome! Ordering is not open yet.' : 'Sample products. Ordering is not open yet.'}</aside>}
-      <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} me={me} />
-      {festive && season && page && !BUSY.includes(page.split(/[/?]/)[0]) && <NewYearLine season={season} phase={phase} />}
+      {!only && <a className="skip" href={page ? '#main' : '#shop'} onClick={page ? e => { e.preventDefault(); document.getElementById('main').focus(); } : undefined}>Skip to the products</a>}
+      {!only && ready && shop.onlyTeam && <aside className="preview" aria-label="For the team">Only your team sees the shop. Visitors see just the countdown until it opens.</aside>}
+      {!only && ready && !shop.open && <aside className="preview" aria-label="Notice">{isLive() ? 'Welcome! Ordering is not open yet.' : 'Sample products. Ordering is not open yet.'}</aside>}
+      {only ? <header className="only-logo"><span className="brand"><img src="./pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure" width="560" height="218" /></span></header> : <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} me={me} />}
+      {!only && festive && season && page && !BUSY.includes(page.split(/[/?]/)[0]) && <NewYearLine season={season} phase={phase} />}
       <main id="main" tabIndex={-1}>
-        {page && ready ? (
+        {page && ready && !only ? (
           <Suspense fallback={<p className="loading" role="status">Opening…</p>}>
             <Pages path={page} shop={shop} cart={cart} setCart={setSavedCart} buying={buying} leave={leave} me={me} onMe={signedIn} onOut={signedOut} wishes={wishes} onWish={wish} />
           </Suspense>
         ) : (
           <>
-            {!page && (festive ? <NewYearExperience season={season} phase={phase} /> : <Hero />)}
-            {!ready && <div className="loading" id="shop" role="status">{failed
+            {(!page || only) && (festive ? <NewYearExperience season={season} phase={phase === 'off' ? 'countdown' : phase} only={only} /> : <Hero />)}
+            {!ready && !only && <div className="loading" id="shop" role="status">{failed
               ? <><p>We can’t reach the shop right now.</p><button className="button" onClick={load}>Try again</button></>
               : <p>Opening the shop…</p>}</div>}
-            {ready && shop.sections.filter(id => sections[id] && !shop.hidden.includes(id)).map(id => <Fragment key={id}>{sections[id]}</Fragment>)}
+            {ready && !only && shop.sections.filter(id => sections[id] && !shop.hidden.includes(id)).map(id => <Fragment key={id}>{sections[id]}</Fragment>)}
           </>
         )}
       </main>
-      <footer>
+      {!only && <footer>
         <div className="foot-brand">
           <img src="./pictures/logo-emblem.webp" alt="Dhi-Ruv’s Adventure" width="420" height="431" loading="lazy" />
           <p>Two little brothers.<br />Endless adventures!</p>
@@ -305,12 +319,12 @@ export default function App({ live = false, newYear }) {
           {Object.entries(POLICIES).filter(([id]) => id !== 'privacy').map(([id, [title]]) => <a key={id} href={`#/policy/${id}`}>{title}</a>)}
         </nav>
         <p className="rights">© 2026 Dhi-Ruv’s Adventure{shop.seller && <>. Sold by {shop.seller.name}, {shop.seller.address}. <a href={`mailto:${shop.seller.email}`}>{shop.seller.email}</a>, <a href={`tel:${shop.seller.phone}`}>{shop.seller.phone}</a></>}</p>
-      </footer>
-      {shop.whatsApp && <a className="chat" href={chatLink(shop.whatsApp, page, bySlug(page.split('?')[0].split('/')[1]))} target="_blank" rel="noreferrer" aria-label="Write to us on WhatsApp"><Icon name="chat" /><span>WhatsApp</span></a>}
+      </footer>}
+      {!only && shop.whatsApp && <a className="chat" href={chatLink(shop.whatsApp, page, bySlug(page.split('?')[0].split('/')[1]))} target="_blank" rel="noreferrer" aria-label="Write to us on WhatsApp"><Icon name="chat" /><span>WhatsApp</span></a>}
       <div className="note" role="status" data-on={Boolean(note)}>
         {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}
       </div>
-      <Sheet sheet={sheet} buying={buying} onCart={() => open({ cart: true })} onClose={close} leave={leave} />
+      {!only && <Sheet sheet={sheet} buying={buying} onCart={() => open({ cart: true })} onClose={close} leave={leave} />}
     </>
   );
 }

@@ -38,16 +38,19 @@ public static class ShopApi
 
     private static void Catalogue(RouteGroupBuilder api)
     {
-        api.MapGet("/shop", async (ShopSettingsStore settings, IntegrationStore integrations, ShopDbContext db, TimeProvider clock, CancellationToken ct) =>
+        api.MapGet("/shop", async (HttpContext http, ShopSettingsStore settings, IntegrationStore integrations, ShopDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var s = await settings.GetAsync(ct);
+            var newYear = await settings.GetNewYearAsync(ct);
+            var hidden = newYear.HidesShopAt(clock.GetUtcNow());
+            var team = hidden && await http.IsTeamAsync();
             return new
             {
                 s.Open, s.LegalName, s.Address, s.City, State = IndianStates.Name(s.StateCode), s.Pin, s.Email, s.Phone, s.WhatsApp, s.GuestCheckout, s.ReturnDays, s.FreeDeliveryFrom, s.DeliveryCharge, SendsParcels = s.DeliveryCharge is not null || s.LiveRatesFrom is { Length: > 0 },
                 s.GiftCharges, s.HomeSections, s.HiddenSections, s.Policies, s.Questions, GstRegistered = s.GstRegistered, Google = (await integrations.GetAsync(IntegrationStore.Google, ct)).Ready, Payments = (await integrations.GetAsync(IntegrationStore.Razorpay, ct)).Ready,
                 States = IndianStates.All.Select(x => new { Code = x.Key, Name = x.Value }), HasProducts = await db.Products.AnyAsync(p => p.Status == ProductStatus.Active, ct),
                 Categories = await db.Categories.AsNoTracking().Where(c => c.Active).OrderBy(c => c.Sort).Select(c => new { c.Id, c.Name, c.Slug, c.Description, c.ParentId }).ToListAsync(ct),
-                NewYear = ShopViews.NewYear(await settings.GetNewYearAsync(ct), clock.GetUtcNow()),
+                NewYear = ShopViews.NewYear(newYear, clock.GetUtcNow()), OnlyCountdown = hidden && !team, OnlyTeam = team,
             };
         });
 
@@ -79,7 +82,7 @@ public static class ShopApi
             };
             var page = await paging.ReadAsync(query, p => p, ct);
             return new { Items = await ViewsAsync(db, stock, tree, page.Items, ct), page.Total, page.Page, page.Size };
-        });
+        }).OpensWithNewYear();
 
         api.MapGet("/products/{slug}", async (string slug, ShopDbContext db, StockService stock, CancellationToken ct) =>
         {
@@ -91,7 +94,7 @@ public static class ShopApi
 
             var reviews = await db.Reviews.AsNoTracking().Where(r => r.ProductId == product.Id && r.Status == ReviewStatus.Shown).OrderByDescending(r => r.CreatedAt).Take(50).Select(r => new { r.AuthorName, r.Stars, r.Text, r.Reply, r.CreatedAt }).ToListAsync(ct);
             return Results.Ok(new { Product = (await ViewsAsync(db, stock, await TreeAsync(db, ct), [product], ct))[0], Reviews = reviews });
-        });
+        }).OpensWithNewYear();
 
         api.MapGet("/images/{name}", (string name, IFileStore files, HttpContext http) =>
         {
@@ -127,7 +130,7 @@ public static class ShopApi
                 }
             }, ct);
             return new { enquiry.Number };
-        }).RequireRateLimiting(ShopAccess.StrictLimit);
+        }).RequireRateLimiting(ShopAccess.StrictLimit).OpensWithNewYear();
     }
 
     private static void Accounts(RouteGroupBuilder api)
@@ -138,7 +141,7 @@ public static class ShopApi
             var user = await accounts.RegisterAsync(input.Name, input.Email, input.Password, ct);
             await ShopAccess.SignInAsync(http, ShopAccess.Customer, user);
             return Me(user, hasPassword: true, google: false);
-        });
+        }).OpensWithNewYear();
         auth.MapPost("/login", async (SignIn input, HttpContext http, ShopAccounts accounts, UserManager<ShopUser> users, CancellationToken ct) =>
         {
             var user = await accounts.CheckAsync(input.Email, input.Password, admin: false, http.Ip(), ct);
@@ -319,7 +322,7 @@ public static class ShopApi
     private static void Buying(RouteGroupBuilder api)
     {
         api.MapPost("/checkout/quote", async (CheckoutRequest input, HttpContext http, CheckoutService checkout, UserManager<ShopUser> users, CancellationToken ct) =>
-            await checkout.QuoteAsync(input, (await CustomerAsync(http, users))?.Email ?? input.Email, ct)).RequireRateLimiting(ShopAccess.WriteLimit);
+            await checkout.QuoteAsync(input, (await CustomerAsync(http, users))?.Email ?? input.Email, ct)).RequireRateLimiting(ShopAccess.WriteLimit).OpensWithNewYear();
 
         api.MapPost("/checkout", async (CheckoutRequest input, HttpContext http, CheckoutService checkout, PaymentService payments, IntegrationStore integrations, ShopSettingsStore settings, OrderLinks links, UserManager<ShopUser> users, CancellationToken ct) =>
         {
@@ -338,7 +341,7 @@ public static class ShopApi
             var order = await checkout.PlaceAsync(input, user?.Id, ct);
             var (pay, problem) = await PayAsync(payments, order.Id, ct);
             return Results.Ok(new { order.Number, Token = links.Token(order), Pay = pay, Problem = problem });
-        }).RequireRateLimiting(ShopAccess.StrictLimit);
+        }).RequireRateLimiting(ShopAccess.StrictLimit).OpensWithNewYear();
 
         var orders = api.MapGroup("/orders").RequireRateLimiting(ShopAccess.WriteLimit).WithTags("Orders");
 

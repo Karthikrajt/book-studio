@@ -28,8 +28,9 @@ function useDepth(root, on) {
 }
 
 /** The first screen around New Year: a storybook under the night sky, with the clock, and after midnight the party.
- *  phase comes from usePhase. A visitor who is here at midnight sees the numbers go and the party begin; nothing reloads. */
-export default function NewYearExperience({ season, phase }) {
+ *  phase comes from usePhase. A visitor who is here at midnight sees the numbers go and the party begin; nothing reloads.
+ *  only: the shop isn't open yet, so there is no way into it. */
+export default function NewYearExperience({ season, phase, only = false }) {
   const root = useRef(null);
   const s = season ?? FIRST;
   const [stage, setStage] = useState(phase);
@@ -50,7 +51,7 @@ export default function NewYearExperience({ season, phase }) {
   useDepth(root, s.backgroundMoves);
   const party = stage === 'celebration';
   return (
-    <section ref={root} className="new-year" id="top" data-stage={stage} data-live={live} data-own={!s.matchTheme || undefined} data-sky={s.backgroundMoves ? undefined : 'still'} data-friends={s.charactersMove ? undefined : 'still'}>
+    <section ref={root} className="new-year" id="top" data-only={only || undefined} data-stage={stage} data-live={live} data-own={!s.matchTheme || undefined} data-sky={s.backgroundMoves ? undefined : 'still'} data-friends={s.charactersMove ? undefined : 'still'}>
       <MagicalBackground fireworks={s.fireworks} party={party} />
       <div className="ny-stage">
         <div className="ny-land" aria-hidden="true">
@@ -61,12 +62,12 @@ export default function NewYearExperience({ season, phase }) {
       </div>
       {s.confetti && party && <ConfettiAnimation />}
       <div className="ny-words">
-        {party ? <NewYearWelcome season={s} /> : (
+        {party ? <NewYearWelcome season={s} only={only} /> : (
           <>
             <h1 className="ny-title">{s.countdownHeading}</h1>
             <MagicalCountdown season={season} />
             {s.announcement && <p className="ny-news">{s.announcement}</p>}
-            <a className="button ny-go" href="#shop">Explore gift shop<Icon name="arrow" /></a>
+            {only ? <p className="ny-opens">Our gift shop opens with the New Year.</p> : <a className="button ny-go" href="#shop">Explore gift shop<Icon name="arrow" /></a>}
           </>
         )}
         <span className="ny-said" role="status">{live ? s.heading : ''}</span>

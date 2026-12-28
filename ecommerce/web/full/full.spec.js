@@ -68,8 +68,9 @@ const PRODUCT = 'Test picnic colouring book';
 let order;
 
 test('the shop shows samples and takes no orders until it is opened', async ({ page }) => {
+  await signIn(page); // before the New Year of the settings, only the team sees the shop
   await page.goto('/');
-  await expect(page.locator('.preview')).toContainText('Sample products');
+  await expect(page.locator('.preview').last()).toContainText('Sample products');
   await expect(page.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveCount(0); // no number yet
   expect((await page.request.post('/api/v1/checkout', { data: {}, headers: { 'X-Requested-With': 'shop' } })).status()).toBe(400);
 });
@@ -125,6 +126,35 @@ test('the owner sets up the New Year with a live preview, and from here on the w
   await expect(page.locator('.new-year')).toHaveCount(0); // the admin portal itself has none of it
   const { violations } = await new AxeBuilder({ page }).exclude('iframe').analyze();
   expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
+  expect(bad).toEqual([]);
+});
+
+test('until the New Year visitors see only the countdown, the team sees the shop, and then it opens by itself', async ({ page, browser }) => {
+  const bad = strict(page);
+  await signIn(page);
+  const before = await (await page.request.get(`${API}/new-year`)).json();
+  const put = change => page.request.put(`${API}/new-year`, { data: { ...before, ...change }, headers: { 'X-Requested-With': 'shop' } });
+  const day = ahead => new Date(Date.now() + ahead * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  expect((await put({ target: `${day(2)}T00:00:00`, onlyCountdown: true })).ok()).toBe(true);
+  const visitor = await browser.newPage();
+  await visitor.goto('/#/books');
+  await expect(visitor.locator('.ny-opens')).toBeVisible();
+  await expect(visitor.locator('.ny-clock')).toHaveAttribute('aria-label', /1 day/);
+  await expect(visitor.locator('#root a, #root button, footer')).toHaveCount(0);
+  expect((await visitor.request.get('/api/v1/products')).status()).toBe(403);
+  await shot(visitor, 'visitor-before-opening');
+  await page.goto('/');
+  await expect(page.getByText('Only your team sees the shop.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Explore gift shop' })).toBeVisible();
+  await expect(page.locator('footer')).toBeVisible();
+  await page.goto('/admin/#/new-year');
+  await expect(page.getByText('Visitors see only the countdown', { exact: true })).toBeVisible();
+  const shop = page.frameLocator('iframe[title="Preview of the shop"]');
+  await expect(shop.locator('.ny-opens')).toBeVisible(); // the preview shows what visitors see
+  expect((await put({})).ok()).toBe(true);
+  await visitor.goto('/');
+  await expect(visitor.getByRole('link', { name: 'Explore gift shop' })).toBeVisible();
+  await visitor.close();
   expect(bad).toEqual([]);
 });
 

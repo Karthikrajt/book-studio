@@ -14,6 +14,17 @@ same day: "and move to live.. do not wait for me".
 4. The admin portal has none of it. It only gets a page to set it up (Setup, New Year) with a live preview.
 5. It takes all its colours from the shop. It follows whoever asks for less motion, fits every screen and stays under 1 MB.
 
+## The shop opens with the New Year (asked for on 2026-12-29)
+
+The owner: "We are going 2 lauch at year only... Only count will their.. only for admin they will the store".
+
+6. Until the New Year begins, visitors and customers get the logo and the countdown, whatever address they open. The server decides this, not the
+   page: `/` sends `soon.html`, product pages and the built pages lead to `/`, and products, checkout, questions and new accounts answer 403.
+7. Whoever is signed in to the admin portal sees the whole shop on the same address, with a line that says that visitors don't.
+8. At midnight the celebration begins and the shop appears around it by itself, within a few seconds, without a reload.
+9. The switch is "The shop opens with the New Year" (`OnlyCountdown`, on by default). It holds only while the countdown runs. The admin portal, its
+   sign-in, order links and the payment and courier companies' messages never close. It replaces point 3 until the opening.
+
 ## What we found first
 
 - **Characters:** Dishu, Ruva, Prithvik, Prithviksha and the little boy are in the shop already. Grandpa and Grandma are the owner's own pictures in
@@ -48,3 +59,6 @@ Setup, New Year: new dates and words. The board and the golden year follow the d
 
 DRIFTING, like phases 44 to 49: it is decoration for the shop, not book making. It breaks no limit, calls no AI, costs nothing to run and skips no
 gate. The owner asked for it.
+
+The opening with the New Year (2026-12-29): DRIFTING for the same reason. It protects the shop where books are sold (V4) from being seen half ready.
+Watch: at midnight the shop opens with whatever is in it, samples included, until the owner adds products and opens it for orders.

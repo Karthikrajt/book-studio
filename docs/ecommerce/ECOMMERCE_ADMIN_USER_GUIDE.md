@@ -107,6 +107,7 @@ some categories, with a start, an end, a smallest order and a limit. One order g
 
 **Setup → New Year.** The countdown and, from midnight in India, the celebration on the shop's first screen. It begins and ends by itself.
 
+- **The shop opens with the New Year**: until then visitors see only the countdown, whatever address they open. You see the whole shop as long as you are signed in here. At midnight it opens for everybody by itself. Take the tick out to open it earlier; switching the New Year off or to preview mode opens it too.
 - **Show the New Year in the shop** switches all of it off at once. **Preview mode** hides it from visitors while you try things out.
 - Dates, time zone, words, who celebrates, fireworks, confetti, movement, and whether phones or computers show it.
 - The preview beside the form is the real shop with what you just chose, before you save. "Last ten seconds" plays the change at midnight.
