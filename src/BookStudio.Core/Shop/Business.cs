@@ -13,6 +13,9 @@ public sealed class StoreSettings
     public string Email { get; set; } = "";
     public string Phone { get; set; } = "";
 
+    /// <summary>The number customers can write to on WhatsApp, with the country code and only digits (919876543210). Empty: no button in the shop.</summary>
+    public string WhatsApp { get; set; } = "";
+
     /// <summary>The shop's own address on the internet, for links in emails and for sign-in with Google. No slash at the end.</summary>
     public string SiteUrl { get; set; } = "";
 

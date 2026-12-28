@@ -69,6 +69,7 @@ let order;
 test('the shop shows samples and takes no orders until it is opened', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.preview')).toContainText('Sample products');
+  await expect(page.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveCount(0); // no number yet
   expect((await page.request.post('/api/v1/checkout', { data: {}, headers: { 'X-Requested-With': 'shop' } })).status()).toBe(400);
 });
 
@@ -84,7 +85,7 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
   await page.getByRole('dialog').getByRole('button', { name: 'Open the shop' }).click();
   await expect(page.getByRole('dialog')).toContainText('The shop can\'t open yet');
   await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
-  for (const [label, value] of [['Legal name of the business', 'Test Shop'], ['Address', '1 Test Street'], ['Town or city', 'Chennai'], ['PIN code', '600001'], ['Email for customers', 'hello@shop.test'], ['Phone for customers', '9876543210'], ['Web address of the shop', 'http://localhost:4181']]) await page.getByLabel(label, { exact: true }).fill(value);
+  for (const [label, value] of [['Legal name of the business', 'Test Shop'], ['Address', '1 Test Street'], ['Town or city', 'Chennai'], ['PIN code', '600001'], ['Email for customers', 'hello@shop.test'], ['Phone for customers', '9876543210'], ['WhatsApp number for customers', '98765 43210'], ['Web address of the shop', 'http://localhost:4181']]) await page.getByLabel(label, { exact: true }).fill(value);
   await save(page).click();
   await said(page, 'Saved');
 
@@ -224,6 +225,7 @@ test('a customer registers, orders with a code, pays, follows the parcel, review
   await page.getByRole('link', { name: PRODUCT }).click();
   await expect(page.getByRole('heading', { name: PRODUCT })).toBeVisible();
   await shot(page, 'shop-product');
+  await expect(page.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveAttribute('href', `https://wa.me/919876543210?text=${encodeURIComponent(`Hello Dhi-Ruv’s Adventure! I have a question about ${PRODUCT}.`)}`);
   await page.locator('.product-page').getByRole('button', { name: /add/i }).first().click();
   await page.goto('/#/checkout');
   await page.getByLabel('Name', { exact: true }).fill('Asha Kumar');
@@ -317,8 +319,17 @@ test('a guest buys the PDF on a phone and downloads it', async ({ browser }) => 
   await page.goto('/product/test-picnic-colouring-book');
   await expect(page.getByRole('heading', { name: PRODUCT })).toBeVisible();
   await expect(page.getByText('We coloured all day.')).toBeVisible();
+  // The WhatsApp button is readable, and the note about the cart doesn't cover it.
+  const chat = page.getByRole('link', { name: 'Write to us on WhatsApp' });
+  await expect(chat).toBeInViewport();
+  bad.push(...(await new AxeBuilder({ page }).include('.chat').analyze()).violations.map(v => `chat ${v.id}`));
   await page.getByRole('radio', { name: /PDF to print/ }).check();
   await page.locator('.product-page').getByRole('button', { name: /add/i }).first().click();
+  await expect.poll(async () => { const [a, b] = [await chat.boundingBox(), await page.locator('.note').boundingBox()]; return a.y + a.height <= b.y; }).toBe(true);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-chat-note.png` });
+  await page.goto('/');
+  await expect(chat).toBeVisible();
+  if (process.env.SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOTS}/phone-chat-home.png` }); await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOTS}/phone-chat-end.png` }); }
   await page.goto('/#/checkout');
   await page.getByLabel('Email').fill('guest@buyer.test');
   await page.getByLabel('Your name').fill('Ravi');

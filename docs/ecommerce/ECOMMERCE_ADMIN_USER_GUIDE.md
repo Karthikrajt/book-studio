@@ -44,6 +44,11 @@ You can make your own roles in **Roles**. Nobody can give away more than they ma
   still be typed.
 - **Stop delivery** beside a state: customers there can't order parcels, only PDFs. The states themselves are the government's GST list.
 
+## WhatsApp button
+
+Type your number in **Setup → Store details → WhatsApp number for customers** and save. Every page of the shop then has a WhatsApp button that opens
+a chat with you, with a first message about the product or order the customer is looking at. Empty the field to remove the button.
+
 ## Selling a book from Book Studio
 
 A book shows in **Books from Book Studio** within 15 minutes after you approved it at Gate 3 (**Look for new books** does it at once).

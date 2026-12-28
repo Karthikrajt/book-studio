@@ -38,15 +38,23 @@ const questions = list => list.map((q, i) => ({ id: i + 1, group: q.group, ask: 
 export const START = {
   open: false, payments: false, google: false, guest: true, sections: Object.keys(SECTIONS), hidden: [], faqs: questions(QUESTIONS.map(([group, ask, answer]) => ({ group, ask, answer }))), policies: {}, states: [],
   // Sample charges for one gift pack, until the owner sets the real ones.
-  charges: { theme: 10, name: 5, photo: 10, pouch: 12, cover: 5, wrap: 6 }, sampleCharges: true, delivery: 60, freeFrom: null, returnDays: 0, low: 10, seller: null,
+  charges: { theme: 10, name: 5, photo: 10, pouch: 12, cover: 5, wrap: 6 }, sampleCharges: true, delivery: 60, freeFrom: null, returnDays: 0, low: 10, seller: null, whatsApp: '',
 };
 /** The server's answer (GET /shop) in the shape the pages use. */
 export const shopFrom = s => ({
   ...START, open: s.open && s.hasProducts, payments: s.payments, google: s.google, guest: s.guestCheckout, states: s.states, policies: s.policies, returnDays: s.returnDays, freeFrom: s.freeDeliveryFrom, delivery: s.deliveryCharge,
   sections: [...new Set([...s.homeSections.filter(id => SECTIONS[id]), ...START.sections])], hidden: s.hiddenSections, faqs: s.questions.length ? questions(s.questions) : START.faqs,
   charges: { ...START.charges, ...s.giftCharges }, sampleCharges: Object.keys(s.giftCharges).length === 0,
+  whatsApp: s.whatsApp ?? '',
   seller: s.legalName ? { name: s.legalName, address: [s.address, s.city, `${s.state} ${s.pin}`.trim()].filter(Boolean).join(', '), email: s.email, phone: s.phone, gst: s.gstRegistered } : null,
 });
+
+/** The WhatsApp chat with the shop, with the first message written for the page the visitor is on. */
+export function chatLink(number, path, product) {
+  const [name, one] = path.split('?')[0].split('/'); // never the part after "?": an order's address has its key there
+  const about = name === 'product' && product ? ` about ${product.name}` : name === 'gift-builder' || name === 'gifts' ? ' about return gifts' : name === 'order' && one ? ` about my order ${one}` : '';
+  return `https://wa.me/${number}?text=${encodeURIComponent(`Hello Dhi-Ruv’s Adventure! I have a question${about}.`)}`;
+}
 
 export const STATUS = {
   PendingPayment: 'Waiting for payment', Confirmed: 'Confirmed', Processing: 'Being made ready', Packed: 'Packed', Shipped: 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
