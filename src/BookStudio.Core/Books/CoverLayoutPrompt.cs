@@ -31,7 +31,7 @@ public static class CoverLayoutPrompt
     /// <summary>The cover layout when the AI paints the words, as in the owner's sample covers: brand at the top,
     /// a sunshine ribbon, the title on a wooden sign; the app prints the logo bottom-left and the ages badge
     /// bottom-right.</summary>
-    public static string ForPaintedWords(string brand, string? ribbon, string title, string? subtitle, string ageRange, bool withLogo)
+    public static string ForPaintedWords(string brand, string? ribbon, string title, string? subtitle, string ageRange, bool withLogo, bool withAuthor = false, int cutBelow = 0)
     {
         var grownUp = GrownUps.Are(ageRange);
         var (lettering, sign, style) = grownUp
@@ -68,7 +68,18 @@ public static class CoverLayoutPrompt
             "Paint no other words, letters or numbers anywhere. " +
             $"Put every character and animal in the lower part, with their heads below the {HeadsBelowShare}% line from the top, so no word covers a face. " +
             $"Keep the bottom-left corner clear for the round brand logo and the bottom-right corner clear for a round \"{BadgeText(ageRange)}\" badge " +
-            "(each about a sixth of the width): only grass, water or plain ground there, no characters, animals or words. The app prints the logo and the badge.";
+            "(each about a sixth of the width): only grass, water or plain ground there, no characters, animals or words. The app prints the logo and the badge. " +
+            "Everything a character holds or carries is completely inside the picture, away from the left and right edges.";
+        if (withAuthor)
+        {
+            text += " Between those two corners the app prints the author's name on a small label: no hands, faces or animals there.";
+        }
+
+        if (cutBelow > 0)
+        {
+            text += $" The lowest {cutBelow}% of the picture is cut away in print, so paint only simple ground there; the corners and the label meant above are just over that strip.";
+        }
+
         if (withLogo)
         {
             text += " The last reference picture is the brand logo: match the cover's colours and lettering style to it, but do not draw the logo or its badge.";
@@ -82,7 +93,7 @@ public static class CoverLayoutPrompt
         paintedWords is null || paintedWords.Count == 0
             ? "no text or letters"
             : "the only words on it are these, each spelled right, letter for letter: " + string.Join("; ", paintedWords.Select(w => $"\"{w}\"")) +
-              " (any misspelt, missing, doubled or extra word, letter or number fails; capital letters, the style of apostrophes, quotes and dashes, and where a line breaks do not matter)";
+              " (any misspelt, missing, doubled or extra word, letter or number fails; capital letters, the style of apostrophes, quotes and dashes, and where a line breaks do not matter), with every letter complete: none is cut off by the edge of the picture or hidden";
 
     public static string For(string brand, string? series, string title, string? subtitle, string ageRange, bool withLogo)
     {

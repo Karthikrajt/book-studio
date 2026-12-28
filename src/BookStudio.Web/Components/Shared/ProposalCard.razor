@@ -6,7 +6,7 @@
 <section class="card" aria-labelledby="@($"p-{P.Id}")">
     <div>
         <h2 id="@($"p-{P.Id}")">@P.Title</h2>
-        <p class="muted small">@(new Book { Type = P.Type }.TypeLabel) · ages @P.AgeRange · @P.PageCount @(BookTypes.IsStory(P.Type) ? "story pages" : "pages to make")@(P.SeriesName is null ? "" : $" · {P.SeriesName}")</p>
+        <p class="muted small">@(new Book { Type = P.Type }.TypeLabel) · @GrownUps.Label(P.AgeRange) · @P.PageCount @(BookTypes.IsStory(P.Type) ? "story pages" : "pages to make")@(P.SeriesName is null ? "" : $" · {P.SeriesName}")</p>
     </div>
     <p>@P.Idea</p>
     @if (P.Occasion is not null && P.OccasionDate is { } date)

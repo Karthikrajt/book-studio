@@ -18,4 +18,23 @@ public static class GrownUps
 
     /// <summary>The words on the round age badge: "Ages 4-8" or "For adults".</summary>
     public static (string Top, string Bottom) Badge(string ageRange) => Are(ageRange) ? ("For", "Adults") : ("Ages", ageRange);
+
+    /// <summary>The age range in a sentence: "ages 4-8" or "for adults".</summary>
+    public static string Label(string ageRange) => Are(ageRange) ? "for adults" : $"ages {ageRange}";
+
+    /// <summary>Changes the words of a children's book in one of the app's own prompts. Each line of
+    /// <paramref name="changes"/> has the old words, "=>" and the new words.</summary>
+    public static string Reword(string text, string changes)
+    {
+        foreach (var line in changes.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var at = line.IndexOf("=>", StringComparison.Ordinal);
+            if (at > 0 && line[..at].TrimEnd() is { Length: > 0 } old)
+            {
+                text = text.Replace(old, line[(at + 2)..].Trim(), StringComparison.Ordinal);
+            }
+        }
+
+        return text;
+    }
 }

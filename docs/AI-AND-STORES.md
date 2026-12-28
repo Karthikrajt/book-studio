@@ -108,7 +108,9 @@ The characters are in `data/character-library`, where the README says how to cor
 In a colouring with example book the app gives every page its own view and colours from two lists, `example.views` and `example.colours`
 (one a line; in the second, the colour of the character's clothes stands after the `|`). `example.variety-plan` tells the planner and
 `example.page-look` tells the drawing. For a book with the age range Adults, `grownup.plan` and `grownup.style` are added to the plan,
-the pages and the cover.
+the pages and the cover, `grownup.check` makes a picture that looks made for small children fail its check, and `grownup.words` lists the
+children's words that the app changes in its other prompts for such a book ("cute cartoon style" becomes "elegant, decorative style"). When you
+change one of those prompts, check that list too.
 
 ### History books
 

@@ -215,7 +215,7 @@
                                 <button type="button" class="list-link tab-reset" @onclick="() => Pick(s)">
                                     <span class="book-row-text">
                                         <strong>@s.Title</strong>
-                                        <span class="muted small">@s.Type · ages @s.AgeRange · @s.PageCount pages · @s.Why</span>
+                                        <span class="muted small">@s.Type · @GrownUps.Label(s.AgeRange) · @s.PageCount pages · @s.Why</span>
                                     </span>
                                     <span class="row-cta">Use<Icon Name="chevron-right" Class="icon-sm" /></span>
                                 </button>
@@ -349,7 +349,7 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · @GrownUps.Label(form.AgeRange) · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
                     @if (!Squad && !WithoutBrothers && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>

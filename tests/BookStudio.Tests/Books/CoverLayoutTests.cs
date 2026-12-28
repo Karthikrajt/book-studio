@@ -164,5 +164,62 @@ public sealed class CoverLayoutTests
         Assert.Contains("misspelt", rule);
         Assert.Equal("no text or letters", CoverLayoutPrompt.TextRule(null));
     }
-}
 
+    /// <summary>A sky-blue picture with a band of navy "letters" from <paramref name="lettersAt"/> down.</summary>
+    private static byte[] PaintedCover(int lettersAt)
+    {
+        var rgb = new byte[1024 * 1536 * 3];
+        for (var y = 0; y < 1536; y++)
+        {
+            for (var x = 0; x < 1024; x++)
+            {
+                var letter = y >= lettersAt && y < lettersAt + 100 && x is > 300 and < 700;
+                var i = (y * 1024 + x) * 3;
+                (rgb[i], rgb[i + 1], rgb[i + 2]) = letter ? ((byte)20, (byte)40, (byte)110) : ((byte)120, (byte)190, (byte)240);
+            }
+        }
+
+        return BookStudio.Infrastructure.Imaging.PngWriter.WriteRgb(1024, 1536, rgb, 300);
+    }
+
+    private static (int Top, int Rows, int Width, int Height) Letters(byte[] png)
+    {
+        var image = StbImageSharp.ImageResult.FromMemory(png, StbImageSharp.ColorComponents.RedGreenBlue);
+        var rows = Enumerable.Range(0, image.Height).Where(y => image.Data[(y * image.Width + image.Width / 2) * 3] < 70).ToList();
+        return (rows[0], rows.Count, image.Width, image.Height);
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(35)]
+    [InlineData(120)]
+    public void The_painted_name_is_never_cut_and_has_room_above_it(int lettersAt)
+    {
+        var front = Letters(BookStudio.Infrastructure.Colouring.ColouringGenerator.FrontAsPrinted(PaintedCover(lettersAt), BookType.ColourByExample, wordsInPicture: true));
+
+        Assert.Equal(100, front.Rows);
+        // A quarter of an inch from the edge of the printed page, at about 119 dots per inch.
+        Assert.InRange(front.Top, 28, 120);
+        Assert.Equal(8.5 / 11, front.Width / (double)front.Height, 2);
+    }
+
+    [Fact]
+    public void Words_at_the_very_edge_stay_as_painted_and_printed_words_keep_their_sky()
+    {
+        var painted = PaintedCover(2);
+        Assert.Same(painted, BookStudio.Infrastructure.Imaging.ColourPicture.MakeRoomAboveWords(painted, 45, 300));
+        Assert.Equal(0, CoverRules.TopCropShare(wordsInPicture: true));
+        Assert.Equal(CoverRules.FullPictureTopCropShare, CoverRules.TopCropShare(wordsInPicture: false));
+    }
+
+    [Fact]
+    public void The_painter_knows_what_is_cut_away_and_where_the_author_stands()
+    {
+        var text = CoverLayoutPrompt.ForPaintedWords("Brand", null, "A Title", null, "Adults", false, withAuthor: true, cutBelow: 13);
+        Assert.Contains("lowest 13% of the picture is cut away", text);
+        Assert.Contains("author's name on a small label: no hands", text);
+        Assert.Contains("completely inside the picture", text);
+        Assert.DoesNotContain("author's name", CoverLayoutPrompt.ForPaintedWords("Brand", null, "A Title", null, "Adults", false));
+        Assert.Contains("none is cut off by the edge", CoverLayoutPrompt.TextRule(["Brand"]));
+    }
+}

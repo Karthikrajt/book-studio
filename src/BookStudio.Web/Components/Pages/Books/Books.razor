@@ -55,7 +55,7 @@
                     <a class="book-card" href="@Ui.NextLink(book)">
                         <BookCover Book="book" ShowStatus="true" />
                         <strong>@Ui.BookName(book)</strong>
-                        <span class="muted">@book.TypeLabel · ages @book.AgeRange@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
+                        <span class="muted">@book.TypeLabel · @book.AgeLabel@(book.Series is null ? "" : $" · {book.Series.Name} #{book.SeriesNumber}")</span>
                     </a>
                 }
             </div>

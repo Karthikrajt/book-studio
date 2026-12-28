@@ -131,6 +131,10 @@ public sealed class VariedPagesTests(TestDatabase database) : IClassFixture<Test
 
         Assert.Contains(models.Checks, c => c.PromptKey == "example.vision-check" && c.Question.Contains($"the cloth Hanuman wears is {looks[0].Clothes}"));
         Assert.Contains("Colours:", models.Images.Single(i => i.PromptKey == "colouring.cover-art").Prompt);
+
+        // The cover check sees the front as it is printed, not the whole painted picture.
+        var (w, h) = ColourPicture.Size(models.Checks.Single(c => c.PromptKey == "colouring.cover-check").Png);
+        Assert.Equal(8.5 / 11, w / (double)h, 2);
     }
 
     [Theory]
@@ -154,6 +158,69 @@ public sealed class VariedPagesTests(TestDatabase database) : IClassFixture<Test
         Assert.All(models.Images, i => Assert.Contains("for ADULTS", i.Prompt));
         Assert.All(models.Images, i => Assert.DoesNotContain("Dishu", i.Prompt));
         Assert.Equal(library, models.Images.Single(i => i.PromptKey == "colouring.cover-art").Prompt.Contains("Show Hanuman:"));
+    }
+
+    [Theory]
+    [InlineData(BookType.ColourByExample)]
+    [InlineData(BookType.Colouring)]
+    [InlineData(BookType.HowToDraw)]
+    [InlineData(BookType.Activity)]
+    public async Task No_request_for_an_adult_book_asks_for_a_childrens_book(BookType type)
+    {
+        var models = new RecordingModels();
+        await using var services = Services(models);
+        Guid id;
+        using (var scope = services.Scope())
+        {
+            await services.Get<PromptLibrary>(scope).SeedAsync();
+            id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(new NewIdea(type, "Temple gardens", "Gardens", "gardens", "Adults", 10, null, null), "owner")).Id;
+            await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
+        }
+
+        await DrawAsync(services, id);
+
+        // The stand-in AI's own look of the book is a children's one; the app's words are what counts here.
+        var asked = models.Texts.Select(t => (t.PromptKey, t.Prompt))
+            .Concat(models.Images.Select(i => (i.PromptKey, i.Prompt)))
+            .Concat(models.Checks.Select(c => (c.PromptKey, Prompt: c.Question)))
+            .Select(r => (r.PromptKey, Prompt: r.Prompt.Replace("Stand-in style: cute rounded cartoon", "", StringComparison.Ordinal)))
+            .ToList();
+        Assert.Contains(asked, r => r.PromptKey == "book.visual-bible");
+        Assert.Contains(asked, r => r.PromptKey == "colouring.cover-art");
+        Assert.Contains(asked, r => r.PromptKey == "colouring.cover-check" && r.Prompt.Contains("made for small children"));
+        var childish = new System.Text.RegularExpressions.Regex(@"\b(child|children's|kids?|cute|cartoon|cheerful|big eyes|parent|(ages|aged) Adults)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        Assert.All(asked, r => Assert.False(childish.IsMatch(r.Prompt), $"{r.PromptKey}: \"{childish.Match(r.Prompt).Value}\" in {r.Prompt}"));
+    }
+
+    [Fact]
+    public async Task Every_changed_word_for_adults_is_in_a_prompt()
+    {
+        await using var services = Services(new RecordingModels());
+        using var scope = services.Scope();
+        var prompts = services.Get<PromptLibrary>(scope);
+        await prompts.SeedAsync();
+        var all = string.Join("\n", (await prompts.ListActiveAsync()).Where(p => p.Key != "grownup.words").Select(p => p.Text));
+
+        foreach (var line in (await prompts.GetAsync("grownup.words")).Text.Split('\n'))
+        {
+            Assert.Contains(line[..line.IndexOf("=>", StringComparison.Ordinal)].TrimEnd(), all);
+        }
+
+        // The stored prompts stay as they are: a children's book gets its own words.
+        Assert.Contains("a cute cartoon style", (await prompts.GetAsync("colouring.line-art", new Book { AgeRange = "4-8" })).Text);
+        Assert.DoesNotContain("cute", (await prompts.GetAsync("colouring.line-art", new Book { AgeRange = "Adults" })).Text);
+        Assert.Contains("a cute cartoon style", (await prompts.GetAsync("colouring.line-art")).Text);
+        Assert.Contains("a book for adults. Title", (await prompts.GetAsync("listing.write", new Book { AgeRange = "Adults" })).Text);
+    }
+
+    [Fact]
+    public void Adult_words_on_the_back_cover_and_the_screens()
+    {
+        var lines = new BookDefaults().BackBulletsFor(30, "temples", "Adults");
+        Assert.Contains("Thick, clear lines", lines);
+        Assert.Contains("Made for adults", lines);
+        Assert.Equal("for adults", new Book { AgeRange = "Adults" }.AgeLabel);
+        Assert.Equal("ages 4-8", new Book { AgeRange = "4-8" }.AgeLabel);
     }
 
     [Fact]

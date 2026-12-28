@@ -24,7 +24,7 @@ else
             <header class="page-header">
                 <StatusChip Status="book.Status" />
                 <h1>@Ui.BookName(book)</h1>
-                <p class="muted">@book.TypeLabel · ages @book.AgeRange · @book.PenName@(version is null ? "" : $" · {version.Pages.Count} pages")</p>
+                <p class="muted">@book.TypeLabel · @book.AgeLabel · @book.PenName@(version is null ? "" : $" · {version.Pages.Count} pages")</p>
             </header>
         </div>
         <JourneyStepper Book="book" />

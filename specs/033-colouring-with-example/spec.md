@@ -61,6 +61,20 @@ adults looks grown-up, with only its own characters (the owner's choice on a dec
 2. **Then** its pages and cover ask for a detailed, grown-up drawing style, the cover's badge says "For Adults", and the printed
    words are the ones for adults in Settings. The tagline about the brothers is left out.
 
+3. **Then** no request to the AI for such a book asks for a children's book or a cute, cartoon style: the app changes those words in its own
+   prompts first, and a picture that looks made for small children fails its check. (Added the same evening: the grown-up style was only
+   added after the children's words, so the AI got both.) The screens say "for adults".
+
+### User Story 6 – The cover's words are never cut (P1)
+
+The owner's first cover for adults lost the top of "Dhi-Ruv's" ("Cover pic problem", 28 December 2026): the app cut the picture to the page's shape
+after its check.
+
+1. **Given** a cover with painted words, **then** nothing is cut off its top, and words close to the edge get more sky above them (a quarter
+   of an inch inside the printed page). A cover made before is repaired, free, with "Lay out the files again".
+2. **Then** the cover check looks at the front as it is printed, and fails when a letter is cut off.
+3. **Then** the painter knows which strip at the bottom is cut away and where the author's label stands, so no hand is under it.
+
 ## Requirements
 
 - **FR-001**: One paid drawing for each page. The drawing to colour and the colour guide are made by the app, without AI.

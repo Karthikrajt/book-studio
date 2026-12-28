@@ -30,6 +30,13 @@ public static class CoverRules
     /// off the bottom). Low, so the characters move down, away from the printed header.</summary>
     public const double FullPictureTopCropShare = 0.15;
 
+    /// <summary>When the AI painted the words into the picture, nothing comes off the top: the brand name is there.</summary>
+    public static double TopCropShare(bool wordsInPicture) => wordsInPicture ? 0 : FullPictureTopCropShare;
+
+    /// <summary>The room kept above painted words, as a share of the front's height: the bleed KDP trims off and a
+    /// quarter of an inch.</summary>
+    public const double RoomAboveWords = (PrintSpec.Bleed + 0.25) / FullFrontHeight;
+
     /// <summary>The picture's sharpness when it fills the whole front (cropped to fit).</summary>
     public static int FullPictureDpi(int widthPx, int heightPx) =>
         widthPx <= 0 || heightPx <= 0 ? 0 : (int)Math.Floor(Math.Min(widthPx / FullFrontWidth, heightPx / FullFrontHeight));

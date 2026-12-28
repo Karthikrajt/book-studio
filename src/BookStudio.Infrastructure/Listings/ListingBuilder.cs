@@ -37,7 +37,7 @@ public sealed class ListingBuilder(
         }
 
         var pages = book.CurrentVersion?.Pages.OrderBy(p => p.Number).ToList() ?? [];
-        var template = await prompts.GetAsync("listing.write", cancellationToken);
+        var template = await prompts.GetAsync("listing.write", book, cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["title"] = book.Title,

@@ -232,10 +232,12 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             })
             .ToArray();
         var title = $"{char.ToUpperInvariant(theme[0])}{theme[1..]} Colouring Book";
-        var hero = $"Stand-in hero: a cheerful little {nouns[0]} with round eyes and a big smile";
+        // As asked in the plan of a book for adults: no main character, and grown-up words.
+        var adults = BookStudio.Core.Books.GrownUps.Are(ageRange);
+        var hero = adults ? "" : $"Stand-in hero: a cheerful little {nouns[0]} with round eyes and a big smile";
         var blurb = $"Stand-in blurb: {pages.Length} friendly pictures about {theme} to colour, made for ages {ageRange}. The real AI writes two or three warm sentences here.";
         string[] helps = [$"Explore {theme}", "Learn new words", "Develop creativity through colouring", "Build focus and patience"];
-        return new { title, subtitle = $"{pages.Length} simple pictures for ages {ageRange}", hero, blurb, helps, pages };
+        return new { title, subtitle = adults ? $"{pages.Length} detailed pictures for adults" : $"{pages.Length} simple pictures for ages {ageRange}", hero, blurb, helps, pages };
     }
 
     /// <summary>A stand-in picture story: short pages that name the brand heroes when they are set, so the story

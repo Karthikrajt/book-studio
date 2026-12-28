@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BookStudio.Core.Books;
 using BookStudio.Core.Prompts;
 using BookStudio.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,20 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             ?? throw new InvalidOperationException($"No active prompt named {key}.");
     }
 
+    /// <summary>The active version of a prompt for this book. In a book for adults the words of a children's book are
+    /// changed first (<c>grownup.words</c>), so no request asks for both.</summary>
+    public async Task<PromptTemplate> GetAsync(string key, Book book, CancellationToken cancellationToken = default)
+    {
+        var template = await GetAsync(key, cancellationToken);
+        if (GrownUps.Are(book.AgeRange))
+        {
+            // Read without tracking, so the stored prompt never changes.
+            template.Text = GrownUps.Reword(template.Text, (await GetAsync("grownup.words", cancellationToken)).Text);
+        }
+
+        return template;
+    }
+
     /// <summary>The active prompts, in the order the steps happen.</summary>
     public async Task<List<PromptTemplate>> ListActiveAsync(CancellationToken cancellationToken = default)
     {
@@ -27,7 +42,7 @@ public sealed class PromptLibrary(BookStudioDbContext db)
     }
 
     private static readonly List<string> Order =
-        ["ideas.suggest", "income.plan", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "example.page-plan", "example.variety-plan", "example.views", "example.colours", "example.page-look", "example.picture", "example.auto-redraw", "example.vision-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "history.facts", "history.people", "history.rules", "history.pictures", "history.fact-check", "squad.style", "squad.page-plan", "squad.story-rules", "library.story-rules", "library.draw-plan", "library.colouring-plan", "library.allowed", "grownup.plan", "grownup.style", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
+        ["ideas.suggest", "income.plan", "colouring.page-list", "book.visual-bible", "colouring.line-art", "colouring.auto-redraw", "colouring.vision-check", "colouring.cover-art", "colouring.cover-check", "example.page-plan", "example.variety-plan", "example.views", "example.colours", "example.page-look", "example.picture", "example.auto-redraw", "example.vision-check", "story.plan", "story.write", "story.chart", "story.picture", "story.auto-redraw", "picture.fixes", "story.vision-check", "story.cover-art", "collection.plan", "collection.write-story", "collection.story-check", "history.facts", "history.people", "history.rules", "history.pictures", "history.fact-check", "squad.style", "squad.page-plan", "squad.story-rules", "library.story-rules", "library.draw-plan", "library.colouring-plan", "library.allowed", "grownup.plan", "grownup.style", "grownup.words", "grownup.check", "story.translate", "comic.script", "comic.page-picture", "comic.panel-picture", "comic.auto-redraw", "comic.vision-check", "comic.cover-art", "character.sheet", "character.sheet-check", "check.text-safety", "story.review", "story.improve", "story.page-check", "listing.write", "ai.test-text", "ai.test-picture"];
 
     /// <summary>Every version of one prompt, newest first.</summary>
     public async Task<List<PromptTemplate>> HistoryAsync(string key, CancellationToken cancellationToken = default) =>
@@ -67,6 +82,8 @@ public sealed class PromptLibrary(BookStudioDbContext db)
             "example.page-look" => "Colouring with example: one page's own look",
             "grownup.plan" => "Books for adults: planning rules",
             "grownup.style" => "Books for adults: the drawing style",
+            "grownup.words" => "Books for adults: words changed in the other prompts",
+            "grownup.check" => "Books for adults: added to the picture checks",
             "example.picture" => "Colouring with example: the coloured picture",
             "example.auto-redraw" => "Colouring with example: automatic redraw note",
             "example.vision-check" => "Colouring with example: picture check",

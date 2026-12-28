@@ -41,7 +41,7 @@ public sealed partial class ColouringGenerator
         var age = ActivityRules.Age(book.AgeRange);
         var lines = kinds.Select((k, i) => $"{i + 1}: {ActivityRules.Label(k)}{Numbers(k, age)}");
 
-        var template = await prompts.GetAsync("activity.page-list", cancellationToken);
+        var template = await prompts.GetAsync("activity.page-list", book, cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["heroes"] = brandHeroes.Length > 0 ? brandHeroes : "none",
@@ -188,7 +188,7 @@ public sealed partial class ColouringGenerator
 
         var theme = names.Take(heroes ? ActivityRules.Stickers - 2 : ActivityRules.Stickers).ToList();
         var first = heroes ? 3 : 1;
-        var template = await prompts.GetAsync("activity.sticker-sheet", cancellationToken);
+        var template = await prompts.GetAsync("activity.sticker-sheet", book, cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
@@ -231,7 +231,7 @@ public sealed partial class ColouringGenerator
             db.Assets.Add(sheet);
 
             // Safety and originality, like every picture before Gate 2 (hard rule 5).
-            var check = await prompts.GetAsync("activity.vision-check", cancellationToken);
+            var check = await prompts.GetAsync("activity.vision-check", book, cancellationToken);
             var checkValues = new Dictionary<string, string>
             {
                 ["ageRange"] = book.AgeRange,
@@ -393,7 +393,7 @@ public sealed partial class ColouringGenerator
         var bytes = await files.ReadAsync(source.FilePath, cancellationToken);
         var picture = GreyBitmap.FromImageBytes(bytes);
         checks.AddRange(PageChecker.CheckImage(picture, book.AgeRange, panels: spec.Kind == ActivityKind.HiddenThings ? 3 : 1));
-        var template = await prompts.GetAsync("activity.vision-check", cancellationToken);
+        var template = await prompts.GetAsync("activity.vision-check", book, cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,

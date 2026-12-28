@@ -46,6 +46,65 @@ public static class ColourPicture
         return PngWriter.WriteRgb(cw, ch, output, dpi);
     }
 
+    /// <summary>Cuts out a part of a picture.</summary>
+    public static byte[] Cut(byte[] image, int left, int top, int width, int height, int dpi)
+    {
+        var source = ImageResult.FromMemory(image, ColorComponents.RedGreenBlue);
+        var output = new byte[width * height * 3];
+        for (var y = 0; y < height; y++)
+        {
+            Buffer.BlockCopy(source.Data, ((top + y) * source.Width + left) * 3, output, y * width * 3, width * 3);
+        }
+
+        return PngWriter.WriteRgb(width, height, output, dpi);
+    }
+
+    /// <summary>Gives painted words more room above them: when the first navy letters start less than
+    /// <paramref name="room"/> pixels from the top, the strip above them is stretched to that height. The picture gets
+    /// that much taller. Unchanged when there is room enough, or no clear strip above the words to stretch.</summary>
+    public static byte[] MakeRoomAboveWords(byte[] image, int room, int dpi)
+    {
+        var source = ImageResult.FromMemory(image, ColorComponents.RedGreenBlue);
+        var (w, h, data) = (source.Width, source.Height, source.Data);
+        var outline = Math.Max(1, w / 100);
+        var letters = -1;
+        for (var y = 0; y < Math.Min(h, room + outline) && letters < 0; y++)
+        {
+            var navy = 0;
+            for (var x = w / 10; x < w - w / 10; x++)
+            {
+                var i = (y * w + x) * 3;
+                var (r, g, b) = (data[i], data[i + 1], data[i + 2]);
+                navy += b > 50 && b > r + 30 && b > g + 20 && r < 70 && g < 90 ? 1 : 0;
+            }
+
+            letters = navy > w / 100 ? y : -1;
+        }
+
+        // The letters have a white outline, which must not be stretched.
+        var clear = letters - outline;
+        if (letters < 0 || clear < 3 || clear >= room)
+        {
+            return image;
+        }
+
+        var extra = room - clear;
+        var output = new byte[w * (h + extra) * 3];
+        for (var y = 0; y < room; y++)
+        {
+            var from = y * (clear - 1) / (double)(room - 1);
+            var (y0, part) = ((int)from, from - (int)from);
+            var y1 = Math.Min(y0 + 1, clear - 1);
+            for (var i = 0; i < w * 3; i++)
+            {
+                output[y * w * 3 + i] = (byte)Math.Round(data[y0 * w * 3 + i] * (1 - part) + data[y1 * w * 3 + i] * part);
+            }
+        }
+
+        Buffer.BlockCopy(data, clear * w * 3, output, room * w * 3, (h - clear) * w * 3);
+        return PngWriter.WriteRgb(w, h + extra, output, dpi);
+    }
+
     /// <summary>Enlarges a picture <paramref name="factor"/> times with smooth (bilinear) blending, as an RGB PNG.</summary>
     public static byte[] Enlarge(byte[] image, int factor, int dpi)
     {
