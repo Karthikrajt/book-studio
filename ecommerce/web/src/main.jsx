@@ -9,7 +9,7 @@ const product = window.location.pathname.match(/^\/product\/([^/]+)/);
 if (product) window.history.replaceState(null, '', `/#/product/${product[1]}`);
 
 const { shop, newYear } = document.documentElement.dataset; // set in the built pages (prerender.js)
-const app = <App live={shop === 'live'} newYear={newYear} />;
+const app = <App live={shop === 'live'} soon={shop === 'soon'} newYear={newYear} />;
 // The built page already holds its first look (prerender.js); then the script only wakes it up, so nothing jumps.
 const root = document.getElementById('root');
 if (root.hasChildNodes()) hydrateRoot(root, app);

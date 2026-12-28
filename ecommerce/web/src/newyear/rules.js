@@ -13,7 +13,7 @@ export const FRIENDS = {
 
 /** What the settings start with, the same as on the server. */
 export const DEFAULTS = {
-  enabled: true, previewOnly: false, start: '2026-12-28T00:00', target: '2027-01-01T00:00', timeZone: 'Asia/Kolkata', celebrationHours: 72,
+  enabled: true, previewOnly: false, onlyCountdown: true, start: '2026-12-28T00:00', target: '2027-01-01T00:00', timeZone: 'Asia/Kolkata', celebrationHours: 72,
   countdownHeading: 'An adventure into 2027 is coming!', announcement: 'Little gifts, big adventures. Start the new year with a story.',
   heading: 'Happy New Year 2027!', text: 'Welcome to another magical year of adventures!\nNew stories, new dreams and endless adventures await!',
   characters: Object.keys(FRIENDS), fireworks: true, confetti: true, backgroundMoves: true, charactersMove: true, matchTheme: true, onComputers: true, onPhones: true,

@@ -34,9 +34,17 @@ public static partial class ShopPages
 
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         var path = http.Request.Path.Value ?? "/";
-        if (!HttpMethods.IsGet(http.Request.Method) || !(path is "/" or "/index.html" or "/robots.txt" or "/sitemap.xml" || path.StartsWith("/product/", StringComparison.Ordinal)))
+        if (!HttpMethods.IsGet(http.Request.Method) || !(path is "/" or "/index.html" or "/robots.txt" or "/sitemap.xml" || path.StartsWith("/product/", StringComparison.Ordinal) || IsPageFile(path)))
         {
             await next(http);
+            return;
+        }
+
+        if (IsPageFile(path))
+        {
+            // The built pages under their own names show samples or products, so they wait for the opening too.
+            if (await http.OnlyCountdownAsync(await http.RequestServices.GetRequiredService<ShopSettingsStore>().GetNewYearAsync(http.RequestAborted))) http.Response.Redirect("/");
+            else await next(http);
             return;
         }
 
@@ -49,12 +57,22 @@ public static partial class ShopPages
             // The database is down: the landing page itself is a plain file and still opens.
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BookStudio.Shop").LogError(ex, "The home page was sent as it is");
             (http.Response.ContentType, http.Response.Headers.CacheControl) = ("text/html; charset=utf-8", "no-cache");
-            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
+            // Before the opening nobody can be recognised as the team now, so everybody gets the countdown.
+            var hidden = _newYear.HidesShopAt((http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow()) && File.Exists(Path.Combine(folder, Soon));
+            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, hidden ? Soon : PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
         }
     });
 
     /// <summary>Whether real products were on sale the last time the database answered.</summary>
     private static volatile bool _selling;
+
+    /// <summary>The New Year's settings the last time the database answered.</summary>
+    private static volatile NewYearSettings _newYear = new();
+
+    /// <summary>The countdown and nothing else (prerender.js).</summary>
+    private const string Soon = "soon.html";
+
+    private static bool IsPageFile(string path) => path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && path.LastIndexOf('/') == 0 && path != "/index.html";
 
     /// <summary>With real products the page built for them is sent, so that nobody ever sees a sample beside them.</summary>
     private static string PageFile(string folder, bool selling, NewYearPhase phase)
@@ -71,22 +89,37 @@ public static partial class ShopPages
         var store = await http.RequestServices.GetRequiredService<ShopSettingsStore>().GetAsync(ct);
         var site = store.SiteUrl.Length > 0 ? store.SiteUrl : $"{http.Request.Scheme}://{http.Request.Host}";
         http.Response.Headers.CacheControl = "no-cache";
+        var newYear = _newYear = await http.RequestServices.GetRequiredService<ShopSettingsStore>().GetNewYearAsync(ct);
+        var closed = await http.OnlyCountdownAsync(newYear);
+        var findable = store.Open && !closed;
         switch (path)
         {
             case "/robots.txt":
-                await http.Response.WriteAsync(store.Open ? $"User-agent: *\nDisallow: /admin\nDisallow: /studio\nDisallow: /api\nAllow: /api/v1/images\nSitemap: {site}/sitemap.xml\n" : "User-agent: *\nDisallow: /\n", ct);
+                await http.Response.WriteAsync(findable ? $"User-agent: *\nDisallow: /admin\nDisallow: /studio\nDisallow: /api\nAllow: /api/v1/images\nSitemap: {site}/sitemap.xml\n" : "User-agent: *\nDisallow: /\n", ct);
                 return;
             case "/sitemap.xml":
                 XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
-                var products = store.Open ? await db.Products.AsNoTracking().Where(p => p.Status == ProductStatus.Active).Select(p => new { p.Slug, p.UpdatedAt }).ToListAsync(ct) : [];
+                var products = findable ? await db.Products.AsNoTracking().Where(p => p.Status == ProductStatus.Active).Select(p => new { p.Slug, p.UpdatedAt }).ToListAsync(ct) : [];
                 http.Response.ContentType = "application/xml; charset=utf-8";
                 await http.Response.WriteAsync(new XElement(ns + "urlset", new XElement(ns + "url", new XElement(ns + "loc", site + "/")),
                     products.Select(p => new XElement(ns + "url", new XElement(ns + "loc", $"{site}/product/{p.Slug}"), new XElement(ns + "lastmod", p.UpdatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))))).ToString(), ct);
                 return;
         }
 
+        if (closed)
+        {
+            if (path != "/" || http.Request.Query.ContainsKey(Preview))
+            {
+                http.Response.Redirect("/"); // A product's page, or the preview without the team's sign-in.
+                return;
+            }
+
+            http.Response.ContentType = "text/html; charset=utf-8";
+            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, Soon), ct), ct);
+            return;
+        }
+
         _selling = await db.Products.AnyAsync(p => p.Status == ProductStatus.Active, ct);
-        var newYear = await http.RequestServices.GetRequiredService<ShopSettingsStore>().GetNewYearAsync(ct);
         // A page can't know yet whether it is on a phone, so a New Year for only one of them waits for the script.
         var phase = path is "/" or "/index.html" && !http.Request.Query.ContainsKey(Preview) && newYear is { OnComputers: true, OnPhones: true } ? newYear.PhaseAt(http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()) : NewYearPhase.Off;
         var page = await File.ReadAllTextAsync(Path.Combine(folder, PageFile(folder, _selling, phase)), ct);

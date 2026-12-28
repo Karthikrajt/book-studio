@@ -45,7 +45,7 @@ export const shopFrom = s => ({
   ...START, open: s.open && s.hasProducts, payments: s.payments, google: s.google, guest: s.guestCheckout, states: s.states, policies: s.policies, returnDays: s.returnDays, freeFrom: s.freeDeliveryFrom, delivery: s.deliveryCharge,
   sections: [...new Set([...s.homeSections.filter(id => SECTIONS[id]), ...START.sections])], hidden: s.hiddenSections, faqs: s.questions.length ? questions(s.questions) : START.faqs,
   charges: { ...START.charges, ...s.giftCharges }, sampleCharges: Object.keys(s.giftCharges).length === 0,
-  whatsApp: s.whatsApp ?? '',
+  whatsApp: s.whatsApp ?? '', onlyTeam: s.onlyTeam,
   seller: s.legalName ? { name: s.legalName, address: [s.address, s.city, `${s.state} ${s.pin}`.trim()].filter(Boolean).join(', '), email: s.email, phone: s.phone, gst: s.gstRegistered } : null,
 });
 

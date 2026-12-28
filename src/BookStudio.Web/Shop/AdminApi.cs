@@ -550,7 +550,7 @@ public static class AdminApi
         {
             input.Check();
             await settings.SaveNewYearAsync(input, ct);
-            log.Audit(http.By(), "New Year page changed", "New Year", !input.Enabled ? "Switched off" : input.PreviewOnly ? "Only the team sees it" : "Shown to visitors", http.Ip());
+            log.Audit(http.By(), "New Year page changed", "New Year", !input.Enabled ? "Switched off" : input.PreviewOnly ? "Only the team sees it" : input.OnlyCountdown ? "Visitors see only the countdown until then" : "Shown to visitors", http.Ip());
             return Results.NoContent();
         }, ct)).Needs(Permissions.Marketing);
 

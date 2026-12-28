@@ -101,7 +101,7 @@ public sealed class ShopNewYearTests(ShopSite site) : IClassFixture<ShopSite>
             return await (await site.Browser().GetAsync(path)).Content.ReadAsStringAsync();
         }
 
-        NewYearSettings On(int target) => new() { Start = today.AddDays(-9), Target = today.AddDays(target), CelebrationHours = 100 };
+        NewYearSettings On(int target) => new() { OnlyCountdown = false, Start = today.AddDays(-9), Target = today.AddDays(target), CelebrationHours = 100 };
         Assert.Contains("a countdown", await HomeAsync(On(3)));
         Assert.Contains("a celebration", await HomeAsync(On(-2)));
         Assert.DoesNotContain("a celebration", await HomeAsync(On(-8)));
@@ -109,5 +109,70 @@ public sealed class ShopNewYearTests(ShopSite site) : IClassFixture<ShopSite>
         var phones = On(3);
         phones.OnComputers = false;
         Assert.DoesNotContain("a countdown", await HomeAsync(phones));
+    }
+
+    [Fact]
+    public void The_shop_is_hidden_only_while_the_countdown_runs()
+    {
+        var n = new NewYearSettings();
+        Assert.True(n.HidesShopAt(Midnight.AddSeconds(-1)));
+        Assert.False(n.HidesShopAt(Midnight));
+        Assert.False(n.HidesShopAt(n.StartsAt.AddSeconds(-1)));
+        Assert.False(new NewYearSettings { OnlyCountdown = false }.HidesShopAt(Midnight.AddSeconds(-1)));
+        Assert.False(new NewYearSettings { Enabled = false }.HidesShopAt(Midnight.AddSeconds(-1)));
+    }
+
+    [Fact]
+    public async Task Until_the_new_year_visitors_get_only_the_countdown_and_the_team_the_whole_shop()
+    {
+        var team = await site.StaffAsync(Permissions.SuperAdmin);
+        var visitor = site.Browser();
+        var customer = site.Browser();
+        await customer.PostAsync("/api/v1/auth/register", new { name = "Buyer", email = ShopWorld.NewEmail(), password = "long enough" }, Ok);
+        var today = DateTime.UtcNow.Date;
+        async Task SaveAsync(NewYearSettings n) => Assert.Equal(Done, (await team.PutAsJsonAsync(Path, n, ShopJson.Options)).StatusCode);
+        static async Task<string> TextAsync(HttpClient who, string path) => await (await who.GetAsync(path)).Content.ReadAsStringAsync();
+        try
+        {
+            // Also when the owner left out phones: whoever comes sees the countdown.
+            await SaveAsync(new NewYearSettings { Start = today.AddDays(-9), Target = today.AddDays(3), OnPhones = false });
+            foreach (var who in new[] { visitor, customer })
+            {
+                Assert.Contains("only the countdown", await TextAsync(who, "/"));
+                foreach (var page in new[] { "/index.html", "/open.html", "/index-celebration.html", "/product/anything", "/?new-year-preview" })
+                {
+                    var answer = await who.GetAsync(page);
+                    Assert.Equal((page, HttpStatusCode.Redirect, "/"), (page, answer.StatusCode, answer.Headers.Location?.ToString()));
+                }
+
+                var shop = await who.GetAsync("/api/v1/shop", Ok);
+                Assert.True(shop.GetProperty("onlyCountdown").GetBoolean());
+                Assert.False(shop.GetProperty("onlyTeam").GetBoolean());
+                foreach (var path in new[] { "/api/v1/products", "/api/v1/products/anything" }) Assert.Equal(HttpStatusCode.Forbidden, (await who.GetAsync(path)).StatusCode);
+                foreach (var path in new[] { "/api/v1/checkout", "/api/v1/checkout/quote", "/api/v1/enquiries", "/api/v1/auth/register" }) Assert.Equal(HttpStatusCode.Forbidden, (await who.PostAsJsonAsync(path, new { items = Array.Empty<object>(), wantsNews = false, address = new { } })).StatusCode);
+                Assert.Contains("Disallow: /\n", await TextAsync(who, "/robots.txt"));
+            }
+
+            // The admin portal's own pages and sign-in never close.
+            Assert.NotEqual(HttpStatusCode.Forbidden, (await visitor.GetAsync("/admin/")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(Path)).StatusCode);
+
+            Assert.Contains("shop", await TextAsync(team, "/"));
+            Assert.DoesNotContain("only the countdown", await TextAsync(team, "/"));
+            var seen = await team.GetAsync("/api/v1/shop", Ok);
+            Assert.False(seen.GetProperty("onlyCountdown").GetBoolean());
+            Assert.True(seen.GetProperty("onlyTeam").GetBoolean());
+            await team.GetAsync("/api/v1/products", Ok);
+
+            // The moment has come: everybody is in, and nobody pressed anything.
+            await SaveAsync(new NewYearSettings { Start = today.AddDays(-9), Target = today.AddDays(-1) });
+            Assert.DoesNotContain("only the countdown", await TextAsync(visitor, "/"));
+            await visitor.GetAsync("/api/v1/products", Ok);
+            Assert.False((await visitor.GetAsync("/api/v1/shop", Ok)).GetProperty("onlyCountdown").GetBoolean());
+        }
+        finally
+        {
+            await SaveAsync(new NewYearSettings { OnlyCountdown = false });
+        }
     }
 }

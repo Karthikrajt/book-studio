@@ -574,6 +574,7 @@ production-readiness report.
 
 - The owner asked for it on 2026-12-28 and said to put it live. A countdown to midnight in India on the shop's first screen, then a celebration for
   72 hours, set up under Setup, New Year in the shop's admin. No database change, no new package. Spec: `specs/051-new-year`.
+- Since 2026-12-29 the shop opens with the New Year: until then visitors see only the countdown, and the team sees the shop.
 
 ### Phase 52 – Many more stories
 
