@@ -265,6 +265,12 @@ public sealed partial class CheckoutService(ShopDbContext db, StockService stock
 
     private async Task<List<DeliveryOption>> DeliveryAsync(CheckoutRequest request, List<(ProductVariant Variant, int Quantity)> items, decimal goods, StoreSettings store, List<string> problems, CancellationToken cancellationToken)
     {
+        if (request.Address?.StateCode is { } state && store.NoDeliveryStates.Contains(state))
+        {
+            problems.Add($"Sorry, we don't deliver to {IndianStates.Name(state)} yet.");
+            return [];
+        }
+
         var pin = request.Address?.Pin?.Trim() ?? "";
         if (pin.Length > 0 && store.NoDeliveryPins.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(p => pin.StartsWith(p, StringComparison.Ordinal)))
         {

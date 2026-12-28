@@ -131,6 +131,11 @@ public sealed class ShopShippingTests(ShopWorld shop) : IClassFixture<ShopWorld>
                 Assert.Equal([45m, 81m], (await checkout.QuoteAsync(request, null)).DeliveryOptions.Select(o => o.Price));
                 shop.Courier.Fail = "down";
                 Assert.Equal([50m], (await checkout.QuoteAsync(request, null)).DeliveryOptions.Select(o => o.Price));
+                store.NoDeliveryStates = [request.Address!.StateCode];
+                await settings.SaveAsync(store);
+                var refused = await checkout.QuoteAsync(request, null);
+                Assert.Empty(refused.DeliveryOptions);
+                Assert.Contains(refused.Problems, p => p.StartsWith("Sorry, we don't deliver to ", StringComparison.Ordinal));
             }
             finally
             {

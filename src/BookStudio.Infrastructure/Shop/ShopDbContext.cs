@@ -24,6 +24,7 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : Ide
     public DbSet<StockLevel> Stock => Set<StockLevel>();
     public DbSet<StockMove> StockMoves => Set<StockMove>();
     public DbSet<StockReservation> Reservations => Set<StockReservation>();
+    public DbSet<Town> Towns => Set<Town>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
@@ -149,6 +150,11 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : Ide
             b.HasOne<ProductVariant>().WithMany().HasForeignKey(x => x.VariantId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<Supplier>(b => Long(b, x => x.Notes));
+        builder.Entity<Town>(b =>
+        {
+            b.HasIndex(x => new { x.StateCode, x.Name }).IsUnique();
+            b.OwnsMany(x => x.Areas, a => a.ToJson());
+        });
         builder.Entity<PurchaseOrder>(b =>
         {
             b.HasIndex(x => x.Number).IsUnique();

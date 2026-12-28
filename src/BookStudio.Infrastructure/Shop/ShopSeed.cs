@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookStudio.Infrastructure.Shop;
 
-/// <summary>What the shop can't work without: the team's roles, the three shelves of the landing page and one warehouse.
+/// <summary>What the shop can't work without: the team's roles, the three shelves of the landing page, one warehouse and
+/// the towns of India for the address lists.
 /// No products, prices, tax rates or customers. Running it again adds only what is missing.</summary>
 public sealed class ShopSeed(ShopDbContext db, RoleManager<ShopRole> roles)
 {
@@ -43,6 +44,15 @@ public sealed class ShopSeed(ShopDbContext db, RoleManager<ShopRole> roles)
         if (!await db.Warehouses.AnyAsync(cancellationToken))
         {
             db.Warehouses.Add(new Warehouse { Name = "Main store", Code = "MAIN", IsDefault = true });
+        }
+
+        if (!await db.Towns.AnyAsync(cancellationToken)) // Once only: towns the owner removes stay away.
+        {
+            using var reader = new StreamReader(typeof(ShopSeed).Assembly.GetManifestResourceStream("BookStudio.Infrastructure.india-towns.txt")!);
+            while (await reader.ReadLineAsync(cancellationToken) is { } line)
+            {
+                if (line.Split('\t') is [var state, var name]) db.Towns.Add(new Town { StateCode = state, Name = name });
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);

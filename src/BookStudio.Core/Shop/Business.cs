@@ -33,6 +33,9 @@ public sealed class StoreSettings
 
     /// <summary>Starts of PIN codes we don't deliver to, with commas.</summary>
     public string NoDeliveryPins { get; set; } = "";
+
+    /// <summary>GST codes of the states we don't deliver to. PDFs can still be bought there.</summary>
+    public List<string> NoDeliveryStates { get; set; } = [];
     public int ReturnDays { get; set; }
 
     /// <summary>Off: everything is the shop's own, so the admin shows no suppliers, purchase orders or their report.</summary>

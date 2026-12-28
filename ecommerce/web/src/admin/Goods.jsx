@@ -160,7 +160,7 @@ function Variant({ v, set, remove, bundle, saved, onFile }) {
         <div className="stack"><h3>What is in this set</h3>
           {(v.parts ?? []).map((p, i) => (
             <div className="line-row" key={i}>
-              <Field label="Thing" as="select" value={p.variantId} onChange={e => set({ parts: v.parts.map((x, n) => (n === i ? { ...x, variantId: e.target.value } : x)) })}><option value="">Choose</option>{(things ?? []).filter(t => !t.isDigital && !t.isBundle).map(t => <option key={t.id} value={t.id}>{t.product}, {t.name}</option>)}</Field>
+              <Choose label="Thing" value={p.variantId} onChange={id => set({ parts: v.parts.map((x, n) => (n === i ? { ...x, variantId: id } : x)) })} options={[['', 'Choose'], ...(things ?? []).filter(t => !t.isDigital && !t.isBundle).map(t => [t.id, `${t.product}, ${t.name}`])]} />
               <Field label="How many" type="number" min="1" value={p.quantity} onChange={e => set({ parts: v.parts.map((x, n) => (n === i ? { ...x, quantity: Number(e.target.value) } : x)) })} />
               <span /><button type="button" className="plain" onClick={() => set({ parts: v.parts.filter((_, n) => n !== i) })}>Remove</button>
             </div>

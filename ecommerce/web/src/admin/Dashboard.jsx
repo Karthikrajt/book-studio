@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { call, link, post } from '../api.js';
-import { Card, Chips, Do, Empty, Field, Head, Icon, Load, Problem, Table, Tile, Wait, money, time, today, useAnswer, useDesk, words } from './kit.jsx';
+import { Card, Chips, Choose, Do, Empty, Field, Head, Icon, Load, Problem, Table, Tile, Wait, money, time, today, useAnswer, useDesk, words } from './kit.jsx';
 
 const SPANS = [['0', 'Today', 0, 0], ['7', '7 days', 6, 0], ['30', '30 days', 29, 0], ['90', '90 days', 89, 0], ['365', 'A year', 364, 0], ['own', 'Other days']];
 /** Chooses a time. Gives [from, to]. */
@@ -160,7 +160,7 @@ export function Reports({ query }) {
   return (
     <>
       <Head title="Reports"><a className="button line" download href={link(`/admin/reports/${kind}/csv?from=${from}&to=${to}`)}>Download for Excel</a></Head>
-      <Field label="Report" as="select" value={kind} onChange={e => setKind(e.target.value)}>{(kinds ?? []).filter(k => me.buysFromSuppliers || k.key !== 'suppliers').map(k => <option key={k.key} value={k.key}>{k.title}</option>)}</Field>
+      <Choose label="Report" value={kind} onChange={setKind} options={(kinds ?? []).filter(k => me.buysFromSuppliers || k.key !== 'suppliers').map(k => [k.key, k.title])} />
       {picker}
       <Card>
         {error ? <><Problem error={error} /><button className="button line" onClick={reload}>Try again</button></> : !data ? <Wait /> : <>

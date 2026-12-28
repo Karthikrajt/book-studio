@@ -120,6 +120,14 @@ main > .hint { max-width: 70ch; }
 .field label, legend { font-size: 16px; }
 .field .hint, .field .error, .fields .hint { font-size: 15px; }
 input:not([type=checkbox], [type=radio], [type=file]), select, textarea { width: 100%; min-height: var(--control); padding: 9px 14px; border: 2px solid #8496b3; border-radius: 14px; background: #fff; }
+input.choose:not([type=checkbox]) { padding-right: 40px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314234f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 20px no-repeat; text-overflow: ellipsis; }
+.choose::placeholder { color: var(--muted); opacity: 1; }
+.choices { position: fixed; inset: auto; margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border: 2px solid var(--navy); border-radius: 16px; background: #fff; color: var(--navy); box-shadow: 0 10px 30px #14234f40; list-style: none; }
+.choices li { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 11px; cursor: pointer; }
+.choices li[aria-selected=true], .choices li:not(.note):hover { background: var(--sky); }
+.choices li.now { font-weight: 800; }
+.choices li.now::after { content: '✓' / ''; margin-left: auto; padding-left: 10px; }
+.choices .note { color: var(--muted); cursor: default; }
 input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 input[type=file] { width: 100%; min-height: 76px; padding: 18px 14px; border: 2px dashed #8496b3; border-radius: 14px; background: #f4f9fd; }
 input[type=file]::file-selector-button { min-height: 40px; margin-right: 12px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font: 600 15px var(--display); }
@@ -166,7 +174,7 @@ dialog::backdrop { background: #14234f8c; }
 .find input:not([type=checkbox]) { padding-left: 48px; border-color: #8496b3; border-radius: 26px; }
 .tools .chips { flex: 1 1 100%; margin: 0 -16px; padding-inline: 16px; }
 .pill { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-left: 16px; border: 2px solid var(--sky-deep); border-radius: 22px; background: #fff; font-weight: 700; }
-.pill select { width: auto; max-width: 190px; field-sizing: content; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 20px; background: none; font-weight: 600; }
+.pill input:not([type=checkbox]) { width: auto; min-width: 84px; max-width: 200px; field-sizing: content; min-height: 40px; padding: 4px 34px 4px 10px; border: 0; border-radius: 20px; background-color: transparent; font-weight: 600; }
 @media (width >= 768px) { .find { flex: 1 1 300px; max-width: 420px; } .tools .chips { flex: 0 1 auto; margin: 0; padding-inline: 2px; } }
 .table-box { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

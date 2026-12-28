@@ -199,6 +199,12 @@ right to use it.
 | GET | `/api/v1/admin/warehouses` | signed in |
 | POST | `/api/v1/admin/warehouses` | `inventory.edit` |
 | PUT | `/api/v1/admin/warehouses/{id}` | `inventory.edit` |
+| GET | `/api/v1/admin/towns` | `settings.edit` |
+| GET | `/api/v1/admin/towns/names` | any team member |
+| GET | `/api/v1/admin/towns/states` | `settings.edit` |
+| POST | `/api/v1/admin/towns` | `settings.edit` |
+| PUT | `/api/v1/admin/towns/{id}` | `settings.edit` |
+| DELETE | `/api/v1/admin/towns/{id}` | `settings.edit` |
 | GET | `/api/v1/admin/suppliers` | `purchasing.edit` |
 | POST | `/api/v1/admin/suppliers` | `purchasing.edit` |
 | PUT | `/api/v1/admin/suppliers/{id}` | `purchasing.edit` |

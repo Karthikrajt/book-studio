@@ -548,3 +548,8 @@ production-readiness report.
 ### Phase 47 – Book Studio and the shop's admin as two apps
 
 - The owner asked on 2026-12-28 to install the studio and use it like an app, and chose two apps. Spec: `specs/047-install-as-apps`.
+
+### Phase 48 – Searchable dropdowns and a master list of places in the shop's admin
+
+- The owner asked for it on 2026-12-28. Every dropdown can be searched; states, towns and areas with PIN codes are kept under Setup.
+  Spec: `specs/048-shop-places`.

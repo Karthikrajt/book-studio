@@ -1888,6 +1888,29 @@ namespace BookStudio.Infrastructure.Shop.Migrations
                     b.ToTable("TaxCategories", "shop");
                 });
 
+            modelBuilder.Entity("BookStudio.Core.Shop.Town", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("StateCode")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StateCode", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Towns", "shop");
+                });
+
             modelBuilder.Entity("BookStudio.Core.Shop.Warehouse", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2747,6 +2770,38 @@ namespace BookStudio.Infrastructure.Shop.Migrations
                         .HasForeignKey("PurchaseOrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Shop.Town", b =>
+                {
+                    b.OwnsMany("BookStudio.Core.Shop.TownArea", "Areas", b1 =>
+                        {
+                            b1.Property<Guid>("TownId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1.Property<string>("Pin")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1.HasKey("TownId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Towns", "shop");
+
+                            b1
+                                .ToJson("Areas")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TownId");
+                        });
+
+                    b.Navigation("Areas");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Shop.WarehouseLocation", b =>

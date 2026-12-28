@@ -38,7 +38,7 @@ export function Codes({ name, title }) {
 }
 
 /* Store settings. Three pages change parts of the same settings, so each one sends the newest rest along. */
-const saveStore = async part => { const { store } = await call('/admin/settings'); return put('/admin/settings', { ...store, ...part }); };
+export const saveStore = async part => { const { store } = await call('/admin/settings'); return put('/admin/settings', { ...store, ...part }); };
 const only = (fields, from) => Object.fromEntries(fields.filter(Boolean).map(f => [f[0], from[f[0]]]));
 
 export function Store() {
@@ -46,7 +46,7 @@ export function Store() {
   return (
     <Load path="/admin/settings">{({ store, missing, states }, reload) => {
       const fields = [
-        ['part1', 'Your business', { type: 'part' }], ['legalName', 'Legal name of the business', { wide: true, maxLength: 150, hint: 'On invoices and at the end of every page.' }], ['address', 'Address', { wide: true, maxLength: 280 }], ['city', 'Town or city'], ['pin', 'PIN code', { inputMode: 'numeric', maxLength: 6 }], ['stateCode', 'State', { type: 'select', options: states.map(s => [s.code, s.name]) }], ['gstin', 'GSTIN', { maxLength: 15, hint: 'Empty: not registered, and no tax is shown or collected.' }],
+        ['part1', 'Your business', { type: 'part' }], ['legalName', 'Legal name of the business', { wide: true, maxLength: 150, hint: 'On invoices and at the end of every page.' }], ['address', 'Address', { wide: true, maxLength: 280 }], ['stateCode', 'State', { type: 'select', options: states.map(s => [s.code, s.name]) }], ['city', 'Town or city', { type: 'town', state: v => v.stateCode }], ['pin', 'PIN code', { type: 'pin', state: v => v.stateCode, town: v => v.city }], ['gstin', 'GSTIN', { maxLength: 15, hint: 'Empty: not registered, and no tax is shown or collected.' }],
         ['part2', 'How customers reach you', { type: 'part' }], ['email', 'Email for customers', { type: 'email' }], ['phone', 'Phone for customers', { type: 'tel' }], ['siteUrl', 'Web address of the shop', { type: 'url', placeholder: 'https://', wide: true, hint: 'For links in emails and for sign-in with Google.' }], ['part3', 'Orders', { type: 'part' }], ['invoicePrefix', 'Letters before invoice numbers', { maxLength: 5 }], ['minutesToPay', 'Minutes to pay', { type: 'number', step: 1, min: 10, hint: 'The things are kept that long.' }], ['guestCheckout', 'People can order without an account', { type: 'tick' }],
         ['part4', 'Your products', { type: 'part' }], ['buysFromSuppliers', 'We also buy from suppliers', { type: 'tick', wide: true, hint: 'Off: everything is your own. On: Suppliers and Purchase orders show under Products.' }],
       ];
@@ -68,7 +68,7 @@ export function Delivery() {
     <Load path="/admin/settings">{({ store }, reload) => {
       const fields = [
         ['deliveryCharge', 'Delivery charge for one order (₹)', { type: 'number', hint: 'Empty: not decided, so nothing with a parcel can be ordered. 0: always free.' }], ['freeDeliveryFrom', 'Free from (₹, optional)', { type: 'number' }], ['shippingTaxPercent', 'GST on the delivery charge (%)', { type: 'number', hint: 'Ask your accountant. Used only with a GSTIN.' }],
-        ['liveRatesFrom', 'Real courier prices at the checkout', { type: 'select', options: [['', 'No, use my charge'], ['shiprocket', 'From Shiprocket'], ['delhivery', 'From Delhivery']], hint: 'If the courier doesn’t answer, your charge above is used.' }], ['noDeliveryPins', 'PIN codes we don’t deliver to', { hint: 'How they start, with commas: 19, 744', wide: true }], ['returnDays', 'Days to ask for a return', { type: 'number', step: 1, hint: '0: no limit is shown or used.' }],
+        ['liveRatesFrom', 'Real courier prices at the checkout', { type: 'select', options: [['', 'No, use my charge'], ['shiprocket', 'From Shiprocket'], ['delhivery', 'From Delhivery']], hint: 'If the courier doesn’t answer, your charge above is used.' }], ['noDeliveryPins', 'PIN codes we don’t deliver to', { hint: 'How they start, with commas: 19, 744. Whole states: Setup, States, cities and places.', wide: true }], ['returnDays', 'Days to ask for a return', { type: 'number', step: 1, hint: '0: no limit is shown or used.' }],
       ];
       return (
         <>

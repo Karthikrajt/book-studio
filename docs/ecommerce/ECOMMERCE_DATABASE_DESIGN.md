@@ -120,6 +120,14 @@ Store settings as JSON.
 
 `Key` character varying(300), `Json` text, `UpdatedAt` timestamp with time zone
 
+### Towns
+
+The master list behind the admin's address dropdowns. No other table points to it: addresses keep the name as text.
+
+`Id` uuid, `StateCode` character varying(300), `Name` character varying(300), `Areas` jsonb? (name and PIN code of each area)
+
+Unique: `StateCode`, `Name`.
+
 ### Suppliers
 
 Who we buy from.

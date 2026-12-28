@@ -69,7 +69,7 @@ function NewParcel({ o, back, close, reload }) {
           {ready.find(w => w.key === v.provider)?.rates && <>
             <div><Do className="button line" onError={setRefused} work={async () => setRates(await post(`/admin/shipments/rates/${o.id}`, body(v)))}>Ask for prices</Do></div>
             <Problem error={refused} />
-            {rates && (rates.length ? <Field label="Courier" as="select" value={v.courierId ?? ''} onChange={e => set({ courierId: e.target.value || null })}><option value="">The one they suggest</option>{rates.map(r => <option key={r.courierId} value={r.courierId}>{r.courierName}, {money(r.price)}{r.days ? `, ${r.days} days` : ''}</option>)}</Field> : <p className="hint">No courier serves this address with this parcel.</p>)}
+            {rates && (rates.length ? <Choose label="Courier" value={v.courierId} onChange={id => set({ courierId: id || null })} options={[['', 'The one they suggest'], ...rates.map(r => [r.courierId, `${r.courierName}, ${money(r.price)}${r.days ? `, ${r.days} days` : ''}`])]} /> : <p className="hint">No courier serves this address with this parcel.</p>)}
           </>}
         </div>
       )}</Form>

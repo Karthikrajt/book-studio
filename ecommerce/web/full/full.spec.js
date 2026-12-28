@@ -27,6 +27,13 @@ function strict(page) {
   page.on('response', r => { if (r.status() >= 500) bad.push(`${r.status()} ${r.url()}`); });
   return bad;
 }
+/** The admin's dropdown: open it, type a part of the name, tap it. */
+async function choose(field, name, type = name) {
+  await field.click();
+  await field.pressSequentially(type);
+  await field.page().getByRole('option', { name, exact: true }).click();
+  await expect(field).toHaveAttribute('aria-expanded', 'false');
+}
 async function signIn(page) {
   await page.goto('/admin/');
   await page.getByLabel('Email').fill('owner@shop.test');
@@ -97,7 +104,7 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
 
   await page.goto('/admin/#/products/new');
   await page.getByLabel('Name', { exact: true }).fill(PRODUCT);
-  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Books' });
+  await choose(page.getByLabel('Category', { exact: true }), 'Books', 'boo');
   await page.getByLabel('One sentence, for the shelf').fill('A picnic to colour.');
   await page.getByLabel('Description', { exact: true }).fill('Dishu and Ruva have a picnic.\nThirty pages.');
   await page.getByLabel('What the buyer gets, one thing on each line').fill('One printed book');
@@ -133,7 +140,7 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
   // Two more are made, and one of those numbers was wrong.
   for (const [what, label, number, total] of [['New pieces made', 'How many new ones', '2', '5'], ['Counted', 'How many you counted', '3', '3']]) {
     await page.getByRole('button', { name: 'Change' }).click();
-    await page.getByLabel('What happened?').selectOption({ label: what });
+    await choose(page.getByLabel('What happened?'), what);
     await page.getByLabel(label).fill(number);
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(page.locator('td[data-label="Free to sell"]')).toContainText(total);
@@ -146,14 +153,42 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
   await page.goto('/admin/#/suppliers');
   await expect(page.getByRole('heading', { name: 'Suppliers are switched off' })).toBeVisible();
   await page.goto('/admin/#/reports');
-  await expect(page.getByLabel('Report').locator('option', { hasText: 'Refunds' })).toHaveCount(1);
-  await expect(page.getByLabel('Report').locator('option', { hasText: 'supplier' })).toHaveCount(0);
+  await page.getByLabel('Report').click();
+  await expect(page.getByRole('option', { name: 'Refunds' })).toHaveCount(1);
+  await expect(page.getByRole('option', { name: /supplier/ })).toHaveCount(0);
   await page.goto('/admin/#/store');
   await page.getByLabel('We also buy from suppliers').check();
   await saved(page, save(page));
   await page.goto('/admin/#/suppliers');
   await expect(page.getByRole('button', { name: 'New supplier' })).toBeVisible();
   await expect(suppliers).toBeVisible();
+
+  // The master list of places: a new area gives its PIN code to every address.
+  await page.goto('/admin/#/places');
+  await page.getByRole('searchbox', { name: 'State' }).fill('tamil');
+  await page.getByRole('link', { name: 'Tamil Nadu' }).click();
+  await page.getByRole('searchbox', { name: 'Town or city' }).fill('chennai');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Change' }).click();
+  await page.getByRole('button', { name: 'Add an area' }).click();
+  await page.getByLabel('Area', { exact: true }).fill('T Nagar');
+  await page.getByLabel('PIN code').fill('600017');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('tbody')).toContainText('T Nagar 600017');
+  await page.goto('/admin/#/warehouses');
+  await page.getByRole('button', { name: 'Change' }).click();
+  await choose(page.getByLabel('State'), 'Tamil Nadu', 'nadu');
+  await choose(page.getByLabel('Town or city'), 'Chennai', 'chenn');
+  await choose(page.getByLabel('PIN code'), 'T Nagar, 600017', 'nagar');
+  await expect(page.getByLabel('PIN code')).toHaveValue('600017');
+  await page.getByLabel('Town or city').fill('A village not listed'); // Any other name is fine too.
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('A village not listed, Tamil Nadu, 600017')).toBeVisible();
+  await page.goto('/admin/#/places');
+  await page.getByRole('searchbox', { name: 'State' }).fill('goa');
+  await page.getByRole('row', { name: /^Goa/ }).getByRole('button', { name: 'Stop delivery' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Stop delivery' }).click();
+  await expect(page.getByRole('row', { name: /^Goa/ })).toContainText('No delivery');
 
   await page.goto('/admin/#/coupons');
   await page.getByRole('button', { name: 'New coupon' }).click();
@@ -318,7 +353,7 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
     const pages = [...new Set(await page.locator('.side nav a').evaluateAll(links => links.map(a => a.getAttribute('href'))))];
     expect(pages.length).toBeGreaterThan(28);
     const first = async list => (await (await page.request.get(`${API}/${list}`)).json()).items.at(-1).id;
-    for (const address of [...pages, '#/setup', '#/me', `#/orders/${await first('orders')}`, `#/products/${await first('products')}`, '#/products/new']) {
+    for (const address of [...pages, '#/setup', '#/me', `#/orders/${await first('orders')}`, `#/products/${await first('products')}`, '#/products/new', '#/places/33']) {
       await page.goto(`/admin/${address}`);
       await expect(page.locator('main h1')).toBeVisible();
       await expect(page.locator('main .loading')).toHaveCount(0);
@@ -334,6 +369,11 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
     await expect(page.getByLabel('How many you counted')).toBeInViewport();
     bad.push(...(await new AxeBuilder({ page }).include('dialog').analyze()).violations.map(v => `dialog ${v.id}: ${v.nodes[0].html}`));
     await shot(page, `${size}-dialog`);
+    // A dropdown in it: open, it is on the screen and readable for everyone.
+    await page.getByLabel('What happened?').click();
+    await expect(page.getByRole('option', { name: 'Damaged' })).toBeInViewport();
+    bad.push(...(await new AxeBuilder({ page }).include('dialog').analyze()).violations.map(v => `dropdown ${v.id}: ${v.nodes[0].html}`));
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${size}-dropdown.png` });
     expect(bad).toEqual([]);
   });
 }

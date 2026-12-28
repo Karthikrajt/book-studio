@@ -20,6 +20,24 @@ public sealed class Warehouse
     public List<WarehouseLocation> Locations { get; set; } = [];
 }
 
+/// <summary>A town or city the owner's address lists offer. Addresses keep the name as text, so a change here never touches an order.</summary>
+public sealed class Town
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+
+    /// <summary>The GST code of its state (<see cref="IndianStates"/>).</summary>
+    public string StateCode { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<TownArea> Areas { get; set; } = [];
+}
+
+/// <summary>A part of a town with its PIN code, such as "T Nagar, 600017".</summary>
+public sealed class TownArea
+{
+    public string Name { get; set; } = "";
+    public string Pin { get; set; } = "";
+}
+
 /// <summary>A place inside a warehouse, such as "Shelf A2".</summary>
 public sealed class WarehouseLocation
 {

@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Prompts\default-prompts.json" />
+    <EmbeddedResource Include="Shop\india-towns.txt" LogicalName="BookStudio.Infrastructure.india-towns.txt" />
     <!-- The classic character library (Phase 37), built by data/character-library/build.py. -->
     <EmbeddedResource Include="..\..\data\character-library\master_characters.json" LogicalName="BookStudio.Infrastructure.master_characters.json" />
     <!-- Book fonts: Fredoka (titles) and Nunito (text), both SIL Open Font License 1.1 (see the OFL files). -->

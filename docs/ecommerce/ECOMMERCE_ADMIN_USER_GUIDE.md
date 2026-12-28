@@ -36,6 +36,14 @@ You can make your own roles in **Roles**. Nobody can give away more than they ma
 6. **Products**: put the first ones on sale. From that moment the samples are gone.
 7. Make one test order yourself. Then **Store details → Open the shop**.
 
+## Dropdowns and places
+
+- **Every dropdown can be searched:** tap it, type a few letters, choose.
+- **Setup → States, cities and places** is the list behind every address in the admin. It starts with about 3,400 towns. Tap a state to add, change
+  or delete a town, or to give a town its **areas with PIN codes**; choosing an area then fills in the PIN code. A town that isn't in the list can
+  still be typed.
+- **Stop delivery** beside a state: customers there can't order parcels, only PDFs. The states themselves are the government's GST list.
+
 ## Selling a book from Book Studio
 
 A book shows in **Books from Book Studio** within 15 minutes after you approved it at Gate 3 (**Look for new books** does it at once).
