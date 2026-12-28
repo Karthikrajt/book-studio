@@ -848,7 +848,9 @@
     "category": "Drawing",
     "outputFormat": "image",
     "notes": "Draws one view (front, side, full body or expressions) of a character's reference pictures in Settings → Characters. Approved pictures are sent with every drawing of that character.",
-    "replaces": ["Character reference picture for a children's picture book. The character is {{Name}}: {{Description}} Show: {{View}}. Cute rounded cartoon style with bold, clean dark outlines, flat cheerful colours and a friendly face with big eyes. Plain pure white background, the character alone and centred, with nothing else in the picture. Keep every detail of the description exactly: hair, face, clothes, colours and size. No text, letters, labels, logos, signatures or frames. Original design only: not a known character, brand or real person. {{Note}}"],
+    "replaces": [
+      "Character reference picture for a children's picture book. The character is {{Name}}: {{Description}} Show: {{View}}. Cute rounded cartoon style with bold, clean dark outlines, flat cheerful colours and a friendly face with big eyes. Plain pure white background, the character alone and centred, with nothing else in the picture. Keep every detail of the description exactly: hair, face, clothes, colours and size. No text, letters, labels, logos, signatures or frames. Original design only: not a known character, brand or real person. {{Note}}"
+    ],
     "text": "Character reference picture for a children's picture book. The character is {{Name}}: {{Description}} Show: {{View}}. Cute rounded cartoon style with bold, clean dark outlines, flat cheerful colours and a friendly face with big eyes. Flat pure white background from edge to edge, with no glow, halo, gradient, shadow or colour behind the character. The character is alone and centred, with nothing else in the picture. Keep every detail of the description exactly: hair, face, clothes, colours and size. No text, letters, labels, logos, signatures or frames. Original design only: not a known character, brand or real person. {{Note}}",
     "samples": {
       "Name": "Dishu",
@@ -1200,17 +1202,49 @@
           "minLength": 1
         },
         "cast": {
-          "type": ["array", "null"],
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "object",
-            "required": ["name", "look"],
+            "required": [
+              "name",
+              "look"
+            ],
             "properties": {
-              "name": { "type": "string", "minLength": 1 },
-              "look": { "type": "string", "minLength": 1 },
-              "face": { "type": ["string", "null"] },
-              "clothes": { "type": ["string", "null"] },
-              "size": { "type": ["string", "null"] },
-              "always": { "type": ["string", "null"] }
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "look": {
+                "type": "string",
+                "minLength": 1
+              },
+              "face": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "clothes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "always": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
             }
           }
         },
@@ -1256,8 +1290,18 @@
                 "type": "string",
                 "minLength": 1
               },
-              "time": { "type": ["string", "null"] },
-              "shot": { "type": ["string", "null"] },
+              "time": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shot": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "mood": {
                 "type": [
                   "string",
@@ -2116,23 +2160,68 @@
     "category": "Planning",
     "outputFormat": "text",
     "notes": "Added to the page list for a \"colouring with example\" book: every page stars its own original character.",
-    "text": "This is a colouring book of characters: each page stars ONE character, big and clear, doing one thing, with at most three simple things around it. Unless the page shows the main characters, invent a new character for it, and give each one a different look: age, hairstyle, body, clothes and colours. When the idea mentions films, film stars, heroes or novels, invent new characters with that feeling (such as a stunt pilot, a village hero, a dancer, a detective, a space captain or a funny inventor). Never copy or hint at a real person, or at a character from a film, book, game or show, also not under another name. The subject says who it is, how they look, what they wear and what they do. The name is the character's own first name and what they are, such as \"Meera the Stunt Pilot\". The fact is one true, simple sentence about what the character does or uses, never about a real person.",
+    "text": "This is a colouring book of characters: each page stars ONE character, clear to see, doing one thing, with at most three simple things around it. Unless the page shows the main characters, invent a new character for it, and give each one a different look: age, hairstyle, body, clothes and colours. When the idea mentions films, film stars, heroes or novels, invent new characters with that feeling (such as a stunt pilot, a village hero, a dancer, a detective, a space captain or a funny inventor). Never copy or hint at a real person, or at a character from a film, book, game or show, also not under another name. The subject says who it is, how they look, what they wear and what they do. The name is the character's own first name and what they are, such as \"Meera the Stunt Pilot\". The fact is one true, simple sentence about what the character does or uses, never about a real person.",
+    "samples": {},
+    "replaces": [
+      "This is a colouring book of characters: each page stars ONE character, big and clear, doing one thing, with at most three simple things around it. Unless the page shows the main characters, invent a new character for it, and give each one a different look: age, hairstyle, body, clothes and colours. When the idea mentions films, film stars, heroes or novels, invent new characters with that feeling (such as a stunt pilot, a village hero, a dancer, a detective, a space captain or a funny inventor). Never copy or hint at a real person, or at a character from a film, book, game or show, also not under another name. The subject says who it is, how they look, what they wear and what they do. The name is the character's own first name and what they are, such as \"Meera the Stunt Pilot\". The fact is one true, simple sentence about what the character does or uses, never about a real person."
+    ]
+  },
+  {
+    "key": "example.variety-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a \"colouring with example\" book. {looks} is the view and the colours that the app chose for each page.",
+    "text": "No two pages may look alike: a buyer who turns the pages must see a new place, a new action and new things every time. The app has already chosen how each page is seen and coloured: {looks} Write a subject for each page that suits its view, time, weather and colours, and keep this order. Say the action, the place and the two or three things around the character, for example an animal friend, a boat, a drum, a kite, a doorway, a market stall or a snowy path. Don't write the view or the colours in the subject. Use each kind of place and each pose once. Not every page is a hill, a pond, a beach or a tree with clouds. Every fact is different too.",
+    "samples": {
+      "looks": "Page 1: seen from the side; early morning, peach and pale pink sky. Page 2: seen from far away; deep blue night."
+    }
+  },
+  {
+    "key": "example.views",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "How the pages of a \"colouring with example\" book are seen, one per line. Page 1 gets the first line, page 2 the second, and so on, again and again.",
+    "text": "seen from the side, the whole body in movement across the picture\nclose up: the head and shoulders fill the picture, with only a hint of the place behind\nseen from far away: the character is small in a wide, open landscape or a big building\nseen from low down, looking up at the character against the sky or a ceiling\nstanding or sitting at the left side, looking at something large and interesting on the right\nseen from above, looking down on the character and the ground around it\nseen from behind, looking with the character at the view in front\nresting or sitting low in the lower right corner, with something tall rising beside it\nin the middle of a jump, a turn or a dance, tilted, with arms and clothes in motion\nframed by a doorway, an arch, leaves or curtains in the foreground, the character further back\nbusy with both hands at one task, seen from the waist up, the thing it works on large in front",
     "samples": {}
+  },
+  {
+    "key": "example.colours",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "The light and colours of the pages of a \"colouring with example\" book, one set per line, used in turn. After the | is the colour of a library character's clothes on that page.",
+    "text": "early morning: peach and pale pink sky, mint green ground, small touches of gold | deep blue\nclear night: royal blue sky with a big pale moon and stars, blue-violet ground, warm yellow lights | saffron yellow\nfestival evening: magenta, marigold orange and turquoise decorations against a violet sky | emerald green\nrainy day: soft grey-blue sky, teal leaves, silver puddles, one bright red thing | bright yellow\nautumn: cream sky, rust, gold and wine-red leaves, brown ground | teal\ndeep jungle: many greens from lime to emerald, almost no sky, bright pink flowers | orange\ndesert noon: pale turquoise sky, sand yellow and terracotta ground | purple\nwinter mountains: white snow, ice blue and lilac shadows drawn as flat shapes, pale yellow sky | crimson red\nunder or beside the sea: turquoise and aqua water, coral pink and yellow sea life | white with a red border\nsunset: glowing orange and rose sky, purple hills, dark blue-green ground | cream and gold\nspring garden: pale lemon sky, pink and white blossom, fresh light green | violet\ninside a palace or a home: warm ochre walls, patterned red and blue textiles, green plants, no sky | sky blue\nbefore a storm: slate blue clouds, golden light on the fields, olive green | magenta pink",
+    "samples": {}
+  },
+  {
+    "key": "example.page-look",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "One page's own look, added to its picture. {view} and {colours} come from the two lists; {clothes} is the clothes colour of a library character, or empty.",
+    "text": "This page must look clearly different from the other pages of the book. View: {view}. Light and colours of this page: {colours}. Use these colours for the sky, the ground and the background, and not the usual blue sky with green hills and white clouds, unless they are named here. When the scene itself names a time of day, a weather or a place, follow the scene and choose other colours around it. {clothes}",
+    "samples": {
+      "view": "seen from the side, the whole body in movement",
+      "colours": "early morning: peach and pale pink sky, mint green ground",
+      "clothes": ""
+    }
   },
   {
     "key": "example.picture",
     "category": "Drawing",
     "outputFormat": "image",
     "notes": "The finished colour picture of a \"colouring with example\" page. The app takes the page to colour from its black outlines, so every shape needs one.",
-    "text": "A finished colouring-book page for ages {ageRange}, coloured in: {subject}. {character} Draw it like a clean printed cartoon: bold, solid BLACK outlines of even weight around every single shape, also hair, leaves, clouds, water and everything in the background, and every shape closed. Fill each shape with one flat, bright colour. No shading, no gradients, no highlights, no texture, no hatching, no coloured outlines and no shape without an outline. Hair is one flat colour, lighter than black, with at most five simple black lines in it. Dark things are drawn in a mid colour, never black; only the outlines and the pupils of the eyes are black. The character is big and centred, with a simple scene and large open shapes. Friendly face. No text, letters, numbers, signature, frame or border. Original design only: no known characters, brands, logos or real people. {note} {{VisualBible}} {{References}}",
+    "text": "A finished colouring-book page for ages {ageRange}, coloured in: {subject}. {character} Draw it like a clean printed cartoon: thick, bold, solid BLACK outlines of even weight, like a wide marker pen, around every single shape, also hair, leaves, clouds, water and everything in the background, and every shape closed. Fill each shape with one flat, bright colour. No shading, no gradients, no highlights, no texture, no hatching, no coloured outlines and no shape without an outline. Hair is one flat colour, lighter than black, with at most five simple black lines in it. Dark things are drawn in a mid colour, never black; only the outlines and the pupils of the eyes are black. Large open shapes. Faces are friendly when they can be seen. {{PageLook}} No text, letters, numbers, signature, frame or border. Original design only: no known characters, brands, logos or real people. {note} {{VisualBible}} {{References}}",
     "samples": {
       "ageRange": "4-8",
       "subject": "Meera, a girl with a short bob and a green flying jacket, waves from her small yellow aeroplane",
       "character": "",
       "note": "",
       "VisualBible": "",
-      "References": ""
-    }
+      "References": "",
+      "PageLook": ""
+    },
+    "replaces": [
+      "A finished colouring-book page for ages {ageRange}, coloured in: {subject}. {character} Draw it like a clean printed cartoon: bold, solid BLACK outlines of even weight around every single shape, also hair, leaves, clouds, water and everything in the background, and every shape closed. Fill each shape with one flat, bright colour. No shading, no gradients, no highlights, no texture, no hatching, no coloured outlines and no shape without an outline. Hair is one flat colour, lighter than black, with at most five simple black lines in it. Dark things are drawn in a mid colour, never black; only the outlines and the pupils of the eyes are black. The character is big and centred, with a simple scene and large open shapes. Friendly face. No text, letters, numbers, signature, frame or border. Original design only: no known characters, brands, logos or real people. {note} {{VisualBible}} {{References}}"
+    ]
   },
   {
     "key": "example.vision-check",
@@ -2208,10 +2297,13 @@
     "category": "Planning",
     "outputFormat": "text",
     "notes": "Added to the page list of a colouring book with characters from the character library. {pages} says which character each page shows, with its look and old tale.",
-    "text": "This is a colouring book of characters from old tales. Each page shows ONE of them, large, in a simple, friendly scene from its own tale. The app has already chosen who is on each page, so keep this order: {pages} Write each subject in English as the character's exact name as given here, then what it does and where, such as \"Tortoise walking past a sleeping tree by the road\". When a character has more than one page, every scene is clearly different. The name is the character's name; when it has more than one page, add one or two words about the scene, such as \"Tortoise at the Finish\". The fact is one gentle sentence about the character's old tale, only from the notes given here. Choose a calm or happy moment: nobody is hurt, eaten or frightened, and nobody holds a weapon. Gods and sacred figures are shown with respect. Don't invent other characters.",
+    "text": "This is a colouring book of characters from old tales. Each page shows ONE of them in a simple scene from its own tale. The app has already chosen who is on each page, so keep this order: {pages} Write each subject in English as the character's exact name as given here, then what it does and where, such as \"Tortoise walking past a sleeping tree by the road\". When a character has more than one page, every scene is clearly different in place, action, pose and the things around it: think of indoor and outdoor places, water, sky, night, weather, festivals, animals and quiet moments, and never use the same place or pose twice. The name is the character's name; when it has more than one page, add one or two words about the scene, such as \"Tortoise at the Finish\". The fact is one gentle, true sentence, different on every page: something the character does in its old tale, only from the notes given here, or, when the notes are used up, something true about an animal, plant, thing or place in the picture. Never write only that a character is kind, strong or known for something. Choose a calm or happy moment: nobody is hurt, eaten or frightened, and nobody holds a weapon. Gods and sacred figures are shown with respect. Don't invent other characters.",
     "samples": {
       "pages": "Page 1: Tortoise: a small old tortoise with a green shell. Tortoise is patient, from the old tale \"The Tortoise and the Hare\" (Greek): a slow tortoise wins a race against a hare who naps."
-    }
+    },
+    "replaces": [
+      "This is a colouring book of characters from old tales. Each page shows ONE of them, large, in a simple, friendly scene from its own tale. The app has already chosen who is on each page, so keep this order: {pages} Write each subject in English as the character's exact name as given here, then what it does and where, such as \"Tortoise walking past a sleeping tree by the road\". When a character has more than one page, every scene is clearly different. The name is the character's name; when it has more than one page, add one or two words about the scene, such as \"Tortoise at the Finish\". The fact is one gentle sentence about the character's old tale, only from the notes given here. Choose a calm or happy moment: nobody is hurt, eaten or frightened, and nobody holds a weapon. Gods and sacred figures are shown with respect. Don't invent other characters."
+    ]
   },
   {
     "key": "library.allowed",
@@ -2222,5 +2314,21 @@
     "samples": {
       "names": "Tortoise and Hare"
     }
+  },
+  {
+    "key": "grownup.plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a book for adults. The planning prompt speaks of children; this turns it around.",
+    "text": "IMPORTANT: this book is for ADULTS, not for children. Wherever these instructions speak of children, read grown-up readers. Plan rich, calm and dignified scenes that an adult enjoys colouring for an hour: ornate architecture, landscapes with depth, patterned textiles, jewellery, flowers, borders and decorative motifs, all with shapes that can still be coloured. Nothing babyish or cute: no toys, no smiling clouds or animals, no \"little friend\" and no \"fun-filled\". Leave hero empty unless the theme needs one adult character. The title, subtitle, page names, facts and blurb speak to adults in a warm, calm, intelligent voice; the facts may tell something of the history, the craft or the culture. The blurb says who the book is for: adults who want to relax and make something beautiful. The four helps lines say what an adult gets from it, such as \"Unwind after a long day\".",
+    "samples": {}
+  },
+  {
+    "key": "grownup.style",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the look, the pictures and the cover of a book for adults, in place of the children's cartoon style.",
+    "text": "IMPORTANT: this book is for ADULTS. This replaces every word about a children's, cute or cartoon style: draw in an elegant, decorative illustration style for grown-ups, with natural adult proportions, a small head, normal-sized expressive eyes, a calm and dignified face and a graceful body. No big round eyes, no chubby or toy-like shapes, no childish smile. Add rich but clear pattern: borders on cloth, jewellery, carved stone, leaves and flowers, each shape closed and large enough to colour with a pencil. Outlines stay bold and black. Still suitable for every reader: nothing scary, violent or romantic.",
+    "samples": {}
   }
 ]

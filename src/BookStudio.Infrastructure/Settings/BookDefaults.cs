@@ -557,7 +557,20 @@ public sealed record BookTexts
         _ => this,
     };
 
-    public IEnumerable<string> All => [CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, GuideHeading, GuideColours, ExampleIntroLine, DrawOwnHeading];
+    // ---- Books for adults: these replace the children's words above ----
+
+    public string GrownUpWelcomeHeading { get; set; } = "Welcome!";
+    public string GrownUpBackHeading { get; set; } = "Inside this book:";
+
+    /// <summary>The line about the company in a book for adults. Empty prints nothing.</summary>
+    public string GrownUpTagline { get; set; } = "";
+
+    /// <summary>The words for the readers of one book: a book for adults isn't addressed to children.</summary>
+    public BookTexts ForReaders(string? ageRange) => GrownUps.Are(ageRange)
+        ? this with { WelcomeHeading = GrownUpWelcomeHeading, BackHeading = GrownUpBackHeading, BrandTagline = GrownUpTagline }
+        : this;
+
+    public IEnumerable<string> All => [GrownUpWelcomeHeading, GrownUpBackHeading, GrownUpTagline, CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, GuideHeading, GuideColours, ExampleIntroLine, DrawOwnHeading];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
@@ -569,7 +582,7 @@ public sealed record BookTexts
             return "Each piece of book wording can be up to 400 characters.";
         }
 
-        if (BrandTagline.Length > 80)
+        if (BrandTagline.Length > 80 || GrownUpTagline.Length > 80)
         {
             return "The company tagline can be up to 80 characters, so it fits on the cover.";
         }

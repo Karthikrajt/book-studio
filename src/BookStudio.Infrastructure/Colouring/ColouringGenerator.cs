@@ -86,6 +86,8 @@ public sealed partial class ColouringGenerator(
                 values["HeroPlan"] = ColourExample.PlanText(book.HeroPresence, book.PageCount);
             }
 
+            var grownUp = await GrownUpAsync(book, "grownup.plan", cancellationToken);
+
             if (book.KiteSquad)
             {
                 values["HeroPlan"] = await squad.PagePlanAsync(cancellationToken);
@@ -104,8 +106,23 @@ public sealed partial class ColouringGenerator(
                 values["BookKind"] = rule.Render(new Dictionary<string, string> { ["steps"] = HowToDraw.Steps(book.AgeRange).ToString() }).Trim();
             }
 
+            if (book.Type == BookType.ColourByExample)
+            {
+                // The app gives every page its own view and colours; the AI finds a scene that fits them.
+                var looks = new List<string>();
+                for (var number = 1; number <= book.PageCount; number++)
+                {
+                    var look = await PageLookAsync(number, cancellationToken);
+                    looks.Add($"Page {number}: {look.View}; {look.Colours}.");
+                }
+
+                values["BookKind"] += " " + (await prompts.GetAsync("example.variety-plan", cancellationToken)).Render(new Dictionary<string, string> { ["looks"] = string.Join(" ", looks) }).Trim();
+            }
+
+            values["BookKind"] = (values["BookKind"] + grownUp).Trim();
+
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
-            var plan = ParsePageList(result.Text, book.PageCount);
+            var plan = WithoutRepeatedFacts(ParsePageList(result.Text, book.PageCount));
             if (fromLibrary.Count > 0)
             {
                 // The app, not the AI, decides who gets a page, so nobody the owner chose is left out.
@@ -118,7 +135,8 @@ public sealed partial class ColouringGenerator(
                 ? plan.Pages.Select(p => KiteSquad.On(team, p.Subject).Count > 0).ToList()
                 : brandHeroes.Length > 0
                 ? HeroPresenceRules.Assign(book.HeroPresence, plan.Pages.Count, plan.Pages.Select(p => p.WithHeroes).ToList())
-                : Enumerable.Repeat(true, plan.Pages.Count).ToList();
+                // Without the brothers by choice (a book for adults), a page of these books has its own character.
+                : Enumerable.Repeat(book.HeroPresence != HeroPresence.None || (fromLibrary.Count == 0 && book.Type == BookType.Colouring), plan.Pages.Count).ToList();
 
             if (string.IsNullOrWhiteSpace(book.Title) && !string.IsNullOrWhiteSpace(plan.Title))
             {
@@ -202,7 +220,7 @@ public sealed partial class ColouringGenerator(
             ["title"] = string.IsNullOrWhiteSpace(book.Title) ? plan.Title ?? "" : book.Title,
             ["heroes"] = MainCharacters(brandHeroes, plan.Hero, cast),
             ["subjects"] = string.Join("; ", plan.Pages.Take(12).Select(p => p.Subject)),
-            ["note"] = $"{(style.Length == 0 ? "" : $"The book's art style is fixed, and everything you write must fit it: {style}")} {(string.IsNullOrWhiteSpace(note) ? "" : $"Owner's note for this try: {note}")}".Trim(),
+            ["note"] = $"{(style.Length == 0 ? "" : $"The book's art style is fixed, and everything you write must fit it: {style}")} {(string.IsNullOrWhiteSpace(note) ? "" : $"Owner's note for this try: {note}")}{await GrownUpAsync(book, "grownup.style", cancellationToken)}".Trim(),
         };
         var result = await ai.PromptJsonAsync(book.Id, "visual bible", template, values, cancellationToken: cancellationToken);
         var bible = VisualBible.Parse(result.Text)
@@ -221,7 +239,7 @@ public sealed partial class ColouringGenerator(
     /// <summary>What the pages of each kind of book look like, for the visual bible's prompt.</summary>
     private const string StoryPictures = "every page and the cover are full-colour illustrations, one scene each, with a calm area for the printed words";
     private const string ComicPictures = "every page is a full-colour comic page of a few panels, and the cover is in full colour";
-    private const string ExamplePictures = "every page is a flat-colour cartoon with bold black outlines around every shape and no shading, because the same picture is printed small in colour and large as outlines for the child to colour; the cover is in full colour";
+    private const string ExamplePictures = "every page is a flat-colour cartoon with bold black outlines around every shape and no shading, because the same picture is printed small in colour and large as outlines to colour; every page has its own view, time of day, weather and colours, chosen by the app, so no rule, background or world entry may fix those; the cover is in full colour";
     private const string LineArtPictures = "the pages are black outlines on white with no colour or shading; only the cover is in colour";
 
     /// <summary>Gate 1 "New look": writes only a new visual bible (one guarded text call) into a new version. The
@@ -523,7 +541,7 @@ public sealed partial class ColouringGenerator(
 
         var coverIndex = 0;
         var examples = book.Type == BookType.ColourByExample ? new List<LayoutExample>() : null;
-        var texts = settings.Texts.For(book.Type);
+        var texts = settings.Texts.For(book.Type).ForReaders(book.AgeRange);
         var activityBook = book.Type == BookType.Activity;
         var answers = new List<LayoutAnswer>();
         foreach (var page in version.Pages.OrderBy(p => p.Number))
@@ -541,7 +559,7 @@ public sealed partial class ColouringGenerator(
                 {
                     // An activity page always has its title and its instruction (kept in the page's fact).
                     words.Add(new LayoutPage(
-                        string.IsNullOrWhiteSpace(page.Name) ? null : settings.Texts.For(book.Type).HeadingFor(page.Name.Trim()),
+                        string.IsNullOrWhiteSpace(page.Name) ? null : texts.HeadingFor(page.Name.Trim()),
                         string.IsNullOrWhiteSpace(page.Fact) ? null : page.Fact.Trim()));
                     if (ActivitySpec.Parse(page.Text)?.AnswerAssetId is { } answerId && await db.Assets.FindAsync([answerId], cancellationToken) is { } answer && files.Exists(answer.FilePath))
                     {
@@ -555,10 +573,14 @@ public sealed partial class ColouringGenerator(
                 {
                     var coloured = await files.ReadAsync(BookFiles.Coloured(asset.FilePath), cancellationToken);
                     examples.Add(new LayoutExample(coloured, ColourGuide.From(coloured, texts.GuideNames())));
+                    // Also for pages traced before outlines were bold.
+                    var bold = GreyBitmap.FromImageBytes(drawings[^1]);
+                    ColourTrace.Embolden(bold);
+                    drawings[^1] = bold.ToPng(PrintSpec.Dpi);
                 }
 
                 words.Add(new LayoutPage(
-                    settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? settings.Texts.For(book.Type).HeadingFor(page.Name.Trim()) : null,
+                    settings.ShowPageNames && !string.IsNullOrWhiteSpace(page.Name) ? texts.HeadingFor(page.Name.Trim()) : null,
                     settings.ShowFacts && !string.IsNullOrWhiteSpace(page.Fact) ? page.Fact.Trim() : null));
             }
         }
@@ -658,6 +680,13 @@ public sealed partial class ColouringGenerator(
         var withHeroes = HasHeroes(book, page);
         var tale = library.OnPage(book, page);
         var bible = book.CurrentVersion?.VisualBible;
+        var look = example ? await PageLookAsync(page.Number, cancellationToken) : null;
+        if (look is not null)
+        {
+            // Every page has its own view, light and colours, so the book's one set of them is for the cover only.
+            bible = bible is null ? null : bible with { Composition = "", World = "", Palette = [], ColourUse = "", Lighting = "" };
+        }
+
         var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
@@ -669,6 +698,16 @@ public sealed partial class ColouringGenerator(
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
             ["VisualBible"] = (!withHeroes ? bible?.WithoutCharacters() : book.KiteSquad ? bible! with { Characters = [.. onPage] } : bible)?.PromptText(forCover: false) ?? "",
         };
+        if (look is not null)
+        {
+            values["PageLook"] = (await prompts.GetAsync("example.page-look", cancellationToken)).Render(new Dictionary<string, string>
+            {
+                ["view"] = look.View,
+                ["colours"] = look.Colours,
+                ["clothes"] = ClothesOn(book, tale, withHeroes, look),
+            }).Trim();
+        }
+
         if (activity is not null)
         {
             values["Activity"] = ActivityRules.Label(activity.Kind);
@@ -678,7 +717,7 @@ public sealed partial class ColouringGenerator(
         // The locked characters' pictures (none for a book without them: the request is then as before).
         var references = withHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken, book.KiteSquad ? page.Subject : null) : BookReferences.None;
         values["References"] = references.WhoIsWho;
-        var prompt = template.Render(values).Trim() + (tale.Count > 0 ? " " + await library.AllowedAsync(tale, cancellationToken) : "");
+        var prompt = template.Render(values).Trim() + (tale.Count > 0 ? " " + await library.AllowedAsync(tale, cancellationToken) : "") + await GrownUpAsync(book, "grownup.style", cancellationToken);
         var request = new ImageRequest(template.Key, prompt, example ? ColourExample.PictureSize : ImageWidth, example ? ColourExample.PictureSize : ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
@@ -771,6 +810,40 @@ public sealed partial class ColouringGenerator(
         }
     }
 
+    /// <summary>One page's own view and colours in a "colouring with example" book. <paramref name="Clothes"/> is the colour a
+    /// library character wears there.</summary>
+    internal sealed record PageLook(string View, string Colours, string Clothes);
+
+    /// <summary>The look of a page, from the lists in the prompts <c>example.views</c> and <c>example.colours</c>. The lists have
+    /// different lengths, so a view and a set of colours meet again only after many pages.</summary>
+    internal async Task<PageLook> PageLookAsync(int number, CancellationToken cancellationToken)
+    {
+        var views = Lines((await prompts.GetAsync("example.views", cancellationToken)).Text);
+        var colours = Lines((await prompts.GetAsync("example.colours", cancellationToken)).Text);
+        var colour = colours.Count == 0 ? "" : colours[(number - 1) % colours.Count];
+        var parts = colour.Split('|', StringSplitOptions.TrimEntries);
+        return new(views.Count == 0 ? "" : views[(number - 1) % views.Count], parts[0], parts.Length > 1 ? parts[1] : "");
+
+        static List<string> Lines(string text) => [.. text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+    }
+
+    /// <summary>A library character with several pages wears another colour on each. The brand's heroes keep their clothes.</summary>
+    private static string ClothesOn(Book book, IReadOnlyList<BibleCharacter> tale, bool withHeroes, PageLook look) =>
+        tale.Count != 1 || withHeroes || look.Clothes.Length == 0 || LibraryStars.Ids(book.LibraryCharacterIds).Count >= book.PageCount || string.IsNullOrWhiteSpace(tale[0].Clothes)
+            ? ""
+            : $"On this page the cloth {tale[0].Name} wears is {look.Clothes}, in place of the clothes colour given above; everything else about {tale[0].Name} stays the same.";
+
+    /// <summary>The extra words for a book for adults, with a space in front. Empty in children's books.</summary>
+    private async Task<string> GrownUpAsync(Book book, string prompt, CancellationToken cancellationToken) =>
+        GrownUps.Are(book.AgeRange) ? " " + (await prompts.GetAsync(prompt, cancellationToken)).Text.Trim() : "";
+
+    /// <summary>A fact is printed once: a page that repeats an earlier page's fact goes without one.</summary>
+    internal static PlannedBook WithoutRepeatedFacts(PlannedBook plan)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return plan with { Pages = [.. plan.Pages.Select(p => p.Fact is null || seen.Add(p.Fact.Trim().TrimEnd('.')) ? p : p with { Fact = null })] };
+    }
+
     /// <summary>How many library characters stand on the cover of a drawing book.</summary>
     private const int CoverCharacters = 3;
 
@@ -778,21 +851,31 @@ public sealed partial class ColouringGenerator(
     internal async Task<Asset> PaintCoverAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken, string promptKey = "colouring.cover-art", IReadOnlyList<byte[]>? extraReferences = null, int width = ImageWidth, int height = ImageHeight)
     {
         var template = await prompts.GetAsync(promptKey, cancellationToken);
+        // A cover for adults has only the book's own characters.
+        var noBrothers = GrownUps.NewCoverWithoutBrothers(book);
+        var hero = noBrothers ? "" : version.Hero;
+        var bible = noBrothers && version.VisualBible is { } full ? full with { Characters = [.. full.OwnCast] } : version.VisualBible;
         // The cover of a drawing book shows some of its characters as they look inside.
-        var subjects = LibraryStars.HasOwnPages(book.Type) && library.Members(book) is { Count: > 0 } tale
-            ? tale.Take(CoverCharacters).Select(c => c.Describe())
-            : version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
+        var tale = LibraryStars.HasOwnPages(book.Type) ? library.Members(book).Take(CoverCharacters).Select(c => c.Describe()).ToList() : [];
+        var things = version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
+        if (string.IsNullOrWhiteSpace(hero) && tale.Count > 0)
+        {
+            hero = string.Join(" ", tale);
+            tale = [];
+        }
+
+        var subjects = tale.Count > 0 ? tale : things;
         var values = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
             ["theme"] = book.Theme,
             ["title"] = book.Title,
-            ["hero"] = string.IsNullOrWhiteSpace(version.Hero) ? "a happy scene" : version.Hero,
+            ["hero"] = string.IsNullOrWhiteSpace(hero) ? "a happy scene" : hero,
             ["subjects"] = HistoryRules.IsHistory(book) ? HistoryRules.CoverScene : string.Join(", ", subjects),
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"The owner asks for: {note.Trim()}",
-            ["VisualBible"] = version.VisualBible?.PromptText(forCover: true) ?? "",
+            ["VisualBible"] = bible?.PromptText(forCover: true) ?? "",
         };
-        var references = await characters.ForBookAsync(book, forCover: true, cancellationToken);
+        var references = noBrothers ? BookReferences.None : await characters.ForBookAsync(book, forCover: true, cancellationToken);
         values["References"] = references.WhoIsWho;
         var pictures = references.Pictures.ToList();
         if (extraReferences is not null)
@@ -820,7 +903,7 @@ public sealed partial class ColouringGenerator(
             {
                 // The owner's choice (Settings): the AI paints the words as in their sample covers, and the
                 // cover check below reads them back so a spelling mistake is flagged.
-                var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.BrandTagline : series;
+                var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.ForReaders(book.AgeRange).BrandTagline : series;
                 paintedWords = CoverLayoutPrompt.PaintedWords(brand, ribbon, book.Title, book.Subtitle);
                 values["CoverLayout"] = CoverLayoutPrompt.ForPaintedWords(brand, ribbon, book.Title, book.Subtitle, book.AgeRange, logo is not null);
                 values["CoverText"] = CoverLayoutPrompt.OnlyListedWords;
@@ -831,7 +914,7 @@ public sealed partial class ColouringGenerator(
             }
         }
 
-        var request = new ImageRequest(template.Key, template.Render(values).Trim() + await library.AllowedAsync(book, cancellationToken), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim() + await library.AllowedAsync(book, cancellationToken) + await GrownUpAsync(book, "grownup.style", cancellationToken), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -902,7 +985,7 @@ public sealed partial class ColouringGenerator(
         var settings = await defaults.GetAsync(cancellationToken);
         var series = book.SeriesId is { } seriesId ? await db.Series.Where(x => x.Id == seriesId).Select(x => x.Name).FirstOrDefaultAsync(cancellationToken) : null;
         var brand = string.IsNullOrWhiteSpace(book.PenName) ? settings.PenName : book.PenName;
-        var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.BrandTagline : series;
+        var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.ForReaders(book.AgeRange).BrandTagline : series;
         return CoverLayoutPrompt.PaintedWords(brand, ribbon, book.Title, book.Subtitle);
     }
 
@@ -1004,8 +1087,9 @@ public sealed partial class ColouringGenerator(
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
         var small = coloured is null ? preview.Resize(preview.Width / 3, preview.Height / 3).ToPng(100) : ColourTrace.SideBySide(coloured, preview);
         var approved = await ApprovedAsync(book, page, template, cancellationToken);
+        var clothes = example && ClothesOn(book, tale, HasHeroes(book, page), await PageLookAsync(page.Number, cancellationToken)) is { Length: > 0 } worn ? " " + worn : "";
         values["References"] = approved.Words;
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(tale, cancellationToken), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(tale, cancellationToken) + clothes, small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
         checks.Add(Verdict(vision));
         return checks;
     }

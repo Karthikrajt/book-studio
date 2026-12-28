@@ -228,7 +228,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             {
                 subject = (team.Length > 0 && i % 6 != 5 ? $"{team[i % team.Length]} with " : "") + $"a {Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]} {Places[(i / Adjectives.Length + i) % Places.Length]}",
                 name = Capitalise($"{Adjectives[i % Adjectives.Length]} {nouns[i % nouns.Length]}"),
-                fact = $"Stand-in fact: the real AI writes one true, simple fact about the {nouns[i % nouns.Length]} here.",
+                fact = $"Stand-in fact: the real AI writes one true, simple fact about the {nouns[i % nouns.Length]} of page {i + 1} here.",
             })
             .ToArray();
         var title = $"{char.ToUpperInvariant(theme[0])}{theme[1..]} Colouring Book";

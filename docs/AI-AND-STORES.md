@@ -103,6 +103,13 @@ characters marked ready to use can be chosen. The writer, the pictures and the c
 library): the app shares the pages between them, and the prompts `library.draw-plan` and `library.colouring-plan` ask the AI only for the poses and words. When a drawing book's idea names a well-known character that is not in the book, Gate 1 offers to put it in. A drawing that copies a film's or studio's design still fails the picture check.
 The characters are in `data/character-library`, where the README says how to correct one.
 
+### Different pages, and books for adults
+
+In a colouring with example book the app gives every page its own view and colours from two lists, `example.views` and `example.colours`
+(one a line; in the second, the colour of the character's clothes stands after the `|`). `example.variety-plan` tells the planner and
+`example.page-look` tells the drawing. For a book with the age range Adults, `grownup.plan` and `grownup.style` are added to the plan,
+the pages and the cover.
+
 ### History books
 
 A story collection of the kind **History** is told by Grandpa or Grandma and may name real people who died more than 60

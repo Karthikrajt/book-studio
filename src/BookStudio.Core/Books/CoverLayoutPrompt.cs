@@ -33,14 +33,18 @@ public static class CoverLayoutPrompt
     /// bottom-right.</summary>
     public static string ForPaintedWords(string brand, string? ribbon, string title, string? subtitle, string ageRange, bool withLogo)
     {
+        var grownUp = GrownUps.Are(ageRange);
+        var (lettering, sign, style) = grownUp
+            ? ("elegant bold", "ornate framed panel", "a refined, decorative lettering style for grown-ups")
+            : ("big bold rounded", "large wooden sign", "a fun children's-book lettering style");
         var parts = new List<string>();
         var name = brand.Trim();
         if (name.Length > 0)
         {
             var space = name.LastIndexOf(' ');
             parts.Add(space > 0
-                ? $"at the very top the brand name \"{name}\" in big bold rounded navy-blue letters with a white outline, with the last word \"{name[(space + 1)..]}\" in white on a red ribbon"
-                : $"at the very top the brand name \"{name}\" in big bold rounded navy-blue letters with a white outline");
+                ? $"at the very top the brand name \"{name}\" in {lettering} navy-blue letters with a white outline, with the last word \"{name[(space + 1)..]}\" in white on a red ribbon"
+                : $"at the very top the brand name \"{name}\" in {lettering} navy-blue letters with a white outline");
         }
 
         if (!string.IsNullOrWhiteSpace(ribbon))
@@ -51,19 +55,19 @@ public static class CoverLayoutPrompt
         var t = title.Trim();
         var firstSpace = t.IndexOf(' ');
         parts.Add(firstSpace > 0
-            ? $"then a large wooden sign with the title \"{t}\" in big bold rounded letters, \"{t[..firstSpace]}\" in navy blue and \"{t[(firstSpace + 1)..]}\" in red"
-            : $"then a large wooden sign with the title \"{t}\" in big bold rounded navy-blue letters");
+            ? $"then {(grownUp ? "an" : "a")} {sign} with the title \"{t}\" in {lettering} letters, \"{t[..firstSpace]}\" in navy blue and \"{t[(firstSpace + 1)..]}\" in red"
+            : $"then {(grownUp ? "an" : "a")} {sign} with the title \"{t}\" in {lettering} navy-blue letters");
         if (!string.IsNullOrWhiteSpace(subtitle))
         {
-            parts.Add($"with the smaller line \"{subtitle.Trim()}\" in navy on the sign under the title");
+            parts.Add($"with the smaller line \"{subtitle.Trim()}\" in navy on the {(grownUp ? "panel" : "sign")} under the title");
         }
 
         var text =
-            $"{PaintedWordsMarker}, spelled exactly as written here, letter for letter, in a fun children's-book lettering style: {string.Join("; ", parts)}. " +
+            $"{PaintedWordsMarker}, spelled exactly as written here, letter for letter, in {style}: {string.Join("; ", parts)}. " +
             $"These words fill only the top {HeaderShare}% of the picture and stay at least 5% away from the top, left and right edges. " +
             "Paint no other words, letters or numbers anywhere. " +
             $"Put every character and animal in the lower part, with their heads below the {HeadsBelowShare}% line from the top, so no word covers a face. " +
-            $"Keep the bottom-left corner clear for the round brand logo and the bottom-right corner clear for a round \"Ages {ageRange}\" badge " +
+            $"Keep the bottom-left corner clear for the round brand logo and the bottom-right corner clear for a round \"{BadgeText(ageRange)}\" badge " +
             "(each about a sixth of the width): only grass, water or plain ground there, no characters, animals or words. The app prints the logo and the badge.";
         if (withLogo)
         {
@@ -98,7 +102,7 @@ public static class CoverLayoutPrompt
             $"Cover layout: the top {HeaderShare}% of the picture will be covered by the printed header: {string.Join(", ", header)}. " +
             $"Paint only open background in that top {HeaderShare}% (sky, clouds, treetops or soft scenery that suits the theme): no heads, faces, characters or animals there. " +
             $"Put every character and animal completely in the lower part of the picture, with their heads below the {HeadsBelowShare}% line from the top, " +
-            $"Keep the bottom-left corner clear for the round brand logo and the bottom-right corner clear for a round \"Ages {ageRange}\" badge " +
+            $"Keep the bottom-left corner clear for the round brand logo and the bottom-right corner clear for a round \"{BadgeText(ageRange)}\" badge " +
             "(each about a sixth of the width): only grass, water or plain ground there, no characters or animals. Keep the bottom 6% simple ground.";
         if (withLogo)
         {
@@ -107,4 +111,6 @@ public static class CoverLayoutPrompt
 
         return text;
     }
+
+    private static string BadgeText(string ageRange) => GrownUps.Badge(ageRange) is var (top, bottom) ? $"{top} {bottom}" : "";
 }

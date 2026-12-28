@@ -307,7 +307,11 @@
                         <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures, sharper in print. On by default (Settings → Book defaults). Each picture costs about twice as much. You see both prices at Gate 1 and can still change it there.</span></span>
                     </label>
                 }
-                @if (!Squad && !HasStars && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                @if (WithoutBrothers)
+                {
+                    <p class="field-hint">A book for adults has a grown-up style and only its own characters. Dishu and Ruva are not in it, also not on the cover.</p>
+                }
+                else if (!Squad && !HasStars && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
@@ -346,7 +350,7 @@
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
                     <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · ages @form.AgeRange · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
-                    @if (!Squad && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                    @if (!Squad && !WithoutBrothers && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
@@ -476,6 +480,9 @@
     /// <summary>The book stars the anime-style team, so nothing about Dishu and Ruva is asked.</summary>
     private bool Squad => form.KiteSquad && !HasStars && KiteSquad.CanBe(form.Type);
 
+    /// <summary>A book for adults has no Dishu and Ruva, unless the owner dresses them as superheroes.</summary>
+    private bool WithoutBrothers => !Squad && hasHeroes && GrownUps.WithoutBrothers(form.Type, form.AgeRange) && !(CanBeSuperheroes && form.Superheroes);
+
     /// <summary>The team is for older children: the age range follows, and comes back when the team is taken out.</summary>
     private void SquadChanged()
     {
@@ -495,7 +502,7 @@
     private bool CanBeSuperheroes => hasHeroes && !Squad && !HasStars && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     /// <summary>Dishu and Ruva are in the book in their everyday clothes, so their friends can join.</summary>
-    private bool CanHaveFriends => friendNames.Length > 0 && hasHeroes && !Squad && !HasStars && !IsHistory && !(CanBeSuperheroes && form.Superheroes)
+    private bool CanHaveFriends => !WithoutBrothers && friendNames.Length > 0 && hasHeroes && !Squad && !HasStars && !IsHistory && !(CanBeSuperheroes && form.Superheroes)
         && Friends.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private string friendNames = "";

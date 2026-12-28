@@ -443,9 +443,11 @@ production-readiness report.
   colour picture is small at the top and the drawing fills the rest (the owner's change on the same day). Gate 1 always shows
   one real page. New, original characters, or (since 2026-12-28) characters of old tales from the character library.
   Since the same day the colour picture stands at the top right, and Gates 1 and 2 show the page as it is printed.
+  After the owner's first real book (also 2026-12-28): every page has its own scene, view and colours, outlines are bold, and
+  books for adults have a grown-up style and only their own characters.
 - **Database changes:** none. **AI cost:** about ₹196 for 30 pictures (limit ₹300), the same as 30 normal drawings.
-- **Known issues:** not tried with the real AI: how cleanly its outlines trace is the main unknown. The income planner
-  doesn't suggest this kind yet.
+- **Known issues:** the owner's first book (30 pages) traced cleanly with the real AI; the different views and colours are not
+  tried with it yet. The income planner doesn't suggest this kind yet.
 
 ### Phase 34 – History stories
 
