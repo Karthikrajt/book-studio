@@ -120,6 +120,8 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
 - **Tablet navigation** (768–1023 px): a plum rail of tiles with every section, and a top bar with the logo and the AI-spend pill.
 - **Desktop navigation** (1024 px and up): a plum left sidebar with a "New book" button, a coloured tile for each section (the pages of Ideas
   under it), and the AI-spend meter.
+- **Two apps** (`specs/047-install-as-apps`): Book Studio (purple icon) and the shop's admin (blue icon) can each be installed on a phone or
+  computer. Their app files are `wwwroot/app.webmanifest` and `ecommerce/web/public/admin/app.webmanifest`. The shop itself is not an app.
 - **Screens**:
   - Sign in (with TOTP)
   - Today

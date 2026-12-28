@@ -6,7 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="@(SiteAddress.Studio)/" />
     <ResourcePreloader />
-    <meta name="theme-color" content="#FFFFFF" />
+    @* Book Studio as an app of its own (specs/047-install-as-apps). The browser reads this file without the sign-in cookie. *@
+    <link rel="manifest" href="app.webmanifest" />
+    <meta name="theme-color" content="#34185F" />
     <link rel="icon" type="image/png" sizes="48x48" href="@Assets["brand/icon-48.png"]" />
     <link rel="icon" type="image/png" sizes="128x128" href="@Assets["brand/icon-128.png"]" />
     <link rel="apple-touch-icon" href="@Assets["brand/apple-touch-icon.png"]" />

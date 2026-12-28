@@ -236,7 +236,8 @@ td.main a:hover { text-decoration: underline; }
 .job > span:nth-child(2) { flex: 1; }
 .job small { display: block; color: var(--muted); font: 500 15px/1.35 'Nunito Variable', sans-serif; }
 .job > .icon { color: var(--muted); }
-a.job:hover { background: #f4f9fd; }
+button.job { width: 100%; border: 0; text-align: left; }
+:is(a, button).job:hover { background: #f4f9fd; }
 @media (width >= 768px) { .jobs { grid-template-columns: 1fr 1fr; } .jobs.three { grid-template-columns: repeat(3, 1fr); } }
 .steps { counter-reset: s; display: grid; }
 .steps li + li { border-top: 2px dashed var(--line); }

@@ -542,3 +542,7 @@ production-readiness report.
 
 - The owner asked for it on 2026-12-28, with its own colours so that the two are not mixed up. Look and layout only. Spec:
   `specs/046-studio-look`.
+
+### Phase 47 – Book Studio and the shop's admin as two apps
+
+- The owner asked on 2026-12-28 to install the studio and use it like an app, and chose two apps. Spec: `specs/047-install-as-apps`.

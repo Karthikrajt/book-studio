@@ -6,6 +6,7 @@
 @inject UserManager<AppUser> UserManager
 @inject IConfiguration Configuration
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>Settings · Book Studio</PageTitle>
@@ -47,6 +48,17 @@
             <h2 id="shop-heading">Online shop</h2>
             <p>The shop's admin portal has its products, orders, stock, parcels, payments and its own settings. The admin of Book Studio gets in from here without another password.</p>
             <a class="button button-secondary" href="shop-admin" data-enhance-nav="false">Open the shop's admin</a>
+        </section>
+
+        <section class="card" id="install" aria-labelledby="install-heading">
+            <h2 id="install-heading">Install as an app</h2>
+            <p>Book Studio gets its own purple icon on this phone or computer and opens in its own window, without the browser's address bar. It is the same Book Studio: it needs the internet, and your books stay on the server.</p>
+            <button type="button" class="button" @onclick="InstallAsync"><Icon Name="download" />Install Book Studio</button>
+            @if (installAnswer is not null)
+            {
+                <p role="status">@installAnswer</p>
+            }
+            <p class="muted">The shop's admin is an app of its own, with a blue icon. Open the shop's admin and go to Setup to install it.</p>
         </section>
 
         <section class="card" id="people" aria-labelledby="people-heading">
@@ -111,6 +123,7 @@
         new("etsy", "Etsy", "store", "Connect your Etsy shop"),
         new("gumroad", "Gumroad", "download", "Connect your Gumroad account"),
         new("shop", "Online shop", "external", "Open the shop's admin"),
+        new("install", "Install as an app", "download", "Its own icon on your phone or computer"),
         new("people", "People", "lock", "Who can sign in"),
     ];
 
@@ -120,6 +133,7 @@
     private PersonInput newPerson = new();
     private string? message;
     private bool messageIsError;
+    private string? installAnswer;
 
     protected override async Task OnInitializedAsync()
     {
@@ -143,6 +157,14 @@
     }
 
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private async Task InstallAsync() => installAnswer = await JS.InvokeAsync<string>("bookStudio.install") switch
+    {
+        "app" => "You are in the app already.",
+        "yes" => "Done. Look for the purple Book Studio icon.",
+        "no" => "Not installed. You can press the button again later, or use “Install” in your browser's menu.",
+        _ => "Open your browser's menu (⋮) and choose “Add to Home screen” or “Install”. If it says “Open in Book Studio” instead, the app is installed already. On an iPhone, press Share, then “Add to Home Screen”.",
+    };
 
     private async Task LoadAsync() =>
         people = await UserManager.Users.OrderBy(u => u.CreatedAt).ToListAsync();
