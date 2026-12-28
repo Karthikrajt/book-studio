@@ -183,6 +183,9 @@ public sealed class AdminNotice
     public string? Link { get; set; }
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? ReadAt { get; set; }
+
+    /// <summary>Whether it was handed to the team's phones and computers.</summary>
+    public bool Pushed { get; set; }
 }
 
 /// <summary>Who did what in the admin portal. Never changed or deleted, and never holds secrets.</summary>

@@ -37,6 +37,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
     public DbSet<BookProposal> BookProposals => Set<BookProposal>();
     public DbSet<TrendRun> TrendRuns => Set<TrendRun>();
     public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
     /// <summary>How small value lists (check results, AI-disclosure answers) are kept as JSON.</summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -261,6 +262,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.HasOne<BookProposal>().WithMany().HasForeignKey(x => x.ProposalId).OnDelete(DeleteBehavior.SetNull);
         });
 
-        builder.Entity<Alert>(b => b.HasIndex(x => x.At));
+        builder.Entity<Alert>(b => { b.HasIndex(x => x.At); b.HasIndex(x => x.Pushed).HasFilter("NOT \"Pushed\""); });
+        builder.Entity<PushDevice>(b => { b.HasIndex(x => x.Endpoint).IsUnique(); b.HasIndex(x => x.UserId); b.Property(x => x.Endpoint).HasMaxLength(1000); });
     }
 }

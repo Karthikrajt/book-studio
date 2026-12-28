@@ -1,0 +1,133 @@
+@using BookStudio.Infrastructure.Data
+@using BookStudio.Infrastructure.Push
+@inherits StudioPage
+@inject IJSRuntime JS
+
+@* Notifications of Book Studio on this phone or computer (specs/049-notifications). *@
+<section class="card" id="notifications" aria-labelledby="notifications-heading">
+    <h2 id="notifications-heading">Notifications</h2>
+    <p>Book Studio tells this phone or computer when a book is ready for you, when one has stopped, and about the other updates on Today, also while the app is closed. News of the night (10 PM to 7 AM) comes together at 7 AM.</p>
+    @if (state is null)
+    {
+        <Skeleton Kind="lines" Count="2" Label="Looking at this device" />
+    }
+    else if (state == "no")
+    {
+        <p>This browser can't show notifications. On an iPhone, install Book Studio first and open it from its icon.</p>
+    }
+    else if (state == "blocked")
+    {
+        <p>Notifications are blocked for this site. Open the app's or the browser's settings on this device, allow notifications, and come back here.</p>
+    }
+    else if (here is null)
+    {
+        <button type="button" class="button" @onclick="TurnOnAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="bell" />Turn on for this device</button>
+    }
+    else
+    {
+        <p><span class="chip chip-live">On</span> for this device.</p>
+        <div class="row">
+            <button type="button" class="button" @onclick="TestAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="bell" />Send a test</button>
+            <button type="button" class="button button-secondary" @onclick="TurnOffAsync" disabled="@Busy">Turn off here</button>
+        </div>
+    }
+    @if (others > 0)
+    {
+        <p class="muted">Also on for @others other @(others == 1 ? "device" : "devices") of yours.</p>
+        <ConfirmButton Label="Turn off everywhere" Question="Turn notifications off on all your devices? Do this if you lost a phone." ConfirmLabel="Yes, turn off" OnConfirm="TurnAllOffAsync" Disabled="@Busy" />
+    }
+    <Notice Error="@Error" Message="@Message" />
+    <p class="muted">Orders, payments and low stock come from the shop's admin. Turn them on there, under Notifications.</p>
+</section>
+
+@code {
+    private sealed record Device(string State, string? Endpoint, string? PublicKey, string? AuthSecret);
+
+    private string? state;
+    private string? here;
+    private int others;
+    private string userId = "";
+    private string? done;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (firstRender)
+        {
+            userId = await UserIdAsync() ?? "";
+            var device = await JS.InvokeAsync<Device>("bookStudio.push.look");
+            state = device.State;
+            await CountAsync(device.Endpoint);
+            StateHasChanged();
+        }
+    }
+
+    private async Task CountAsync(string? endpoint)
+    {
+        var mine = await QueryAsync(db => db.PushDevices.Where(d => d.UserId == userId).Select(d => d.Endpoint).ToListAsync());
+        here = endpoint is not null && mine.Contains(endpoint) ? endpoint : null;
+        others = mine.Count(e => e != here);
+    }
+
+    /// <summary>What there is to say is known only after the browser has answered.</summary>
+    private async Task DoAsync(Func<IServiceProvider, Task> work)
+    {
+        done = null;
+        if (await ActAsync(work))
+        {
+            Message = done;
+        }
+    }
+
+    private Task TurnOnAsync() => DoAsync(async services =>
+    {
+        var sender = services.GetRequiredService<PushSender>();
+        var device = await JS.InvokeAsync<Device>("bookStudio.push.on", TimeSpan.FromMinutes(5), await sender.PublicKeyAsync());
+        state = device.State == "blocked" ? "blocked" : "yes";
+        if (device.Endpoint is null)
+        {
+            Error = device.State == "failed" ? "This device couldn't be reached by its notification service. Check the internet and try again." : null;
+            return;
+        }
+
+        if (await sender.AddAsync(services.GetRequiredService<BookStudioDbContext>(), userId, device.Endpoint, device.PublicKey, device.AuthSecret))
+        {
+            done = "Notifications are on. Send a test to see one.";
+        }
+        else
+        {
+            Error = "This browser's notification service isn't one we know, so it was not switched on.";
+        }
+
+        await CountAsync(device.Endpoint);
+    });
+
+    private Task TestAsync() => DoAsync(async services =>
+    {
+        var db = services.GetRequiredService<BookStudioDbContext>();
+        var device = await db.PushDevices.AsNoTracking().FirstOrDefaultAsync(d => d.UserId == userId && d.Endpoint == here);
+        var result = device is null ? PushResult.Gone : await services.GetRequiredService<PushSender>().SendAsync(db, device, new("Book Studio", "Notifications work on this device.", "/studio/", "test"));
+        (done, Error) = result switch
+        {
+            PushResult.Sent => ("Sent. It should show in a few seconds.", null),
+            PushResult.Gone => (null, "This device was switched off. Turn it on again."),
+            _ => ((string?)null, "The notification service didn't take it. Turn it off here, turn it on again and send another test."),
+        };
+        await CountAsync(here);
+    });
+
+    private Task TurnOffAsync() => DoAsync(async services =>
+    {
+        await PushSender.RemoveAsync(services.GetRequiredService<BookStudioDbContext>(), userId, here!);
+        await JS.InvokeVoidAsync("bookStudio.push.off");
+        done = "Notifications are off on this device.";
+        await CountAsync(null);
+    });
+
+    private Task TurnAllOffAsync() => DoAsync(async services =>
+    {
+        await PushSender.RemoveAsync(services.GetRequiredService<BookStudioDbContext>(), userId, null);
+        done = "Notifications are off on all your devices.";
+        await CountAsync(null);
+    });
+}

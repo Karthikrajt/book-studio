@@ -24,6 +24,8 @@ builder.Services.AddHangfireServer(options =>
     options.Queues = [ShopJobs.Queue];
 });
 
+builder.Services.AddHostedService<BookStudio.Worker.PushLoop>();
+
 var host = builder.Build();
 
 // A job that has used up its retries raises an alert on the Today screen.

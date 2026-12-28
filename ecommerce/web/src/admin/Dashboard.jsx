@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { call, link, post } from '../api.js';
+import { PushCard } from './push.jsx';
 import { Card, Chips, Choose, Do, Empty, Field, Head, Icon, Load, Problem, Table, Tile, Wait, money, time, today, useAnswer, useDesk, words } from './kit.jsx';
 
 const SPANS = [['0', 'Today', 0, 0], ['7', '7 days', 6, 0], ['30', '30 days', 29, 0], ['90', '90 days', 89, 0], ['365', 'A year', 364, 0], ['own', 'Other days']];
@@ -144,6 +145,7 @@ export function Notices() {
     <Load path="/admin/notices">{(data, reload) => (
       <>
         <Head title="Notifications">{data.unread > 0 && <Do className="button line" work={async () => { await post('/admin/notices/read'); setUnread(0); reload(); }}>Mark all as read</Do>}</Head>
+        <PushCard />
         {data.items.length ? <Card><ul className="log">{data.items.map(n => <li key={n.id} className={n.readAt ? undefined : 'new'}><b>{n.kind}{!n.readAt && ' (new)'}</b><span>{n.message} {n.link?.startsWith('#/') && <a href={n.link}>Open</a>}</span><small>{time(n.at)}</small></li>)}</ul></Card> : <Empty picture="friend-boy">Nothing yet. New orders, failed payments and low stock show here.</Empty>}
       </>
     )}</Load>
