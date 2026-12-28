@@ -6,7 +6,9 @@
 #   sudo bash book-studio/deploy/setup-vps.sh
 #
 # Options:
-#   --domain NAME    serve the site at this domain name (its DNS A record must point here)
+#   --domain NAME    serve the site at this domain name (its DNS A record must point here), and at
+#                    www.NAME too when that points here (it sends visitors on to NAME). If the site
+#                    was already reached at the server's IP address, that address keeps working.
 #   --ip ADDRESS     serve the site at this public IPv4 address (default when there is no --domain:
 #                    the address this server uses to reach the internet)
 #   --email EMAIL    optional email for your Let's Encrypt account
@@ -29,7 +31,7 @@ while [[ $# -gt 0 ]]; do
         --email) EMAIL=${2:?--email needs a value}; shift 2 ;;
         --domain) DOMAIN=${2:?--domain needs a value}; shift 2 ;;
         --ip) IP=${2:?--ip needs a value}; shift 2 ;;
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -62,6 +64,24 @@ else
     SITE=$IP
 fi
 readonly SITE
+# When a domain is added to a server that is already reached at its IP address, that address stays:
+# the deploy check, the uptime check, Etsy's return address and installed apps may still use it.
+# WWW is www.<domain>, when it points to the same place as the domain.
+KEEP_IP=
+WWW=
+if [[ -n $DOMAIN ]]; then
+    for dir in /etc/letsencrypt/live/*/; do
+        name=$(basename "$dir")
+        if [[ $name =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && -f $dir/fullchain.pem ]]; then KEEP_IP=$name; fi
+    done
+    domain_ip=$(getent ahostsv4 "$DOMAIN" | awk 'NR == 1 {print $1}' || true)
+    www_ip=$(getent ahostsv4 "www.$DOMAIN" | awk 'NR == 1 {print $1}' || true)
+    if [[ -n $domain_ip && $domain_ip == "$www_ip" ]]; then WWW=www.$DOMAIN; fi
+    if [[ -n $KEEP_IP && $domain_ip != "$KEEP_IP" ]]; then
+        fail "$DOMAIN points to ${domain_ip:-nothing yet}, not to this server ($KEEP_IP). Nothing was changed. A new DNS record can take up to 24 hours; run this again later."
+    fi
+fi
+readonly KEEP_IP WWW
 for f in bookstudio-deploy.sh systemd/bookstudio-web.service systemd/bookstudio-worker.service nginx/bookstudio.conf; do
     [[ -f $SCRIPT_DIR/$f ]] || fail "missing $SCRIPT_DIR/$f; run this script from a clone of the repository"
 done
@@ -144,10 +164,11 @@ SQL
     umask 022
 fi
 # Hosts the app answers to: the site, and localhost for the deploy health check.
+allowed_hosts="$SITE;${KEEP_IP:+$KEEP_IP;}localhost"
 if grep -q '^AllowedHosts=' "$ENV_FILE"; then
-    sed -i "s/^AllowedHosts=.*/AllowedHosts=$SITE;localhost/" "$ENV_FILE"
+    sed -i "s/^AllowedHosts=.*/AllowedHosts=$allowed_hosts/" "$ENV_FILE"
 else
-    echo "AllowedHosts=$SITE;localhost" >> "$ENV_FILE"
+    echo "AllowedHosts=$allowed_hosts" >> "$ENV_FILE"
 fi
 chown root:"$APP_USER" "$ENV_FILE"
 chmod 0640 "$ENV_FILE"
@@ -171,14 +192,16 @@ fi
 
 step "Creating the GitHub deploy key"
 new_key=false
-if [[ ! -f $DEPLOY_KEY ]]; then
+auth_keys="/home/$DEPLOY_USER/.ssh/authorized_keys"
+if [[ ! -f $DEPLOY_KEY ]] && grep -q 'bookstudio-github-deploy' "$auth_keys" 2>/dev/null; then
+    echo "GitHub already has a working key; keeping it"
+elif [[ ! -f $DEPLOY_KEY ]]; then
     ssh-keygen -q -t ed25519 -N "" -C "bookstudio-github-deploy" -f "$DEPLOY_KEY"
     new_key=true
 fi
-auth_keys="/home/$DEPLOY_USER/.ssh/authorized_keys"
 touch "$auth_keys"
 # "restrict" turns off port forwarding, agent forwarding and terminals for this key.
-if ! grep -qF "$(cut -d' ' -f2 "$DEPLOY_KEY.pub")" "$auth_keys"; then
+if [[ -f $DEPLOY_KEY.pub ]] && ! grep -qF "$(cut -d' ' -f2 "$DEPLOY_KEY.pub")" "$auth_keys"; then
     echo "restrict $(cat "$DEPLOY_KEY.pub")" >> "$auth_keys"
 fi
 chown "$DEPLOY_USER:$DEPLOY_USER" "$auth_keys"
@@ -200,9 +223,12 @@ step "Setting up Nginx and HTTPS for $SITE"
 install -d -m 0755 /var/www/certbot
 rm -f /etc/nginx/sites-enabled/default
 cert="/etc/letsencrypt/live/$SITE/fullchain.pem"
-if [[ ! -f $cert ]]; then
-    # Until there is a certificate, serve only the Let's Encrypt challenge over HTTP.
-    cat > /etc/nginx/sites-available/bookstudio <<CONF
+conf=/etc/nginx/sites-available/bookstudio
+if [[ ! -f $cert ]] || { [[ -n $WWW ]] && ! openssl x509 -in "$cert" -noout -checkhost "$WWW" | grep -q 'does match'; }; then
+    # Until there is a certificate, serve only the Let's Encrypt challenge over HTTP. A site already
+    # running at the IP address answers the challenge for the new name itself, so it is left alone.
+    if [[ -z $KEEP_IP ]] || ! grep -qF "live/$KEEP_IP/" "$conf" 2>/dev/null; then
+        cat > "$conf" <<CONF
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
@@ -211,16 +237,18 @@ server {
     location / { return 404; }
 }
 CONF
-    ln -sfn /etc/nginx/sites-available/bookstudio /etc/nginx/sites-enabled/bookstudio
-    nginx -t -q
-    systemctl reload-or-restart nginx
+        ln -sfn "$conf" /etc/nginx/sites-enabled/bookstudio
+        nginx -t -q
+        systemctl reload-or-restart nginx
+    fi
 
     if [[ -n $EMAIL ]]; then account=(--email "$EMAIL" --no-eff-email); else account=(--register-unsafely-without-email); fi
     if [[ -n $DOMAIN ]]; then
         server_ip=$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')
         dns_ip=$(getent ahostsv4 "$DOMAIN" | awk 'NR == 1 {print $1}' || true)
         echo "this server: ${server_ip:-unknown}; $DOMAIN points to: ${dns_ip:-nothing yet}"
-        if ! certbot certonly --webroot -w /var/www/certbot -d "$DOMAIN" \
+        if ! certbot certonly --webroot -w /var/www/certbot --cert-name "$DOMAIN" --expand \
+                -d "$DOMAIN" ${WWW:+-d "$WWW"} \
                 "${account[@]}" --agree-tos --non-interactive; then
             fail "could not get the certificate. Check that the DNS A record for $DOMAIN points to this server (${server_ip:-see above}), wait a few minutes, then run this script again."
         fi
@@ -232,14 +260,27 @@ CONF
         fi
     fi
 fi
-if [[ -n $DOMAIN ]]; then
-    sed "s/SITE_NAME/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
-else
+# The Nginx settings for one address: site_conf NAME [parts of bookstudio.conf to leave out...]
+site_conf() {
+    local name=$1 part leave_out=()
+    shift
+    for part in "$@"; do leave_out+=(-e "/# BEGIN $part/,/# END $part/d"); done
+    sed "${leave_out[@]}" -e "s/SITE_NAME/$name/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
+}
+no_www=(www)
+if [[ -n $WWW ]]; then no_www=(); fi
+if [[ -z $DOMAIN ]]; then
     # Browsers send no server name (SNI) for an IP address, so the IP site itself must be the
     # default server: drop the block that refuses requests for other names.
-    sed -e '/# BEGIN other-names/,/# END other-names/d' -e "s/SITE_NAME/$SITE/g" "$SCRIPT_DIR/nginx/bookstudio.conf"
-fi > /etc/nginx/sites-available/bookstudio
-ln -sfn /etc/nginx/sites-available/bookstudio /etc/nginx/sites-enabled/bookstudio
+    site_conf "$SITE" other-names www
+elif [[ -n $KEEP_IP ]]; then
+    # The IP address comes first, which makes it the default server; then the domain.
+    site_conf "$KEEP_IP" other-names www
+    site_conf "$SITE" shared other-names "${no_www[@]}"
+else
+    site_conf "$SITE" "${no_www[@]}"
+fi > "$conf"
+ln -sfn "$conf" /etc/nginx/sites-enabled/bookstudio
 # Reload Nginx whenever certbot renews the certificate (the cron job above runs the renewal).
 install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
 printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
@@ -268,7 +309,9 @@ $host_key
 
 VPS_SSH_KEY
 DONE
-if $new_key; then
+if [[ ! -f $DEPLOY_KEY ]]; then
+    echo "(GitHub already has it; nothing to add)"
+elif $new_key; then
     cat "$DEPLOY_KEY"
     echo
     echo "Copy the whole key above, including the BEGIN and END lines."
@@ -289,7 +332,7 @@ cat <<DONE
 
 Once the secrets are saved, run the "Deploy" workflow on GitHub
 (Actions > Deploy > Run workflow), or merge a pull request into main.
-Then open https://$SITE
+Then open https://$SITE${KEEP_IP:+ (https://$KEEP_IP keeps working too)}
 After the key is in GitHub you can delete the server copy:
   sudo rm $DEPLOY_KEY $DEPLOY_KEY.pub
 ============================================================

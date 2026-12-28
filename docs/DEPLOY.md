@@ -1,8 +1,29 @@
 # Deploying Book Studio
 
-The app runs on one VPS and is reached at `https://<server IP>/studio` (the main address shows the gift shop); there is no domain name. Every merge to `main` is built, tested and deployed by GitHub Actions (`.github/workflows/deploy.yml`). Everything below can be done from a phone.
+The app runs on one VPS and is reached at `https://dhiruvs.in/studio` or `https://<server IP>/studio` (the main address shows the gift shop). Every merge to `main` is built, tested and deployed by GitHub Actions (`.github/workflows/deploy.yml`). Everything below can be done from a phone.
 
-HTTPS uses a Let's Encrypt certificate for the IP address. These last only 6 days, so the server renews it automatically twice a day. If you want a name later, point a DNS `A` record at the server and run the setup script again with `--domain NAME`, then set the `SITE_URL` repository variable to `https://NAME`.
+HTTPS uses a Let's Encrypt certificate for the IP address. These last only 6 days, so the server renews it automatically twice a day.
+
+## The domain dhiruvs.in
+
+Bought at Square Brothers on 2026-12-28. Its DNS records `@` and `www` are `A` records to the server's IP address (client area → **Domains → dhiruvs.in → DNS records**; the nameservers are `mdns1` to `mdns4.squarebrothers.net`).
+
+To add it to the server, run this there once as root, when the DNS records have spread:
+
+```bash
+rm -rf /tmp/bs
+git clone https://github.com/Karthikrajt/book-studio /tmp/bs
+sudo bash /tmp/bs/deploy/setup-vps.sh --domain dhiruvs.in
+```
+
+It gets the certificate for `dhiruvs.in` and `www.dhiruvs.in` (`www` sends visitors on to `dhiruvs.in`). The IP address keeps working, so deploys, the uptime check, Etsy's return address and installed apps don't break. If the name doesn't reach the server yet, the script says so and changes nothing. Book Studio restarts once.
+
+Afterwards:
+
+- In the shop's admin, set **Store details → Web address of the shop** to `https://dhiruvs.in`.
+- On GitHub, set the repository variable `SITE_URL` to `https://dhiruvs.in`, so the deploy and uptime checks test the domain.
+- Sign in again at the new address: browsers keep sign-ins per address.
+- If you connect Etsy again from the new address, first add `https://dhiruvs.in/etsy/callback` to the Etsy app.
 
 ## One-time setup
 

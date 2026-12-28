@@ -32,7 +32,7 @@ the ones Book Studio already uses.
 ## Using a domain
 
 1. Buy a domain and add an `A` record to the server's IP address. Wait until it answers.
-2. On the server, as root: `bash book-studio/deploy/setup-vps.sh --domain YOUR-DOMAIN` (safe to run again; it gets the certificate).
+2. On the server, as root: `bash book-studio/deploy/setup-vps.sh --domain YOUR-DOMAIN` (safe to run again; it gets the certificate, and the IP address keeps working). For `dhiruvs.in` see [`docs/DEPLOY.md`](../DEPLOY.md#the-domain-dhiruvsin).
 3. On GitHub: Settings → Variables → `SITE_URL` = `https://YOUR-DOMAIN`.
 4. In the shop: **Store details → Web address of the shop**. Then update the webhook addresses at Razorpay and the couriers and the redirect address at Google.
 5. Etsy's callback address in Book Studio changes too (see [`AI-AND-STORES.md`](../AI-AND-STORES.md)).
