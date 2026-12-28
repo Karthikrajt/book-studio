@@ -19,6 +19,9 @@ public static class Ui
         _ => $"{amount.ToString("0.00", CultureInfo.InvariantCulture)} {currency}",
     };
 
+    /// <summary>The text with a capital first letter.</summary>
+    public static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
     /// <summary>A time in India, such as "Wed 23 Dec, 3:30 PM".</summary>
     public static string When(DateTimeOffset at) =>
         TimeZoneInfo.ConvertTime(at, India).ToString("ddd d MMM, h:mm tt", CultureInfo.InvariantCulture);

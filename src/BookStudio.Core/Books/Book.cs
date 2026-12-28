@@ -63,6 +63,10 @@ public sealed class Book
     /// <see cref="Characters.LibraryStars"/>). Null in every other book.</summary>
     public string? LibraryCharacterIds { get; set; }
 
+    /// <summary>The stories of the story library that this book tells, as IDs with commas between them (see
+    /// <see cref="Stories.StoryLibrary"/>). Null in every other book.</summary>
+    public string? LibraryStoryIds { get; set; }
+
     /// <summary>A story book whose pictures (chart, pages and cover) are drawn by the finer, dearer drawing model in a
     /// bigger size. The owner's choice, until the idea is approved.</summary>
     public bool FinerPictures { get; set; }

@@ -31,6 +31,8 @@ public class MainMenuTests
     [InlineData("ideas/daily?from=today", true)]
     [InlineData("ideas/new", false)]
     [InlineData("ideas/characters/cinderella", false)]
+    [InlineData("ideas/stories", true)]
+    [InlineData("ideas/stories/STORY-001", false)]
     [InlineData("books", false)]
     public void Neighbour_buttons_show_only_on_the_pages_they_lead_to(string path, bool expected) =>
         Assert.Equal(expected, MainMenu.IsPageOf(MainMenu.SectionFor(path), path));

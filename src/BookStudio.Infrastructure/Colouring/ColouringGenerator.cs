@@ -119,7 +119,8 @@ public sealed partial class ColouringGenerator(
                 values["BookKind"] += " " + (await prompts.GetAsync("example.variety-plan", book, cancellationToken)).Render(new Dictionary<string, string> { ["looks"] = string.Join(" ", looks) }).Trim();
             }
 
-            values["BookKind"] = (values["BookKind"] + grownUp).Trim();
+            // A story of the story library: its scenes are the pages.
+            values["BookKind"] = (values["BookKind"] + await library.RetellingAsync(book, null, cancellationToken) + grownUp).Trim();
 
             var result = await ai.PromptJsonAsync(book.Id, "page list", template, values, cancellationToken: cancellationToken);
             var plan = WithoutRepeatedFacts(ParsePageList(result.Text, book.PageCount));

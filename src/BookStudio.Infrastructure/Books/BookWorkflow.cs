@@ -32,7 +32,8 @@ public sealed class BookWorkflow(
             ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
         var settings = await defaults.GetAsync(cancellationToken);
         var stars = library.Choose(idea.Type, idea.LibraryCharacters);
-        var kiteSquad = stars is null && idea.KiteSquad && KiteSquad.CanBe(idea.Type);
+        var stories = library.ChooseStories(idea.Type, idea.StoryKind, idea.StoryConcepts, idea.LibraryStories);
+        var kiteSquad = stars is null && stories is null && idea.KiteSquad && KiteSquad.CanBe(idea.Type);
         var book = new Book
         {
             Type = idea.Type,
@@ -62,7 +63,8 @@ public sealed class BookWorkflow(
             },
             KiteSquad = kiteSquad,
             LibraryCharacterIds = stars,
-            Superheroes = !kiteSquad && stars is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
+            LibraryStoryIds = stories,
+            Superheroes = !kiteSquad && stars is null && stories is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             // Story books start with finer pictures when Settings say so (they print sharp); the owner's own choice wins.
             FinerPictures = (idea.FinerPictures ?? settings.FinerStoryPictures) && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
@@ -160,6 +162,7 @@ public sealed class BookWorkflow(
             Superheroes = source.Superheroes,
             KiteSquad = source.KiteSquad,
             LibraryCharacterIds = source.LibraryCharacterIds,
+            LibraryStoryIds = source.LibraryStoryIds,
             FriendsLook = source.FriendsLook,
             FinerPictures = source.FinerPictures,
             StoryKind = source.StoryKind,
@@ -748,4 +751,5 @@ public sealed record NewIdea(
     bool? FinerPictures = null,
     bool KiteSquad = false,
     IReadOnlyList<string>? LibraryCharacters = null,
-    bool Friends = false);
+    bool Friends = false,
+    IReadOnlyList<string>? LibraryStories = null);
