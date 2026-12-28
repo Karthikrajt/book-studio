@@ -65,6 +65,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 43 | Colouring and how to draw books with characters of old tales | **Built** (approved 2026-12-28), not tried with the real drawing service | [`specs/043-library-drawing-books`](../specs/043-library-drawing-books/spec.md) | S |
 | 50 | Story library: 200 old and true stories, free to retell, that start a book | **Built** (approved 2026-12-28), not tried with the real AI | [`specs/050-story-library`](../specs/050-story-library/spec.md) | S |
 | 51 | New Year 2027 in the gift shop: countdown, celebration, admin page | **Built** (asked for 2026-12-28) | [`specs/051-new-year`](../specs/051-new-year/spec.md) | S |
+| 53 | 1,083 more characters, and a thing library: 1,305 animals, plants, places, countries, flags and more | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/053-thing-library`](../specs/053-thing-library/spec.md) | M |
 | 52 | Many more stories (1,369), each a story book or a colouring book in one tap | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/052-more-stories`](../specs/052-more-stories/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
@@ -580,3 +581,8 @@ production-readiness report.
 
 - The owner asked for as many stories as possible on 2026-12-28, for story books and colouring books, and said to put it live. The library has 1,369
   stories (1,309 free to use), and a story's page has the buttons Story book and Colouring book. Spec: `specs/052-more-stories`.
+
+### Phase 53 – More characters, and a thing library
+
+- The owner asked on 2026-12-28 for as many characters as possible, then animals, flowers, national leaders, flags, countries and other useful
+  things for stories and colouring books, and said to put it live. Ideas has a page Things. Spec: `specs/053-thing-library`.

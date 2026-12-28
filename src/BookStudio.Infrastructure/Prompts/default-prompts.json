@@ -2357,6 +2357,55 @@
     }
   },
   {
+    "key": "things.draw-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a \"how to draw\" book with things from the thing library (animals, flowers, vehicles and so on), alone or with characters. {pages} says what each page teaches, with its look and a true fact; {steps} is the number of steps per drawing.",
+    "text": "In this \"how to draw\" book each page teaches ONE thing or character, alone, with no scene and no background, in {steps} easy steps. The app has already chosen what is on each page, so keep this order: {pages} Write each subject in English as the exact name given here, then one simple pose or view that shows what it is, such as \"Asian elephant standing and lifting its trunk\". When something has more than one page, every pose or view is clearly different: from the front, from the side, resting, moving, half open, with its young. The name is the name given here; when it has more than one page, add one or two words, such as \"Asian Elephant Bathing\". The fact is the one given here, or another short fact about the same thing that you are sure is true. Things look real and friendly, with their true shape, and only animals may have a smile. Don't add other things, brands or logos.",
+    "samples": {
+      "steps": "4",
+      "pages": "Page 1: Lotus: pink wide petals, yellow centre, round flat leaves. True fact: The lotus is the national flower of India."
+    }
+  },
+  {
+    "key": "things.colouring-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a colouring book with things from the thing library (animals, flowers, countries, flags, national leaders and so on), alone or with characters. {pages} says what each page shows, with its look and a true fact.",
+    "text": "The pages of this colouring book show things and characters that the owner chose. Each page shows ONE of them in a simple scene where it belongs. The app has already chosen what is on each page, so keep this order: {pages} Write each subject in English as the exact name given here, then what is around it or what happens, such as \"Lotus on a quiet pond with a dragonfly\". When something has more than one page, every scene is clearly different in place, view, weather and the things around it. The name is the name given here; when it has more than one page, add one or two words about the scene. The fact is the one given here, or another short fact about the same thing that you are sure is true. A country is one friendly scene with the places, animals and plants named for it: no flag, no map, no emblem and no words. A page named \"Flag of\" a country is only that name, because the app draws it. A real person of history is shown calm and with dignity, doing what they are remembered for, never silly, hurt, in prison or in a fight, and without a flag, a party symbol or a weapon; don't invent anything about their life. Places of worship and festivals are shown with respect. Don't add other known characters, brands, logos or real people.",
+    "samples": {
+      "pages": "Page 1: Lotus: pink wide petals, yellow centre, round flat leaves. True fact: The lotus is the national flower of India."
+    }
+  },
+  {
+    "key": "things.story-rules",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the plan and the words of a picture story or comic with things from the thing library. {things} is each chosen thing with its look and a true fact.",
+    "text": "The owner chose these real things for this story: {things} Each of them has a part in what happens, and a picture shows it; don't only name it or list it. Show it as it really looks and behaves, and let a child learn one true thing about it from the story: use the fact given here, or another one you are sure is true. An animal can talk only when the story is a fable. A country is a place that the story visits, shown by its nature, buildings and food, without flags, maps or jokes about its people. They are not the heroes, so the main characters stay the heart of the story.",
+    "samples": {
+      "things": "Lotus: pink wide petals, yellow centre, round flat leaves. True fact: The lotus is the national flower of India."
+    }
+  },
+  {
+    "key": "things.people",
+    "category": "Checks",
+    "outputFormat": "text",
+    "notes": "Added to every step that refuses real people, for a page with a national leader or another great person of the thing library. {names} are the people you chose, with their years.",
+    "text": "The rule against real people has one exception here: {names} lived long ago and may be named and shown inside this book, not on its cover. No other real person may be. The drawing is a new, simple and respectful picture with the clothes and hair they are known for, never a caricature and never a copy of a photograph, film or painting. No flag, party symbol, emblem or weapon.",
+    "samples": {
+      "names": "Subramania Bharati (1882–1921)"
+    }
+  },
+  {
+    "key": "things.cover",
+    "category": "Checks",
+    "outputFormat": "text",
+    "notes": "Added to the cover picture and its check when a colouring book has flags or real people inside.",
+    "text": "The cover shows no flag of any country, no map and no real person, also when the title names them.",
+    "samples": {}
+  },
+  {
     "key": "grownup.plan",
     "category": "Planning",
     "outputFormat": "text",

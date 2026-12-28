@@ -81,6 +81,10 @@ The existing repository is the source of truth. Work extends what is there; it d
   picture check. Gods and sacred figures are told with respect. Extended by the owner on 2026-12-28 to colouring and how to
   draw books; how to draw books leave out gods and sacred figures, because the steps would show them half-drawn. Extended
   the same day to colouring with example, when the owner asked for Hanuman in one.
+- A third exception, asked for by the owner on 2026-12-28: a colouring book (also with example) may show great people of the past
+  from the app's thing library, only those who died more than 60 years ago. Never on the cover, and never in a story or how to
+  draw book: a true story about one is a history book. The names above and the Indian national flag stay out. Flags of other
+  countries are printed from fixed artwork, never drawn by an image model.
 - AI-disclosure answers are stored per book and format and always included in listings and the KDP pack.
 - The owner's edits are recorded as `HumanEdit` rows: they are the evidence of human creative input.
 
@@ -123,4 +127,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.7.1 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-28
+**Version**: 1.8.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-28

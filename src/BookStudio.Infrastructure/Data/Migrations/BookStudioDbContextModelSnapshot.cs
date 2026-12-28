@@ -259,6 +259,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("LibraryThingIds")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
                     b.Property<bool>("OverBudgetApproved")
                         .HasColumnType("boolean");
 
