@@ -425,7 +425,8 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
       await expect(page.locator('main .loading')).toHaveCount(0);
       bad.push(...(await page.locator('main .error[role=alert]').allTextContents()).map(t => `${address}: ${t}`));
       if (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) bad.push(`${address} is too wide`);
-      const { violations } = await new AxeBuilder({ page }).analyze();
+      // The frame on the New Year's page holds the shop, a page of its own with its own check (new-year.spec.js).
+      const { violations } = await new AxeBuilder({ page }).exclude('iframe').analyze();
       bad.push(...violations.map(v => `${address} ${v.id}: ${v.nodes[0].html}`));
       await shot(page, `${size}-${address.replace(/[#/]+|[\da-f-]{36}/g, (x, i) => (i > 2 && x === '/' ? '-' : '')) || 'home'}`);
     }
