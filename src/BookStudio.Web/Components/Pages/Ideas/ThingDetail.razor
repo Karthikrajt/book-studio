@@ -1,0 +1,81 @@
+@page "/ideas/things/{Id}"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Things
+@inherits StudioPage
+@inject LibraryThings Library
+
+<PageTitle>@(thing?.Name ?? "Thing") · Book Studio</PageTitle>
+
+<div class="page page-narrow">
+    @if (thing is null)
+    {
+        <PageHeader BackHref="ideas/things" BackLabel="Thing library" Title="Not found" />
+        <section class="card">
+            <EmptyState IconName="books" Title="This isn't in the library" Text="It may have been taken out when a mistake was corrected.">
+                <a class="button" href="ideas/things">Open the library</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        <PageHeader BackHref="ideas/things" BackLabel="Thing library" Eyebrow="@thing.Group" Title="@thing.Name"
+                    Description="@(thing.OtherNames.Count == 0 ? null : $"Also called {string.Join(", ", thing.OtherNames)}")" />
+
+        <section class="card" aria-labelledby="about-heading">
+            <h2 id="about-heading">About it</h2>
+            @if (thing.Flag is { } code)
+            {
+                <img src="@($"data:image/png;base64,{Convert.ToBase64String(BookStudio.Infrastructure.Things.ThingFile.FlagPage(code))}")" alt="@thing.Name, as its page looks in colour" width="240" height="360" />
+            }
+            <p>@thing.Fact</p>
+            <dl class="summary-list">
+                <dt>Kind</dt><dd>@thing.Kind</dd>
+                @if (thing.Capital is { } capital)
+                {
+                    <dt>Capital</dt><dd>@capital</dd>
+                }
+                @if (ThingRules.Years(thing) is { } years)
+                {
+                    <dt>Lived</dt><dd>@years</dd>
+                }
+                <dt>@(thing.IsCountry ? "On its page" : "Looks")</dt><dd>@Ui.Capital(thing.Look)</dd>
+                <dt>Can be in</dt><dd>@CanBeIn()</dd>
+            </dl>
+            <p class="small"><a href="@thing.Source" target="_blank" rel="noopener">Read more on Wikipedia</a></p>
+        </section>
+
+        @if (!thing.IsPerson && !thing.IsFlag || WhyNot(BookType.Colouring) is null)
+        {
+            <div class="action-bar">
+                @if (WhyNot(BookType.PictureStory) is null)
+                {
+                    <a class="button" href="ideas/new?things=@thing.Id&story=true"><Icon Name="sparkles" />Make a story</a>
+                }
+                @if (WhyNot(BookType.Colouring) is null && !thing.IsFlag)
+                {
+                    <a class="button @(thing.IsPerson ? "" : "button-secondary")" href="ideas/new?things=@thing.Id">Colouring book</a>
+                }
+                @if (WhyNot(BookType.Colouring) is null)
+                {
+                    <a class="button button-secondary" href="ideas/things?group=@Uri.EscapeDataString(thing.Group)&chosen=@thing.Id"><Icon Name="plus" />Add others</a>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private LibraryThing? thing;
+
+    protected override void OnParametersSet() => thing = Library.Find(Id);
+
+    private string? WhyNot(BookType type) => ThingRules.WhyNot(type, thing!, DateTime.UtcNow.Year);
+
+    private string CanBeIn()
+    {
+        var books = new[] { (BookType.PictureStory, "stories and comics"), (BookType.Colouring, "colouring books"), (BookType.HowToDraw, "how to draw books") }.Where(b => WhyNot(b.Item1) is null).Select(b => b.Item2).ToList();
+        return books.Count == 0 ? $"No book: {thing!.Name} {WhyNot(BookType.Colouring)}." : Ui.Capital(string.Join(", ", books)) + (thing!.IsPerson ? ". For a true story, use a history book in Story collection" : "");
+    }
+}

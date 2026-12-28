@@ -38,6 +38,9 @@
     <EmbeddedResource Include="..\..\data\character-library\master_characters.json" LogicalName="BookStudio.Infrastructure.master_characters.json" />
     <!-- The story library (Phase 50), built by data/story-library/build.py. -->
     <EmbeddedResource Include="..\..\data\story-library\stories.json" LogicalName="BookStudio.Infrastructure.stories.json" />
+    <!-- The thing library (Phase 51), built by data/thing-library/build.py, and its flag pages. -->
+    <EmbeddedResource Include="..\..\data\thing-library\things.json" LogicalName="BookStudio.Infrastructure.things.json" />
+    <EmbeddedResource Include="..\..\data\thing-library\flags\*.png" LogicalName="BookStudio.Infrastructure.flags.%(Filename).png" />
     <!-- Book fonts: Fredoka (titles) and Nunito (text), both SIL Open Font License 1.1 (see the OFL files). -->
     <EmbeddedResource Include="Layout\Fonts\*.ttf" />
     <!-- The brand's own logo, printed on every book until the owner chooses another in Settings. -->

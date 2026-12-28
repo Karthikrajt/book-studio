@@ -72,16 +72,15 @@ public static partial class LibraryStars
             .DistinctBy(c => c.Name).Take(MaxOffered)];
 
     /// <summary>Which character each page shows, as positions in the chosen list: every character gets the same number of
-    /// pages, side by side, and the first ones get the pages left over. There is at least one page for each.</summary>
-    public static IReadOnlyList<int> PageShares(int characters, int pages)
+    /// pages, side by side, and the first ones get the pages left over. There is at least one page for each. Those in
+    /// <paramref name="once"/> (flags, which always look the same) get one page only.</summary>
+    public static IReadOnlyList<int> PageShares(int characters, int pages, IReadOnlySet<int>? once = null)
     {
-        if (characters <= 0)
-        {
-            return [];
-        }
-
-        pages = Math.Max(pages, characters);
-        return [.. Enumerable.Range(0, characters).SelectMany(i => Enumerable.Repeat(i, pages / characters + (i < pages % characters ? 1 : 0)))];
+        var others = Enumerable.Range(0, Math.Max(0, characters)).Where(i => once?.Contains(i) != true).ToList();
+        var left = Math.Max(pages, characters) - (characters - others.Count);
+        return [.. Enumerable.Range(0, Math.Max(0, characters)).SelectMany(i => others.IndexOf(i) is >= 0 and var at
+            ? Enumerable.Repeat(i, left / others.Count + (at < left % others.Count ? 1 : 0))
+            : [i])];
     }
 
     /// <summary>The characters a page's words name. A name inside a longer one ("Crow" in "Crow King") doesn't count twice.</summary>

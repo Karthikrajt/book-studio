@@ -110,6 +110,13 @@ note, with the prompt `library.tale` (`library.tale-pages` for the page list of 
 history book). This adds a few hundred words to the text calls and no new call. The stories are in `data/story-library`, where the README says
 how to correct one or clear one marked CHECK.
 
+### Thing library
+
+Ideas → Things has 1,305 real things. In a story, `things.story-rules` tells the writer about the ones the owner chose. In a drawing book,
+`things.draw-plan` and `things.colouring-plan` ask the AI only for the scenes, `things.people` tells the drawing and the check which great person
+of the past may be shown, and `things.cover` keeps flags and real people off the cover. Flag pages are made by the app and cost nothing.
+The things are in `data/thing-library`, where the README says how to correct one.
+
 ### Different pages, and books for adults
 
 In a colouring with example book the app gives every page its own view and colours from two lists, `example.views` and `example.colours`

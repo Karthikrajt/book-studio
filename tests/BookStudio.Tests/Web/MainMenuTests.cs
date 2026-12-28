@@ -31,6 +31,8 @@ public class MainMenuTests
     [InlineData("ideas/daily?from=today", true)]
     [InlineData("ideas/new", false)]
     [InlineData("ideas/characters/cinderella", false)]
+    [InlineData("ideas/things", true)]
+    [InlineData("ideas/things/ITEM-0001", false)]
     [InlineData("ideas/stories", true)]
     [InlineData("ideas/stories/STORY-001", false)]
     [InlineData("books", false)]

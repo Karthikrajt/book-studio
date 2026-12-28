@@ -5,6 +5,8 @@ using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Characters;
 using BookStudio.Core.Stories;
+using BookStudio.Core.Things;
+using BookStudio.Infrastructure.Things;
 using BookStudio.Core.Prompts;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
@@ -97,7 +99,7 @@ public sealed partial class ColouringGenerator(
             if (fromLibrary.Count > 0)
             {
                 values["BookKind"] = await library.DrawingPlanAsync(book, cancellationToken);
-                values["HeroPlan"] = LibraryStars.HeroPlan;
+                values["HeroPlan"] = book.LibraryThingIds is null ? LibraryStars.HeroPlan : ThingRules.HeroPlan;
             }
             else if (book.Type == BookType.HowToDraw)
             {
@@ -127,7 +129,7 @@ public sealed partial class ColouringGenerator(
             if (fromLibrary.Count > 0)
             {
                 // The app, not the AI, decides who gets a page, so nobody the owner chose is left out.
-                plan = plan with { Hero = null, Pages = PagesOf(fromLibrary, plan.Pages, book.PageCount) };
+                plan = plan with { Hero = null, Pages = library.WithFacts(book, PagesOf(fromLibrary, plan.Pages, book.PageCount, library.OnePageOnly(book))) };
             }
 
             // Without brand heroes every page is a "hero" page (an invented hero, or none at all, is planned by the AI).
@@ -699,6 +701,12 @@ public sealed partial class ColouringGenerator(
             return;
         }
 
+        if (library.FlagOn(book, page) is { Flag: { } code } flag)
+        {
+            await UseFlagPageAsync(book, page, flag.Name, code, origin, cancellationToken);
+            return;
+        }
+
         var howToDraw = book.Type == BookType.HowToDraw;
         var example = book.Type == BookType.ColourByExample;
         var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : example ? "example.picture" : "colouring.line-art", book, cancellationToken);
@@ -718,7 +726,8 @@ public sealed partial class ColouringGenerator(
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
             // A page without the heroes shows only the theme: no hero line, no hero pictures, no people.
-            ["character"] = tale.Count > 0 ? HeroLine($"{(withHeroes ? Hero(book) : "")} {string.Join(" ", tale.Select(c => c.Describe()))}")
+            ["character"] = !withHeroes && ThingsOnly(book, page, tale) is { } about ? about
+                : tale.Count > 0 ? HeroLine($"{(withHeroes ? Hero(book) : "")} {string.Join(" ", tale.Select(c => c.Describe()))}")
                 : withHeroes ? HeroLine(book.KiteSquad ? KiteSquadCast.Describe(onPage) : Hero(book)) : example ? ColourExample.OwnCharacterLine : HeroPresenceRules.NoPeopleLine,
             ["note"] = string.IsNullOrWhiteSpace(note) ? "" : $"Change from the last try: {note}",
             // The look agreed at Gate 1. Empty for books made before the visual bible: their prompt is as before.
@@ -743,7 +752,7 @@ public sealed partial class ColouringGenerator(
         // The locked characters' pictures (none for a book without them: the request is then as before).
         var references = withHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken, book.KiteSquad ? page.Subject : null) : BookReferences.None;
         values["References"] = references.WhoIsWho;
-        var prompt = template.Render(values).Trim() + (tale.Count > 0 ? " " + await library.AllowedAsync(tale, cancellationToken) : "") + await GrownUpAsync(book, "grownup.style", cancellationToken);
+        var prompt = template.Render(values).Trim() + await library.AllowedAsync(book, tale, cancellationToken) + await GrownUpAsync(book, "grownup.style", cancellationToken);
         var request = new ImageRequest(template.Key, prompt, example ? ColourExample.PictureSize : ImageWidth, example ? ColourExample.PictureSize : ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
@@ -781,6 +790,41 @@ public sealed partial class ColouringGenerator(
         page.ImageAssetId = asset.Id;
         page.Checks = [];
         logger.LogInformation("Drew page {Page} of book {BookId}", page.Number, book.Id);
+    }
+
+    /// <summary>The line about a page with things of the library and no character: what it shows, and that no people are on it
+    /// when it is about nature. Null for other pages.</summary>
+    private string? ThingsOnly(Book book, Page page, IReadOnlyList<BibleCharacter> onPage)
+    {
+        var things = library.ThingsOn(book, page);
+        return things.Count == 0 || things.Count < onPage.Count ? null
+            : $"The page is about {string.Join(" ", onPage.Select(m => m.Describe()))}{(things.All(ThingRules.NoPeople) ? " " + HeroPresenceRules.NoPeopleLine : "")}";
+    }
+
+    /// <summary>A flag's page: the app has it ready from the real design, because an AI often gets a flag wrong. Free, no AI call.</summary>
+    private async Task UseFlagPageAsync(Book book, Page page, string name, string code, string origin, CancellationToken cancellationToken)
+    {
+        var picture = FlagPicture.For(code, square: book.Type == BookType.ColourByExample);
+        var lines = LineArtProcessor.Clean(FlagPicture.Lines(picture));
+        var asset = new Asset
+        {
+            BookId = book.Id,
+            Kind = AssetKind.LineArt,
+            Prompt = $"{name}: made by the app from the real flag, without AI",
+            Model = "app",
+            Width = lines.Width,
+            Height = lines.Height,
+            Dpi = PrintSpec.Dpi,
+            Origin = origin,
+            CreatedAt = clock.GetUtcNow(),
+        };
+        asset.FilePath = BookFiles.Page(book.Id, asset.Id);
+        await files.SaveAsync(BookFiles.Raw(book.Id, asset.Id), picture, cancellationToken);
+        await files.SaveAsync(asset.FilePath, lines.ToPng(PrintSpec.Dpi), cancellationToken);
+        db.Assets.Add(asset);
+        page.Image = asset;
+        page.ImageAssetId = asset.Id;
+        page.Checks = [];
     }
 
     /// <summary>At Gate 2, paints one more cover picture for the owner to choose from, following their wish.
@@ -882,8 +926,9 @@ public sealed partial class ColouringGenerator(
         var hero = noBrothers ? "" : version.Hero;
         var bible = noBrothers && version.VisualBible is { } full ? full with { Characters = [.. full.OwnCast] } : version.VisualBible;
         // The cover of a drawing book shows some of its characters as they look inside.
-        var tale = LibraryStars.HasOwnPages(book.Type) ? library.Members(book).Take(CoverCharacters).Select(c => c.Describe()).ToList() : [];
-        var things = version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
+        var tale = LibraryStars.HasOwnPages(book.Type) ? library.CoverMembers(book).Take(CoverCharacters).Select(c => c.Describe()).ToList() : [];
+        // A flag or a real person is never on the cover.
+        var things = tale.Count == 0 && library.Members(book).Count > 0 ? [ThingRules.CoverScene] : version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
         if (string.IsNullOrWhiteSpace(hero) && tale.Count > 0)
         {
             hero = string.Join(" ", tale);
@@ -943,7 +988,7 @@ public sealed partial class ColouringGenerator(
             }
         }
 
-        var request = new ImageRequest(template.Key, template.Render(values).Trim() + await library.AllowedAsync(book, cancellationToken) + await GrownUpAsync(book, "grownup.style", cancellationToken), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
+        var request = new ImageRequest(template.Key, template.Render(values).Trim() + await library.CoverAllowedAsync(book, cancellationToken) + await GrownUpAsync(book, "grownup.style", cancellationToken), width, height, ImageQuality.Medium, References: pictures.Count == 0 ? null : pictures);
         var result = await ai.ImageAsync(book.Id, "colour cover picture", request, cancellationToken);
 
         var size = ColourPicture.Size(result.Png);
@@ -985,7 +1030,7 @@ public sealed partial class ColouringGenerator(
         };
         // The AI judges the front as it is printed, after the app's cutting, not the whole painted picture.
         var seen = (await defaults.GetAsync(cancellationToken)).FullPictureCover ? FrontAsPrinted(png, book.Type, paintedWords is { Count: > 0 }) : png;
-        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues) + await library.AllowedAsync(book, cancellationToken) + await GrownUpAsync(book, "grownup.check", cancellationToken), seen), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues) + await library.CoverAllowedAsync(book, cancellationToken) + await GrownUpAsync(book, "grownup.check", cancellationToken), seen), cancellationToken);
         var size = ColourPicture.Size(png);
         var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
         asset.CheckPassed = vision.Passed && sharpEnough;
@@ -1099,6 +1144,11 @@ public sealed partial class ColouringGenerator(
             return [new PageCheck { Name = "Drawing", Passed = false, Detail = "The drawing file is missing" }];
         }
 
+        if (asset.Origin != AssetOrigins.Upload && library.FlagOn(book, page) is not null)
+        {
+            return [new PageCheck { Name = PageCheck.Vision, Passed = true, Detail = "Made by the app from the real flag, so no AI had to check it" }];
+        }
+
         var bytes = await files.ReadAsync(asset.FilePath, cancellationToken);
         var steps = book.Type == BookType.HowToDraw ? HowToDraw.Steps(book.AgeRange) : 1;
         var example = book.Type == BookType.ColourByExample;
@@ -1112,7 +1162,7 @@ public sealed partial class ColouringGenerator(
         {
             ["ageRange"] = book.AgeRange,
             ["subject"] = page.Subject,
-            ["PeopleRule"] = HasHeroes(book, page) || example || tale.Count > 0 ? "" : ", " + HeroPresenceRules.NoPeopleRule,
+            ["PeopleRule"] = HasHeroes(book, page) || example || (tale.Count > 0 && ThingsOnly(book, page, tale)?.EndsWith(HeroPresenceRules.NoPeopleLine, StringComparison.Ordinal) != true) ? "" : ", " + HeroPresenceRules.NoPeopleRule,
             ["CostumeRule"] = CostumeRule(book),
         };
         // The vision model gets a smaller copy: cheaper, and enough to judge the picture.
@@ -1120,7 +1170,7 @@ public sealed partial class ColouringGenerator(
         var approved = await ApprovedAsync(book, page, template, cancellationToken);
         var clothes = example && ClothesOn(book, tale, HasHeroes(book, page), await PageLookAsync(page.Number, cancellationToken)) is { Length: > 0 } worn ? " " + worn : "";
         values["References"] = approved.Words;
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(tale, cancellationToken) + clothes + await GrownUpAsync(book, "grownup.check", cancellationToken), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(book, tale, cancellationToken) + clothes + await GrownUpAsync(book, "grownup.check", cancellationToken), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
         checks.Add(Verdict(vision));
         return checks;
     }
@@ -1264,12 +1314,12 @@ public sealed partial class ColouringGenerator(
 
     /// <summary>The pages of a drawing book with library characters: each character gets its share, with the AI's own page
     /// about it where there is one. A page that names nobody keeps its place and gets the name; a missing one is only the name.</summary>
-    internal static List<PlannedPage> PagesOf(IReadOnlyList<BibleCharacter> cast, IReadOnlyList<PlannedPage> planned, int count)
+    internal static List<PlannedPage> PagesOf(IReadOnlyList<BibleCharacter> cast, IReadOnlyList<PlannedPage> planned, int count, IReadOnlySet<int>? once = null)
     {
         var named = planned.Select(p => LibraryStars.On(cast, p.Subject)).ToList();
         var used = new HashSet<int>();
         var pages = new List<PlannedPage>();
-        foreach (var share in LibraryStars.PageShares(cast.Count, count))
+        foreach (var share in LibraryStars.PageShares(cast.Count, count, once))
         {
             var character = cast[share];
             var at = Enumerable.Range(0, planned.Count).FirstOrDefault(i => !used.Contains(i) && named[i].Count == 1 && named[i][0].Name == character.Name, -1);

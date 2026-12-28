@@ -33,7 +33,10 @@ public sealed class BookWorkflow(
         var settings = await defaults.GetAsync(cancellationToken);
         var stars = library.Choose(idea.Type, idea.LibraryCharacters);
         var stories = library.ChooseStories(idea.Type, idea.StoryKind, idea.StoryConcepts, idea.LibraryStories);
-        var kiteSquad = stars is null && stories is null && idea.KiteSquad && KiteSquad.CanBe(idea.Type);
+        var things = library.ChooseThings(idea.Type, idea.LibraryThings, LibraryStars.Ids(stars).Count);
+        // In a drawing book, characters and things have the pages to themselves.
+        var ownPages = LibraryStars.HasOwnPages(idea.Type) ? LibraryStars.Ids(stars).Count + LibraryStars.Ids(things).Count : 0;
+        var kiteSquad = stars is null && ownPages == 0 && stories is null && idea.KiteSquad && KiteSquad.CanBe(idea.Type);
         var book = new Book
         {
             Type = idea.Type,
@@ -41,7 +44,7 @@ public sealed class BookWorkflow(
             Idea = idea.Idea.Trim(),
             Theme = string.IsNullOrWhiteSpace(idea.Theme) ? idea.Idea.Trim() : idea.Theme.Trim(),
             AgeRange = idea.AgeRange.Trim(),
-            PageCount = idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, LibraryStars.HasOwnPages(idea.Type) ? Math.Max(10, LibraryStars.Ids(stars).Count) : 10, 80),
+            PageCount = idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, Math.Max(10, ownPages), stars is null && library.OnlyFlags(things) ? ownPages : 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
             // A picture story follows Dishu and Ruva, so they are in every scene. A superhero book is about the boys
@@ -58,13 +61,14 @@ public sealed class BookWorkflow(
                 _ when GrownUps.WithoutBrothers(idea.Type, idea.AgeRange) && !idea.Superheroes => HeroPresence.None,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 // The pages of a drawing book belong to the library characters; the owner can add the boys at Gate 1.
-                _ when stars is not null => HeroPresence.CoverOnly,
+                _ when stars is not null || ownPages > 0 => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
             KiteSquad = kiteSquad,
             LibraryCharacterIds = stars,
             LibraryStoryIds = stories,
-            Superheroes = !kiteSquad && stars is null && stories is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
+            LibraryThingIds = things,
+            Superheroes = !kiteSquad && stars is null && ownPages == 0 && stories is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             // Story books start with finer pictures when Settings say so (they print sharp); the owner's own choice wins.
             FinerPictures = (idea.FinerPictures ?? settings.FinerStoryPictures) && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
@@ -163,6 +167,7 @@ public sealed class BookWorkflow(
             KiteSquad = source.KiteSquad,
             LibraryCharacterIds = source.LibraryCharacterIds,
             LibraryStoryIds = source.LibraryStoryIds,
+            LibraryThingIds = source.LibraryThingIds,
             FriendsLook = source.FriendsLook,
             FinerPictures = source.FinerPictures,
             StoryKind = source.StoryKind,
@@ -206,9 +211,9 @@ public sealed class BookWorkflow(
         }
 
         // A character was taken out and the new page list could not be made: the old one still has it.
-        if (LibraryStars.HasOwnPages(book.Type) && book.LibraryCharacterIds is not null && book.CurrentVersion.Pages.FirstOrDefault(p => library.OnPage(book, p).Count == 0) is { } nobody)
+        if (LibraryStars.HasOwnPages(book.Type) && (book.LibraryCharacterIds ?? book.LibraryThingIds) is not null && book.CurrentVersion.Pages.FirstOrDefault(p => library.OnPage(book, p).Count == 0) is { } nobody)
         {
-            throw new InvalidOperationException($"Page {nobody.Number} doesn't show a character of this book. Ask for a new page list with a note first.");
+            throw new InvalidOperationException($"Page {nobody.Number} doesn't show anything you chose for this book. Ask for a new page list with a note first.");
         }
 
         Log(book, 1, ApprovalDecision.Approved, by, note);
@@ -267,7 +272,8 @@ public sealed class BookWorkflow(
             throw new InvalidOperationException("This character isn't in the book.");
         }
 
-        if (left.Count == 0)
+        var things = LibraryStars.Ids(book.LibraryThingIds).Count;
+        if (left.Count + things == 0)
         {
             throw new InvalidOperationException("The book needs at least one character. Reject the idea if you don't want it.");
         }
@@ -282,8 +288,8 @@ public sealed class BookWorkflow(
         }
 
         // A book with one page for each character gets a page shorter.
-        book.PageCount = book.PageCount == ids.Count ? Math.Max(10, left.Count) : book.PageCount;
-        book.LibraryCharacterIds = string.Join(',', left);
+        book.PageCount = book.PageCount == ids.Count + things ? Math.Max(10, left.Count + things) : book.PageCount;
+        book.LibraryCharacterIds = left.Count == 0 ? null : string.Join(',', left);
         Log(book, 1, ApprovalDecision.Redo, by, $"Took out {name}");
         book.StatusNote = NewStoryNote;
         await db.SaveChangesAsync(cancellationToken);
@@ -752,4 +758,5 @@ public sealed record NewIdea(
     bool KiteSquad = false,
     IReadOnlyList<string>? LibraryCharacters = null,
     bool Friends = false,
-    IReadOnlyList<string>? LibraryStories = null);
+    IReadOnlyList<string>? LibraryStories = null,
+    IReadOnlyList<string>? LibraryThings = null);

@@ -1,0 +1,183 @@
+@page "/ideas/things"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Things
+@inherits StudioPage
+@inject LibraryThings Library
+
+<PageTitle>Thing library · Book Studio</PageTitle>
+
+<div class="page">
+    <PageHeader Eyebrow="Things to draw, colour and put in stories" Title="Thing library" Description="@($"{Library.All.Count:N0} animals, flowers, vehicles, festivals, countries, flags, national leaders and more. Looking around is free: no AI is used.")" />
+
+    <section class="card form" aria-label="Find a thing">
+        <label class="field">
+            <span>Search by name</span>
+            <input type="search" value="@Text" @oninput="Typed" placeholder="For example: elephant, or yaanai" />
+        </label>
+        <div class="grid">
+            <label class="field">
+                <span>Group</span>
+                <select value="@Group" @onchange="@(e => { Group = Value(e); Kind = null; Narrow(); })">
+                    <option value="">All groups</option>
+                    @foreach (var name in Library.Groups)
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            </label>
+            @if (Library.KindsIn(Group) is { Count: > 1 } kinds)
+            {
+                <label class="field">
+                    <span>Kind</span>
+                    <select value="@Kind" @onchange="@(e => { Kind = Value(e); Narrow(); })">
+                        <option value="">All of them</option>
+                        @foreach (var name in kinds)
+                        {
+                            <option value="@name">@name</option>
+                        }
+                    </select>
+                </label>
+            }
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="found-heading">
+        <h2 id="found-heading" role="status">@found.Count.ToString("N0") @(found.Count == 1 ? "thing" : "things")</h2>
+        @if (found.Count == 0)
+        {
+            <EmptyState IconName="books" Title="Nothing found" Text="Try fewer letters, another spelling, or all groups.">
+                <button type="button" class="button button-secondary" @onclick="ShowAll">Show everything</button>
+            </EmptyState>
+        }
+        else
+        {
+            <p class="muted small">Tap the plus to choose. A colouring book gives each one its own page (up to @ThingRules.MaxIn(BookType.Colouring)); a story can have up to @ThingRules.MaxInStory.</p>
+            @if (CanTickAll)
+            {
+                <button type="button" class="button button-secondary button-small" @onclick="TickAll"><Icon Name="plus" Class="icon-sm" />Choose the first @ToTick().Count</button>
+            }
+            <ul class="list">
+                @foreach (var thing in found.Take(shown))
+                {
+                    var picked = chosen.Contains(thing);
+                    var whyNot = ThingRules.WhyNot(BookType.Colouring, thing, Year);
+                    <li class="pick-row" @key="thing.Id">
+                        <a class="list-link" href="ideas/things/@thing.Id">
+                            <span class="book-row-text">
+                                <strong>@thing.Name</strong>
+                                <span class="muted small">@Line(thing)</span>
+                            </span>
+                            <span class="row-cta"><Icon Name="chevron-right" Class="icon-sm" /></span>
+                        </a>
+                        @if (picked || whyNot is null)
+                        {
+                            <button type="button" class="button button-small @(picked ? "" : "button-secondary")" aria-pressed="@(picked ? "true" : "false")" aria-label="@($"{(picked ? "Take out" : "Choose")} {thing.Name} for a book")"
+                                    @onclick="() => Pick(thing)" disabled="@(!picked && chosen.Count >= ThingRules.MaxIn(BookType.Colouring))">
+                                <Icon Name="@(picked ? "check" : "plus")" Class="icon-sm" />
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (found.Count > shown)
+            {
+                <button type="button" class="button button-secondary" @onclick="() => shown += PageSize">Show @Math.Min(PageSize, found.Count - shown) more</button>
+            }
+        }
+    </section>
+
+    @if (chosen.Count > 0)
+    {
+        <div class="action-bar">
+            <button type="button" class="button button-secondary" @onclick="ClearChosen">Clear @chosen.Count chosen</button>
+            <a class="button" href="ideas/new?things=@string.Join(',', chosen.Select(t => t.Id))"><Icon Name="pencil" />Make a book</a>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 40;
+
+    // The search is kept in the address, so going back from a thing shows the same list.
+    [SupplyParameterFromQuery(Name = "q")] public string? Text { get; set; }
+    [SupplyParameterFromQuery(Name = "group")] public string? Group { get; set; }
+    [SupplyParameterFromQuery(Name = "kind")] public string? Kind { get; set; }
+
+    /// <summary>The things chosen for a book, as IDs with commas. In the address too, so they stay chosen while the owner searches.</summary>
+    [SupplyParameterFromQuery(Name = "chosen")] public string? Chosen { get; set; }
+
+    private List<LibraryThing> chosen = [];
+    private IReadOnlyList<LibraryThing> found = [];
+    private int shown = PageSize;
+
+    private static int Year => DateTime.UtcNow.Year;
+
+    protected override void OnParametersSet()
+    {
+        chosen = [.. ThingRules.Ids(Chosen).Select(Library.Find).OfType<LibraryThing>()];
+        found = Library.Search(new ThingSearch(Text, Group, Kind));
+    }
+
+    private static string Line(LibraryThing thing) => string.Join(" · ", new[]
+    {
+        ThingRules.Years(thing) ?? thing.Kind,
+        thing.Capital is { } capital ? $"capital {capital}" : string.Join(", ", thing.OtherNames),
+    }.Where(t => t.Length > 0));
+
+    /// <summary>The things a tap on "Choose the first" adds: those of the search that a colouring book can have, while there is room.</summary>
+    private List<LibraryThing> ToTick() =>
+        [.. found.Where(t => !chosen.Contains(t) && ThingRules.WhyNot(BookType.Colouring, t, Year) is null).Take(ThingRules.MaxIn(BookType.Colouring) - chosen.Count)];
+
+    private bool CanTickAll => (!string.IsNullOrEmpty(Group) || !string.IsNullOrEmpty(Text)) && ToTick().Count > 1;
+
+    private void TickAll()
+    {
+        chosen.AddRange(ToTick());
+        SaveAddress();
+    }
+
+    private void Pick(LibraryThing thing)
+    {
+        if (!chosen.Remove(thing))
+        {
+            chosen.Add(thing);
+        }
+
+        SaveAddress();
+    }
+
+    private void ClearChosen()
+    {
+        chosen = [];
+        SaveAddress();
+    }
+
+    private static string? Value(ChangeEventArgs e) => e.Value is string { Length: > 0 } value ? value : null;
+
+    private void Typed(ChangeEventArgs e)
+    {
+        Text = Value(e);
+        Narrow();
+    }
+
+    private void ShowAll()
+    {
+        Text = Group = Kind = null;
+        Narrow();
+    }
+
+    private void Narrow()
+    {
+        shown = PageSize;
+        SaveAddress();
+    }
+
+    private void SaveAddress() =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["q"] = Text,
+            ["group"] = Group,
+            ["kind"] = Kind,
+            ["chosen"] = chosen.Count > 0 ? string.Join(',', chosen.Select(t => t.Id)) : null,
+        }), replace: true);
+}

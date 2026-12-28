@@ -8,12 +8,14 @@
 @using BookStudio.Core.Comics
 @using BookStudio.Core.Money
 @using BookStudio.Core.Stories
+@using BookStudio.Core.Things
 @using BookStudio.Infrastructure.Ai
 @using BookStudio.Infrastructure.Books
 @using BookStudio.Infrastructure.Prompts
 @inherits StudioPage
 @inject ClassicCharacters Library
 @inject ClassicStories OldStories
+@inject LibraryThings Things
 @inject ContentSafety Safety
 
 <PageTitle>New idea · Book Studio</PageTitle>
@@ -171,6 +173,36 @@
                         }
                     </div>
                 }
+                @if (things.Count > 0)
+                {
+                    <div class="field">
+                        <span>Things from the library</span>
+                        @if (ThingRules.CanBe(form.Type))
+                        {
+                            <ul class="list">
+                                @foreach (var thing in things)
+                                {
+                                    <li class="row" @key="thing.Id">
+                                        <span class="book-row-text"><strong>@thing.Name</strong><span class="muted small">@thing.Kind</span></span>
+                                        <button type="button" class="button button-secondary button-small" aria-label="@($"Take out {thing.Name}")" @onclick="() => TakeOut(thing)"><Icon Name="x" Class="icon-sm" /></button>
+                                    </li>
+                                }
+                            </ul>
+                            @if (ThingsProblem is { } thingsProblem)
+                            {
+                                <span class="validation-message" role="alert">@thingsProblem</span>
+                            }
+                            else
+                            {
+                                <span class="field-hint">@(LibraryStars.HasOwnPages(form.Type) ? OnlyFlags ? "Each flag has one page. The app draws them from the real flags, without AI." : "Each one gets its own page. With more pages than things, they share them equally." : "The story gives each one a part, and a child learns something true about it.")</span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="field-hint">@ThingRules.OnlyInThese This book will be made without them.</span>
+                        }
+                    </div>
+                }
                 @if (form.Type is BookType.PictureStory or BookType.Comic)
                 {
                     <label class="field">
@@ -290,7 +322,7 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
-                @if (KiteSquad.CanBe(form.Type) && !HasStars && tales.Count == 0)
+                @if (KiteSquad.CanBe(form.Type) && !OwnPages && tales.Count == 0)
                 {
                     <label class="checkbox">
                         <input type="checkbox" @bind="form.KiteSquad" @bind:after="SquadChanged" />
@@ -336,7 +368,7 @@
                 {
                     <p class="field-hint">A book for adults has a grown-up style and only its own characters. Dishu and Ruva are not in it, also not on the cover.</p>
                 }
-                else if (!Squad && !HasStars && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                else if (!Squad && !OwnPages && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
@@ -375,7 +407,7 @@
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
                     <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · @GrownUps.Label(form.AgeRange) · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
-                    @if (!Squad && !WithoutBrothers && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                    @if (!Squad && !WithoutBrothers && !OwnPages && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
@@ -386,6 +418,10 @@
                     @if (HasStars)
                     {
                         <dt>From old tales</dt><dd>@string.Join(", ", stars.Select(s => s.Name))</dd>
+                    }
+                    @if (HasThings)
+                    {
+                        <dt>From the thing library</dt><dd>@string.Join(", ", things.Select(t => t.Name))</dd>
                     }
                     @if (Squad)
                     {
@@ -471,6 +507,42 @@
         form.PageCount = form.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(lines.Count) : form.PageCount;
     }
 
+    /// <summary>The things chosen in the thing library, as IDs with commas.</summary>
+    [SupplyParameterFromQuery(Name = "things")] public string? ThingIds { get; set; }
+
+    /// <summary>The things are for a story, not for a colouring book.</summary>
+    [SupplyParameterFromQuery(Name = "story")] public bool ForStory { get; set; }
+
+    private readonly List<LibraryThing> things = [];
+
+    private bool HasThings => things.Count > 0 && ThingRules.CanBe(form.Type);
+
+    /// <summary>Why the chosen things don't fit this kind of book, or null when they do.</summary>
+    private string? ThingsProblem => HasThings ? ThingRules.Problem(form.Type, things, HasStars ? stars.Count : 0, DateTime.UtcNow.Year) : null;
+
+    /// <summary>The pages of the book belong to what the owner chose, so there are no other heroes to ask about.</summary>
+    private bool OwnPages => HasStars || (HasThings && LibraryStars.HasOwnPages(form.Type));
+
+    /// <summary>Each flag has one page, so a book of flags only can't have more pages.</summary>
+    private bool OnlyFlags => HasThings && !HasStars && things.All(t => t.IsFlag);
+
+    private void TakeOut(LibraryThing thing)
+    {
+        var written = things.Count > 0 && form.Idea == ThingRules.Idea(form.Type, things);
+        things.Remove(thing);
+        form.Idea = written && things.Count > 0 ? ThingRules.Idea(form.Type, things) : form.Idea;
+        FitPages();
+    }
+
+    /// <summary>A book of flags only has one page for each flag.</summary>
+    private void FitPages()
+    {
+        if (HasThings && LibraryStars.HasOwnPages(form.Type))
+        {
+            form.PageCount = OnlyFlags ? MinCount : Math.Max(form.PageCount, MinCount);
+        }
+    }
+
     private readonly List<ClassicCharacter> stars = [];
     private string? starSearch;
 
@@ -497,10 +569,10 @@
     private void Next()
     {
         ideaMissing = step == 1 && string.IsNullOrWhiteSpace(form.Idea);
-        if (!ideaMissing && StarsProblem is null && TalesProblem is null)
+        if (!ideaMissing && StarsProblem is null && TalesProblem is null && ThingsProblem is null)
         {
             step++;
-            if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad && !HasStars && tales.Count == 0)
+            if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad && !OwnPages && tales.Count == 0)
             {
                 form.KiteSquad = true;
                 SquadChanged();
@@ -528,7 +600,7 @@
     private string? ageBeforeSquad;
 
     /// <summary>The book stars the anime-style team, so nothing about Dishu and Ruva is asked.</summary>
-    private bool Squad => form.KiteSquad && !HasStars && tales.Count == 0 && KiteSquad.CanBe(form.Type);
+    private bool Squad => form.KiteSquad && !OwnPages && tales.Count == 0 && KiteSquad.CanBe(form.Type);
 
     /// <summary>A book for adults has no Dishu and Ruva, unless the owner dresses them as superheroes.</summary>
     private bool WithoutBrothers => !Squad && hasHeroes && GrownUps.WithoutBrothers(form.Type, form.AgeRange) && !(CanBeSuperheroes && form.Superheroes);
@@ -549,10 +621,10 @@
     }
 
     /// <summary>The book has Dishu and Ruva in it and can dress them as superheroes.</summary>
-    private bool CanBeSuperheroes => hasHeroes && !Squad && !HasStars && tales.Count == 0 && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
+    private bool CanBeSuperheroes => hasHeroes && !Squad && !OwnPages && tales.Count == 0 && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     /// <summary>Dishu and Ruva are in the book in their everyday clothes, so their friends can join.</summary>
-    private bool CanHaveFriends => !WithoutBrothers && friendNames.Length > 0 && hasHeroes && !Squad && !HasStars && !IsHistory && !(CanBeSuperheroes && form.Superheroes)
+    private bool CanHaveFriends => !WithoutBrothers && friendNames.Length > 0 && hasHeroes && !Squad && !OwnPages && !IsHistory && !(CanBeSuperheroes && form.Superheroes)
         && Friends.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private string friendNames = "";
@@ -613,6 +685,16 @@
             form.PageCount = stars.Count == 1 ? defaultPageCount : MinCount;
             form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
             form.Theme = LibraryStars.DrawingTheme(stars);
+        }
+
+        if (ThingRules.Ids(ThingIds).Select(Things.Find).OfType<LibraryThing>().Take(LibraryStars.MaxInDrawingBook).ToList() is { Count: > 0 } picked)
+        {
+            things.AddRange(picked);
+            form.Type = ForStory ? BookType.PictureStory : BookType.Colouring;
+            form.PageCount = ForStory ? StoryRules.DefaultStoryPages : MinCount;
+            form.Idea = ThingRules.Idea(form.Type, things);
+            form.Theme = ThingRules.Theme(things);
+            FitPages();
         }
 
         if (StoryLibrary.Ids(StoryIds).Select(OldStories.Find).OfType<ClassicStory>().Where(s => s.Ready).Take(StoryPartRules.MaxStories).ToList() is { Count: > 0 } told)
@@ -712,7 +794,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad, HasStars ? [.. stars.Select(s => s.Id)] : null, CanHaveFriends && form.Friends, tales.Count > 0 ? [.. tales.Select(t => t.Id)] : null), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad, HasStars ? [.. stars.Select(s => s.Id)] : null, CanHaveFriends && form.Friends, tales.Count > 0 ? [.. tales.Select(t => t.Id)] : null, HasThings ? [.. things.Select(t => t.Id)] : null), by);
             id = book.Id;
             if (SuggestionId is { } suggestion)
             {
@@ -735,6 +817,12 @@
             form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
         }
 
+        if (Enum.GetValues<BookType>().Any(type => things.Count > 0 && form.Idea == ThingRules.Idea(type, things)))
+        {
+            form.Idea = ThingRules.Idea(form.Type, things);
+        }
+
+        FitPages();
         if (form.PageCount < MinCount || form.PageCount > MaxCount)
         {
             form.PageCount = form.Type switch
@@ -761,9 +849,9 @@
         return $"About {(int)(BookStudio.Core.Activities.ActivityRules.MaxPaidShare * 100)}% of pages need an AI picture; the rest are made by the app for free. You see each page's activity and the cost at Gate 1.";
     }
 
-    private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.Comic => ComicRules.MinPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => HasStars ? Math.Max(10, stars.Count) : 10 };
+    private int MinCount => form.Type switch { BookType.PictureStory => StoryRules.MinStoryPages, BookType.Comic => ComicRules.MinPages, BookType.StoryCollection => StoryPartRules.MinStories, _ => Math.Max(10, (HasStars ? stars.Count : 0) + (HasThings ? things.Count : 0)) };
 
-    private int MaxCount => form.Type switch { BookType.PictureStory => StoryRules.MaxStoryPages, BookType.Comic => ComicRules.MaxPages, BookType.StoryCollection => StoryPartRules.MaxStories, _ => 80 };
+    private int MaxCount => form.Type switch { BookType.PictureStory => StoryRules.MaxStoryPages, BookType.Comic => ComicRules.MaxPages, BookType.StoryCollection => StoryPartRules.MaxStories, _ => OnlyFlags ? MinCount : 80 };
 
     private string KindHint(string name)
     {

@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<BookStudio.Infrastructure.Characters.FriendsCast>();
         services.AddSingleton(_ => BookStudio.Infrastructure.Characters.ClassicCharacterFile.Load());
         services.AddSingleton(_ => BookStudio.Infrastructure.Stories.ClassicStoryFile.Load());
+        services.AddSingleton(_ => BookStudio.Infrastructure.Things.ThingFile.Load());
         services.AddScoped<BookStudio.Infrastructure.Characters.LibraryCast>();
         services.AddScoped<ColouringGenerator>();
         services.AddScoped<BookStudio.Infrastructure.Stories.HistoryGuide>();

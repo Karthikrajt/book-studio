@@ -34,8 +34,9 @@ src/BookStudio.Infrastructure  EF Core, AI clients, file store, PDF/EPUB/image c
 src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
-data/character-library          2,000+ classic characters: source lines, build script and the files it makes
+data/character-library          3,300+ classic characters: source lines, build script and the files it makes
 data/story-library              1,369 old and true stories, most of them free to retell: source lines, build script and stories.json
+data/thing-library              1,300 real things to draw or put in a story: animals, plants, places, countries, flags, great people of the past
 ecommerce/                     the owner's online shop: customers' pages and the admin portal (React), served at the main address and /admin.
                                Its server side is in the Shop folders of Core, Infrastructure and Web (docs/ecommerce)
 deploy/                        VPS setup script, systemd units, nginx config
@@ -68,6 +69,9 @@ deploy/                        VPS setup script, systemd units, nginx config
   each page (or one character on every page).
 - **Stories of the story library** (`Book.LibraryStoryIds`, rules in `StoryLibrary`): one old story for a picture story, comic or colouring book,
   or up to 15 for a story collection, only those marked free to use. True stories go into history books only.
+- **Things of the thing library** (`Book.LibraryThingIds`, rules in `ThingRules`): animals, plants, places, countries and more. Up to 5 get a part
+  in a picture story or comic; up to 30, together with characters, get their own pages in a colouring or how to draw book. A flag page
+  is made by the app from fixed artwork (`FlagPicture`), never by the AI. Flags and real people go into colouring books only.
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.
@@ -100,6 +104,9 @@ deploy/                        VPS setup script, systemd units, nginx config
    A second exception (the owner's decision of 2026-12-26): a story book, comic or (from 2026-12-28) colouring (also with example) or how to draw book may star **characters of old tales** from the character
    library (`data/character-library`), only those marked ready to use. Folk-tale heroes who were real people (Birbal, Tenali Raman) are allowed.
    Every drawing is a new design, never a copy of a film's or studio's look.
+   A third exception (the owner's wish of 2026-12-28): a **colouring book** (also with example) may show **great people of the past** from the thing
+   library (`data/thing-library`), only those who died more than 60 years ago. Never on the cover, never in stories or how to draw books. The Indian
+   flag, Gandhi, Nehru and Shivaji stay out (Emblems and Names Act).
 6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings, and the online shop's connections (Razorpay, Google, couriers, email), entered in its admin portal: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
@@ -138,6 +145,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - Daily ideas (books from rising topics)
   - Story library (old and true stories, search and filters, several ticked for one collection) and the page of one story
   - Character library (characters of old tales, search and filters) and the page of one character
+  - Things (animals, plants, places, countries, flags and more, search and filters, several ticked for one book) and the page of one thing
   - Gate 1 idea
   - Gate 2 draft review (colouring): a grid of the cover and every page
   - Gate 2 page editor: redraw one page with the owner's prompt, upload their own drawing, lock it
