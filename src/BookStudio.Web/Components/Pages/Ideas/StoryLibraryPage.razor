@@ -7,7 +7,7 @@
 <PageTitle>Story library · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="Old stories to tell again" Title="Story library" Description="@($"{Library.All.Count:N0} old stories from India and the world, and true stories. Looking around is free: no AI is used.")" />
+    <PageHeader Eyebrow="Old stories to tell again" Title="Story library" Description="@($"{Library.All.Count:N0} old stories from India and the world, and true stories. Every old story that is free to use can be a story book or a colouring book. Looking around is free: no AI is used.")" />
 
     <section class="card form" aria-label="Find a story">
         <label class="field">
@@ -75,7 +75,7 @@
         }
         else
         {
-            <p class="muted small">Tap a story to read it. Tap the plus beside small stories or true stories to put several in one book.</p>
+            <p class="muted small">Tap a story to read it and make a story book or colouring book. Tap the plus beside small stories or true stories to put several in one book.</p>
             <ul class="list">
                 @foreach (var story in found.Take(shown))
                 {

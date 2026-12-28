@@ -79,14 +79,30 @@
             <p class="muted small">Research notes, not legal advice.</p>
         </section>
 
+        @if (story is { Ready: true, True: false })
+        {
+            <section class="card" aria-labelledby="other-heading">
+                <h2 id="other-heading">Other books from this story</h2>
+                <div class="row">
+                    <a class="button button-secondary" href="ideas/new?stories=@story.Id&as=@StoryLibrary.AsComic">Make a comic</a>
+                    @if (StoryLibrary.GoesWith(story, []))
+                    {
+                        <a class="button button-secondary" href="@AddMore">Add more stories</a>
+                    }
+                </div>
+            </section>
+        }
+
         <div class="action-bar">
-            @if (story.Ready)
+            @if (story is { Ready: true, True: true })
             {
-                @if (StoryLibrary.GoesWith(story, []))
-                {
-                    <a class="button button-secondary" href="ideas/stories?@(story.True ? "part=True" : "size=small")&chosen=@story.Id"><Icon Name="plus" />Add more stories</a>
-                }
+                <a class="button button-secondary" href="@AddMore"><Icon Name="plus" />Add more stories</a>
                 <a class="button" href="ideas/new?stories=@story.Id"><Icon Name="sparkles" />Make a book</a>
+            }
+            else if (story.Ready)
+            {
+                <a class="button button-secondary" href="ideas/new?stories=@story.Id&as=@StoryLibrary.AsColouring"><Icon Name="palette" />Colouring book</a>
+                <a class="button" href="ideas/new?stories=@story.Id&as=@StoryLibrary.AsStory"><Icon Name="sparkles" />Story book</a>
             }
             else
             {
@@ -100,6 +116,10 @@
     [Parameter] public string Id { get; set; } = "";
 
     private ClassicStory? story;
+
+    /// <summary>The list with this story chosen, to tick others that go with it.</summary>
+    private string AddMore => $"ideas/stories?{(story!.True ? "part=True" : "size=small")}&chosen={story.Id}";
+
     private IReadOnlyList<ClassicCharacter> cast = [];
     private List<Book> books = [];
 

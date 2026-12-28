@@ -75,10 +75,20 @@ public static class StoryLibrary
     public static bool GoesWith(ClassicStory story, IReadOnlyList<ClassicStory> chosen) =>
         story.Ready && (story.True || !story.Big) && chosen.Count < StoryPartRules.MaxStories && chosen.All(c => c.True == story.True);
 
-    /// <summary>The book a new idea starts with: the kind that suits one story, or a collection.</summary>
-    public static BookType StartType(IReadOnlyList<ClassicStory> stories) =>
+    /// <summary>The books one old tale can start as, by their word in the address of New book.</summary>
+    public const string AsStory = "story", AsComic = "comic", AsColouring = "colouring";
+
+    /// <summary>The book a new idea starts with: for one old tale the book the owner tapped (<paramref name="wanted"/>), or else
+    /// the kind that suits it; several stories and true stories start a collection.</summary>
+    public static BookType StartType(IReadOnlyList<ClassicStory> stories, string? wanted = null) =>
         stories.Count != 1 || stories[0].True ? BookType.StoryCollection
-        : stories[0].Kind switch { "comic" => BookType.Comic, "colouring book" => BookType.Colouring, _ => BookType.PictureStory };
+        : wanted switch
+        {
+            AsStory => BookType.PictureStory,
+            AsComic => BookType.Comic,
+            AsColouring => BookType.Colouring,
+            _ => stories[0].Kind switch { "comic" => BookType.Comic, "colouring book" => BookType.Colouring, _ => BookType.PictureStory },
+        };
 
     /// <summary>The age range a new book starts with: the oldest one of its stories, so none is too hard for its reader.</summary>
     public static string AgeRange(IReadOnlyList<ClassicStory> stories) =>
@@ -103,5 +113,6 @@ public static class StoryLibrary
 
     /// <summary>The story that a line of a collection is about, or null when the owner wrote another idea in its place.</summary>
     public static ClassicStory? In(string? concept, IReadOnlyList<ClassicStory> stories) =>
-        stories.OrderByDescending(s => s.Name.Length).FirstOrDefault(s => (concept ?? "").Contains(s.Name, StringComparison.OrdinalIgnoreCase));
+        stories.OrderByDescending(s => (concept ?? "").StartsWith($"{s.Name}:", StringComparison.OrdinalIgnoreCase)).ThenByDescending(s => s.Name.Length)
+            .FirstOrDefault(s => (concept ?? "").Contains(s.Name, StringComparison.OrdinalIgnoreCase));
 }

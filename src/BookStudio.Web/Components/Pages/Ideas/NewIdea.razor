@@ -453,6 +453,9 @@
     /// <summary>The stories chosen in the story library ("Make a book"), as IDs with commas.</summary>
     [SupplyParameterFromQuery(Name = "stories")] public string? StoryIds { get; set; }
 
+    /// <summary>The kind of book tapped on a story's page: story, comic or colouring.</summary>
+    [SupplyParameterFromQuery(Name = "as")] public string? StoryAs { get; set; }
+
     private readonly List<ClassicStory> tales = [];
 
     /// <summary>Why the chosen stories don't fit this kind of book, or null when they do.</summary>
@@ -615,7 +618,7 @@
         if (StoryLibrary.Ids(StoryIds).Select(OldStories.Find).OfType<ClassicStory>().Where(s => s.Ready).Take(StoryPartRules.MaxStories).ToList() is { Count: > 0 } told)
         {
             tales.AddRange(told);
-            form.Type = StoryLibrary.StartType(told);
+            form.Type = StoryLibrary.StartType(told, StoryAs);
             form.Idea = StoryLibrary.Idea(told);
             form.Theme = StoryLibrary.Theme(told);
             form.AgeRange = StoryLibrary.AgeRange(told);
