@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, call, link, post } from '../api.js';
+import { install, isApp } from './install.js';
 import { Card, Desk, Do, Field, Form, Head, Icon, Problem, Tile, Wait, go } from './kit.jsx';
 import Dashboard, { Notices, Reports } from './Dashboard.jsx';
 import { Books, Categories, Product, Products, Taxes } from './Goods.jsx';
@@ -37,6 +38,12 @@ function SignIn({ onIn, query }) {
   const [busy, setBusy] = useState(false);
   const [google, setGoogle] = useState(false);
   useEffect(() => { call('/admin/auth/options').then(o => setGoogle(o.google), () => {}); }, []);
+  // Came in through Book Studio, in another window or app: this one is signed in too, so it goes on by itself.
+  useEffect(() => {
+    const look = () => { if (document.visibilityState === 'visible') call('/admin/me').then(onIn, () => {}); };
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
   const send = async e => {
     e.preventDefault();
     setBusy(true);
@@ -56,6 +63,7 @@ function SignIn({ onIn, query }) {
         </>}
       </form>
       {google && !forgot && <a className="button line" href={link('/auth/google/start?for=admin')}>Go on with Google</a>}
+      {!forgot && <a className="button line" href="../studio/shop-admin">Owner: come in through Book Studio</a>}
       <button className="plain" onClick={() => { setForgot(!forgot); setSent(false); setError(null); }}>{forgot ? 'Back to signing in' : 'I forgot my password'}</button>
     </Gate>
   );
@@ -127,6 +135,7 @@ function Own({ me, refresh }) {
 
 /** Everything that is set once, and the way out. On a phone it is also the page behind "Setup" in the bar. */
 function Setup({ links, me, out }) {
+  const [answer, setAnswer] = useState(null);
   return (
     <>
       <Head title="Setup" />
@@ -134,7 +143,9 @@ function Setup({ links, me, out }) {
         {links.map(([to, name, , , icon, line]) => <a className="job" key={to} href={`#/${to}`}><Tile icon={icon} area="setup" /><span>{name}<small>{line}</small></span></a>)}
         <a className="job" href="#/me"><Tile icon="person" area="orders" /><span>My account<small>{me.email}</small></span></a>
         <a className="job" href="../" target="_blank" rel="noreferrer"><Tile icon="eye" area="goods" /><span>See the shop<small>As your customers see it</small></span></a>
+        {!isApp() && <button className="job" onClick={async () => setAnswer(await install())}><Tile icon="download" area="setup" /><span>Install as an app<small>Its own icon on your phone or computer</small></span></button>}
       </div>
+      <p role="status" hidden={!answer}>{answer}</p>
       <div><button className="button line" onClick={out}><Icon name="out" />Sign out</button></div>
     </>
   );

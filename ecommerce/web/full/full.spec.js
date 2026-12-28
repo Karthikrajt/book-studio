@@ -34,6 +34,23 @@ async function signIn(page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible();
 }
+test('the admin portal and Book Studio can each be installed as an app, and the shop can’t', async ({ page, request }) => {
+  // Book Studio's own files are only served by the published app, so its icons are checked in InstalledAppTests.
+  await page.goto('/studio/account/login');
+  await expect(page.locator('link[rel=manifest]')).toHaveJSProperty('href', 'http://localhost:4181/studio/app.webmanifest');
+  await page.goto('/admin/');
+  const answer = await request.get(await page.locator('link[rel=manifest]').evaluate(l => l.href));
+  expect(answer.headers()['content-type']).toContain('manifest+json');
+  for (const icon of (await answer.json()).icons) expect((await request.get(icon.src)).headers()['content-type'], icon.src).toBe('image/png');
+  await expect(page.getByRole('link', { name: 'Owner: come in through Book Studio' })).toHaveAttribute('href', '../studio/shop-admin');
+  await signIn(page);
+  await page.goto('/admin/#/setup');
+  // Chrome's test window never offers to install, so the button explains the menu instead.
+  await page.getByRole('button', { name: /^Install as an app/ }).click();
+  await expect(page.getByText('Open your browser’s menu')).toBeVisible();
+  await page.goto('/');
+  await expect(page.locator('link[rel=manifest]')).toHaveCount(0);
+});
 const save = page => page.getByRole('button', { name: 'Save', exact: true });
 /** Presses Save and waits for the server: the note of the save before can still be on the screen. */
 const saved = (page, button) => Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), button.click()]);

@@ -1,0 +1,32 @@
+{
+  "id": "/admin/",
+  "name": "Shop admin",
+  "short_name": "Shop admin",
+  "description": "Orders, products and customers of the shop.",
+  "lang": "en",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "theme_color": "#14234f",
+  "background_color": "#14234f",
+  "icons": [
+    {
+      "src": "/admin/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/admin/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/admin/app-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -10,6 +10,9 @@ sees only the pages their role allows.
 - **After that:** `/admin` with your email and password, after you set one behind the person icon. Switch on the **authenticator** there too.
 - **The team:** **Team → Invite someone**. They get an email with a link to choose a password. Email must be connected first.
 
+- **As an app on your phone or computer:** **Setup → Install as an app**. It gets a blue icon and opens in its own window. It still needs the
+  internet. Signed out, the owner can press **Owner: come in through Book Studio** instead of typing a password.
+
 | Role | May |
 | --- | --- |
 | Super Admin | Everything |
