@@ -102,7 +102,7 @@ function Pictures({ list, onChange }) {
   );
 }
 
-const COSTS = [['buy', 'Supplier or printing price for one lot (₹)'], ['pack', 'Pieces in one lot'], ['freight', 'Freight for one lot (₹)'], ['packaging', 'Packaging for one piece (₹)'], ['labour', 'Work for one piece (₹)'], ['overhead', 'Other costs for one piece (₹)'], ['wastage', 'Wastage (%)'], ['fee', 'Payment fee (%)'], ['fixed', 'Fixed fee for one sale (₹)'], ['margin', 'Profit I want (% of the price)'], ['least', 'Smallest profit for one piece (₹)']];
+const COSTS = [['buy', 'Printing or buying price for one lot (₹)'], ['pack', 'Pieces in one lot'], ['freight', 'Freight for one lot (₹)'], ['packaging', 'Packaging for one piece (₹)'], ['labour', 'Work for one piece (₹)'], ['overhead', 'Other costs for one piece (₹)'], ['wastage', 'Wastage (%)'], ['fee', 'Payment fee (%)'], ['fixed', 'Fixed fee for one sale (₹)'], ['margin', 'Profit I want (% of the price)'], ['least', 'Smallest profit for one piece (₹)']];
 const NEW_OFFER = () => ({ seller: '', link: '', price: null, shipping: 0, pack: 1, kind: 'retail', available: true, date: today() });
 /** Smart pricing: what one piece costs, what others ask, and a suggestion. Nothing changes until the button is pressed. */
 function Pricing({ v, set }) {
@@ -119,7 +119,7 @@ function Pricing({ v, set }) {
     <details><summary>Work out the price</summary>
       <div className="stack">
         <div className="fields">{COSTS.map(([key, label]) => <Input key={key} f={[key, label, { type: 'number' }]} value={costs[key]} onChange={n => keep({ costs: { ...costs, [key]: n ?? '' } })} />)}</div>
-        {best ? <Facts rows={[['Cost of one piece', money(best.cost)], ['No profit, no loss', money(best.breakEven)], ['Suggested price', <b key="p">{money(best.price)}</b>], ['Other shops', found.count ? `${money(found.low)} to ${money(found.high)} (${found.count}, ${found.confidence})` : 'No prices typed yet'], ['Profit at your price', price > 0 ? `${money(mine.rupees)} (${mine.margin.toFixed(1)}%)` : null]]} /> : <p className="hint">Type the supplier’s price first.</p>}
+        {best ? <Facts rows={[['Cost of one piece', money(best.cost)], ['No profit, no loss', money(best.breakEven)], ['Suggested price', <b key="p">{money(best.price)}</b>], ['Other shops', found.count ? `${money(found.low)} to ${money(found.high)} (${found.count}, ${found.confidence})` : 'No prices typed yet'], ['Profit at your price', price > 0 ? `${money(mine.rupees)} (${mine.margin.toFixed(1)}%)` : null]]} /> : <p className="hint">Type the price for one lot first.</p>}
         {best && price > 0 && warnings(costs, price, found).length > 0 && <ul className="warnings">{warnings(costs, price, found).map(w => <li key={w}>{w}</li>)}</ul>}
         {best && <button type="button" className="button line" onClick={() => set({ price: best.price, costPrice: Math.round(best.cost * 100) / 100 })}>Use the suggested price</button>}
         <h3>Prices in other shops</h3>
@@ -160,7 +160,7 @@ function Variant({ v, set, remove, bundle, saved, onFile }) {
         <div className="stack"><h3>What is in this set</h3>
           {(v.parts ?? []).map((p, i) => (
             <div className="line-row" key={i}>
-              <Field label="Thing" as="select" value={p.variantId} onChange={e => set({ parts: v.parts.map((x, n) => (n === i ? { ...x, variantId: e.target.value } : x)) })}><option value="">Choose</option>{(things ?? []).filter(t => !t.isDigital && !t.isBundle).map(t => <option key={t.id} value={t.id}>{t.product}, {t.name}</option>)}</Field>
+              <Choose label="Thing" value={p.variantId} onChange={id => set({ parts: v.parts.map((x, n) => (n === i ? { ...x, variantId: id } : x)) })} options={[['', 'Choose'], ...(things ?? []).filter(t => !t.isDigital && !t.isBundle).map(t => [t.id, `${t.product}, ${t.name}`])]} />
               <Field label="How many" type="number" min="1" value={p.quantity} onChange={e => set({ parts: v.parts.map((x, n) => (n === i ? { ...x, quantity: Number(e.target.value) } : x)) })} />
               <span /><button type="button" className="plain" onClick={() => set({ parts: v.parts.filter((_, n) => n !== i) })}>Remove</button>
             </div>

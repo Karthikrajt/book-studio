@@ -36,6 +36,14 @@ You can make your own roles in **Roles**. Nobody can give away more than they ma
 6. **Products**: put the first ones on sale. From that moment the samples are gone.
 7. Make one test order yourself. Then **Store details → Open the shop**.
 
+## Dropdowns and places
+
+- **Every dropdown can be searched:** tap it, type a few letters, choose.
+- **Setup → States, cities and places** is the list behind every address in the admin. It starts with about 3,400 towns. Tap a state to add, change
+  or delete a town, or to give a town its **areas with PIN codes**; choosing an area then fills in the PIN code. A town that isn't in the list can
+  still be typed.
+- **Stop delivery** beside a state: customers there can't order parcels, only PDFs. The states themselves are the government's GST list.
+
 ## Selling a book from Book Studio
 
 A book shows in **Books from Book Studio** within 15 minutes after you approved it at Gate 3 (**Look for new books** does it at once).
@@ -57,9 +65,10 @@ Only write what is true: safe ages, materials and the BIS mark of toys are your 
 
 ## Stock
 
-- **Stock → Change**: count, correct, mark damaged, move between warehouses. Every change stays in **Stock history**.
+- **Stock → Change**: add new pieces you made, count, correct, mark damaged, move between warehouses. Every change stays in **Stock history**.
 - **Free to sell** = in the warehouse, less what is kept for orders.
-- **Purchase orders**: order from a supplier, book in what arrived (also in parts), note what you paid.
+- **Suppliers and purchase orders** are hidden, because everything counts as your own. If you buy from others, tick **Store details → We also buy
+  from suppliers**. Then **Purchase orders** let you order from a supplier, book in what arrived (also in parts), note what you paid.
 - Each morning you hear what is low.
 
 ## An order from start to end

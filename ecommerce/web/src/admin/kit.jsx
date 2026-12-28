@@ -2,9 +2,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { call } from '../api.js';
+import { Choose } from './Choose.jsx';
 import { Do, Field, Problem, Stars, Tick, Wait, useAnswer } from '../pages/bits.jsx';
 
-export { Do, Field, Icon, Problem, Stars, Tick, Wait, useAnswer };
+export { Choose, Do, Field, Icon, Problem, Stars, Tick, Wait, useAnswer };
 
 /** { me, may(permission), say(text) } */
 export const Desk = createContext(null);
@@ -92,6 +93,18 @@ export function Open({ label, title = label, icon = /^(New|Add|Invite) /.test(la
 }
 
 const local = at => { if (!at) return ''; const d = new Date(at); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+/** The towns of a state, from the master list under Setup. */
+function useTowns(state) {
+  const [towns] = useAnswer(() => (state ? call(`/admin/towns/names?state=${state}`) : Promise.resolve([])), [state]);
+  return towns ?? [];
+}
+const TownField = ({ state, ...more }) => <Choose free maxLength={80} options={useTowns(state).map(t => [t.name, t.name])} {...more} />;
+/** A PIN code. When the town has areas in the master list, they can be chosen here. */
+function PinField({ state, town, ...more }) {
+  const areas = useTowns(state).find(t => t.name === town)?.areas ?? [];
+  return areas.length ? <Choose free maxLength={40} options={areas.map(a => [a.pin, `${a.name}, ${a.pin}`])} {...more} /> : <Field inputMode="numeric" maxLength={6} {...more} value={more.value ?? ''} onChange={e => more.onChange(e.target.value)} />;
+}
+
 /** One field of a form. f: [key, label, { type, options, hint, wide, ... }] */
 export function Input({ f: [key, label, { type = 'text', options: list, wide, hint, optional, ...more } = {}], value, error, onChange }) {
   const send = v => onChange(v);
@@ -99,7 +112,9 @@ export function Input({ f: [key, label, { type = 'text', options: list, wide, hi
   let field;
   if (type === 'part') return <h3 className="part wide">{label}</h3>;
   if (type === 'tick') field = <><Tick checked={Boolean(value)} onChange={e => send(e.target.checked)} {...more}>{label}</Tick>{(error || hint) && <p className={error ? 'error' : 'hint'}>{error || hint}</p>}</>;
-  else if (type === 'select') field = <Field as="select" {...common} value={value ?? ''} onChange={e => send(e.target.value || null)}>{list.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Field>;
+  else if (type === 'select') field = <Choose {...common} options={list} value={value} onChange={v => send(v || null)} />;
+  else if (type === 'town') field = <TownField {...common} value={value} onChange={send} />;
+  else if (type === 'pin') field = <PinField {...common} value={value} onChange={send} />;
   else if (type === 'many') field = <fieldset className="many"><legend>{label}</legend>{list.map(([id, name]) => <Tick key={id} checked={(value ?? []).includes(id)} onChange={e => send(e.target.checked ? [...(value ?? []), id] : value.filter(v => v !== id))}>{name}</Tick>)}{(error || hint) && <p className={error ? 'error' : 'hint'}>{error || hint}</p>}</fieldset>;
   else if (type === 'textarea') field = <Field as="textarea" rows="4" {...common} value={value ?? ''} onChange={e => send(e.target.value)} />;
   else if (type === 'number') field = <Field type="number" inputMode="decimal" step="any" min="0" {...common} value={value ?? ''} onChange={e => send(e.target.value === '' ? null : Number(e.target.value))} />;
@@ -129,10 +144,11 @@ export function Form({ fields, start, onSave, button = 'Save', done = 'Saved.', 
     if (here.current) setBusy(false);
   };
   const shown = fields.filter(f => f && !(f[2]?.when && !f[2].when(value)));
+  const given = more => ({ ...more, ...(typeof more.state === 'function' && { state: more.state(value) }), ...(typeof more.town === 'function' && { town: more.town(value) }) });
   const own = error?.field && shown.some(f => f[0].toLowerCase() === error.field.toLowerCase());
   return (
     <form className="form" onSubmit={send}>
-      <div className="fields">{shown.map(([key, label, { when, ...more } = {}]) => <Input key={key} f={[key, label, more]} value={value[key]} error={own && key.toLowerCase() === error.field.toLowerCase() ? error.message : undefined} onChange={v => set({ [key]: v })} />)}</div>
+      <div className="fields">{shown.map(([key, label, { when, ...more } = {}]) => <Input key={key} f={[key, label, given(more)]} value={value[key]} error={own && key.toLowerCase() === error.field.toLowerCase() ? error.message : undefined} onChange={v => set({ [key]: v })} />)}</div>
       {children?.(value, set)}
       {!own && <Problem error={error} />}
       <div className="actions"><button className="button" disabled={busy} aria-busy={busy}>{button}</button></div>
@@ -159,7 +175,7 @@ export function List({ path, columns, filters = [], search, empty = 'Nothing her
         <search className="tools">
           {search && <div className="find"><Icon name="search" /><input type="search" aria-label={search} placeholder={search} value={typed} onChange={e => setTyped(e.target.value)} /></div>}
           {first && <Chips label={first[1]} options={first[2]} value={ask[first[0]]} onChange={pick(first[0])} />}
-          {others.map(([key, name, list]) => <label key={key} className="pill"><span>{name}</span><select value={ask[key]} onChange={e => pick(key)(e.target.value)}>{list.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>)}
+          {others.map(([key, name, list]) => <Choose key={key} pill label={name} options={list} value={ask[key]} onChange={pick(key)} />)}
           {top?.(reload)}
         </search>
       )}

@@ -14,6 +14,7 @@ public static class AdminGoodsApi
     public sealed record PlaceInput(Guid VariantId, Guid WarehouseId, Guid? LocationId);
     public sealed record WarehouseInput(string? Name, string? Code, string? ContactName, string? Phone, string? Address, string? City, string? State, string? Pin, string? ShiprocketPickup, string? DelhiveryPickup, bool Active, bool IsDefault, List<LocationInput>? Locations);
     public sealed record LocationInput(Guid? Id, string? Code, string? Name);
+    public sealed record TownInput(string? StateCode, string? Name, List<TownArea>? Areas);
     public sealed record SupplierInput(string? Name, string? ContactName, string? Phone, string? Email, string? Address, string? Gstin, string? Notes, bool Active);
     public sealed record PurchaseLine(Guid VariantId, int Quantity, decimal UnitCost);
     public sealed record PurchaseInput(Guid SupplierId, Guid WarehouseId, DateOnly? ExpectedOn, string? Notes, List<PurchaseLine> Items);
@@ -26,6 +27,7 @@ public static class AdminGoodsApi
         Books(api.MapGroup("/books").WithTags("Admin books"));
         Products(api);
         Stock(api);
+        Towns(api);
         Buying(api);
         Coupons(api.MapGroup("/coupons").WithTags("Admin marketing"));
     }
@@ -210,6 +212,50 @@ public static class AdminGoodsApi
         warehouses.MapGet("/", async (ShopDbContext db, CancellationToken ct) => (await db.Warehouses.AsNoTracking().Include(w => w.Locations).OrderByDescending(w => w.IsDefault).ThenBy(w => w.Name).ToListAsync(ct)));
         warehouses.MapPost("/", (WarehouseInput input, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct) => SaveWarehouseAsync(null, input, http, db, log, ct)).Needs(Permissions.Inventory);
         warehouses.MapPut("/{id:guid}", (Guid id, WarehouseInput input, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct) => SaveWarehouseAsync(id, input, http, db, log, ct)).Needs(Permissions.Inventory);
+    }
+
+    /// <summary>The master lists behind every address in the admin: states (fixed, by GST code), their towns, and the areas of a town.</summary>
+    private static void Towns(RouteGroupBuilder api)
+    {
+        var towns = api.MapGroup("/towns").WithTags("Admin places");
+        towns.MapGet("/names", async (ShopDbContext db, string? state, CancellationToken ct) => await db.Towns.AsNoTracking().Where(t => t.StateCode == state).OrderBy(t => t.Name).Select(t => new { t.Name, t.Areas }).ToListAsync(ct)); // Fills the address lists.
+        towns.MapGet("/states", async (ShopDbContext db, ShopSettingsStore settings, CancellationToken ct) =>
+        {
+            var (store, counts) = (await settings.GetAsync(ct), await db.Towns.GroupBy(t => t.StateCode).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct));
+            return IndianStates.All.OrderBy(s => s.Value).Select(s => new { Id = s.Key, Name = s.Value, Towns = counts.GetValueOrDefault(s.Key), Delivers = !store.NoDeliveryStates.Contains(s.Key) });
+        }).Needs(Permissions.Settings);
+        towns.MapGet("/", async (ShopDbContext db, [AsParameters] Paging paging, string? state, CancellationToken ct) =>
+        {
+            var query = db.Towns.AsNoTracking().Where(t => t.StateCode == state);
+            if (paging.Like is { } like) query = query.Where(t => EF.Functions.ILike(t.Name, like, "\\"));
+            return await paging.ReadAsync(query.OrderBy(t => t.Name), t => t, ct);
+        }).Needs(Permissions.Settings);
+        towns.MapPost("/", (TownInput input, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct) => SaveTownAsync(null, input, http, db, log, ct)).Needs(Permissions.Settings);
+        towns.MapPut("/{id:guid}", (Guid id, TownInput input, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct) => SaveTownAsync(id, input, http, db, log, ct)).Needs(Permissions.Settings);
+        towns.MapDelete("/{id:guid}", async (Guid id, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct) =>
+        {
+            var t = await db.Towns.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new ShopRuleException("There is no such town.");
+            db.Towns.Remove(t);
+            log.Audit(http.By(), "Town removed", t.Name, null, http.Ip());
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        }).Needs(Permissions.Settings);
+    }
+
+    private static async Task<object> SaveTownAsync(Guid? id, TownInput input, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct)
+    {
+        var t = id is null ? new Town { StateCode = input.StateCode ?? "" } : await db.Towns.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new ShopRuleException("There is no such town.");
+        if (!IndianStates.All.ContainsKey(t.StateCode)) throw new ShopRuleException("Choose a state.", "stateCode");
+        var name = ShopDb.Short(input.Name, 80);
+        if (name.Length < 2) throw new ShopRuleException("Type a name.", "name");
+        if (await db.Towns.AnyAsync(x => x.Id != t.Id && x.StateCode == t.StateCode && x.Name.ToLower() == name.ToLower(), ct)) throw new ShopRuleException("This state already has a town with this name.", "name");
+        var areas = (input.Areas ?? []).Select(a => new TownArea { Name = ShopDb.Short(a.Name, 80), Pin = ShopDb.Short(a.Pin, 10) }).Where(a => a.Name.Length + a.Pin.Length > 0).Take(500).ToList();
+        if (areas.Find(a => a.Name.Length == 0 || a.Pin.Length != 6 || a.Pin[0] == '0' || !a.Pin.All(char.IsAsciiDigit)) is { } wrong) throw new ShopRuleException($"Type a name and a 6-digit PIN code for {(wrong.Name.Length > 0 ? wrong.Name : wrong.Pin)}.");
+        (t.Name, t.Areas) = (name, areas);
+        if (id is null) db.Towns.Add(t);
+        log.Audit(http.By(), "Town saved", t.Name, null, http.Ip());
+        await db.SaveChangesAsync(ct);
+        return new { t.Id };
     }
 
     private static Task<object> SaveWarehouseAsync(Guid? id, WarehouseInput input, HttpContext http, ShopDbContext db, ShopLog log, CancellationToken ct) => db.InTransactionAsync<object>(async () =>

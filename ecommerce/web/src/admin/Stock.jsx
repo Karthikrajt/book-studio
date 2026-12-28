@@ -1,24 +1,24 @@
 import { useState } from 'react';
 import { call, post, put } from '../api.js';
-import { Card, Facts, Field, Form, Head, Input, List, Load, Open, Problem, Sure, Table, Tag, date, go, money, options, time, today, useAnswer, words } from './kit.jsx';
+import { Card, Choose, Facts, Field, Form, Head, Input, List, Load, Open, Problem, Sure, Table, Tag, date, go, money, options, time, today, useAnswer, words } from './kit.jsx';
 
 const useAll = path => useAnswer(() => call(path), [path]);
 const choices = (list, first = 'Choose') => [['', first], ...(list ?? []).map(x => [x.id, x.name])];
 
 /** Every way to change a stock number. Each one is written down as a transaction. */
 const CHANGES = {
-  opening: ['First stock', 'How many are there', 'The pieces you have when you start.'], count: ['Counted', 'How many you counted', 'After counting the shelf. The difference is written down.'], adjust: ['Adjustment', 'Change, such as 3 or -2', 'For anything else. Say why.'],
+  opening: ['First stock', 'How many are there', 'The pieces you have when you start.'], made: ['New pieces made', 'How many new ones', 'Pieces you made or had printed. They are added to the stock.'], count: ['Counted', 'How many you counted', 'After counting the shelf. The difference is written down.'], adjust: ['Adjustment', 'Change, such as 3 or -2', 'For anything else. Say why.'],
   damage: ['Damaged', 'How many are damaged', 'They leave the free stock.'], transfer: ['Move to another warehouse', 'How many', 'From one warehouse to another.'],
 };
 function Change({ item, warehouses, close, reload }) {
   const [how, setHow] = useState(item.places.length ? 'count' : 'opening');
   return (
     <>
-      <Field label="What happened?" as="select" value={how} onChange={e => setHow(e.target.value)}>{Object.entries(CHANGES).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}</Field>
+      <Choose label="What happened?" value={how} onChange={setHow} options={Object.entries(CHANGES).map(([id, [name]]) => [id, name])} />
       <p className="hint">{CHANGES[how][2]}</p>
       <Form key={how} start={{ warehouseId: item.places[0]?.warehouseId ?? warehouses.find(w => w.isDefault)?.id, quantity: null, remarks: '', toWarehouseId: null }} done="Written down."
-        fields={[['warehouseId', how === 'transfer' ? 'From' : 'Warehouse', { type: 'select', options: choices(warehouses) }], how === 'transfer' && ['toWarehouseId', 'To', { type: 'select', options: choices(warehouses) }], ['quantity', CHANGES[how][1], { type: 'number', step: 1, min: how === 'adjust' ? undefined : 0, required: true }], ['remarks', how === 'adjust' ? 'Why?' : 'Note (optional)', { required: how === 'adjust', maxLength: 280, wide: true }]]}
-        onSave={v => post(`/admin/stock/${how}`, { ...v, variantId: item.id })} onDone={() => { close(); reload(); }} />
+        fields={[['warehouseId', how === 'transfer' ? 'From' : 'Warehouse', { type: 'select', options: choices(warehouses) }], how === 'transfer' && ['toWarehouseId', 'To', { type: 'select', options: choices(warehouses) }], ['quantity', CHANGES[how][1], { type: 'number', step: 1, min: how === 'adjust' ? undefined : how === 'made' ? 1 : 0, required: true }], ['remarks', how === 'adjust' ? 'Why?' : 'Note (optional)', { required: how === 'adjust', maxLength: 280, wide: true }]]}
+        onSave={v => post(`/admin/stock/${how === 'made' ? 'adjust' : how}`, { ...v, remarks: v.remarks || (how === 'made' ? 'New pieces made' : ''), variantId: item.id })} onDone={() => { close(); reload(); }} />
     </>
   );
 }
@@ -72,9 +72,9 @@ export function Moves({ query }) {
   );
 }
 
-const Warehouse = ({ w, close, reload }) => (
+const Warehouse = ({ w, states, close, reload }) => (
   <Form start={w} onSave={v => (w.id ? put(`/admin/warehouses/${w.id}`, v) : post('/admin/warehouses', v))} onDone={() => { close(); reload(); }} fields={[
-    ['name', 'Name', { required: true }], ['code', 'Short code', { required: true, maxLength: 20 }], ['contactName', 'Contact'], ['phone', 'Phone', { type: 'tel' }], ['address', 'Address', { wide: true }], ['city', 'Town or city'], ['state', 'State'], ['pin', 'PIN code', { inputMode: 'numeric', maxLength: 6, hint: 'Parcels leave from here.' }],
+    ['name', 'Name', { required: true }], ['code', 'Short code', { required: true, maxLength: 20 }], ['contactName', 'Contact'], ['phone', 'Phone', { type: 'tel' }], ['address', 'Address', { wide: true }], ['state', 'State', { type: 'select', options: [['', 'Choose'], ...states.map(s => [s.name, s.name])] }], ['city', 'Town or city', { type: 'town', state: v => states.find(s => s.name === v.state)?.code }], ['pin', 'PIN code', { type: 'pin', state: v => states.find(s => s.name === v.state)?.code, town: v => v.city, hint: 'Parcels leave from here.' }],
     ['shiprocketPickup', 'Pickup name at Shiprocket', { hint: 'Exactly as you typed it there.' }], ['delhiveryPickup', 'Pickup name at Delhivery', { hint: 'Exactly as you typed it there.' }], ['isDefault', 'Main warehouse', { type: 'tick' }], ['active', 'In use', { type: 'tick' }],
   ]}>{(v, set) => (
     <div className="stack"><h3>Shelves</h3>
@@ -87,15 +87,17 @@ const Warehouse = ({ w, close, reload }) => (
   )}</Form>
 );
 export function Warehouses() {
+  const [settings] = useAll('/admin/settings');
+  const states = settings?.states ?? [];
   return (
     <Load path="/admin/warehouses">{(all, reload) => (
       <>
-        <Head title="Warehouses"><Open label="New warehouse" wide>{close => <Warehouse w={{ name: '', code: '', active: true, isDefault: false, locations: [] }} close={close} reload={reload} />}</Open></Head>
+        <Head title="Warehouses"><Open label="New warehouse" wide>{close => <Warehouse states={states} w={{ name: '', code: '', active: true, isDefault: false, locations: [] }} close={close} reload={reload} />}</Open></Head>
         <div className="cols">{all.map(w => (
           <Card key={w.id} title={`${w.name} (${w.code})`}>
             <p>{w.isDefault && <Tag of="Active">Main</Tag>} {!w.active && <Tag of="x">Not in use</Tag>}</p>
             <Facts rows={[['Contact', [w.contactName, w.phone].filter(Boolean).join(', ')], ['Address', [w.address, w.city, w.state, w.pin].filter(Boolean).join(', ') || 'Not typed yet. The courier needs it.'], ['Shelves', w.locations.map(l => l.code).join(', ')]]} />
-            <div className="actions"><Open label="Change" title={w.name} className="button line" wide>{close => <Warehouse w={w} close={close} reload={reload} />}</Open><a href={`#/inventory?warehouse=${w.id}`}>What is in it</a></div>
+            <div className="actions"><Open label="Change" title={w.name} className="button line" wide>{close => <Warehouse states={states} w={w} close={close} reload={reload} />}</Open><a href={`#/inventory?warehouse=${w.id}`}>What is in it</a></div>
           </Card>
         ))}</div>
       </>
@@ -137,7 +139,7 @@ function NewPurchase() {
             const change = part => set({ items: v.items.map((x, n) => (n === i ? { ...x, ...part } : x)) });
             return (
               <div className="line-row" key={i}>
-                <Field label="Thing" as="select" value={item.variantId} onChange={e => change({ variantId: e.target.value, unitCost: item.unitCost ?? list.find(t => t.id === e.target.value)?.costPrice ?? null })}><option value="">Choose</option>{list.map(t => <option key={t.id} value={t.id}>{t.product}, {t.name}</option>)}</Field>
+                <Choose label="Thing" value={item.variantId} onChange={id => change({ variantId: id, unitCost: item.unitCost ?? list.find(t => t.id === id)?.costPrice ?? null })} options={[['', 'Choose'], ...list.map(t => [t.id, `${t.product}, ${t.name}`])]} />
                 <Input f={['quantity', 'How many', { type: 'number', step: 1, min: 1 }]} value={item.quantity} onChange={quantity => change({ quantity })} />
                 <Input f={['unitCost', 'Cost of one (₹)', { type: 'number' }]} value={item.unitCost} onChange={unitCost => change({ unitCost })} />
                 <button type="button" className="plain" onClick={() => set({ items: v.items.filter((_, n) => n !== i) })}>Remove</button>

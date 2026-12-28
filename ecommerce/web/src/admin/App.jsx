@@ -6,6 +6,7 @@ import Dashboard, { Notices, Reports } from './Dashboard.jsx';
 import { Books, Categories, Product, Products, Taxes } from './Goods.jsx';
 import { Moves, Purchase, Purchases, Stock, Suppliers, Warehouses } from './Stock.jsx';
 import { Invoices, Order, Orders, Payments, Refunds, Returns, Shipments } from './Sales.jsx';
+import { Places, Towns } from './Places.jsx';
 import { Customers, Enquiries, Reviews, Roles, Team } from './People.jsx';
 import { Codes, Connections, Content, Delivery, Emails, Health, Log, SignInRules, Store, Templates } from './Setup.jsx';
 
@@ -16,12 +17,14 @@ const ROOMS = [
   ['goods', 'Products', 'box', [['products', 'Products', Products, 'catalog.edit'], ['books', 'Books from Book Studio', Books, 'books.review'], ['inventory', 'Stock', Stock, 'inventory.edit'], ['categories', 'Categories', Categories, 'catalog.edit'], ['purchases', 'Purchase orders', Purchases, 'purchasing.edit'], ['suppliers', 'Suppliers', Suppliers, 'purchasing.edit'], ['warehouses', 'Warehouses', Warehouses, 'inventory.edit'], ['moves', 'Stock history', Moves, 'inventory.edit']]],
   ['people', 'Customers', 'people', [['customers', 'Customers', Customers, 'customers.view'], ['enquiries', 'Enquiries', Enquiries, 'customers.view'], ['reviews', 'Reviews', Reviews, 'reviews.edit'], ['coupons', 'Coupons', Codes, 'marketing.edit'], ['promotions', 'Promotions', Codes, 'marketing.edit']]],
   ['setup', 'Setup', 'tools', [
-    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, and open or close the shop'], ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'], ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'], ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
+    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, suppliers, open or close'], ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'], ['places', 'States, cities and places', Places, 'settings.edit', 'pin', 'The lists every address takes its towns from'], ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'], ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
     ['integrations', 'Connections', Connections, 'integrations.edit', 'plug', 'Razorpay, couriers, Google, email'], ['health', 'Health check', Health, 'integrations.edit', 'pulse', 'Is everything working?'], ['templates', 'Email texts', Templates, 'content.edit', 'mail', 'What buyers and the team receive'], ['emails', 'Emails sent', Emails, 'content.edit', 'list', 'What went out, and what failed'],
     ['team', 'Team', Team, 'users.edit', 'team', 'Invite people and give them roles'], ['roles', 'Roles', Roles, 'users.edit', 'key', 'What each role may do'], ['sign-in', 'Sign-in rules', SignInRules, 'settings.edit', 'lock', 'Codes and Google addresses'], ['log', 'Who changed what', Log, 'audit.view', 'list', 'Every change, with name and time']]],
 ];
+/** Only for a shop that also buys from others: a tick in Store details. */
+const BUYING = ['suppliers', 'purchases'];
 /** Pages behind a page. */
-const DEEP = { orders: [Order, 'orders.view'], products: [Product, 'catalog.edit'], purchases: [Purchase, 'purchasing.edit'] };
+const DEEP = { orders: [Order, 'orders.view'], products: [Product, 'catalog.edit'], purchases: [Purchase, 'purchasing.edit'], places: [Towns, 'settings.edit'] };
 const GOOGLE = {
   expired: 'That took too long. Please try again.', cancelled: 'You didn’t finish signing in with Google.', failed: 'Google’s answer couldn’t be checked. Please try again.', blocked: 'This account is closed.',
   'not-allowed': 'This Google account isn’t on the team. Ask a Super Admin to invite you.', unverified: 'Google hasn’t confirmed this email address yet.', used: 'This Google account belongs to another account here.', link: 'Sign in with your password first.',
@@ -192,7 +195,7 @@ export default function App() {
   if (!me) return <SignIn onIn={refresh} query={query} />;
   if (me.codeNeeded) return <Code onIn={refresh} onOut={out} />;
 
-  const rooms = ROOMS.map(([id, text, icon, links]) => ({ id, text, icon, links: links.filter(l => desk.may(l[3])) })).filter(r => r.links.length || r.id === 'setup');
+  const rooms = ROOMS.map(([id, text, icon, links]) => ({ id, text, icon, links: links.filter(l => desk.may(l[3]) && (me.buysFromSuppliers || !BUYING.includes(l[0]))) })).filter(r => r.links.length || r.id === 'setup');
   const start = name === 'login' ? '' : name;
   const room = ROOMS.find(([id, , , links]) => id === start || links.some(l => l[0] === start))?.[0] ?? 'setup';
   const here = rooms.find(r => r.id === room);
@@ -202,6 +205,7 @@ export default function App() {
     if (name === 'setup') return <Setup links={here.links} me={me} out={out} />;
     const [, title, Page, need] = one && DEEP[name] ? ['', '', ...DEEP[name]] : ROOMS.flatMap(r => r[3]).find(l => l[0] === start) ?? [];
     if (!Page) return <><Head title="There is no such page" /><p><a href="#/">Go home</a></p></>;
+    if (BUYING.includes(name) && !me.buysFromSuppliers) return <><Head title="Suppliers are switched off" /><p>Everything in the shop counts as your own. To buy from others, tick “We also buy from suppliers” in <a href="#/store">Store details</a>.</p></>;
     if (!desk.may(need)) {
       const other = rooms.flatMap(r => r.links).find(l => l[0]);
       return <><Head title={name ? 'Your role doesn’t open this page' : `Hello, ${me.name}`} />{other && <p><a href={`#/${other[0]}`}>Go to {other[1]}</a></p>}</>;
@@ -230,7 +234,7 @@ export default function App() {
           </header>
           <main ref={main}>
             {room !== 'setup' && here?.links.length > 1 && !one && <nav className="rooms" aria-label={here.text}>{here.links.map(([to, text]) => <a key={to} className="chip" href={`#/${to}`} aria-current={to === start ? 'page' : undefined} ref={el => { if (el && to === start) el.parentElement.scrollLeft = el.offsetLeft - 60; }}>{text}</a>)}</nav>}
-            {room === 'setup' && !['setup', 'me'].includes(name) && <a className="back" href="#/setup"><Icon name="back" />Setup</a>}
+            {room === 'setup' && !one && !['setup', 'me'].includes(name) && <a className="back" href="#/setup"><Icon name="back" />Setup</a>}
             {draw()}
           </main>
         </div>

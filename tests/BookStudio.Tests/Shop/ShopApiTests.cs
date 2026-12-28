@@ -78,7 +78,7 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
     public async Task Every_admin_list_answers_and_none_shows_a_secret()
     {
         var admin = await site.StaffAsync(Permissions.SuperAdmin);
-        foreach (var path in new[] { "me", "dashboard", "notices", "reports", "audit?q=a", "orders?status=Confirmed&q=a", "returns", "invoices?q=D", "payments?q=a&status=Failed", "refunds", "shipments?q=a", "shipments/ways", "customers?q=a", "enquiries?q=a", "reviews", "staff", "settings", "emails?q=a", "emails/templates", "integrations", "integrations/webhooks", "integrations/health", "books?q=a", "products?q=a", "products/variants?q=a", "categories", "taxes", "stock?q=a", "stock?only=low", "stock?only=out", "stock/moves?q=a", "warehouses", "suppliers", "purchases?q=a", "coupons?automatic=true", "coupons?automatic=false" })
+        foreach (var path in new[] { "me", "dashboard", "notices", "reports", "audit?q=a", "orders?status=Confirmed&q=a", "returns", "invoices?q=D", "payments?q=a&status=Failed", "refunds", "shipments?q=a", "shipments/ways", "customers?q=a", "enquiries?q=a", "reviews", "staff", "settings", "emails?q=a", "emails/templates", "integrations", "integrations/webhooks", "integrations/health", "books?q=a", "products?q=a", "products/variants?q=a", "categories", "taxes", "stock?q=a", "stock?only=low", "stock?only=out", "stock/moves?q=a", "warehouses", "towns/names?state=33", "towns/states", "towns?state=33&q=a", "suppliers", "purchases?q=a", "coupons?automatic=true", "coupons?automatic=false" })
         {
             var text = (await admin.GetAsync("/api/v1/admin/" + path, Ok)).GetRawText();
             Assert.DoesNotContain(ShopWorld.KeySecret, text);
@@ -118,13 +118,35 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
     }
 
     [Fact]
+    public async Task The_owner_keeps_the_towns_and_their_areas()
+    {
+        var admin = await site.StaffAsync(Permissions.SuperAdmin);
+        async Task<List<JsonElement>> NamesAsync() => [.. (await admin.GetAsync("/api/v1/admin/towns/names?state=33", Ok)).EnumerateArray()];
+        Assert.Contains(await NamesAsync(), t => t.GetProperty("name").GetString() == "Chennai");
+        Assert.Equal(36, (await admin.GetAsync("/api/v1/admin/towns/states", Ok)).GetArrayLength());
+
+        async Task<HttpStatusCode> AddAsync(string state, string name, string pin = "600017") => (await admin.PostAsJsonAsync("/api/v1/admin/towns", new { StateCode = state, Name = name, Areas = new[] { new { Name = "Market", Pin = pin } } })).StatusCode;
+        Assert.Equal(Bad, await AddAsync("99", "Nowhere"));
+        Assert.Equal(Bad, await AddAsync("33", "chennai")); // Already there, only written differently.
+        Assert.Equal(Bad, await AddAsync("33", "Testpatti", "60001"));
+        Assert.Equal(Ok, await AddAsync("33", "Testpatti"));
+        Assert.Equal("600017", (await NamesAsync()).Single(t => t.GetProperty("name").GetString() == "Testpatti").GetProperty("areas")[0].GetProperty("pin").GetString());
+
+        var id = (await admin.GetAsync("/api/v1/admin/towns?state=33&q=testpatti", Ok)).GetProperty("items")[0].GetProperty("id").GetGuid();
+        Assert.Equal(Done, (await admin.DeleteAsync($"/api/v1/admin/towns/{id}")).StatusCode);
+        Assert.DoesNotContain(await NamesAsync(), t => t.GetProperty("name").GetString() == "Testpatti");
+        await site.RunAsync(sp => sp.GetRequiredService<ShopSeed>().RunAsync()); // A restart doesn't fill the list again.
+        Assert.DoesNotContain(await NamesAsync(), t => t.GetProperty("name").GetString() == "Testpatti");
+    }
+
+    [Fact]
     public async Task Every_admin_address_asks_who_you_are_and_what_you_may_do()
     {
         await site.RunAsync(async sp => Assert.True((await sp.GetRequiredService<RoleManager<ShopRole>>().CreateAsync(new ShopRole { Name = "May nothing" })).Succeeded));
         var (staff, guest) = (await site.StaffAsync("May nothing"), site.Browser());
         string[] own = ["/api/v1/admin/me", "/api/v1/admin/notices", "/api/v1/admin/notices/read",
             // Lists that fill the choices on many pages. Reading only; the settings hold nothing secret.
-            "/api/v1/admin/settings", "/api/v1/admin/products/variants", "/api/v1/admin/categories", "/api/v1/admin/taxes", "/api/v1/admin/warehouses"];
+            "/api/v1/admin/settings", "/api/v1/admin/products/variants", "/api/v1/admin/categories", "/api/v1/admin/taxes", "/api/v1/admin/warehouses", "/api/v1/admin/towns/names"];
         var addresses = site.AdminAddresses().Where(a => !a.Path.StartsWith("/api/v1/admin/auth/", StringComparison.Ordinal)).ToList();
         Assert.True(addresses.Count > 80, $"{addresses.Count} addresses");
         var open = new List<string>();
