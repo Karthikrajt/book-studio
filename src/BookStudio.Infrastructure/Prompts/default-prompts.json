@@ -2316,6 +2316,47 @@
     }
   },
   {
+    "key": "library.tale",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the plan and the words of a picture story, a comic or one story of a collection that tells a story of the story library. {name}, {origin}, {story}, {who}, {lesson} and {care} come from the library; {names} are its characters that the character library allows.",
+    "text": "This story retells one old tale that is free to use: \"{name}\" ({origin}). What happens in it: {story} In it: {who}. What it shows: {lesson}. Keep its main events in their order and its ending, so that a parent knows the tale again, but tell it in a completely new way: your own sentences, small events, places and talk. Never use the words of a book, translation, film, television series or song, and nothing that a film or a modern book added to the tale: no such names, looks, songs, jokes or scenes. {names} may keep the old name. Call everybody else in the tale by what they are, such as \"the king\", \"her father\" or \"the crow\". When Dishu and Ruva are in the book, they hear the tale, watch it or help in a small way; the tale and its own characters stay the heart of the story. Tell sad or violent parts softly or leave them out, and don't use words such as witch, ghost, demon, war, blood, kill, die or dead. Gods, faiths, peoples and customs are shown with respect. Be careful with: {care}. Let the lesson show in what happens and don't preach it.",
+    "samples": {
+      "name": "The tortoise and the hare",
+      "origin": "Greece, animal fable",
+      "story": "A fast hare laughs at a slow tortoise, so they run a race. The hare takes a nap. The tortoise keeps walking and wins.",
+      "who": "The tortoise, the hare",
+      "lesson": "Slow and steady wins the race",
+      "names": "Tortoise and Hare",
+      "care": "nothing special"
+    }
+  },
+  {
+    "key": "library.tale-pages",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a colouring book that tells a story of the story library. {name}, {origin}, {story}, {who}, {lesson} and {care} come from the library; {names} are its characters that the character library allows.",
+    "text": "The pictures come from one old tale that is free to use: \"{name}\" ({origin}). What happens in it: {story} In it: {who}. Take every scene from this tale and its world, calm or happy moments, in the order they happen as far as the rules above allow. {names} may keep the old name. Call everybody else in the tale by what they are, such as \"the king\", \"her father\" or \"the crow\". The facts are single sentences of our own about the tale. Never use the words, looks or scenes of a book, film or television series. Tell sad or violent parts softly or leave them out, and don't use words such as witch, ghost, demon, war, blood, kill, die or dead. Gods, faiths, peoples and customs are shown with respect. Be careful with: {care}.",
+    "samples": {
+      "name": "The tortoise and the hare",
+      "origin": "Greece, animal fable",
+      "story": "A fast hare laughs at a slow tortoise, so they run a race. The hare takes a nap. The tortoise keeps walking and wins.",
+      "who": "The tortoise, the hare",
+      "names": "Tortoise and Hare",
+      "care": "nothing special"
+    }
+  },
+  {
+    "key": "library.true-story",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the writing of a history story that comes from the story library. {care} is the library's note on what to be careful with. The facts themselves are the ones you ticked at Gate 1.",
+    "text": "Be careful in this true story: {care}. Use only the ticked facts, even when this note mentions others.",
+    "samples": {
+      "care": "War and sick soldiers"
+    }
+  },
+  {
     "key": "grownup.plan",
     "category": "Planning",
     "outputFormat": "text",

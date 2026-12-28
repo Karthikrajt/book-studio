@@ -63,6 +63,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 41 | The whole shop as a demo, from the owner's requirements document 1.3: product pages, gift pack builder, demo checkout, requests, owner's pages, smart pricing; no database | **Built as a demo** (approved 2026-12-27); live 2026-12-27, PR #104 | [`specs/041-shop-demo`](../specs/041-shop-demo/spec.md) | L |
 | 42 | Dishu and Ruva's friends in the books, Grandpa and Grandma's pictures, and characters from the owner's own pictures | **Built** (asked for 2026-12-27); not tried with the real drawing service | [`specs/042-friends`](../specs/042-friends/spec.md) | S |
 | 43 | Colouring and how to draw books with characters of old tales | **Built** (approved 2026-12-28), not tried with the real drawing service | [`specs/043-library-drawing-books`](../specs/043-library-drawing-books/spec.md) | S |
+| 50 | Story library: 200 old and true stories, free to retell, that start a book | **Built** (approved 2026-12-28), not tried with the real AI | [`specs/050-story-library`](../specs/050-story-library/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -561,3 +562,8 @@ production-readiness report.
 ### Phase 49 – Notifications on the owner's phone and computer
 
 - The owner asked for it on 2026-12-28, low stock included. Both installed apps send their news. Spec: `specs/049-notifications`.
+
+### Phase 50 – Story library
+
+- The owner asked for the 200 stories on 2026-12-28 and approved the plan the same day. Ideas has a page Stories: pick one story, or tick several
+  small ones for a collection, and New book opens filled in. True stories open as a history book. Spec: `specs/050-story-library`.

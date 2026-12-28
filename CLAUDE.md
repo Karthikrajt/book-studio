@@ -35,6 +35,7 @@ src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
 data/character-library          2,000+ classic characters: source lines, build script and the files it makes
+data/story-library              200 old and true stories free to retell: source lines, build script and stories.json
 ecommerce/                     the owner's online shop: customers' pages and the admin portal (React), served at the main address and /admin.
                                Its server side is in the Shop folders of Core, Infrastructure and Web (docs/ecommerce)
 deploy/                        VPS setup script, systemd units, nginx config
@@ -65,6 +66,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Characters of old tales** (`Book.LibraryCharacterIds`, rules in `LibraryStars`): up to four ready characters of the character
   library, chosen by the owner, who star in a picture story book or comic; up to 30 in a colouring or how to draw book, one on
   each page (or one character on every page).
+- **Stories of the story library** (`Book.LibraryStoryIds`, rules in `StoryLibrary`): one old story for a picture story, comic or colouring book,
+  or up to 15 for a story collection, only those marked free to use. True stories go into history books only.
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.
@@ -133,6 +136,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - New idea
   - Income planner (books to make next)
   - Daily ideas (books from rising topics)
+  - Story library (old and true stories, search and filters, several ticked for one collection) and the page of one story
   - Character library (characters of old tales, search and filters) and the page of one character
   - Gate 1 idea
   - Gate 2 draft review (colouring): a grid of the cover and every page

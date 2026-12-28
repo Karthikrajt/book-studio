@@ -103,6 +103,13 @@ characters marked ready to use can be chosen. The writer, the pictures and the c
 library): the app shares the pages between them, and the prompts `library.draw-plan` and `library.colouring-plan` ask the AI only for the poses and words. When a drawing book's idea names a well-known character that is not in the book, Gate 1 offers to put it in. A drawing that copies a film's or studio's design still fails the picture check.
 The characters are in `data/character-library`, where the README says how to correct one.
 
+### Story library
+
+Ideas → Stories has 200 old and true stories. A book made from one sends the writer our own short summary, the names it may keep and the care
+note, with the prompt `library.tale` (`library.tale-pages` for the page list of a colouring book, `library.true-story` for the care note in a
+history book). This adds a few hundred words to the text calls and no new call. The stories are in `data/story-library`, where the README says
+how to correct one or clear one marked CHECK.
+
 ### Different pages, and books for adults
 
 In a colouring with example book the app gives every page its own view and colours from two lists, `example.views` and `example.colours`

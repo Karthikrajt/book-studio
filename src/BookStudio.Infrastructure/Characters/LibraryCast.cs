@@ -1,12 +1,13 @@
 using BookStudio.Core.Books;
 using BookStudio.Core.Characters;
+using BookStudio.Core.Stories;
 using BookStudio.Infrastructure.Prompts;
 
 namespace BookStudio.Infrastructure.Characters;
 
 /// <summary>The characters of old tales that the owner chose for a book, and the stored <c>library.*</c> prompts that tell the
-/// writer about them and the checks that they are allowed.</summary>
-public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts, ContentSafety safety)
+/// writer about them and the checks that they are allowed. Also the stories of the story library that a book tells.</summary>
+public sealed class LibraryCast(ClassicCharacters library, ClassicStories stories, PromptLibrary prompts, ContentSafety safety)
 {
     public IReadOnlyList<ClassicCharacter> Chosen(Book book) =>
         LibraryStars.Ids(book.LibraryCharacterIds).Select(library.Find).OfType<ClassicCharacter>().ToList();
@@ -29,6 +30,60 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
         return string.Join(',', chosen.Select(c => c.Id));
     }
 
+    /// <summary>The stories of the story library that this book tells.</summary>
+    public IReadOnlyList<ClassicStory> Stories(Book book) => [.. StoryLibrary.Ids(book.LibraryStoryIds).Select(stories.Find).OfType<ClassicStory>()];
+
+    /// <summary>The story IDs to keep with a new book, or null when there are none. A collection keeps the stories its lines still
+    /// name. Throws, in words for the owner, when a story can't be in this kind of book.</summary>
+    public string? ChooseStories(BookType type, string? storyKind, string? concepts, IReadOnlyList<string>? ids)
+    {
+        var chosen = (ids ?? []).Distinct(StringComparer.OrdinalIgnoreCase).Select(id => stories.Find(id) ?? throw new InvalidOperationException("One of the stories isn't in the library any more. Take it out and try again."))
+            .Where(s => type != BookType.StoryCollection || StoryLibrary.In(concepts, [s]) is not null).ToList();
+        if (StoryLibrary.Problem(type, storyKind, chosen) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        return chosen.Count == 0 ? null : string.Join(',', chosen.Select(s => s.Id));
+    }
+
+    /// <summary>The characters of a library story that keep their names and looks: those ready to use, the most important first.</summary>
+    private List<BibleCharacter> StoryCast(ClassicStory story) =>
+        LibraryStars.Cast(StoryLibrary.Stars(story, library, safety), safety);
+
+    /// <summary>Everybody from an old tale who may be named in this book: the chosen characters, and in a collection those of its
+    /// stories.</summary>
+    private List<BibleCharacter> Named(Book book) =>
+        [.. Members(book).Concat(book.Type == BookType.StoryCollection ? Stories(book).SelectMany(StoryCast) : []).DistinctBy(c => c.Name)];
+
+    /// <summary>For a story from the story library: what happens in it, that it is told anew, who may be named and what to be
+    /// careful with. A true story sends only the care note, because its facts are the ones the owner ticked. In a collection,
+    /// <paramref name="concept"/> says which story. Empty when there is none.</summary>
+    public async Task<string> RetellingAsync(Book book, string? concept, CancellationToken cancellationToken = default)
+    {
+        var told = Stories(book);
+        if ((book.Type == BookType.StoryCollection ? StoryLibrary.In(concept, told) : told.FirstOrDefault()) is not { } story || (story.True && story.Care.Length == 0))
+        {
+            return "";
+        }
+
+        var cast = book.Type == BookType.StoryCollection ? StoryCast(story) : Members(book);
+        var values = new Dictionary<string, string>
+        {
+            ["name"] = story.Name,
+            ["origin"] = story.Origin,
+            ["story"] = story.Story,
+            ["who"] = story.Who,
+            ["lesson"] = story.Lesson,
+            ["names"] = cast.Count == 0 ? "nobody" : string.Join(" and ", cast.Select(c => c.Name)),
+            ["care"] = story.Care.Length == 0 ? "nothing special" : story.Care,
+        };
+        var key = story.True ? "library.true-story" : LibraryStars.HasOwnPages(book.Type) ? "library.tale-pages" : "library.tale";
+        var text = " " + (await prompts.GetAsync(key, cancellationToken)).Render(values).Trim();
+        return book.Type != BookType.StoryCollection || cast.Count == 0 ? text
+            : $"{text} How they look: {string.Join(" ", cast.Select(c => c.Describe()))} {await AllowedAsync(cast, cancellationToken)}";
+    }
+
     /// <summary>Characters that the idea names but the book doesn't have, for the owner to put in. None in a book with a cast
     /// of its own.</summary>
     public IReadOnlyList<ClassicCharacter> Missing(Book book) =>
@@ -37,8 +92,12 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
     /// <summary>The chosen characters with their looks, for the look of the book.</summary>
     public List<BibleCharacter> Members(Book book) => LibraryStars.Cast(Chosen(book), safety);
 
-    /// <summary>For planning, writing and improving the story: who they are and how to retell their tales. Empty in other books.</summary>
-    public async Task<string> StoryRulesAsync(Book book, CancellationToken cancellationToken = default)
+    /// <summary>For planning, writing and improving the story: who they are and how to retell their tales, and the story of the
+    /// story library it tells. Empty in other books.</summary>
+    public async Task<string> StoryRulesAsync(Book book, CancellationToken cancellationToken = default, string? concept = null) =>
+        await CastRulesAsync(book, cancellationToken) + await RetellingAsync(book, concept, cancellationToken);
+
+    private async Task<string> CastRulesAsync(Book book, CancellationToken cancellationToken)
     {
         var chosen = Chosen(book);
         if (chosen.Count == 0)
@@ -86,7 +145,7 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
     /// <summary>For the safety checks, the pictures and the translation, which refuse known characters: these are allowed, but a
     /// copy of a film's or studio's design is not. Empty in other books.</summary>
     public async Task<string> AllowedAsync(Book book, CancellationToken cancellationToken = default) =>
-        Members(book) is { Count: > 0 } members ? " " + await AllowedAsync(members, cancellationToken) : "";
+        Named(book) is { Count: > 0 } members ? " " + await AllowedAsync(members, cancellationToken) : "";
 
     public async Task<string> AllowedAsync(IReadOnlyList<BibleCharacter> members, CancellationToken cancellationToken) =>
         (await prompts.GetAsync("library.allowed", cancellationToken)).Render(new Dictionary<string, string> { ["names"] = string.Join(" and ", members.Select(m => m.Name)) }).Trim();

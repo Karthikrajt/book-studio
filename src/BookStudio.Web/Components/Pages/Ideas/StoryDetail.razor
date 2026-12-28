@@ -1,0 +1,112 @@
+@page "/ideas/stories/{Id}"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Characters
+@using BookStudio.Core.Stories
+@inherits StudioPage
+@inject ClassicStories Library
+@inject ClassicCharacters Characters
+@inject ContentSafety Safety
+
+<PageTitle>@(story?.Name ?? "Story") · Book Studio</PageTitle>
+
+<div class="page page-narrow">
+    @if (story is null)
+    {
+        <PageHeader BackHref="ideas/stories" BackLabel="Story library" Title="Story not found" />
+        <section class="card">
+            <EmptyState IconName="books" Title="This story isn't in the library" Text="It may have been taken out when a mistake was corrected.">
+                <a class="button" href="ideas/stories">Open the library</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        <PageHeader BackHref="ideas/stories" BackLabel="Story library" Eyebrow="@story.Group" Title="@story.Name">
+            <Info><div class="row"><StoryMarks Story="story" Books="books" /></div></Info>
+        </PageHeader>
+
+        @if (StoryLibrary.WhyNot(story) is { } whyNot)
+        {
+            <p class="form-error notice"><Icon Name="alert" Class="icon-sm" /><span class="notice-body">You can read this story, but it can't become a book yet: @whyNot.</span></p>
+        }
+        @if (books.Count > 0)
+        {
+            <p class="notice"><Icon Name="books" Class="icon-sm" /><span class="notice-body">You already made a book from it:
+                @for (var i = 0; i < books.Count; i++)
+                {
+                    <text>@(i > 0 ? ", " : "")<a href="books/@books[i].Id">@(string.IsNullOrWhiteSpace(books[i].Title) ? "a new book" : books[i].Title) (@books[i].TypeLabel.ToLowerInvariant())</a></text>
+                }
+            </span></p>
+        }
+
+        <section class="card" aria-labelledby="story-heading">
+            <h2 id="story-heading">The story</h2>
+            <p>@story.Story</p>
+            <dl class="summary-list">
+                <dt>In it</dt><dd>@story.Who</dd>
+                <dt>Teaches</dt><dd>@story.Lesson</dd>
+                <dt>From</dt><dd>@story.Origin</dd>
+                <dt>For</dt><dd>@(story.Age == "adults" ? "Adults" : $"Ages {story.Age}")</dd>
+                <dt>Size</dt><dd>@(story.True ? "Goes into a history story collection, with other true stories" : story.Big ? "Big: enough for a whole book" : "Small: a short book, or several small stories together")</dd>
+                @if (!story.True)
+                {
+                    <dt>Best as</dt><dd>@Ui.Capital(story.Kind)</dd>
+                }
+                @if (cast.Count > 0)
+                {
+                    <dt>Characters</dt>
+                    <dd>
+                        @for (var i = 0; i < cast.Count; i++)
+                        {
+                            <text>@(i > 0 ? ", " : "")<a href="ideas/characters/@cast[i].Id">@LibraryStars.StoryName(cast[i])</a></text>
+                        }
+                    </dd>
+                }
+            </dl>
+        </section>
+
+        <section class="card" aria-labelledby="care-heading">
+            <h2 id="care-heading">Be careful with</h2>
+            <p>@(story.Care.Length > 0 ? story.Care + "." : "Nothing special.")</p>
+            <p class="muted small">The AI writer gets this note too.</p>
+        </section>
+
+        <section class="card" aria-labelledby="rights-heading">
+            <h2 id="rights-heading">Rights and source</h2>
+            <p>@story.Rights.</p>
+            <p class="small">Source: @story.Source.</p>
+            <p class="small">@story.Checked.</p>
+            <p class="muted small">Research notes, not legal advice.</p>
+        </section>
+
+        <div class="action-bar">
+            @if (story.Ready)
+            {
+                @if (StoryLibrary.GoesWith(story, []))
+                {
+                    <a class="button button-secondary" href="ideas/stories?@(story.True ? "part=True" : "size=small")&chosen=@story.Id"><Icon Name="plus" />Add more stories</a>
+                }
+                <a class="button" href="ideas/new?stories=@story.Id"><Icon Name="sparkles" />Make a book</a>
+            }
+            else
+            {
+                <button type="button" class="button" disabled>Make a book</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private ClassicStory? story;
+    private IReadOnlyList<ClassicCharacter> cast = [];
+    private List<Book> books = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        story = Library.Find(Id);
+        cast = story is null ? [] : StoryLibrary.Stars(story, Characters, Safety);
+        books = story is null ? [] : [.. (await QueryAsync(db => StoryMarks.MadeFromStories(db.Books.AsNoTracking()).ToListAsync())).Where(b => StoryLibrary.Ids(b.LibraryStoryIds).Contains(story.Id))];
+    }
+}

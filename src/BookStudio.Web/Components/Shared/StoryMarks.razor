@@ -1,0 +1,25 @@
+@using BookStudio.Core.Books
+@using BookStudio.Core.Stories
+@* Whether a library story may become a book, and whether it already did. *@
+@if (Books.Count > 0)
+{
+    <span class="chip chip-review">Has a book</span>
+}
+@if (!Short || !Story.Ready)
+{
+    <span class="chip @(Story.Ready ? "chip-live" : "chip-idle")">@(Story.Ready ? "Free to use" : "Check first")</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClassicStory Story { get; set; } = default!;
+
+    /// <summary>In a list: only what is out of the ordinary.</summary>
+    [Parameter] public bool Short { get; set; }
+
+    /// <summary>The books made from it.</summary>
+    [Parameter] public IReadOnlyList<Book> Books { get; set; } = [];
+
+    /// <summary>The books made from library stories, without the rejected and retired ones and the editions in other languages.</summary>
+    public static IQueryable<Book> MadeFromStories(IQueryable<Book> books) =>
+        books.Where(b => b.LibraryStoryIds != null && b.EditionOfId == null && b.Status != BookStatus.Rejected && b.Status != BookStatus.Retired);
+}

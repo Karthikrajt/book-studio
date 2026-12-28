@@ -140,6 +140,10 @@ else
                                 <text> Some of the children have no locked pictures yet, so they may look different from page to page. <a href="settings?part=characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
+                        @foreach (var tale in tales)
+                        {
+                            <p class="small"><strong>Old story:</strong> <a href="ideas/stories/@tale.Id">@tale.Name</a>, told in new words.@(tale.Care.Length > 0 ? $" Be careful with: {tale.Care}." : "")</p>
+                        }
                         @if (stars.Count > 0)
                         {
                             <p class="small"><strong>From old tales:</strong> @for (var i = 0; i < stars.Count; i++)
@@ -435,6 +439,7 @@ else
     private bool squadMissing;
     private bool friendsMissing;
     private IReadOnlyList<BookStudio.Core.Characters.ClassicCharacter> stars = [];
+    private IReadOnlyList<BookStudio.Core.Stories.ClassicStory> tales = [];
     /// <summary>Library characters that the idea names, but that are not in the book.</summary>
     private IReadOnlyList<BookStudio.Core.Characters.ClassicCharacter> missing = [];
     private decimal bookLimit;
@@ -495,6 +500,7 @@ else
         var references = await characters.CountAsync(book);
         var library = scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.LibraryCast>();
         stars = library.Chosen(book);
+        tales = library.Stories(book);
         missing = library.Missing(book);
         squadMissing = await characters.SquadPicturesMissingAsync(book);
         friendsMissing = await characters.FriendsPicturesMissingAsync(book);

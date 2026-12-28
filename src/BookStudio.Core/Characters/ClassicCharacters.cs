@@ -62,7 +62,7 @@ public sealed class ClassicCharacters
         Array.IndexOf(PopularityOrder, character.Popularity) is >= 0 and var i ? i : PopularityOrder.Length;
 
     /// <summary>Lower case, without accents and without "the" in front.</summary>
-    private static string Plain(string? text)
+    internal static string Plain(string? text)
     {
         var plain = new StringBuilder();
         foreach (var c in (text ?? "").Trim().Normalize(NormalizationForm.FormD))
