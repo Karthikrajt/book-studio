@@ -555,3 +555,7 @@ production-readiness report.
   Spec: `specs/048-shop-places`.
 - Follow-up the same day, asked by the owner: a WhatsApp button in the shop. It shows once a number is saved in Store details, and opens a chat
   with a first message. No messages are sent by the app itself.
+
+### Phase 49 – Notifications on the owner's phone and computer
+
+- The owner asked for it on 2026-12-28, low stock included. Both installed apps send their news. Spec: `specs/049-notifications`.

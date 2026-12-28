@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using BookStudio.Core.Shop;
 using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Push;
 using BookStudio.Infrastructure.Shop;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -15,6 +16,7 @@ namespace BookStudio.Web.Shop;
 public static class AdminApi
 {
     public sealed record CodeInput(string? Code);
+    public sealed record PushInput(string? Endpoint, string? PublicKey, string? AuthSecret);
     public sealed record MoveInput(OrderStatus To, string? Note);
     public sealed record ReturnInput(bool Approve, string? Answer);
     public sealed record ReceiveInput(Dictionary<Guid, int>? Damaged);
@@ -149,6 +151,26 @@ public static class AdminApi
         }).Needs(Permissions.Dashboard).WithTags("Dashboard");
         api.MapGet("/notices", async (ShopDbContext db, CancellationToken ct) => new { Unread = await db.Notices.CountAsync(n => n.ReadAt == null, ct), Items = await db.Notices.AsNoTracking().OrderByDescending(n => n.At).Take(60).ToListAsync(ct) }).WithTags("Notifications");
         api.MapPost("/notices/read", async (ShopDbContext db, TimeProvider clock, CancellationToken ct) => { await db.Notices.Where(n => n.ReadAt == null).ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, clock.GetUtcNow()), ct); return Results.NoContent(); }).WithTags("Notifications");
+        // Notifications on the person's own phone and computer. The device's address is sent in the body, so that no log keeps it.
+        api.MapPost("/push/look", async (PushInput input, HttpContext http, ShopDbContext db, PushSender sender, CancellationToken ct) =>
+        {
+            var mine = await db.PushDevices.Where(d => d.UserId == http.Id()).Select(d => d.Endpoint).ToListAsync(ct);
+            return new { Key = await sender.PublicKeyAsync(ct), Here = mine.Contains(input.Endpoint ?? ""), Others = mine.Count(e => e != input.Endpoint) };
+        }).WithTags("Notifications");
+        api.MapPost("/push/on", async (PushInput input, HttpContext http, ShopDbContext db, PushSender sender, CancellationToken ct) =>
+            await sender.AddAsync(db, http.Id(), input.Endpoint, input.PublicKey, input.AuthSecret, ct) ? Results.NoContent() : throw new ShopRuleException("This browser’s notification service isn’t one we know, so it was not switched on.")).WithTags("Notifications");
+        api.MapPost("/push/off", async (PushInput input, HttpContext http, ShopDbContext db, CancellationToken ct) => { await PushSender.RemoveAsync(db, http.Id(), input.Endpoint, ct); return Results.NoContent(); }).WithTags("Notifications");
+        api.MapPost("/push/test", async (PushInput input, HttpContext http, ShopDbContext db, PushSender sender, CancellationToken ct) =>
+        {
+            var device = await db.PushDevices.AsNoTracking().FirstOrDefaultAsync(d => d.UserId == http.Id() && d.Endpoint == input.Endpoint, ct);
+            var result = device is null ? PushResult.Gone : await sender.SendAsync(db, device, new("Shop admin", "Notifications work on this device.", "/admin/#/notices", "test"), ct);
+            return result switch
+            {
+                PushResult.Sent => Results.NoContent(),
+                PushResult.Gone => throw new ShopRuleException("This device was switched off. Turn it on again."),
+                _ => throw new ShopRuleException("The notification service didn’t take it. Turn it off here, turn it on again and send another test."),
+            };
+        }).RequireRateLimiting(ShopAccess.StrictLimit).WithTags("Notifications");
         api.MapGet("/reports", () => ShopReports.Kinds.Select(k => new { k.Key, Title = k.Value })).Needs(Permissions.Reports).WithTags("Reports");
         api.MapGet("/reports/{kind}", async (string kind, ShopReports reports, DateOnly? from, DateOnly? to, CancellationToken ct) => { var (start, end) = Days(reports, from, to); return await reports.ReportAsync(kind, start, end, ct); }).Needs(Permissions.Reports).WithTags("Reports");
         api.MapGet("/reports/{kind}/csv", async (string kind, ShopReports reports, DateOnly? from, DateOnly? to, CancellationToken ct) =>

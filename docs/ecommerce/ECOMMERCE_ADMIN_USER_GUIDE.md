@@ -13,6 +13,9 @@ sees only the pages their role allows.
 - **As an app on your phone or computer:** **Setup → Install as an app**. It gets a blue icon and opens in its own window. It still needs the
   internet. Signed out, the owner can press **Owner: come in through Book Studio** instead of typing a password.
 
+- **Notifications on your phone:** press the bell, then **Turn on for this device**. New orders, payments, returns and low stock then reach you
+  while the app is closed. Signing out turns it off. Lost a phone? Use **Turn off everywhere**.
+
 | Role | May |
 | --- | --- |
 | Super Admin | Everything |

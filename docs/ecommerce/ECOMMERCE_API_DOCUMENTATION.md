@@ -115,6 +115,10 @@ right to use it.
 | GET | `/api/v1/admin/dashboard` | `dashboard.view` |
 | GET | `/api/v1/admin/notices` | signed in |
 | POST | `/api/v1/admin/notices/read` | signed in |
+| POST | `/api/v1/admin/push/look` | signed in, own devices only |
+| POST | `/api/v1/admin/push/on` | signed in, own devices only |
+| POST | `/api/v1/admin/push/off` | signed in, own devices only |
+| POST | `/api/v1/admin/push/test` | signed in, own devices only |
 | GET | `/api/v1/admin/reports` | `reports.view` |
 | GET | `/api/v1/admin/reports/{kind}` | `reports.view` |
 | GET | `/api/v1/admin/reports/{kind}/csv` | `reports.view` |
