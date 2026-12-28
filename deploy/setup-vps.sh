@@ -224,6 +224,9 @@ install -d -m 0755 /var/www/certbot
 rm -f /etc/nginx/sites-enabled/default
 cert="/etc/letsencrypt/live/$SITE/fullchain.pem"
 conf=/etc/nginx/sites-available/bookstudio
+# On some processors (this server's too) Nginx only makes room for short names, and refuses to start with an
+# IP address and a domain side by side.
+echo 'server_names_hash_bucket_size 64;' > /etc/nginx/conf.d/server-names.conf
 if [[ ! -f $cert ]] || { [[ -n $WWW ]] && ! openssl x509 -in "$cert" -noout -checkhost "$WWW" | grep -q 'does match'; }; then
     # Until there is a certificate, serve only the Let's Encrypt challenge over HTTP. A site already
     # running at the IP address answers the challenge for the new name itself, so it is left alone.
