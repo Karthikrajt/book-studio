@@ -62,7 +62,7 @@ public sealed partial class ColouringGenerator(
                 return;
             }
 
-            var template = await prompts.GetAsync("colouring.page-list", cancellationToken);
+            var template = await prompts.GetAsync("colouring.page-list", book, cancellationToken);
             var settings = await defaults.GetAsync(cancellationToken);
             // The brand's heroes, with their superhero outfits in a superhero book.
             var brandHeroes = settings.HeroesFor(book);
@@ -82,7 +82,7 @@ public sealed partial class ColouringGenerator(
             };
             if (book.Type == BookType.ColourByExample)
             {
-                values["BookKind"] = (await prompts.GetAsync("example.page-plan", cancellationToken)).Text.Trim();
+                values["BookKind"] = (await prompts.GetAsync("example.page-plan", book, cancellationToken)).Text.Trim();
                 values["HeroPlan"] = ColourExample.PlanText(book.HeroPresence, book.PageCount);
             }
 
@@ -102,7 +102,7 @@ public sealed partial class ColouringGenerator(
             else if (book.Type == BookType.HowToDraw)
             {
                 // What each subject of a "how to draw" book must be: one simple thing, drawn in steps.
-                var rule = await prompts.GetAsync("howtodraw.page-plan", cancellationToken);
+                var rule = await prompts.GetAsync("howtodraw.page-plan", book, cancellationToken);
                 values["BookKind"] = rule.Render(new Dictionary<string, string> { ["steps"] = HowToDraw.Steps(book.AgeRange).ToString() }).Trim();
             }
 
@@ -116,7 +116,7 @@ public sealed partial class ColouringGenerator(
                     looks.Add($"Page {number}: {look.View}; {look.Colours}.");
                 }
 
-                values["BookKind"] += " " + (await prompts.GetAsync("example.variety-plan", cancellationToken)).Render(new Dictionary<string, string> { ["looks"] = string.Join(" ", looks) }).Trim();
+                values["BookKind"] += " " + (await prompts.GetAsync("example.variety-plan", book, cancellationToken)).Render(new Dictionary<string, string> { ["looks"] = string.Join(" ", looks) }).Trim();
             }
 
             values["BookKind"] = (values["BookKind"] + grownUp).Trim();
@@ -209,11 +209,11 @@ public sealed partial class ColouringGenerator(
             return KiteSquad.InStyle(copied, style).WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
         }
 
-        var template = await prompts.GetAsync("book.visual-bible", cancellationToken);
+        var template = await prompts.GetAsync("book.visual-bible", book, cancellationToken);
         var values = new Dictionary<string, string>
         {
             ["type"] = book.TypeLabel.ToLowerInvariant(),
-            ["pictures"] = book.Type == BookType.Comic ? ComicPictures : BookTypes.IsStory(book.Type) ? StoryPictures : book.Type == BookType.ColourByExample ? ExamplePictures : LineArtPictures,
+            ["pictures"] = book.Type == BookType.Comic ? ComicPictures : BookTypes.IsStory(book.Type) ? StoryPictures : book.Type == BookType.ColourByExample ? GrownUps.Are(book.AgeRange) ? ExamplePictures.Replace("cartoon", "picture", StringComparison.Ordinal) : ExamplePictures : LineArtPictures,
             ["ageRange"] = book.AgeRange,
             ["theme"] = book.Theme,
             ["idea"] = book.Idea,
@@ -394,8 +394,8 @@ public sealed partial class ColouringGenerator(
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
                 await db.SaveChangesAsync(cancellationToken);
                 book.MoveTo(BookStatus.Generating, "Redrawing pages that failed checks");
-                var always = (await prompts.GetAsync(book.Type == BookType.ColourByExample ? "example.auto-redraw" : "colouring.auto-redraw", cancellationToken)).Text;
-                var fixes = (await prompts.GetAsync("picture.fixes", cancellationToken)).Text;
+                var always = (await prompts.GetAsync(book.Type == BookType.ColourByExample ? "example.auto-redraw" : "colouring.auto-redraw", book, cancellationToken)).Text;
+                var fixes = (await prompts.GetAsync("picture.fixes", book, cancellationToken)).Text;
                 foreach (var page in failed)
                 {
                     var before = ReplacedPicture.Of(page);
@@ -530,7 +530,7 @@ public sealed partial class ColouringGenerator(
             {
                 // Cut to the front's shape mostly from the bottom, so the scene sits lower and the printed header
                 // stays over the open sky at the top, then enlarge.
-                coverArt = FullFrontArt(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight);
+                coverArt = FullFrontArt(coverArt, CoverRules.FullFrontWidth / CoverRules.FullFrontHeight, wordsInPicture);
             }
             else
             {
@@ -645,7 +645,7 @@ public sealed partial class ColouringGenerator(
         {
             // Laid out for this paper, with a full-picture cover cut to its shape from the original picture.
             var sized = settings.FullPictureCover && rawCoverArt is not null
-                ? layoutBook with { CoverArt = FullFrontArt(rawCoverArt, size.Aspect) }
+                ? layoutBook with { CoverArt = FullFrontArt(rawCoverArt, size.Aspect, wordsInPicture) }
                 : layoutBook;
             await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), ColouringBookLayout.Printable(sized, size), cancellationToken);
         }
@@ -655,12 +655,37 @@ public sealed partial class ColouringGenerator(
     }
 
     /// <summary>A full-picture cover's art cut to a front's shape (mostly from the bottom, so the scene sits
-    /// lower and the words stay over the open sky at the top), then enlarged for print.</summary>
-    internal static byte[] FullFrontArt(byte[] art, double aspect)
+    /// lower and the words stay over the open sky at the top), then enlarged for print. Words painted in the picture
+    /// are never cut: they get room above them instead.</summary>
+    internal static byte[] FullFrontArt(byte[] art, double aspect, bool wordsInPicture)
     {
-        var cut = ColourPicture.CropToAspect(art, aspect, CoverRules.FullPictureTopCropShare, CoverRules.PrintDpi);
+        var cut = CutToFront(art, aspect, wordsInPicture);
         var (w, h) = ColourPicture.Size(cut);
         return ColourPicture.Enlarge(cut, CoverRules.FullPictureUpscaleFactor(w, h), CoverRules.PrintDpi);
+    }
+
+    private static byte[] CutToFront(byte[] art, double aspect, bool wordsInPicture)
+    {
+        if (wordsInPicture)
+        {
+            var front = ColourPicture.Size(art).Width / aspect;
+            art = ColourPicture.MakeRoomAboveWords(art, (int)Math.Ceiling(front * CoverRules.RoomAboveWords), CoverRules.PrintDpi);
+        }
+
+        return ColourPicture.CropToAspect(art, aspect, CoverRules.TopCropShare(wordsInPicture), CoverRules.PrintDpi);
+    }
+
+    /// <summary>The cover picture as the reader gets it: cut to the front's shape and without the bleed. The cover check
+    /// looks at this one, because the owner's first book for adults lost the top of the brand name in the cutting.</summary>
+    internal static byte[] FrontAsPrinted(byte[] art, BookType type, bool wordsInPicture)
+    {
+        var (width, height) = BookTypes.IsStory(type)
+            ? (StoryRules.PageWidthWithBleed, StoryRules.PageHeightWithBleed)
+            : (CoverRules.FullFrontWidth, CoverRules.FullFrontHeight);
+        var cut = CutToFront(art, width / height, wordsInPicture);
+        var (w, h) = ColourPicture.Size(cut);
+        var bleed = (int)Math.Round(w * PrintSpec.Bleed / width);
+        return ColourPicture.Cut(cut, 0, bleed, w - bleed, h - 2 * bleed, CoverRules.PrintDpi);
     }
 
     internal async Task DrawPageAsync(Book book, Page page, string? note, CancellationToken cancellationToken, string origin, string? reason = null)
@@ -675,7 +700,7 @@ public sealed partial class ColouringGenerator(
 
         var howToDraw = book.Type == BookType.HowToDraw;
         var example = book.Type == BookType.ColourByExample;
-        var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : example ? "example.picture" : "colouring.line-art", cancellationToken);
+        var template = await prompts.GetAsync(activity is not null ? "activity.picture" : howToDraw ? "howtodraw.steps" : example ? "example.picture" : "colouring.line-art", book, cancellationToken);
         var onPage = SquadOn(book, page);
         var withHeroes = HasHeroes(book, page);
         var tale = library.OnPage(book, page);
@@ -700,7 +725,7 @@ public sealed partial class ColouringGenerator(
         };
         if (look is not null)
         {
-            values["PageLook"] = (await prompts.GetAsync("example.page-look", cancellationToken)).Render(new Dictionary<string, string>
+            values["PageLook"] = (await prompts.GetAsync("example.page-look", book, cancellationToken)).Render(new Dictionary<string, string>
             {
                 ["view"] = look.View,
                 ["colours"] = look.Colours,
@@ -850,7 +875,7 @@ public sealed partial class ColouringGenerator(
     /// <summary>One colour cover picture: one paid picture and one check, with the result kept on the picture.</summary>
     internal async Task<Asset> PaintCoverAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken, string promptKey = "colouring.cover-art", IReadOnlyList<byte[]>? extraReferences = null, int width = ImageWidth, int height = ImageHeight)
     {
-        var template = await prompts.GetAsync(promptKey, cancellationToken);
+        var template = await prompts.GetAsync(promptKey, book, cancellationToken);
         // A cover for adults has only the book's own characters.
         var noBrothers = GrownUps.NewCoverWithoutBrothers(book);
         var hero = noBrothers ? "" : version.Hero;
@@ -905,7 +930,10 @@ public sealed partial class ColouringGenerator(
                 // cover check below reads them back so a spelling mistake is flagged.
                 var ribbon = string.IsNullOrWhiteSpace(series) ? settings.Texts.ForReaders(book.AgeRange).BrandTagline : series;
                 paintedWords = CoverLayoutPrompt.PaintedWords(brand, ribbon, book.Title, book.Subtitle);
-                values["CoverLayout"] = CoverLayoutPrompt.ForPaintedWords(brand, ribbon, book.Title, book.Subtitle, book.AgeRange, logo is not null);
+                values["CoverLayout"] = CoverLayoutPrompt.ForPaintedWords(brand, ribbon, book.Title, book.Subtitle, book.AgeRange, logo is not null,
+                    !string.IsNullOrWhiteSpace(settings.AuthorName),
+                    // A story's square front is cut differently.
+                    BookTypes.IsStory(book.Type) ? 0 : (int)Math.Round(100 * (1 - width / (CoverRules.FullFrontWidth / CoverRules.FullFrontHeight) / height)));
                 values["CoverText"] = CoverLayoutPrompt.OnlyListedWords;
             }
             else
@@ -946,7 +974,7 @@ public sealed partial class ColouringGenerator(
     /// enough to print. The result and its reason are kept on the picture.</summary>
     private async Task CheckCoverAsync(Book book, Asset asset, byte[] png, IReadOnlyList<string>? paintedWords, CancellationToken cancellationToken)
     {
-        var check = await prompts.GetAsync("colouring.cover-check", cancellationToken);
+        var check = await prompts.GetAsync("colouring.cover-check", book, cancellationToken);
         var checkValues = new Dictionary<string, string>
         {
             ["ageRange"] = book.AgeRange,
@@ -954,7 +982,9 @@ public sealed partial class ColouringGenerator(
             ["TextRule"] = CoverLayoutPrompt.TextRule(paintedWords),
             ["CostumeRule"] = CostumeRule(book),
         };
-        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues) + await library.AllowedAsync(book, cancellationToken), png), cancellationToken);
+        // The AI judges the front as it is printed, after the app's cutting, not the whole painted picture.
+        var seen = (await defaults.GetAsync(cancellationToken)).FullPictureCover ? FrontAsPrinted(png, book.Type, paintedWords is { Count: > 0 }) : png;
+        var vision = await ai.VisionAsync(book.Id, "cover picture check", new VisionRequest(check.Key, check.Render(checkValues) + await library.AllowedAsync(book, cancellationToken) + await GrownUpAsync(book, "grownup.check", cancellationToken), seen), cancellationToken);
         var size = ColourPicture.Size(png);
         var sharpEnough = CoverRules.EffectiveDpi(size.Width, size.Height) >= CoverRules.MinPictureDpi;
         asset.CheckPassed = vision.Passed && sharpEnough;
@@ -1076,7 +1106,7 @@ public sealed partial class ColouringGenerator(
         var checks = coloured is null ? PageChecker.CheckImage(preview, book.AgeRange, panels: steps) : PageChecker.CheckExample(coloured, preview, book.AgeRange);
 
         var tale = library.OnPage(book, page);
-        var template = await prompts.GetAsync(book.Type == BookType.HowToDraw ? "howtodraw.vision-check" : example ? "example.vision-check" : "colouring.vision-check", cancellationToken);
+        var template = await prompts.GetAsync(book.Type == BookType.HowToDraw ? "howtodraw.vision-check" : example ? "example.vision-check" : "colouring.vision-check", book, cancellationToken);
         var values = new Dictionary<string, string>(StepValues(book))
         {
             ["ageRange"] = book.AgeRange,
@@ -1089,7 +1119,7 @@ public sealed partial class ColouringGenerator(
         var approved = await ApprovedAsync(book, page, template, cancellationToken);
         var clothes = example && ClothesOn(book, tale, HasHeroes(book, page), await PageLookAsync(page.Number, cancellationToken)) is { Length: > 0 } worn ? " " + worn : "";
         values["References"] = approved.Words;
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(tale, cancellationToken) + clothes, small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(tale, cancellationToken) + clothes + await GrownUpAsync(book, "grownup.check", cancellationToken), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
         checks.Add(Verdict(vision));
         return checks;
     }

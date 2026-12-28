@@ -22,6 +22,9 @@ public sealed class Book
 
     /// <summary>For example "4-8" or "Adults".</summary>
     public string AgeRange { get; set; } = "4-8";
+
+    /// <summary>For the screens: "ages 4-8" or "for adults".</summary>
+    public string AgeLabel => GrownUps.Label(AgeRange);
     public string Language { get; set; } = "English";
     public string PenName { get; set; } = "";
 

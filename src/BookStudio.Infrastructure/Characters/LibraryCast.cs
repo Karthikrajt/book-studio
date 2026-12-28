@@ -72,7 +72,7 @@ public sealed class LibraryCast(ClassicCharacters library, PromptLibrary prompts
         }
 
         var values = new Dictionary<string, string> { ["steps"] = HowToDraw.Steps(book.AgeRange).ToString(System.Globalization.CultureInfo.InvariantCulture), ["pages"] = string.Join(" ", pages) };
-        return $"{(await prompts.GetAsync(book.Type == BookType.HowToDraw ? "library.draw-plan" : "library.colouring-plan", cancellationToken)).Render(values).Trim()} {await AllowedAsync(members, cancellationToken)}";
+        return $"{(await prompts.GetAsync(book.Type == BookType.HowToDraw ? "library.draw-plan" : "library.colouring-plan", book, cancellationToken)).Render(values).Trim()} {await AllowedAsync(members, cancellationToken)}";
     }
 
     /// <summary>The chosen characters that one page of a drawing book shows, by the names in its words. Empty in other books.</summary>

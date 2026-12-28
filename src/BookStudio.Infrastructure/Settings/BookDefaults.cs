@@ -144,7 +144,8 @@ public sealed record BookDefaults
         BackBullets.Select(b => Fill(b, count, theme, ageRange)).Where(b => b.Length > 0).ToList();
 
     private static string Fill(string text, int count, string theme, string ageRange) =>
-        text.Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+        (GrownUps.Are(ageRange) ? text.Replace("ages {ageRange}", "adults", StringComparison.Ordinal).Replace(" for little hands", "", StringComparison.Ordinal) : text)
+            .Replace("{count}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{theme}", theme, StringComparison.Ordinal)
             .Replace("{ageRange}", ageRange, StringComparison.Ordinal)
             .Trim();

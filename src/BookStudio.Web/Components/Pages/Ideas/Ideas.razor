@@ -47,7 +47,7 @@
                         <a class="list-link" href="books/@book.Id/idea">
                             <span class="book-row-text">
                                 <strong>@(string.IsNullOrWhiteSpace(book.Title) ? book.Idea : book.Title)</strong>
-                                <span class="muted small">@book.TypeLabel · ages @book.AgeRange · @book.PageCount pages · @(book.StatusNote ?? "Ready for your decision")</span>
+                                <span class="muted small">@book.TypeLabel · @book.AgeLabel · @book.PageCount pages · @(book.StatusNote ?? "Ready for your decision")</span>
                             </span>
                             <span class="row-cta"><StatusChip Status="book.Status" /><Icon Name="chevron-right" Class="icon-sm" /></span>
                         </a>

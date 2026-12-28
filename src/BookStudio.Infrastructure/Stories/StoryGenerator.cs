@@ -453,7 +453,7 @@ public sealed partial class StoryGenerator(
         {
             wordsInPicture = options.FullPictureCover && CoverLayoutPrompt.HasPaintedWords(art.Prompt);
             var raw = await files.ReadAsync(art.FilePath, cancellationToken);
-            coverArt = ColouringGenerator.FullFrontArt(raw, (StoryRules.TrimSize + StoryRules.Bleed) / (StoryRules.TrimSize + 2 * StoryRules.Bleed));
+            coverArt = ColouringGenerator.FullFrontArt(raw, (StoryRules.TrimSize + StoryRules.Bleed) / (StoryRules.TrimSize + 2 * StoryRules.Bleed), wordsInPicture);
         }
 
         var listing = book.Listings.FirstOrDefault();

@@ -17,7 +17,7 @@ else
     <div class="page">
         <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="@EyebrowText" Title="@HeaderTitle">
             <Info>
-                <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.TypeLabel · ages @book.AgeRange · @book.Language</span></div>
+                <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.TypeLabel · @book.AgeLabel · @book.Language</span></div>
             </Info>
             <ChildContent>
                 <JourneyStepper Book="book" Current="plan" />
