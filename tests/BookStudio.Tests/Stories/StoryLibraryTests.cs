@@ -21,12 +21,13 @@ public sealed class StoryLibraryTests
     private static ClassicStory Story(string name) => Library.All.Single(s => s.Name == name);
 
     [Fact]
-    public void The_library_has_the_200_stories_with_every_field()
+    public void The_library_has_every_story_with_every_field()
     {
-        Assert.Equal(200, Library.All.Count);
-        Assert.Equal([100, 60, 40], StoryLibrary.Parts.Select(p => Library.All.Count(s => s.Part == p.Value)));
-        Assert.Equal(181, Library.All.Count(s => s.Ready));
-        Assert.Equal(80, Library.All.Count(s => s.Big));
+        Assert.Equal(1369, Library.All.Count);
+        Assert.Equal(Library.All.Count, Library.All.Select(s => s.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal([401, 928, 40], StoryLibrary.Parts.Select(p => Library.All.Count(s => s.Part == p.Value)));
+        Assert.Equal(1309, Library.All.Count(s => s.Ready));
+        Assert.Equal(413, Library.All.Count(s => s.Big));
         Assert.All(Library.All, s =>
         {
             Assert.All([s.Id, s.Name, s.Group, s.Origin, s.Source, s.Rights, s.Who, s.Story, s.Lesson, s.Checked], text => Assert.False(string.IsNullOrWhiteSpace(text), s.Name));
@@ -62,10 +63,10 @@ public sealed class StoryLibraryTests
     [Fact]
     public void The_filters_narrow_the_search()
     {
-        Assert.Equal(200, Library.Search(new StorySearch()).Count);
+        Assert.Equal(Library.All.Count, Library.Search(new StorySearch()).Count);
         Assert.All(Library.Search(new StorySearch(Size: "small", Part: "Indian", Age: "3-5", Kind: "comic", ReadyOnly: true)), s =>
             Assert.True(!s.Big && s.Part == "Indian" && s.Age == "3-5" && s.Kind == "comic" && s.Ready));
-        Assert.Equal(80, Library.Search(new StorySearch(Size: "big")).Count);
+        Assert.Equal(413, Library.Search(new StorySearch(Size: "big")).Count);
         Assert.Empty(Library.Search(new StorySearch("no such story")));
     }
 
@@ -97,6 +98,23 @@ public sealed class StoryLibraryTests
         Assert.False(StoryLibrary.GoesWith(Story("Cinderella"), []));
         Assert.True(StoryLibrary.GoesWith(two[1], two[..1]));
         Assert.InRange(string.Join(',', Library.All.Take(StoryPartRules.MaxStories).Select(s => s.Id)).Length, 1, StoryLibrary.MaxIdsLength);
+    }
+
+    [Fact]
+    public void Every_old_story_that_is_free_can_be_a_story_book_or_a_colouring_book()
+    {
+        Assert.All(Library.All.Where(s => s is { Ready: true, True: false }), s =>
+        {
+            Assert.Equal(BookType.PictureStory, StoryLibrary.StartType([s], StoryLibrary.AsStory));
+            Assert.Equal(BookType.Comic, StoryLibrary.StartType([s], StoryLibrary.AsComic));
+            Assert.Equal(BookType.Colouring, StoryLibrary.StartType([s], StoryLibrary.AsColouring));
+            Assert.All([BookType.PictureStory, BookType.Comic, BookType.Colouring], t => Assert.Null(StoryLibrary.Problem(t, null, [s])));
+            Assert.Null(LibraryStars.Problem(BookType.Colouring, StoryLibrary.Stars(s, Characters, Safety), Safety));
+        });
+
+        Assert.Equal(BookType.Comic, StoryLibrary.StartType([new ClassicStory { Kind = "comic" }], "something else"));
+        Assert.Equal(BookType.StoryCollection, StoryLibrary.StartType([Library.All.First(s => s.True)], StoryLibrary.AsColouring));
+        Assert.Equal(BookType.StoryCollection, StoryLibrary.StartType([Story("The thirsty crow"), Story("The fox and the grapes")], StoryLibrary.AsStory));
     }
 
     [Fact]

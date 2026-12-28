@@ -105,7 +105,7 @@ The characters are in `data/character-library`, where the README says how to cor
 
 ### Story library
 
-Ideas → Stories has 200 old and true stories. A book made from one sends the writer our own short summary, the names it may keep and the care
+Ideas → Stories has 1,369 old and true stories. A book made from one sends the writer our own short summary, the names it may keep and the care
 note, with the prompt `library.tale` (`library.tale-pages` for the page list of a colouring book, `library.true-story` for the care note in a
 history book). This adds a few hundred words to the text calls and no new call. The stories are in `data/story-library`, where the README says
 how to correct one or clear one marked CHECK.

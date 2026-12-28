@@ -24,17 +24,33 @@ CHECK = {
 CHECK_GROUPS = ('Tenali Raman', 'Akbar and Birbal')
 
 
+# The numbers of these books' tales were compared with published lists of the book.
+NUMBERED = re.compile(r'\(Perry \d+|Jataka No\. \d+|\(tale (?:\d\d?|1[0-7]\d|18[0-5])\)')
+
+
+def checked(name, source, cast, looked_up, in_library):
+    """How far the facts of a story were looked up."""
+    if name in looked_up:
+        return 'Looked up online'
+    if NUMBERED.search(source):
+        return 'Number in the old book checked online, story from memory'
+    return 'Characters checked online, story from memory' if cast or name in in_library else 'From memory, not looked up yet'
+
+
 def lines(name):
     with open(os.path.join(SOURCE, name), encoding='utf-8') as file:
         return set(file.read().splitlines())
 
 
 def rights(name, group, source, basis):
-    """Why the story is free, or CHECK with the reason. The basis is T (traditional), A:author:year died or a true person's dates."""
+    """Why the story is free, or CHECK with the reason. The basis is T (traditional), A:author:year died, a true person's dates,
+    or ? with a reason (none means that no printed source is found yet)."""
     if name in CHECK:
         return CHECK[name]
     if group in CHECK_GROUPS:
         return NOT_FOUND
+    if basis[0] == '?':
+        return f'CHECK: {basis[1:]}' if basis[1:] else NOT_FOUND
     if basis == 'T':
         return 'Free: an old traditional tale that nobody owns'
     if basis[0] == 'A':
@@ -59,8 +75,8 @@ def main():
                     group, part = line[1:].split('|')
                     continue
                 id_, pop, name, origin, source, basis, age, who, story, lesson, kind, care, size, cast = line.split('|')
-                assert re.fullmatch(r'STORY-\d{3}', id_) and age in AGES and kind in KINDS and size in ('B', 'S'), name
-                assert all((name, origin, source, who, story, lesson, care)), name
+                assert re.fullmatch(r'STORY-\d{3,4}', id_) and age in AGES and kind in KINDS and size in ('B', 'S'), name
+                assert all(ord(ch) < 0x2000 for ch in line) and all((name, origin, source, who, story, lesson, care)), name
                 assert len(re.findall(r"[.!?]'?(?=\s|$)", story)) == 3, ('three sentences', name)
                 cast = [f'CHAR-{int(c):04}' for c in cast.split()]
                 assert all(characters[c]['ready_to_use'] for c in cast), ('a character is not ready to use', name)
@@ -70,8 +86,7 @@ def main():
                     pop=int(pop), id=id_, name=name, part=part, group=group, origin=origin, source=source, rights=free,
                     ready=not free.startswith('CHECK'), age=age, who=who, story=story, lesson=lesson, kind=kind,
                     care='' if care == 'None' else care, big=size == 'B', characters=cast,
-                    checked='Looked up online' if name in looked_up
-                    else 'Characters checked online, story from memory' if name in in_library else 'From memory, not looked up yet'))
+                    checked=checked(name, source, cast if int(id_[6:]) > 200 else (), looked_up, in_library)))
     assert len({r['id'] for r in rows}) == len({r['name'].lower() for r in rows}) == len(rows)
     assert looked_up | in_library <= {r['name'] for r in rows}
     # The best known first.

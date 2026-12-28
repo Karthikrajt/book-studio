@@ -65,6 +65,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 43 | Colouring and how to draw books with characters of old tales | **Built** (approved 2026-12-28), not tried with the real drawing service | [`specs/043-library-drawing-books`](../specs/043-library-drawing-books/spec.md) | S |
 | 50 | Story library: 200 old and true stories, free to retell, that start a book | **Built** (approved 2026-12-28), not tried with the real AI | [`specs/050-story-library`](../specs/050-story-library/spec.md) | S |
 | 51 | New Year 2027 in the gift shop: countdown, celebration, admin page | **Built** (asked for 2026-12-28) | [`specs/051-new-year`](../specs/051-new-year/spec.md) | S |
+| 52 | Many more stories (1,369), each a story book or a colouring book in one tap | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/052-more-stories`](../specs/052-more-stories/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -573,3 +574,8 @@ production-readiness report.
 
 - The owner asked for it on 2026-12-28 and said to put it live. A countdown to midnight in India on the shop's first screen, then a celebration for
   72 hours, set up under Setup, New Year in the shop's admin. No database change, no new package. Spec: `specs/051-new-year`.
+
+### Phase 52 – Many more stories
+
+- The owner asked for as many stories as possible on 2026-12-28, for story books and colouring books, and said to put it live. The library has 1,369
+  stories (1,309 free to use), and a story's page has the buttons Story book and Colouring book. Spec: `specs/052-more-stories`.
