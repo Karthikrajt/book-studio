@@ -385,6 +385,25 @@ test('E. the open doors cover no words', async ({ page }) => {
   }
 });
 
+test('E. all five children are inside the doorway, and no face is covered', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const way = await page.locator('.doorway').evaluate(e => { const { left, right, top } = e.getBoundingClientRect(); return { left, right, top }; });
+  const children = await page.locator('.children img').evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
+  expect(children).toHaveLength(4); // Dishu and Ruva share one picture
+  const slack = (way.right - way.left) * 0.03; // the pictures have a clear edge
+  for (const c of children) {
+    expect(c.left).toBeGreaterThanOrEqual(way.left - slack);
+    expect(c.right).toBeLessThanOrEqual(way.right + slack);
+    expect(c.top).toBeGreaterThan(way.top);
+  }
+  // The little boy sits in front of the girl, below her face, and beside the others.
+  const [brothers, girl, boy, little] = children;
+  expect(little.top).toBeGreaterThan(girl.top + (girl.bottom - girl.top) * 0.6);
+  expect(little.left).toBeGreaterThanOrEqual(brothers.right - slack);
+  expect(little.right).toBeLessThanOrEqual(boy.left + slack);
+});
+
 test('E. the book turns to its back and front, and by dragging', async ({ page }) => {
   await page.goto('/');
   const book = page.locator('.turning');
