@@ -43,7 +43,7 @@ public static class ShopApi
             var s = await settings.GetAsync(ct);
             return new
             {
-                s.Open, s.LegalName, s.Address, s.City, State = IndianStates.Name(s.StateCode), s.Pin, s.Email, s.Phone, s.GuestCheckout, s.ReturnDays, s.FreeDeliveryFrom, s.DeliveryCharge, SendsParcels = s.DeliveryCharge is not null || s.LiveRatesFrom is { Length: > 0 },
+                s.Open, s.LegalName, s.Address, s.City, State = IndianStates.Name(s.StateCode), s.Pin, s.Email, s.Phone, s.WhatsApp, s.GuestCheckout, s.ReturnDays, s.FreeDeliveryFrom, s.DeliveryCharge, SendsParcels = s.DeliveryCharge is not null || s.LiveRatesFrom is { Length: > 0 },
                 s.GiftCharges, s.HomeSections, s.HiddenSections, s.Policies, s.Questions, GstRegistered = s.GstRegistered, Google = (await integrations.GetAsync(IntegrationStore.Google, ct)).Ready, Payments = (await integrations.GetAsync(IntegrationStore.Razorpay, ct)).Ready,
                 States = IndianStates.All.Select(x => new { Code = x.Key, Name = x.Value }), HasProducts = await db.Products.AnyAsync(p => p.Status == ProductStatus.Active, ct),
                 Categories = await db.Categories.AsNoTracking().Where(c => c.Active).OrderBy(c => c.Sort).Select(c => new { c.Id, c.Name, c.Slug, c.Description, c.ParentId }).ToListAsync(ct),

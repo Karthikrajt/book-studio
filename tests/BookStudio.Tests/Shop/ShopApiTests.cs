@@ -117,6 +117,31 @@ public sealed class ShopApiTests(ShopSite site) : IClassFixture<ShopSite>
         Assert.Equal(HttpStatusCode.Forbidden, answer.StatusCode);
     }
 
+    [Theory]
+    [InlineData("98765 43210", "919876543210")]
+    [InlineData("+91 98765-43210", "919876543210")]
+    [InlineData("09876543210", "919876543210")]
+    [InlineData("+971 50 123 4567", "971501234567")]
+    [InlineData("", "")]
+    [InlineData("12345", null)]
+    [InlineData("1234567890", null)]
+    [InlineData("no number", null)]
+    public async Task The_shop_shows_the_WhatsApp_number_the_owner_typed(string typed, string? shown)
+    {
+        var admin = await site.StaffAsync(Permissions.SuperAdmin);
+        var form = ShopWorld.OpenStore();
+        (form.Open, form.WhatsApp) = (false, typed); // Closed: opening asks for a product and connections, which is not the point here.
+        try
+        {
+            Assert.Equal(shown is null ? Bad : Done, (await admin.PutAsJsonAsync("/api/v1/admin/settings", form, ShopJson.Options)).StatusCode);
+            if (shown is not null) Assert.Equal(shown, (await site.Browser().GetAsync("/api/v1/shop", Ok)).GetProperty("whatsApp").GetString());
+        }
+        finally
+        {
+            await site.RunAsync(sp => sp.GetRequiredService<ShopSettingsStore>().SaveAsync(ShopWorld.OpenStore()));
+        }
+    }
+
     [Fact]
     public async Task The_owner_keeps_the_towns_and_their_areas()
     {

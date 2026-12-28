@@ -553,6 +553,8 @@ production-readiness report.
 
 - The owner asked for it on 2026-12-28. Every dropdown can be searched; states, towns and areas with PIN codes are kept under Setup.
   Spec: `specs/048-shop-places`.
+- Follow-up the same day, asked by the owner: a WhatsApp button in the shop. It shows once a number is saved in Store details, and opens a chat
+  with a first message. No messages are sent by the app itself.
 
 ### Phase 49 – Notifications on the owner's phone and computer
 

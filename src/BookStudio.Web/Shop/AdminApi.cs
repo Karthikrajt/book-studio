@@ -519,6 +519,10 @@ public static class AdminApi
             if (!IndianStates.All.ContainsKey(input.StateCode)) throw new ShopRuleException("Choose your state.", "stateCode");
             if (input.SiteUrl.Length > 0 && !(Uri.TryCreate(input.SiteUrl, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttps || url.IsLoopback) && url.AbsolutePath == "/")) throw new ShopRuleException("The web address starts with https:// and has nothing after the name.", "siteUrl");
             if (input.Email.Length > 0) input.Email = CheckoutService.Email(input.Email);
+            var chat = new string([.. input.WhatsApp.Where(char.IsAsciiDigit)]).TrimStart('0');
+            if (chat.Length == 10) chat = "91" + chat; // An Indian number, typed without its country code.
+            if (input.WhatsApp.Trim().Length > 0 && (chat.Length is < 11 or > 15 || (chat.StartsWith("91", StringComparison.Ordinal) && (chat.Length != 12 || chat[2] < '6')))) throw new ShopRuleException("Type a 10-digit mobile number, or a number with its country code.", "whatsApp");
+            input.WhatsApp = chat;
             if (input.DeliveryCharge is < 0 or > 10_000 || input.FreeDeliveryFrom is < 0 || input.ShippingTaxPercent is < 0 or > 100 || input.ReturnDays is < 0 or > 365 || input.MinutesToPay is < 10 or > 1440 || input.GiftCharges.Values.Any(v => v is < 0 or > 10_000)) throw new ShopRuleException("One of the numbers doesn't look right.");
             if (input.InvoicePrefix.Length is < 1 or > 5 || !input.InvoicePrefix.All(char.IsAsciiLetterOrDigit)) throw new ShopRuleException("The invoice letters are 1 to 5 letters or numbers.", "invoicePrefix");
             if (input.AdminsNeedCode && !old.AdminsNeedCode && !await db.Users.AnyAsync(u => u.Id == http.Id() && u.TwoFactorEnabled, ct)) throw new ShopRuleException("Switch on your own authenticator first, under “My account”.", "adminsNeedCode");

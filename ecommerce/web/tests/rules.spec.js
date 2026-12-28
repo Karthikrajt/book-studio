@@ -2,7 +2,7 @@
 // Prices, stock, payments and orders are the server's work: tests/BookStudio.Tests/Shop.
 import { test, expect } from '@playwright/test';
 import { byId, cleanCart, isLive, onSale, pageOf, setCatalogue } from '../src/products.js';
-import { EMPTY_GIFT, START, addressWrong, fit, giftDetails, giftWrong, left, priceGift, shopFrom, wrong } from '../src/rules.js';
+import { EMPTY_GIFT, START, addressWrong, chatLink, fit, giftDetails, giftWrong, left, priceGift, shopFrom, wrong } from '../src/rules.js';
 import { NO_COST, market, profit, recommend, unitCost, warnings } from '../src/admin/pricing.js';
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone-390', 'the same on every screen'));
@@ -105,4 +105,13 @@ test('real products replace every sample, each kind with its own price and stock
   expect([left(START, 'v1'), left(START, 'v2')]).toEqual([Infinity, 3]);
   expect(pageOf(byId('v2'))).toBe('#/product/picnic');
   expect(cleanCart({ teddy: 2, v2: 1, v1: 5 })).toEqual({ v2: 1, v1: 1 });
+});
+
+test('the WhatsApp chat starts with what the visitor looks at, and never with the key of an order', () => {
+  const says = (path, product) => new URL(chatLink('919876543210', path, product)).searchParams.get('text');
+  expect(chatLink('919876543210', '')).toMatch(/^https:\/\/wa\.me\/919876543210\?text=/);
+  expect(says('')).toBe('Hello Dhi-Ruv’s Adventure! I have a question.');
+  expect(says('product/picnic', { name: 'Picnic & more' })).toBe('Hello Dhi-Ruv’s Adventure! I have a question about Picnic & more.');
+  expect(says('order/DR-7KQ2M9XA?t=secret')).toBe('Hello Dhi-Ruv’s Adventure! I have a question about my order DR-7KQ2M9XA.');
+  expect(says('gift-builder')).toContain('about return gifts');
 });

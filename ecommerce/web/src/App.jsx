@@ -8,8 +8,8 @@ import Sheet from './Sheet.jsx';
 import Icon from './Icon.jsx';
 import { FACTS } from './facts.jsx';
 import { isCalm } from './calm.js';
-import { KINDS, byId, cleanCart, count, isLive, mainBook, setCatalogue, withAmount } from './products.js';
-import { POLICIES, START, left, shopFrom } from './rules.js';
+import { KINDS, byId, bySlug, cleanCart, count, isLive, mainBook, setCatalogue, withAmount } from './products.js';
+import { POLICIES, START, chatLink, left, shopFrom } from './rules.js';
 import { call, catalogue, drop, put } from './api.js';
 
 // The home page comes first; the other pages load when somebody opens one.
@@ -291,6 +291,7 @@ export default function App({ live = false }) {
         </nav>
         <p className="rights">© 2026 Dhi-Ruv’s Adventure{shop.seller && <>. Sold by {shop.seller.name}, {shop.seller.address}. <a href={`mailto:${shop.seller.email}`}>{shop.seller.email}</a>, <a href={`tel:${shop.seller.phone}`}>{shop.seller.phone}</a></>}</p>
       </footer>
+      {shop.whatsApp && <a className="chat" href={chatLink(shop.whatsApp, page, bySlug(page.split('?')[0].split('/')[1]))} target="_blank" rel="noreferrer" aria-label="Write to us on WhatsApp"><Icon name="chat" /><span>WhatsApp</span></a>}
       <div className="note" role="status" data-on={Boolean(note)}>
         {note && <><span key={note.at}>{note.text}</span><button className="plain" onClick={() => open({ cart: true })}>View cart</button></>}
       </div>

@@ -395,6 +395,12 @@ footer nav :is(a, button):hover { text-decoration: underline; }
 
 /* Said after something goes into the cart */
 .note { position: fixed; z-index: 25; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 14px; max-width: 520px; margin-inline: auto; padding: 6px 18px; border-radius: 16px; background: var(--navy); color: #fff; line-height: 1.2; box-shadow: 0 10px 30px #14234f59; transition: transform 0.25s, visibility 0.25s; }
+/* The WhatsApp chat: always in reach, and out of the way of the note and the last line of the page */
+.chat { position: fixed; z-index: 15; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 18px 6px 14px; border-radius: 26px; background: #0b7a4b; color: #fff; font: 600 17px var(--display); text-decoration: none; box-shadow: inset 0 2px 0 #ffffff4d, 0 4px 0 #07593a, 0 10px 22px #14234f40; transition: translate 0.25s; }
+.chat .icon { width: 26px; height: 26px; }
+@media (max-width: 767px) { .chat { width: 54px; min-height: 54px; justify-content: center; padding: 0; border-radius: 50%; } .chat .icon { width: 30px; height: 30px; } .chat span { display: none; } }
+.chat:has(~ .note[data-on=true]) { translate: 0 -66px; }
+footer:has(~ .chat) { padding-bottom: 92px; }
 .note[data-on=false] { visibility: hidden; transform: translateY(120px); }
 .note .plain { flex: none; color: var(--sun); }
 .note :focus-visible { outline-color: var(--sun); }
