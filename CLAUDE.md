@@ -56,6 +56,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Colouring with example** (ColourByExample): one AI colour picture per page, printed small at the top; the large drawing to
   colour is traced from its black outlines and the colour guide is read from its colours, both by the app (`ColourTrace`,
   `ColourGuide`).
+- **Books for adults** (`GrownUps`; the owner's decision of 2026-12-28): a book with the age range Adults that isn't a story or comic has
+  a grown-up style and words, and only its own characters, never Dishu and Ruva, on its pages and cover. The logo stays.
 - **Sky Kite Squad** (`Book.KiteSquad`, rules in `KiteSquad`): the brand's own anime-style team, for colouring books, colouring
   with example and comics. It stars without Dishu and Ruva; its names and looks are the owner's characters in that series.
 - **Dishu and Ruva's friends** (`Book.FriendsLook`, rules in `Friends`): Prithvik, Prithviksha and a little boy, who join a book

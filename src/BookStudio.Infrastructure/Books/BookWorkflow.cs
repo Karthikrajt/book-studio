@@ -53,6 +53,8 @@ public sealed class BookWorkflow(
                 BookType.PictureStory or BookType.StoryCollection => HeroPresence.EveryPage,
                 // A comic stars Dishu and Ruva, or has its own characters and no Dishu and Ruva at all (Phase 22).
                 BookType.Comic => idea.HeroPresence == HeroPresence.None ? HeroPresence.None : HeroPresence.EveryPage,
+                // A book for adults has only its own characters, also on the cover (the owner's decision of 2026-12-28).
+                _ when GrownUps.WithoutBrothers(idea.Type, idea.AgeRange) && !idea.Superheroes => HeroPresence.None,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
                 // The pages of a drawing book belong to the library characters; the owner can add the boys at Gate 1.
                 _ when stars is not null => HeroPresence.CoverOnly,
@@ -237,7 +239,7 @@ public sealed class BookWorkflow(
         }
 
         book.LibraryCharacterIds = library.Choose(book.Type, [.. missing.Select(c => c.Id)]);
-        book.HeroPresence = HeroPresence.CoverOnly;
+        book.HeroPresence = GrownUps.WithoutBrothers(book.Type, book.AgeRange) ? HeroPresence.None : HeroPresence.CoverOnly;
         book.FriendsLook = null;
         // The AI's title was for the invented characters, so the new page list brings a new one; the owner's own title stays.
         var (title, subtitle) = BookStudio.Infrastructure.Colouring.ColouringGenerator.PlannedTitles(version.ManuscriptJson);

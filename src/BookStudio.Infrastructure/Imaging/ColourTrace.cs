@@ -29,8 +29,52 @@ public static class ColourTrace
         page.Threshold(Dark);
         page.RemoveSpecks(minPixels: 200);
         HollowOut(page, widest: page.Width / 50, rim: Math.Max(3, page.Width / 170));
+        Embolden(page);
         return page;
     }
+
+    /// <summary>Makes the outlines of a page to colour bold (about 1.3 mm in print), whatever their width was. Lines that are
+    /// bold already stay as they are, so a page can go through this again.</summary>
+    public static void Embolden(GreyBitmap page)
+    {
+        var (w, h) = (page.Width, page.Height);
+        var ink = Array.ConvertAll(page.Pixels, p => p < 128);
+        long area = 0, edges = 0;
+        for (var i = 0; i < ink.Length; i++)
+        {
+            area += ink[i] ? 1 : 0;
+            edges += (i % w > 0 && ink[i] != ink[i - 1] ? 1 : 0) + (i >= w && ink[i] != ink[i - w] ? 1 : 0);
+        }
+
+        if (edges == 0)
+        {
+            return;
+        }
+
+        // A line has two edges; counted in pixel steps, a slanting edge is 4/pi times too long.
+        var width = 2 * area / (edges * Math.PI / 4);
+        var radius = Math.Clamp((int)Math.Round((w / BoldShare - width) / 2), 0, w / 300);
+        for (var dy = -radius; dy <= radius; dy++)
+        {
+            // A round brush, row by row, so corners stay soft.
+            var reach = (int)Math.Sqrt(radius * radius - dy * dy);
+            for (var y = Math.Max(0, -dy); y < Math.Min(h, h - dy); y++)
+            {
+                for (int x = 0, until = -1; x < w + reach; x++)
+                {
+                    until = x < w && ink[y * w + x] ? x + reach : until;
+                    // This pixel is black when a line lies within reach on either side.
+                    if (x >= reach && x - reach <= until)
+                    {
+                        page.Pixels[(y + dy) * w + x - reach] = 0;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>The page is this many times wider than its bold lines.</summary>
+    private const double BoldShare = 150;
 
     /// <summary>The app's own checks of a traced page: every colour area has an outline, and nothing turned black. Free.</summary>
     public static List<PageCheck> Check(byte[] picture, GreyBitmap lines)
@@ -151,7 +195,7 @@ public static class ColourTrace
     internal static bool Differs(byte[] rgb, int a, int b) =>
         Math.Max(Math.Abs(rgb[a * 3] - rgb[b * 3]), Math.Max(Math.Abs(rgb[a * 3 + 1] - rgb[b * 3 + 1]), Math.Abs(rgb[a * 3 + 2] - rgb[b * 3 + 2]))) > 70;
 
-    /// <summary>Share of the page where more than 40% of the surroundings are black.</summary>
+    /// <summary>Share of the page where more than 55% of the surroundings are black.</summary>
     private static double DenseShare(GreyBitmap lines)
     {
         const int w = 256;
@@ -173,7 +217,7 @@ public static class ColourTrace
                     }
                 }
 
-                dense += sum > 0.4 * 255 * count ? 1 : 0;
+                dense += sum > 0.55 * 255 * count ? 1 : 0;
             }
         }
 

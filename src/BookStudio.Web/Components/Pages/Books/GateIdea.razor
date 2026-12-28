@@ -174,7 +174,7 @@ else
                                 </div>
                             </div>
                         }
-                        @if (!story && !book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
+                        @if (!story && !book.KiteSquad && book.HeroPresence != HeroPresence.None && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
                                 <span>Dishu and Ruva inside the book</span>
@@ -279,7 +279,7 @@ else
                                         {
                                             <br /><small class="muted">Did you know? @item.Fact</small>
                                         }
-                                        @if (!book.KiteSquad && !string.IsNullOrWhiteSpace(version.Hero))
+                                        @if (!book.KiteSquad && book.HeroPresence != HeroPresence.None && !string.IsNullOrWhiteSpace(version.Hero))
                                         {
                                             var number = item.Number;
                                             <br />

@@ -18,6 +18,11 @@ asked for the hanuman.. but it is not coming"): the small coloured picture stand
 the same way at Gates 1 and 2, not two pictures of the same size. The book can also star characters of old tales from the character
 library, as colouring books do (`specs/043-library-drawing-books`).
 
+**Changed again on 28 December 2026**, after the owner's first book with the real AI ("Layout is nice. But all the pages looks
+similar with same colors [...] Each page should look different with different colors. Outline should be bold", and "i have seleted adults
+but it is look children book"): the layout stays; every page has its own scene, view and colours; outlines are bold; and a book for
+adults looks grown-up, with only its own characters (the owner's choice on a decision card).
+
 ## User Scenarios & Testing
 
 ### User Story 1 – Every page shows its example (P1)
@@ -41,6 +46,20 @@ library, as colouring books do (`specs/043-library-drawing-books`).
    film star, another real person or a known character (constitution V), except characters the owner chose in the library.
 2. **Given** a book at Gate 1 whose idea names a well-known library character (such as Hanuman) that is not in the book, **then**
    the app says so, and one button puts the character in and writes a new page list. The owner's own title stays.
+
+### User Story 4 – No two pages alike, with bold outlines (P1)
+
+1. **Given** a new book, **then** each page is planned and drawn with its own view, colours and colour of the character's clothes.
+   No view comes back in the same colours, and a fact is printed once.
+2. **Then** the outlines of each drawing are about 1.2 mm thick in print. A book made before gets them, free, with "Lay out the files
+   again" at Gate 2.
+
+### User Story 5 – Books for adults look grown-up (P1)
+
+1. **Given** a colouring, how to draw, activity or colouring with example book for "Adults", **then** Dishu and Ruva are not in it
+   or on its cover. The logo stays. Picture stories, collections and comics don't change.
+2. **Then** its pages and cover ask for a detailed, grown-up drawing style, the cover's badge says "For Adults", and the printed
+   words are the ones for adults in Settings. The tagline about the brothers is left out.
 
 ## Requirements
 

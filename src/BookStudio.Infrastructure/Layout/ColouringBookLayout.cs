@@ -525,7 +525,7 @@ public static class ColouringBookLayout
     }
 
     /// <summary>A page to colour with its example: the small finished picture at the top right, beside the page's name, the
-    /// colour guide and the fact, and the drawing to colour across the rest of the page.</summary>
+    /// colour guide and the fact, and the drawing to colour across the rest of the page. Each page's name has its own colour.</summary>
     private static void ExamplePage(IContainer container, LayoutBook book, int index)
     {
         var example = book.Examples[index];
@@ -541,7 +541,7 @@ public static class ColouringBookLayout
                     col.Spacing(5);
                     if (words.Heading is { } heading)
                     {
-                        col.Item().Text(heading).FontFamily(TitleFont, TamilFont).Bold().FontSize(Math.Min(24, HeadingSize(heading))).FontColor(book.CoverColour);
+                        col.Item().Text(heading).FontFamily(TitleFont, TamilFont).Bold().FontSize(Math.Min(24, HeadingSize(heading))).FontColor(CoverColours.All[index % CoverColours.All.Count].Hex);
                     }
 
                     if (example.Guide.Count > 0)
@@ -822,7 +822,7 @@ public static class ColouringBookLayout
         container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Sun).Border(3).BorderColor(Colors.White).CornerRadius(size * 36)
             .AlignCenter().AlignMiddle().Column(col =>
             {
-                col.Item().AlignCenter().Text("AGES").FontFamily(TitleFont, TamilFont).Bold().FontSize(12).LetterSpacing(0.1f).FontColor(Ink);
+                col.Item().AlignCenter().Text(GrownUps.Badge(book.AgeRange).Top.ToUpperInvariant()).FontFamily(TitleFont, TamilFont).Bold().FontSize(12).LetterSpacing(0.1f).FontColor(Ink);
                 col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont, TamilFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 26 : 18).FontColor(Ink);
             });
     }
@@ -1186,7 +1186,7 @@ public static class ColouringBookLayout
         container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Plum).Border(4).BorderColor(Colors.White).CornerRadius(size * 36)
             .AlignCenter().AlignMiddle().Column(col =>
             {
-                col.Item().AlignCenter().Text("Ages").FontFamily(TitleFont, TamilFont).Bold().FontSize(15).FontColor(Colors.White);
+                col.Item().AlignCenter().Text(GrownUps.Badge(book.AgeRange).Top).FontFamily(TitleFont, TamilFont).Bold().FontSize(15).FontColor(Colors.White);
                 col.Item().AlignCenter().Text(book.AgeRange).FontFamily(TitleFont, TamilFont).Bold().FontSize(book.AgeRange.Length <= 4 ? 28 : 19).FontColor(Colors.White);
             });
     }
@@ -1218,7 +1218,7 @@ public static class ColouringBookLayout
 
     private static void AgeBadge(IContainer container, LayoutBook book) =>
         container.AlignLeft().Background(Sun).CornerRadius(999).PaddingVertical(8).PaddingHorizontal(18)
-            .Text($"Ages {book.AgeRange}").FontFamily(TitleFont, TamilFont).Bold().FontSize(20).FontColor(Ink);
+            .Text($"{GrownUps.Badge(book.AgeRange).Top} {GrownUps.Badge(book.AgeRange).Bottom}").FontFamily(TitleFont, TamilFont).Bold().FontSize(20).FontColor(Ink);
 
     private static void Setup(PageDescriptor page, float marginInches, PageSize? size = null)
     {
