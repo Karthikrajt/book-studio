@@ -291,7 +291,7 @@ public sealed partial class StoryGenerator
             ["heroes"] = Characters(version) is { Length: > 0 } cast ? cast : "no fixed description",
             ["panels"] = layout.PanelCount.ToString(CultureInfo.InvariantCulture),
         };
-        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book) + KiteSquad.CheckLine(book) + await library.AllowedAsync(book, cancellationToken), picture, approved.Pictures, PictureIssues.All), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"comic page check page {page.Number}", new VisionRequest(template.Key, template.RenderSections(values) + Superheroes.CheckLine(book) + KiteSquad.CheckLine(book) + AnimeStyle.CheckLine(book) + await library.AllowedAsync(book, cancellationToken), picture, approved.Pictures, PictureIssues.All), cancellationToken);
         page.Checks =
         [
             .. words,

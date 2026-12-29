@@ -2254,6 +2254,14 @@
     "samples": {}
   },
   {
+    "key": "anime.style",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "The drawing style of a book about an old tale when the owner ticks Anime style. It is put first in the look of the book.",
+    "text": "Original anime-style children's cartoon: people have big shining expressive eyes, a small nose and mouth, bold hair in a few large pointed shapes and slim bodies; animals keep their natural bodies, with the same eyes and pointed tufts of fur; lively poses, clean dark outlines.",
+    "samples": {}
+  },
+  {
     "key": "squad.page-plan",
     "category": "Planning",
     "outputFormat": "text",

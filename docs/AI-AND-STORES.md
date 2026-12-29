@@ -95,6 +95,11 @@ comparing words, bringing earlier words back and editing by hand. The checks use
 The anime-style team for comics and colouring books. The children's names and looks are in Settings → Characters; the prompts are
 `squad.style`, `squad.page-plan` and `squad.story-rules`. A comic page can carry up to six of their pictures, which adds to its cost.
 
+### Anime style for old tales
+
+The tick **Anime style** in New book, for a colouring book, colouring with example or comic with characters or a story from the libraries. The style is
+the prompt `anime.style`. Dishu and Ruva are not in these books. It adds no AI cost.
+
 ### Character library
 
 Picture story books and comics can star up to four characters of old tales, chosen under Ideas → Character library. Only

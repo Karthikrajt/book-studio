@@ -140,6 +140,10 @@ else
                                 <text> Some of the children have no locked pictures yet, so they may look different from page to page. <a href="settings?part=characters">Make and lock them in Settings → Characters</a> before you approve.</text>
                             }</p>
                         }
+                        @if (book.AnimeStyle)
+                        {
+                            <p class="small"><strong>Anime style:</strong> the old tale's own characters star in this book, without Dishu and Ruva.</p>
+                        }
                         @foreach (var tale in tales)
                         {
                             <p class="small"><strong>Old story:</strong> <a href="ideas/stories/@tale.Id">@tale.Name</a>, told in new words.@(tale.Care.Length > 0 ? $" Be careful with: {tale.Care}." : "")</p>
