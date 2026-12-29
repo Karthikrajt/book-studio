@@ -25,6 +25,7 @@ The owner: "We are going 2 lauch at year only... Only count will their.. only fo
    and nothing else. The countdown turns into the wish by itself, and the wish stays until the owner opens the shop.
 9. The switch is "Keep the shop closed: visitors see only this page" (`OnlyCountdown`, on by default). No date and no other switch opens the shop.
    The admin portal, its sign-in, order links and the payment and courier companies' messages never close. It replaces points 2 and 3 until then.
+10. The words are about the New Year only, not about gifts or the shop (asked for on 2026-12-29).
 
 ## What we found first
 
