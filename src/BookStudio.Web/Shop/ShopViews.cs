@@ -27,7 +27,7 @@ public static class ShopViews
     };
 
     /// <summary>The New Year on the shop front, or null when there is none to show or to come. Now: the visitor's own clock may be wrong.</summary>
-    public static object? NewYear(NewYearSettings n, DateTimeOffset now) => !n.Enabled || n.PreviewOnly || now >= n.EndsAt ? null : new
+    public static object? NewYear(NewYearSettings n, DateTimeOffset now) => !n.OnlyCountdown && (!n.Enabled || n.PreviewOnly || now >= n.EndsAt) ? null : new
     {
         Now = now, n.StartsAt, n.TargetAt, n.EndsAt, n.Target.Year, n.CountdownHeading, n.Announcement, n.Heading, n.Text, n.Characters, n.Fireworks, n.Confetti, n.BackgroundMoves, n.CharactersMove, n.MatchTheme, n.OnComputers, n.OnPhones,
     };

@@ -128,34 +128,32 @@ test('the shop works during the celebration: menu, products, cart, and a quiet l
   await expect(scene(page)).toBeVisible();
 });
 
-test('before the shop opens there is only the countdown, and at midnight the shop opens by itself', async ({ page }) => {
-  let asked = 0;
+test('before the shop opens there is only the countdown, and at midnight only the wish', async ({ page }) => {
   await page.clock.install({ time: MIDNIGHT - 6000 });
-  // The first answer after midnight still says "closed": the page asks again.
-  await page.route('**/api/v1/shop', async r => {
-    asked += 1;
-    const now = await page.evaluate(() => Date.now());
-    r.fulfill({ json: { ...answer(now), onlyCountdown: asked < 3 } });
-  });
+  await page.route('**/api/v1/shop', async r => r.fulfill({ json: { ...answer(await page.evaluate(() => Date.now())), onlyCountdown: true } }));
   await page.goto('/soon.html#/books');
   await expect(page.locator('.ny-clock')).toHaveAttribute('data-last', 'true');
   await page.waitForTimeout(300);
-  await expect(page.locator('#root a, #root button, footer, nav, .cards, .skip')).toHaveCount(0); // no way into the shop
-  await expect(page.locator('.ny-opens')).toBeInViewport({ ratio: 1 });
+  const inside = page.locator('#root a, #root button, footer, nav, .cards, .skip');
+  await expect(inside).toHaveCount(0); // no way into the shop
+  await expect(page.locator('.ny-news')).toBeInViewport({ ratio: 1 });
   const { width, height } = page.viewportSize();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (height >= 640) expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height + 1);
-  const words = await page.locator('.ny-title, .ny-clock, .ny-news, .ny-opens').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()));
+  const words = await page.locator('.ny-title, .ny-clock, .ny-news').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()));
   for (const f of await page.locator('.ny-friend').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()))) for (const w of words) expect(Math.min(f.right, w.right) - Math.max(f.left, w.left) > 2 && Math.min(f.bottom, w.bottom) - Math.max(f.top, w.top) > 2, `${width}`).toBe(false);
-  await page.evaluate(() => { window.location.hash = ''; window.sameVisit = true; });
-  await page.clock.runFor(8000);
+  await page.evaluate(() => { window.sameVisit = true; });
+  await page.clock.runFor(9000);
   await expect(scene(page)).toHaveAttribute('data-stage', 'celebration');
-  await page.clock.runFor(6000);
-  await page.clock.runFor(6000);
-  await expect(page.getByRole('link', { name: 'Explore gift shop' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add to cart: Brown teddy' })).toHaveCount(1);
-  await expect(page.locator('footer')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Happy New Year 2027!');
+  await page.clock.fastForward(20 * 24 * HOUR); // no date opens the shop, only the owner
+  await expect(scene(page)).toHaveAttribute('data-stage', 'celebration');
+  await expect(inside).toHaveCount(0);
   expect(await page.evaluate(() => window.sameVisit)).toBe(true);
+  await page.goto('/soon-celebration.html');
+  await expect(scene(page)).toHaveAttribute('data-stage', 'celebration');
+  await expect(page.locator('.ny-welcome')).toBeVisible();
+  await expect(inside).toHaveCount(0);
 });
 
 test('when the shop\'s colours change, the New Year changes with them at once', async ({ page }) => {

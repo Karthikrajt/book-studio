@@ -14,7 +14,7 @@ import { call, catalogue, drop, put } from './api.js';
 import NewYearExperience from './newyear/NewYearExperience.jsx';
 import { NewYearLine } from './newyear/MagicalCountdown.jsx';
 import { usePhase, useShownHere } from './newyear/clock.js';
-import { fromServer } from './newyear/rules.js';
+import { always, fromServer } from './newyear/rules.js';
 import { PREVIEW, watchPreview } from './newyear/preview.js';
 
 // The home page comes first; the other pages load when somebody opens one.
@@ -111,7 +111,7 @@ const BUSY = ['checkout', 'order', 'login', 'reset', 'verify'];
 
 /** live: the shop has real products (the server then sends the page that was built for them), so no sample is ever shown.
  *  newYear: "countdown" or "celebration" when the server sent the page with the New Year on it (prerender.js).
- *  soon: the shop opens with the New Year, and until then this visitor sees only the countdown. */
+ *  soon: the shop isn't open yet, and this visitor sees only the New Year page. */
 export default function App({ live = false, soon = false, newYear }) {
   const [savedCart, setSavedCart] = useState(null); // null until the saved cart is read
   const cart = savedCart ?? {};
@@ -128,7 +128,7 @@ export default function App({ live = false, soon = false, newYear }) {
   const stepped = useRef(false);
   const [season, setSeason] = useState(newYear ? undefined : null); // undefined: there is one, its settings are on their way; null: none
   const phase = usePhase(season, newYear);
-  const only = waiting || Boolean(season?.onlyCountdown && phase === 'countdown' && PREVIEW()); // the preview shows what visitors will see
+  const only = waiting || Boolean(season?.onlyCountdown && PREVIEW()); // the preview shows what visitors will see
   const festive = (useShownHere(season) && phase !== 'off') || only;
 
   const load = async () => {
@@ -136,7 +136,7 @@ export default function App({ live = false, soon = false, newYear }) {
     const [saved, liked] = [read(SAVED, c => c), read(WISHES, w => (Array.isArray(w) ? w.filter(id => typeof id === 'string') : []))];
     try {
       const s = await call('/shop');
-      if (s.onlyCountdown) { setSeason(fromServer(s.newYear)); setWaiting(true); return; }
+      if (s.onlyCountdown) { setSeason(always(fromServer(s.newYear))); setWaiting(true); return; }
       for (const c of s.categories) if (KINDS[c.slug]) { KINDS[c.slug].name = c.name; if (c.description) KINDS[c.slug].text = c.description; }
       if (s.hasProducts) setCatalogue(await catalogue());
       setShop(shopFrom(s));
@@ -153,13 +153,7 @@ export default function App({ live = false, soon = false, newYear }) {
     call('/auth/me').then(signedIn, () => setMe(null));
   };
   useEffect(() => { load(); }, []);
-  useEffect(() => watchPreview(setSeason), []);
-  // It is New Year: the shop opens by itself. Not everybody asks the server in the same second.
-  useEffect(() => {
-    if (!waiting || !season || phase === 'countdown') return undefined;
-    const wait = setTimeout(load, 1500 + Math.random() * 3500);
-    return () => clearTimeout(wait);
-  }, [waiting, season, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => watchPreview(s => setSeason(s?.onlyCountdown ? always(s) : s)), []);
 
   /** After signing in, the cart and wishes of this device and of the account become one. */
   const signedIn = async user => {
@@ -271,11 +265,10 @@ export default function App({ live = false, soon = false, newYear }) {
     faq: <Questions faqs={shop.faqs} />,
   };
 
-  // The first child of <main> stays the same when the shop opens, so the party goes on without a jump.
   return (
     <>
       {!only && <a className="skip" href={page ? '#main' : '#shop'} onClick={page ? e => { e.preventDefault(); document.getElementById('main').focus(); } : undefined}>Skip to the products</a>}
-      {!only && ready && shop.onlyTeam && <aside className="preview" aria-label="For the team">Only your team sees the shop. Visitors see just the countdown until it opens.</aside>}
+      {!only && ready && shop.onlyTeam && <aside className="preview" aria-label="For the team">Only your team sees the shop. Visitors see just the New Year page until you open it.</aside>}
       {!only && ready && !shop.open && <aside className="preview" aria-label="Notice">{isLive() ? 'Welcome! Ordering is not open yet.' : 'Sample products. Ordering is not open yet.'}</aside>}
       {only ? <header className="only-logo"><span className="brand"><img src="./pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure" width="560" height="218" /></span></header> : <Header items={count(cart)} cartButton={cartButton} onCart={() => open({ cart: true })} me={me} />}
       {!only && festive && season && page && !BUSY.includes(page.split(/[/?]/)[0]) && <NewYearLine season={season} phase={phase} />}
@@ -286,7 +279,7 @@ export default function App({ live = false, soon = false, newYear }) {
           </Suspense>
         ) : (
           <>
-            {(!page || only) && (festive ? <NewYearExperience season={season} phase={phase === 'off' ? 'countdown' : phase} only={only} /> : <Hero />)}
+            {(!page || only) && (festive ? <NewYearExperience season={season} phase={phase === 'off' ? newYear ?? 'countdown' : phase} only={only} /> : <Hero />)}
             {!ready && !only && <div className="loading" id="shop" role="status">{failed
               ? <><p>We can’t reach the shop right now.</p><button className="button" onClick={load}>Try again</button></>
               : <p>Opening the shop…</p>}</div>}

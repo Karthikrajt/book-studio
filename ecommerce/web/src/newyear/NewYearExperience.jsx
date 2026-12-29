@@ -67,7 +67,7 @@ export default function NewYearExperience({ season, phase, only = false }) {
             <h1 className="ny-title">{s.countdownHeading}</h1>
             <MagicalCountdown season={season} />
             {s.announcement && <p className="ny-news">{s.announcement}</p>}
-            {only ? <p className="ny-opens">Our gift shop opens with the New Year.</p> : <a className="button ny-go" href="#shop">Explore gift shop<Icon name="arrow" /></a>}
+            {!only && <a className="button ny-go" href="#shop">Explore gift shop<Icon name="arrow" /></a>}
           </>
         )}
         <span className="ny-said" role="status">{live ? s.heading : ''}</span>

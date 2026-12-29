@@ -7,7 +7,7 @@ const ZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Australia/Sydney
 const FIELDS = [
   ['p1', 'When', { type: 'part' }],
   ['enabled', 'Show the New Year in the shop', { type: 'tick' }], ['previewOnly', 'Preview mode: only the team sees it', { type: 'tick', hint: 'Visitors see the usual shop, and no countdown, until you take this tick out.' }],
-  ['onlyCountdown', 'The shop opens with the New Year', { type: 'tick', hint: 'Until then visitors see only the countdown. Whoever is signed in here sees the whole shop.' }],
+  ['onlyCountdown', 'Keep the shop closed: visitors see only this page', { type: 'tick', hint: 'The countdown, then the New Year wish, and nothing else. Take this tick out on the day you open the shop. Whoever is signed in here always sees the whole shop.' }],
   ['start', 'The countdown starts', { type: 'datetime-local', required: true }], ['target', 'The New Year begins', { type: 'datetime-local', required: true }],
   ['timeZone', 'Time zone of both', { type: 'select', options: ZONES.map(z => [z, z === 'Asia/Kolkata' ? 'India (IST)' : z.split('/')[1].replace('_', ' ')]) }], ['celebrationHours', 'The celebration lasts (hours)', { type: 'number', step: 1, min: 1, required: true, hint: 'Then the shop’s blue doors come back by themselves.' }],
   ['p2', 'Words', { type: 'part' }],
@@ -61,12 +61,13 @@ function Preview({ value }) {
 }
 
 const stateOf = s => {
+  if (s.onlyCountdown) return ['Active', 'Visitors see only the New Year page'];
   if (!s.enabled) return ['x', 'Switched off'];
   if (new Date(s.endsAt) <= new Date()) return ['x', 'Over'];
   if (s.previewOnly) return ['Waiting', 'Only the team sees it'];
   if (new Date(s.startsAt) > new Date()) return ['Waiting', 'Starts by itself'];
   if (new Date(s.targetAt) <= new Date()) return ['Active', 'Celebrating now'];
-  return ['Active', s.onlyCountdown ? 'Visitors see only the countdown' : 'Counting down now'];
+  return ['Active', 'Counting down now'];
 };
 
 export default function NewYear() {
@@ -74,7 +75,7 @@ export default function NewYear() {
     <Load path="/admin/new-year">{(saved, reload) => (
       <>
         <Head title="New Year" tag={<Tag of={stateOf(saved)[0]}>{stateOf(saved)[1]}</Tag>} />
-        <p className="hint">{saved.onlyCountdown ? 'Until the New Year begins, visitors see only the countdown. Then the shop opens by itself, for everybody. ' : 'It changes only the first screen of the shop and a line on the other pages. '}This admin portal works as always. In India the New Year begins {time(saved.targetAt)} and the celebration ends {time(saved.endsAt)}.</p>
+        <p className="hint">{saved.onlyCountdown ? 'The shop is closed. Visitors see only the countdown and, from midnight, the New Year wish, until you take the tick out below. ' : 'It changes only the first screen of the shop and a line on the other pages. '}This admin portal works as always. In India the New Year begins {time(saved.targetAt)}{saved.onlyCountdown ? '' : <> and the celebration ends {time(saved.endsAt)}</>}.</p>
         <Card title="What the shop shows" className="with-view">
           <Form fields={FIELDS} start={saved} onSave={v => put('/admin/new-year', { ...v, celebrationHours: Math.round(v.celebrationHours ?? 0) })} onDone={reload}>{v => <Preview value={v} />}</Form>
         </Card>

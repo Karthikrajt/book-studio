@@ -146,9 +146,8 @@
 @media (prefers-reduced-motion: reduce) { .flap .falls, .ny-motes { display: none; } }
 /* The three cards don't lie over the storybook, where the children stand. */
 @media (min-width: 980px) { .new-year ~ .cards { margin-top: 26px; } }
-/* The shop isn't open yet: the scene fills the screen under the logo. */
+/* The shop isn't open yet (only): the scene fills the screen under the logo. */
 .only-logo { justify-content: center; }
 .only-logo .brand { margin: 0; }
 .new-year[data-only] { aspect-ratio: auto; min-height: max(560px, calc(100svh - 64px)); }
-.ny-opens { padding: 8px 18px; border-radius: 22px; background: color-mix(in srgb, var(--ny-deep), #fff0 35%); font-size: var(--m); font-weight: 700; text-wrap: balance; }
 @media (min-width: 860px) { .new-year[data-only] { min-height: max(560px, calc(100svh - 80px)); } }
