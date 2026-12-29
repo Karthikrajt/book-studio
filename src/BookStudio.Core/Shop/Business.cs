@@ -44,7 +44,7 @@ public sealed class StoreSettings
     /// <summary>Off: everything is the shop's own, so the admin shows no suppliers, purchase orders or their report.</summary>
     public bool BuysFromSuppliers { get; set; }
 
-    /// <summary>Extra charges of one return gift pack, by name (theme, name, photo, pouch, cover, wrap). Empty: samples are shown.</summary>
+    /// <summary>Extra charges of one return gift pack, by name (theme, name, photo, pouch, cover, wrap). Empty: the prices in ecommerce/web/src/rules.js.</summary>
     public Dictionary<string, decimal> GiftCharges { get; set; } = [];
 
     /// <summary>The parts of the home page in their order, and the hidden ones. Empty means the approved order.</summary>

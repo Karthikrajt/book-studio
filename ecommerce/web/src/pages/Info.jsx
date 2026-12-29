@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import Icon from '../Icon.jsx';
 import { post } from '../api.js';
 import { KINDS, byId, isLive, picture } from '../products.js';
-import { POLICIES, today, wrong } from '../rules.js';
+import { isCalm } from '../calm.js';
+import { POLICIES, chatLink, today, topicOf, wrong } from '../rules.js';
 import { Empty, Field, Head, Problem, Safe, Tick, toMistake } from './bits.jsx';
 
 const TITLES = {
@@ -80,22 +81,40 @@ export function Request({ kind, about, cart, me }) {
 
 export function Help({ shop }) {
   const [text, setText] = useState('');
+  const [topic, setTopic] = useState(null);
+  const answers = useRef(null);
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = shop.faqs.filter(f => words.every(w => `${f.group} ${f.ask} ${f.answer}`.toLowerCase().includes(w)));
+  const found = shop.faqs.filter(f => (words.length ? words.every(w => `${f.group} ${f.ask} ${f.answer}`.toLowerCase().includes(w)) : !topic || f.group === topic));
   const groups = [...new Set(found.map(f => f.group))];
+  // A tile shows its own questions, and pressed again all of them. A search always looks through everything.
+  const choose = group => {
+    setText('');
+    setTopic(group === topic ? null : group);
+    if (group !== topic) requestAnimationFrame(() => answers.current?.scrollIntoView({ block: 'nearest', behavior: isCalm() ? 'instant' : 'smooth' }));
+  };
   return (
     <>
-      <Head title="Help and questions">Short answers for parents.</Head>
-      <search className="filters"><label className="search">Search the questions<input type="search" value={text} onChange={e => setText(e.target.value)} /></label></search>
-      <div className="questions">
+      <div className="panel help-top">
+        <Head title="How can we help you?">Find answers about books, gifts, orders and more.</Head>
+        <search className="help-search"><Icon name="search" /><input type="search" aria-label="Search your question" placeholder="Search your question…" value={text} onChange={e => { setText(e.target.value); setTopic(null); }} /></search>
+        <div className="topics" role="group" aria-label="Topics">
+          {[...new Set(shop.faqs.map(f => f.group))].map(topicOf).map(t => <button type="button" key={t.group} data-look={t.look} aria-pressed={topic === t.group} onClick={() => choose(t.group)}><Icon name={t.icon} />{t.short}</button>)}
+        </div>
+      </div>
+      <div className="questions" ref={answers}>
         {groups.map(g => <section key={g}><h2>{g}</h2>{found.filter(f => f.group === g).map(f => <details key={f.id}><summary>{f.ask}</summary><p>{f.answer}</p></details>)}</section>)}
-        {!groups.length && <p role="status">No question fits these words.</p>}
+        {!groups.length && <p role="status">No question fits these words. Try other words, or ask us below.</p>}
+        {topic && <button type="button" className="plain" onClick={() => setTopic(null)}>Show all questions</button>}
       </div>
-      <div className="actions help-ways">
-        <a className="button" href="#/request/help">Ask us or complain</a>
-        <a className="button line" href="#/track">Follow my order</a>
-        <a className="button line" href="#/request/other">Ask for something else</a>
-      </div>
+      <section className="panel help-more">
+        <h2>Still have a question?</h2>
+        {shop.whatsApp && <a className="button whatsapp" href={chatLink(shop.whatsApp, 'help')} target="_blank" rel="noreferrer"><Icon name="chat" />Chat with us on WhatsApp</a>}
+        <div className="actions">
+          <a className={shop.whatsApp ? 'button line' : 'button'} href="#/request/help">Ask us or complain</a>
+          <a className="button line" href="#/track">Follow my order</a>
+          <a className="button line" href="#/request/other">Ask for something else</a>
+        </div>
+      </section>
     </>
   );
 }
