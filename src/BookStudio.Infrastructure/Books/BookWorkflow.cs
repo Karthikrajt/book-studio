@@ -37,6 +37,7 @@ public sealed class BookWorkflow(
         // In a drawing book, characters and things have the pages to themselves.
         var ownPages = LibraryStars.HasOwnPages(idea.Type) ? LibraryStars.Ids(stars).Count + LibraryStars.Ids(things).Count : 0;
         var kiteSquad = stars is null && ownPages == 0 && stories is null && idea.KiteSquad && KiteSquad.CanBe(idea.Type);
+        var anime = idea.AnimeStyle && (stars ?? stories) is not null && AnimeStyle.CanBe(idea.Type, idea.AgeRange);
         var book = new Book
         {
             Type = idea.Type,
@@ -54,6 +55,8 @@ public sealed class BookWorkflow(
             {
                 // The anime-style team stars alone, without Dishu and Ruva (Phase 35).
                 _ when kiteSquad => HeroPresence.None,
+                // Their locked pictures are in another style, so an anime-style tale has only its own characters (Phase 54).
+                _ when anime => HeroPresence.None,
                 BookType.PictureStory or BookType.StoryCollection => HeroPresence.EveryPage,
                 // A comic stars Dishu and Ruva, or has its own characters and no Dishu and Ruva at all (Phase 22).
                 BookType.Comic => idea.HeroPresence == HeroPresence.None ? HeroPresence.None : HeroPresence.EveryPage,
@@ -65,6 +68,7 @@ public sealed class BookWorkflow(
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
             },
             KiteSquad = kiteSquad,
+            AnimeStyle = anime,
             LibraryCharacterIds = stars,
             LibraryStoryIds = stories,
             LibraryThingIds = things,
@@ -165,6 +169,7 @@ public sealed class BookWorkflow(
             HeroPresence = source.HeroPresence,
             Superheroes = source.Superheroes,
             KiteSquad = source.KiteSquad,
+            AnimeStyle = source.AnimeStyle,
             LibraryCharacterIds = source.LibraryCharacterIds,
             LibraryStoryIds = source.LibraryStoryIds,
             LibraryThingIds = source.LibraryThingIds,
@@ -247,7 +252,7 @@ public sealed class BookWorkflow(
         }
 
         book.LibraryCharacterIds = library.Choose(book.Type, [.. missing.Select(c => c.Id)]);
-        book.HeroPresence = GrownUps.WithoutBrothers(book.Type, book.AgeRange) ? HeroPresence.None : HeroPresence.CoverOnly;
+        book.HeroPresence = book.AnimeStyle || GrownUps.WithoutBrothers(book.Type, book.AgeRange) ? HeroPresence.None : HeroPresence.CoverOnly;
         book.FriendsLook = null;
         // The AI's title was for the invented characters, so the new page list brings a new one; the owner's own title stays.
         var (title, subtitle) = BookStudio.Infrastructure.Colouring.ColouringGenerator.PlannedTitles(version.ManuscriptJson);
@@ -405,6 +410,11 @@ public sealed class BookWorkflow(
         if (book.KiteSquad)
         {
             throw new InvalidOperationException($"Dishu and Ruva are not in a {KiteSquad.SeriesName} book.");
+        }
+
+        if (book.AnimeStyle)
+        {
+            throw new InvalidOperationException("Dishu and Ruva are not in an anime-style book.");
         }
     }
 
@@ -759,4 +769,5 @@ public sealed record NewIdea(
     IReadOnlyList<string>? LibraryCharacters = null,
     bool Friends = false,
     IReadOnlyList<string>? LibraryStories = null,
-    IReadOnlyList<string>? LibraryThings = null);
+    IReadOnlyList<string>? LibraryThings = null,
+    bool AnimeStyle = false);

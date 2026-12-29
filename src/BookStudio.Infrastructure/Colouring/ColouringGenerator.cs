@@ -206,7 +206,8 @@ public sealed partial class ColouringGenerator(
     /// the characters, word for word.</summary>
     internal async Task<VisualBible> VisualBibleForAsync(Book book, PlannedBook plan, string brandHeroes, string? note, CancellationToken cancellationToken, bool alwaysNew = false, IReadOnlyList<BibleCharacter>? cast = null)
     {
-        var style = book.KiteSquad ? await squad.StyleAsync(cancellationToken) : "";
+        var style = book.KiteSquad ? await squad.StyleAsync(cancellationToken)
+            : book.AnimeStyle ? (await prompts.GetAsync("anime.style", cancellationToken)).Text.Trim() : "";
         if (!alwaysNew && string.IsNullOrWhiteSpace(note) && await SeriesBibleAsync(book, cancellationToken) is { } copied)
         {
             return KiteSquad.InStyle(copied, style).WithCast(brandHeroes, cast) with { PageColours = ColourPages(book.Type) };
@@ -289,7 +290,7 @@ public sealed partial class ColouringGenerator(
         }
 
         // Only from books with the same kind of pictures: the look of a black-and-white colouring book would spoil a
-        // colour story in the same series, and a comic is not painted like a picture story.
+        // colour story in the same series, and a comic is not painted like a picture story. The anime style stays in its own books.
         BookType[] alike = book.Type switch
         {
             BookType.PictureStory or BookType.StoryCollection => [BookType.PictureStory, BookType.StoryCollection],
@@ -299,7 +300,7 @@ public sealed partial class ColouringGenerator(
         };
         var approved = await db.Approvals.AsNoTracking()
             .Where(a => a.Gate == 1 && a.Decision == ApprovalDecision.Approved && a.BookId != book.Id)
-            .Join(db.Books.Where(b => b.SeriesId == seriesId && alike.Contains(b.Type)), a => a.BookId, b => b.Id, (a, b) => a)
+            .Join(db.Books.Where(b => b.SeriesId == seriesId && b.AnimeStyle == book.AnimeStyle && alike.Contains(b.Type)), a => a.BookId, b => b.Id, (a, b) => a)
             .OrderByDescending(a => a.At)
             .Select(a => new { a.BookId, a.VersionNumber })
             .Take(10)
@@ -1094,8 +1095,8 @@ public sealed partial class ColouringGenerator(
     }
 
     /// <summary>For the picture checks: a superhero book must not look like a known superhero, nor the anime-style team
-    /// like a known anime.</summary>
-    internal static string CostumeRule(Book book) => book.Superheroes ? ", " + Superheroes.CheckRule : book.KiteSquad ? ", " + KiteSquad.CheckRule : "";
+    /// or an anime-style tale like a known anime.</summary>
+    internal static string CostumeRule(Book book) => book.Superheroes ? ", " + Superheroes.CheckRule : book.KiteSquad ? ", " + KiteSquad.CheckRule : book.AnimeStyle ? ", " + AnimeStyle.CheckRule : "";
 
     /// <summary>The line-art prompt's character line: the same look on every page, so the children recognise
     /// the heroes from page to page (the owner saw one boy's hair change between pages).</summary>

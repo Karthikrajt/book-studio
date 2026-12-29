@@ -586,3 +586,8 @@ production-readiness report.
 
 - The owner asked on 2026-12-28 for as many characters as possible, then animals, flowers, national leaders, flags, countries and other useful
   things for stories and colouring books, and said to put it live. Ideas has a page Things. Spec: `specs/053-thing-library`.
+
+### Phase 54 – Old tales in an anime style
+
+- The owner approved the plan and going live on 2026-12-29. A tick in New book draws an old tale, such as The Jungle Book, in an anime style of our
+  own. Spec: `specs/054-anime-old-tales`.

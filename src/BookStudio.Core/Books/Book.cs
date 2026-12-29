@@ -55,6 +55,9 @@ public sealed class Book
     /// <summary>A book with the anime-style team instead of Dishu and Ruva (see <see cref="Books.KiteSquad"/>).</summary>
     public bool KiteSquad { get; set; }
 
+    /// <summary>A book about an old tale, drawn in the anime style without Dishu and Ruva (see <see cref="Books.AnimeStyle"/>).</summary>
+    public bool AnimeStyle { get; set; }
+
     /// <summary>Dishu and Ruva's friends in this book, in words, as they were when the book was made (see <see cref="Friends"/>).
     /// Null in a book without them.</summary>
     public string? FriendsLook { get; set; }
