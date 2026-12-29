@@ -188,10 +188,12 @@ test('the owner sets the shop up, adds a product and opens it', async ({ page })
 
   // Seven policy texts, typed one by one, would test nothing more: one goes through the page, the rest through the API.
   const store = (await (await page.request.get(`${API}/settings`)).json()).store;
-  await page.request.put(`${API}/settings/content`, { headers: { 'X-Requested-With': 'shop' }, data: { policies: Object.fromEntries(POLICIES.slice(1).map(p => [p, 'A test text.'])), questions: [], homeSections: store.homeSections, hiddenSections: [] } });
+  await page.request.put(`${API}/settings/content`, { headers: { 'X-Requested-With': 'shop' }, data: { policies: Object.fromEntries(POLICIES.slice(1).map(p => [p, 'A test text.'])), questions: [{ group: 'Books', ask: 'An old question?', answer: 'An old answer.' }], homeSections: store.homeSections, hiddenSections: [] } });
   await page.goto('/admin/#/content');
   await page.getByText('Terms and conditions (draft)').click();
   await page.getByRole('button', { name: 'Start from the draft' }).first().click();
+  await page.getByRole('button', { name: /^Use our \d+ questions$/ }).click();
+  await expect(page.getByText('An old question?')).toHaveCount(0);
   await saved(page, save(page));
   await said(page, 'Saved');
 

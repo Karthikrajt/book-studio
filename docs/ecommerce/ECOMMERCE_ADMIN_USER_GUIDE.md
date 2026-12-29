@@ -98,6 +98,11 @@ are damaged. Then send the money back.
 Everything customers send is in **Enquiries**. Answer by email, or press **Make an offer**: your lines, your prices, the delivery and how long it is
 valid. The customer gets a link to pay, and it becomes a normal order.
 
+**The help page** shows one tile for each group of questions, a search, and the ways to reach you. Change the questions in **Setup → Policies and home
+page → Questions and answers**. **Use our 33 questions** puts the ready list in the place of yours; nothing changes in the shop until you press Save.
+
+**Extra charges of a gift pack** (theme, name, photo, pouch, gift wrap, surprise) are in **Setup → Delivery and returns**.
+
 ## Coupons and promotions
 
 **Coupons** are codes customers type. **Promotions** work by themselves. Both can be a percentage, an amount or free delivery, for everything or for

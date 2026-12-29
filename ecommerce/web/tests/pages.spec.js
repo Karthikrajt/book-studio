@@ -52,13 +52,13 @@ test('G. a gift pack: 26 books open the own design, 25 close it, and the enquiry
   await page.getByRole('button', { name: '26', exact: true }).click();
   await next.click();
   await page.getByRole('radio', { name: /^Space/ }).check();
-  await page.getByLabel(/The child’s name/).check();
-  await expect(page.locator('.sum-up')).toContainText('Design: Space');
+  await page.getByLabel(/Personalised Name Printing/).check();
+  await expect(page.locator('.sum-up')).toContainText('Custom Theme / Cover Design: Space');
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByLabel(/Number of books/).fill('25');
   await page.getByLabel(/Number of books/).blur();
   await expect(page.locator('.told')).toContainText('26 books or more');
-  await expect(page.locator('.sum-up')).not.toContainText('Design: Space');
+  await expect(page.locator('.sum-up')).not.toContainText('Custom Theme / Cover Design: Space');
   await next.click();
   await expect(page.getByRole('radio', { name: /^Space/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Back' }).click();
@@ -107,6 +107,31 @@ test('H. search and filters find products, and an empty search offers a request'
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.thanks')).toContainText('RQ-TEST22');
   expect(sent).toMatchObject([{ kind: 'other', contact: '9000000000', text: 'A kite' }]);
+});
+
+test('J. the help page finds an answer by its topic and by a search, and always offers a way to ask', async ({ page }) => {
+  await open(page, 'help');
+  const topics = page.getByRole('group', { name: 'Topics' }).getByRole('button');
+  await expect(topics).toHaveText(['Books', 'Return Gifts', 'Add-ons', 'Payments', 'Delivery', 'Returns & Help']);
+  const groups = page.locator('.questions h2');
+  await expect(groups).toHaveCount(6);
+  await topics.nth(1).click();
+  await expect(topics.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(groups).toHaveText(['Return Gifts & Customisation']);
+  await expect(groups).toBeInViewport();
+  await page.getByText('What if I need fewer than 26 books?').click();
+  await expect(page.getByText('The 26-book minimum is only for your own theme')).toBeVisible();
+  // A search looks through every topic, also the ones the tile had hidden.
+  await page.getByLabel('Search your question').fill('payment fails');
+  await expect(topics.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.questions summary')).toHaveText(['What if my payment fails?']);
+  await page.getByLabel('Search your question').fill('dinosaur submarine');
+  await expect(page.getByText('No question fits these words')).toBeVisible();
+  await topics.nth(4).click();
+  await expect(page.getByLabel('Search your question')).toHaveValue('');
+  await page.getByRole('button', { name: 'Show all questions' }).click();
+  await expect(groups).toHaveCount(6);
+  await expect(page.locator('.help-more').getByRole('link')).toHaveText(['Ask us or complain', 'Follow my order', 'Ask for something else']); // no WhatsApp number yet
 });
 
 test('K. the back button, a sheet and the parts of the home page work together', async ({ page }) => {

@@ -128,7 +128,28 @@
 /* Help, about us and policies */
 .asked { display: flex; align-items: center; gap: 14px; }
 .asked img { width: 74px; height: 70px; object-fit: contain; }
-.help-ways { margin-top: 28px; }
+.help-top, .questions, .help-more { width: 100%; max-width: 860px; margin-inline: auto; }
+.help-top { gap: 18px; padding: 26px 18px; }
+.help-top .page-head { justify-items: center; margin: 0; text-align: center; }
+.page .help-top h1 { font-size: clamp(28px, 4vw, 42px); }
+.help-search { position: relative; }
+.help-search .icon { position: absolute; left: 16px; top: 15px; pointer-events: none; color: var(--soft); }
+.page .help-search input { min-height: 54px; padding-left: 52px; border-radius: 18px; }
+.topics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; padding-bottom: 4px; }
+.topics button { --face: #ece4f8; --edge: #cfc0e8; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 92px; padding: 10px 4px; border: 0; border-radius: 18px; background: var(--face); box-shadow: 0 5px 0 var(--edge); font: 600 var(--s)/1.15 var(--display); transition: translate 0.12s, box-shadow 0.12s; }
+.topics .icon { width: 28px; height: 28px; }
+.topics [data-look=sun] { --face: #fff0cc; --edge: #ecd08a; }
+.topics [data-look=rose] { --face: #fde3e7; --edge: #efbcc5; }
+.topics [data-look=leaf] { --face: #e3f2dc; --edge: #b9d9ab; }
+.topics [data-look=sky] { --face: #deecfd; --edge: #b0cdf0; }
+.topics [data-look=peach] { --face: #fdeadb; --edge: #efc8a6; }
+.topics [aria-pressed=true] { translate: 0 4px; box-shadow: 0 1px 0 var(--edge), inset 0 0 0 3px var(--navy); }
+.help-top + .questions { margin-top: 22px; scroll-margin: 76px 0 24px; }
+.questions > .plain { justify-self: start; }
+.help-more { justify-items: center; margin-top: 30px; text-align: center; }
+.help-more .actions { justify-content: center; }
+.panel > .button.whatsapp { --face: #0b7a4b; --edge: #07593a; justify-self: stretch; }
+@media (min-width: 640px) { .help-top, .help-more { padding: 34px 32px; } .topics { gap: 16px; } .topics button { min-height: 104px; font-size: var(--m); } }
 .about-us { display: grid; justify-items: center; gap: 26px; }
 .about-us > img { width: min(300px, 70vw); }
 .about-us > div { display: grid; gap: 16px; }

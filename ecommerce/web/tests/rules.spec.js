@@ -2,7 +2,7 @@
 // Prices, stock, payments and orders are the server's work: tests/BookStudio.Tests/Shop.
 import { test, expect } from '@playwright/test';
 import { byId, cleanCart, isLive, onSale, pageOf, setCatalogue } from '../src/products.js';
-import { EMPTY_GIFT, START, addressWrong, chatLink, fit, giftDetails, giftWrong, left, priceGift, shopFrom, wrong } from '../src/rules.js';
+import { EMPTY_GIFT, QUESTIONS, START, addressWrong, chatLink, fit, giftDetails, giftWrong, left, priceGift, shopFrom, topicOf, wrong } from '../src/rules.js';
 import { NO_COST, market, profit, recommend, unitCost, warnings } from '../src/admin/pricing.js';
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone-390', 'the same on every screen'));
@@ -26,6 +26,11 @@ test('the pack price is the sum of its lines, times the books', () => {
   const price = priceGift({ ...START, charges: { ...START.charges, pouch: 12, wrap: 6 } }, { ...EMPTY_GIFT, books: 10, addons: ['teddy'], surprise: 'us' });
   expect(price.each).toBe(byId('book-a5').price + byId('teddy').price + 12 + 6);
   expect(price.goods).toBe(price.each * 10);
+});
+
+test('the extra charges are the owner’s, until the admin portal changes one', () => {
+  expect(START.charges).toEqual({ theme: 5, name: 2, photo: 3, pouch: 18, cover: 5, wrap: 2 });
+  expect(priceGift(START, own).rows.slice(2)).toEqual([['Custom Theme / Cover Design: Space', 5], ['Personalised Name Printing', 2], ['Personalised Photo Printing', 3], ['Gift Pouch + Ribbon', 18], ['Individual Surprise Wrapping', 2]]);
 });
 
 test('dates, contact, PIN code and address are checked', () => {
@@ -114,4 +119,13 @@ test('the WhatsApp chat starts with what the visitor looks at, and never with th
   expect(says('product/picnic', { name: 'Picnic & more' })).toBe('Hello Dhi-Ruv’s Adventure! I have a question about Picnic & more.');
   expect(says('order/DR-7KQ2M9XA?t=secret')).toBe('Hello Dhi-Ruv’s Adventure! I have a question about my order DR-7KQ2M9XA.');
   expect(says('gift-builder')).toContain('about return gifts');
+});
+
+test('every group of questions gets a tile, also one the owner wrote', () => {
+  expect(topicOf('Orders & Payments')).toMatchObject({ short: 'Payments', icon: 'card' });
+  expect(topicOf('Cancellations, Returns & Support').short).toBe('Returns & Help');
+  expect(topicOf('Return gifts')).toMatchObject({ short: 'Return gifts', icon: 'gift' }); // the names used before
+  expect(topicOf('Returns')).toMatchObject({ short: 'Returns', icon: 'headset' });
+  expect(topicOf('School visits')).toMatchObject({ short: 'School visits', icon: 'chat' });
+  expect(QUESTIONS.every(([group, ask, answer]) => group.length <= 60 && ask.length <= 300 && answer.length <= 3000)).toBe(true); // the server's limits
 });

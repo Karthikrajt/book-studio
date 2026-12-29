@@ -3,7 +3,7 @@ import { Sent } from './Info.jsx';
 import Icon from '../Icon.jsx';
 import { post } from '../api.js';
 import { byId, isLive, picture, rupees } from '../products.js';
-import { CUSTOM_FROM, EMPTY_GIFT, MOST_BOOKS, THEMES, addOns, fit, giftBooks, giftDetails, giftWrong, left, packing, priceGift, surpriseText, today, wrong } from '../rules.js';
+import { CHARGES, CUSTOM_FROM, EMPTY_GIFT, MOST_BOOKS, THEMES, addOns, fit, giftBooks, giftDetails, giftWrong, left, packing, priceGift, surpriseText, today, wrong } from '../rules.js';
 import { Field, Head, Pick, Problem, Safe, Tick, day, toMistake } from './bits.jsx';
 
 const DRAFT = 'dhiruv-gift';
@@ -97,10 +97,10 @@ export default function Builder({ shop }) {
           </>}
           {at === 1 && <>
             <p className={free ? 'rule ok' : 'rule'}><Icon name={free ? 'tick' : 'lock'} /><span>Available for orders of {CUSTOM_FROM} books or more. {free ? 'Your order qualifies.' : `You have ${gift.books}. Your books come with our standard design and blank lines for the birthday child’s name and the guest’s name.`}</span></p>
-            <Pick legend="Design" name="theme" disabled={!free} value={gift.theme} onChange={theme => set({ theme })} options={[['', 'Standard design', 'no extra charge'], ...THEMES.map(t => [t, t, `+ ${rupees(shop.charges.theme)}`])]} />
+            <Pick legend={CHARGES.theme[0]} name="theme" disabled={!free} value={gift.theme} onChange={theme => set({ theme })} options={[['', 'Standard design', 'no extra charge'], ...THEMES.map(t => [t, t, `+ ${rupees(shop.charges.theme)}`])]} />
             <fieldset className="ticks" disabled={!free}><legend>Print on the book</legend>
-              <Tick checked={gift.name} onChange={e => set({ name: e.target.checked })}>The child’s name (+ {rupees(shop.charges.name)})</Tick>
-              <Tick checked={gift.photo} onChange={e => set({ photo: e.target.checked })}>A photo (+ {rupees(shop.charges.photo)})</Tick>
+              <Tick checked={gift.name} onChange={e => set({ name: e.target.checked })}>{CHARGES.name[0]} (+ {rupees(shop.charges.name)})</Tick>
+              <Tick checked={gift.photo} onChange={e => set({ photo: e.target.checked })}>{CHARGES.photo[0]} (+ {rupees(shop.charges.photo)})</Tick>
             </fieldset>
             {(gift.name || gift.photo) && <p className="hint">We ask for the name and the photo only after we accept your order, and only with a parent’s permission.</p>}
           </>}
@@ -112,12 +112,12 @@ export default function Builder({ shop }) {
             })}
           </fieldset>}
           {at === 3 && <>
-            <Pick legend="Packing" name="pouch" value={gift.pouch} onChange={pouch => set({ pouch })} options={[[true, 'Pouch and ribbon', `+ ${rupees(shop.charges.pouch)}`], [false, 'Clear cover and ribbon', `+ ${rupees(shop.charges.cover)}`]]} />
+            <Pick legend="Packing" name="pouch" value={gift.pouch} onChange={pouch => set({ pouch })} options={[[true, CHARGES.pouch[0], `+ ${rupees(shop.charges.pouch)}`], [false, CHARGES.cover[0], `+ ${rupees(shop.charges.cover)}`]]} />
             <div className="pack-look" aria-hidden="true">
               {gift.pouch && <img src="./pictures/mini-potli.webp" alt="" />}<img src={picture(byId(gift.book))} alt="" />{gift.addons.map(id => <img key={id} src={picture(byId(id))} alt="" />)}
             </div>
             <p className="hint">{packing(gift)} The real packing may look a little different.</p>
-            <Pick legend={`Surprise wrapping (+ ${rupees(shop.charges.wrap)})`} name="surprise" value={gift.surprise} onChange={surprise => set({ surprise })} options={[['none', 'No surprise'], ['us', 'Dhi-Ruv chooses'], ...[gift.book, ...gift.addons].map(id => [id, `Wrap: ${byId(id).name}`])]} />
+            <Pick legend={`${CHARGES.wrap[0]} (+ ${rupees(shop.charges.wrap)})`} name="surprise" value={gift.surprise} onChange={surprise => set({ surprise })} options={[['none', 'No surprise'], ['us', 'Dhi-Ruv chooses'], ...[gift.book, ...gift.addons].map(id => [id, `Wrap: ${byId(id).name}`])]} />
             <p className="hint">We wrap one thing that is already in the pack. It is not an extra gift.</p>
           </>}
           {at === 4 && <>
@@ -144,7 +144,7 @@ export default function Builder({ shop }) {
           </div>
         </form>
         <aside className="panel sum-up" aria-label="Price">
-          <h2>One pack{(!isLive() || shop.sampleCharges) && <> <span className="sample">Sample prices</span></>}</h2>
+          <h2>One pack{!isLive() && <> <span className="sample">Sample prices</span></>}</h2>
           <ul>{price.rows.map(([name, each]) => <li key={name}><span>{name}</span><b>{rupees(each)}</b></li>)}</ul>
           <p className="row"><span>One pack</span><b>{rupees(price.each)}</b></p>
           <p className="row all" role="status"><span>{gift.books} packs</span><b>{rupees(price.goods)}</b></p>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { call, drop, post, put } from '../api.js';
 import { Sign } from './Dashboard.jsx';
-import { POLICIES, QUESTIONS, SECTIONS } from '../rules.js';
+import { CHARGES, POLICIES, QUESTIONS, SECTIONS, START } from '../rules.js';
 import { Card, Copy, Do, Facts, Field, Form, Head, List, Load, Open, Problem, Sure, Table, Tag, Tick, Tile, Wait, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
 
 /* Coupons and promotions: the same thing, with a code or without */
@@ -62,7 +62,6 @@ export function Store() {
     }}</Load>
   );
 }
-const CHARGES = { theme: 'Own design', name: 'Printed name', photo: 'Printed photo', pouch: 'Pouch and ribbon', cover: 'Clear cover and ribbon', wrap: 'Surprise wrapping' };
 export function Delivery() {
   return (
     <Load path="/admin/settings">{({ store }, reload) => {
@@ -74,7 +73,7 @@ export function Delivery() {
         <>
           <Head title="Delivery and returns" />
           <Card><Form fields={fields} start={only(fields, store)} onSave={v => saveStore({ ...v, shippingTaxPercent: v.shippingTaxPercent ?? 0, returnDays: Math.round(v.returnDays ?? 0) })} onDone={reload} /></Card>
-          <Card title="Extra charges for one return gift pack (₹)"><p className="hint">The gift pack builder adds these to its estimate. While all are empty it shows sample prices.</p><Form fields={Object.entries(CHARGES).map(([k, label]) => [k, label, { type: 'number' }])} start={store.giftCharges} onSave={v => saveStore({ giftCharges: Object.fromEntries(Object.entries(v).filter(([, n]) => n !== null && n !== undefined)) })} onDone={reload} /></Card>
+          <Card title="Extra charges for one return gift pack (₹)"><p className="hint">The gift pack builder adds these to its estimate. A box you empty goes back to the price that came with the shop.</p><Form fields={Object.entries(CHARGES).map(([k, [label]]) => [k, label, { type: 'number' }])} start={{ ...START.charges, ...store.giftCharges }} onSave={v => saveStore({ giftCharges: Object.fromEntries(Object.entries(v).filter(([, n]) => n !== null && n !== undefined)) })} onDone={reload} /></Card>
         </>
       );
     }}</Load>
@@ -102,11 +101,13 @@ export function SignInRules() {
   );
 }
 
+/** The questions that come with the shop, in the shape the server keeps. */
+const OUR_QUESTIONS = QUESTIONS.map(([group, ask, answer]) => ({ group, ask, answer }));
 export function Content() {
   return (
     <Load path="/admin/settings">{({ store }, reload) => {
       const order = [...new Set([...store.homeSections.filter(id => SECTIONS[id]), ...Object.keys(SECTIONS)])];
-      const start = { policies: store.policies, questions: store.questions.length ? store.questions : QUESTIONS.map(([group, ask, answer]) => ({ group, ask, answer })), homeSections: order, hiddenSections: store.hiddenSections };
+      const start = { policies: store.policies, questions: store.questions.length ? store.questions : OUR_QUESTIONS, homeSections: order, hiddenSections: store.hiddenSections };
       return (
         <>
           <Head title="Policies and home page" />
@@ -124,13 +125,14 @@ export function Content() {
                       </div>
                     </details>
                   ))}</Card>
-                <Card title="Questions and answers">
+                <Card title="Questions and answers"><p className="hint">The help page shows one tile for each group, in this order.</p>
+                  {JSON.stringify(v.questions) !== JSON.stringify(OUR_QUESTIONS) && <div className="stack"><div><button type="button" className="button line small" onClick={() => set({ questions: OUR_QUESTIONS })}>Use our {OUR_QUESTIONS.length} questions</button></div><p className="hint">This replaces the whole list below. The shop changes only when you press Save.</p></div>}
                   {v.questions.map((q, i) => (
                     <details key={i}><summary>{q.ask || 'New question'}</summary><div className="stack">
                       <Field label="Group" value={q.group} maxLength="60" onChange={e => ask(i, { group: e.target.value })} /><Field label="Question" value={q.ask} maxLength="300" onChange={e => ask(i, { ask: e.target.value })} /><Field label="Answer" as="textarea" rows="3" maxLength="3000" value={q.answer} onChange={e => ask(i, { answer: e.target.value })} />
                       <button type="button" className="plain" onClick={() => set({ questions: v.questions.filter((_, n) => n !== i) })}>Remove</button></div></details>
                   ))}
-                  <div><button type="button" className="button line small" onClick={() => set({ questions: [...v.questions, { group: 'Orders', ask: '', answer: '' }] })}>Add a question</button></div>
+                  <div><button type="button" className="button line small" onClick={() => set({ questions: [...v.questions, { group: v.questions.at(-1)?.group ?? '', ask: '', answer: '' }] })}>Add a question</button></div>
                 </Card>
                 <Card title="Parts of the home page">
                   <ul>{v.homeSections.map((id, i) => (
