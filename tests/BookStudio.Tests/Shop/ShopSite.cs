@@ -42,6 +42,7 @@ public sealed class ShopSite : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(folder, "shop", "index.html"), "<html><head><title>The shop</title><meta name=\"description\" content=\"x\" /><meta name=\"robots\" content=\"noindex\" /></head><body>shop</body></html>");
         await File.WriteAllTextAsync(Path.Combine(folder, "shop", "open.html"), "<html data-shop=\"live\"><head><title>The shop</title><meta name=\"description\" content=\"x\" /><meta name=\"robots\" content=\"noindex\" /></head><body>shop</body></html>");
         await File.WriteAllTextAsync(Path.Combine(folder, "shop", "soon.html"), "<html data-shop=\"soon\"><body>only the countdown</body></html>");
+        await File.WriteAllTextAsync(Path.Combine(folder, "shop", "soon-celebration.html"), "<html data-shop=\"soon\"><body>only the wish</body></html>");
         foreach (var name in new[] { "index", "open" })
         {
             foreach (var phase in new[] { "countdown", "celebration" }) await File.WriteAllTextAsync(Path.Combine(folder, "shop", $"{name}-{phase}.html"), (await File.ReadAllTextAsync(Path.Combine(folder, "shop", name + ".html"))).Replace("<body>", $"<body>a {phase} ", StringComparison.Ordinal));

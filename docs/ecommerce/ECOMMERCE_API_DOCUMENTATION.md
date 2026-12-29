@@ -26,7 +26,7 @@ for anyone signed in to the admin portal.
 
 | | Address | What it does | 
 | --- | --- | --- |
-| GET | `/api/v1/shop` | Name, policies, questions, categories, states and what is switched on. `onlyCountdown`: the shop opens with the New Year and this visitor must wait; products, checkout, questions and new accounts then answer 403 to all but the team |
+| GET | `/api/v1/shop` | Name, policies, questions, categories, states and what is switched on. `onlyCountdown`: the shop is closed and this visitor sees only the New Year page; products, checkout, questions and new accounts then answer 403 to all but the team |
 | GET | `/api/v1/products` | Products on sale. Query: `q category age language from to sort page size` |
 | GET | `/api/v1/products/{slug}` | One product with its reviews |
 | GET | `/api/v1/images/{name}` | A product picture |

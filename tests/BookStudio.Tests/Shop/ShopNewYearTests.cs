@@ -59,7 +59,7 @@ public sealed class ShopNewYearTests(ShopSite site) : IClassFixture<ShopSite>
 
         // Around the real today, so that this test works in every year.
         var today = DateTime.UtcNow.Date;
-        var now = new NewYearSettings { Start = today.AddDays(-2), Target = today.AddDays(2), Heading = "Hello!" };
+        var now = new NewYearSettings { OnlyCountdown = false, Start = today.AddDays(-2), Target = today.AddDays(2), Heading = "Hello!" };
         Assert.Equal(Done, (await SaveAsync(now)).StatusCode);
         var seen = await SeenAsync();
         Assert.Equal("Hello!", seen.GetProperty("heading").GetString());
@@ -112,18 +112,18 @@ public sealed class ShopNewYearTests(ShopSite site) : IClassFixture<ShopSite>
     }
 
     [Fact]
-    public void The_shop_is_hidden_only_while_the_countdown_runs()
+    public void The_closed_shop_shows_the_countdown_and_from_midnight_the_wish()
     {
         var n = new NewYearSettings();
-        Assert.True(n.HidesShopAt(Midnight.AddSeconds(-1)));
-        Assert.False(n.HidesShopAt(Midnight));
-        Assert.False(n.HidesShopAt(n.StartsAt.AddSeconds(-1)));
-        Assert.False(new NewYearSettings { OnlyCountdown = false }.HidesShopAt(Midnight.AddSeconds(-1)));
-        Assert.False(new NewYearSettings { Enabled = false }.HidesShopAt(Midnight.AddSeconds(-1)));
+        Assert.True(n.OnlyCountdown); // Closed until the owner opens it.
+        Assert.Equal(NewYearPhase.Countdown, n.ClosedPhaseAt(n.StartsAt.AddDays(-9)));
+        Assert.Equal(NewYearPhase.Countdown, n.ClosedPhaseAt(Midnight.AddSeconds(-1)));
+        Assert.Equal(NewYearPhase.Celebration, n.ClosedPhaseAt(Midnight));
+        Assert.Equal(NewYearPhase.Celebration, n.ClosedPhaseAt(n.EndsAt.AddDays(30)));
     }
 
     [Fact]
-    public async Task Until_the_new_year_visitors_get_only_the_countdown_and_the_team_the_whole_shop()
+    public async Task Until_the_owner_opens_the_shop_visitors_get_only_the_new_year_page_and_the_team_the_whole_shop()
     {
         var team = await site.StaffAsync(Permissions.SuperAdmin);
         var visitor = site.Browser();
@@ -164,9 +164,24 @@ public sealed class ShopNewYearTests(ShopSite site) : IClassFixture<ShopSite>
             Assert.True(seen.GetProperty("onlyTeam").GetBoolean());
             await team.GetAsync("/api/v1/products", Ok);
 
-            // The moment has come: everybody is in, and nobody pressed anything.
-            await SaveAsync(new NewYearSettings { Start = today.AddDays(-9), Target = today.AddDays(-1) });
-            Assert.DoesNotContain("only the countdown", await TextAsync(visitor, "/"));
+            // Neither the New Year, nor its end, nor its other switches open the shop.
+            foreach (var n in new[]
+            {
+                new NewYearSettings { Start = today.AddDays(-9), Target = today.AddDays(-1) },
+                new NewYearSettings { Start = today.AddDays(-30), Target = today.AddDays(-20) },
+                new NewYearSettings { Start = today.AddDays(-9), Target = today.AddDays(-1), Enabled = false },
+                new NewYearSettings { Start = today.AddDays(-9), Target = today.AddDays(-1), PreviewOnly = true },
+            })
+            {
+                await SaveAsync(n);
+                Assert.Contains("only the wish", await TextAsync(visitor, "/"));
+                Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync("/api/v1/products")).StatusCode);
+                Assert.Equal(System.Text.Json.JsonValueKind.Object, (await visitor.GetAsync("/api/v1/shop", Ok)).GetProperty("newYear").ValueKind);
+            }
+
+            // Only the owner does.
+            await SaveAsync(new NewYearSettings { OnlyCountdown = false });
+            Assert.DoesNotContain("only the", await TextAsync(visitor, "/"));
             await visitor.GetAsync("/api/v1/products", Ok);
             Assert.False((await visitor.GetAsync("/api/v1/shop", Ok)).GetProperty("onlyCountdown").GetBoolean());
         }

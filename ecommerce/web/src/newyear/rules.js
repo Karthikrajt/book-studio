@@ -22,6 +22,9 @@ export const DEFAULTS = {
 /** The server's answer. skew: how far the visitor's clock is behind the server's, in milliseconds. */
 export const fromServer = (s, now = Date.now()) => s && { ...s, start: Date.parse(s.startsAt), target: Date.parse(s.targetAt), end: Date.parse(s.endsAt), skew: Date.parse(s.now) - now };
 
+/** While the shop is closed, the New Year page has no beginning and no end: the countdown, and from midnight on the wish. */
+export const always = season => ({ ...season, start: 0, end: Infinity });
+
 /** The moment a clock in this time zone shows this time: zoned('2027-01-01T00:00', 'Asia/Kolkata'). */
 export function zoned(clock, timeZone) {
   const wanted = Date.parse(`${clock.slice(0, 16)}Z`);

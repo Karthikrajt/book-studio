@@ -24,7 +24,7 @@ for (const phase of ['countdown', 'celebration']) {
     .replace('<link rel="icon"', '<link rel="preload" as="image" href="./pictures/ny-land.webp" type="image/webp" fetchpriority="high" />\n    <link rel="icon"');
   writeFileSync(`dist/index-${phase}.html`, festive(false).replace('<html lang="en"', `<html lang="en" data-new-year="${phase}"`));
   writeFileSync(`dist/open-${phase}.html`, open(festive(true)).replace('<html lang="en"', `<html lang="en" data-new-year="${phase}"`));
-  // Until the shop opens with the New Year, visitors get this one: the countdown and nothing else.
-  if (phase === 'countdown') writeFileSync('dist/soon.html', festive(false, true).replace('<html lang="en"', `<html lang="en" data-shop="soon" data-new-year="${phase}"`));
+  // While the shop is closed, visitors get these: the countdown, then the wish, and nothing else.
+  writeFileSync(phase === 'countdown' ? 'dist/soon.html' : 'dist/soon-celebration.html', festive(false, true).replace('<html lang="en"', `<html lang="en" data-shop="soon" data-new-year="${phase}"`));
 }
 rmSync('.first-look', { recursive: true });

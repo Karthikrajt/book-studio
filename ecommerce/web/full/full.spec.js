@@ -108,6 +108,7 @@ test('the owner sets up the New Year with a live preview, and from here on the w
   await save(page).click();
   await expect(page.getByText('The countdown has to start before the New Year does.')).toBeVisible();
   await page.getByLabel('The countdown starts').fill(`${day(5)}T00:00`);
+  await page.getByLabel('Keep the shop closed: visitors see only this page').uncheck();
   await page.getByLabel('Preview mode: only the team sees it').check();
   await saved(page, save(page));
   const visitor = await page.context().browser().newPage();
@@ -129,7 +130,7 @@ test('the owner sets up the New Year with a live preview, and from here on the w
   expect(bad).toEqual([]);
 });
 
-test('until the New Year visitors see only the countdown, the team sees the shop, and then it opens by itself', async ({ page, browser }) => {
+test('visitors see only the New Year page and the team the shop, until the owner opens it', async ({ page, browser }) => {
   const bad = strict(page);
   await signIn(page);
   const before = await (await page.request.get(`${API}/new-year`)).json();
@@ -138,7 +139,6 @@ test('until the New Year visitors see only the countdown, the team sees the shop
   expect((await put({ target: `${day(2)}T00:00:00`, onlyCountdown: true })).ok()).toBe(true);
   const visitor = await browser.newPage();
   await visitor.goto('/#/books');
-  await expect(visitor.locator('.ny-opens')).toBeVisible();
   await expect(visitor.locator('.ny-clock')).toHaveAttribute('aria-label', /1 day/);
   await expect(visitor.locator('#root a, #root button, footer')).toHaveCount(0);
   expect((await visitor.request.get('/api/v1/products')).status()).toBe(403);
@@ -148,10 +148,17 @@ test('until the New Year visitors see only the countdown, the team sees the shop
   await expect(page.getByRole('link', { name: 'Explore gift shop' })).toBeVisible();
   await expect(page.locator('footer')).toBeVisible();
   await page.goto('/admin/#/new-year');
-  await expect(page.getByText('Visitors see only the countdown', { exact: true })).toBeVisible();
+  await expect(page.getByText('Visitors see only the New Year page', { exact: true })).toBeVisible();
   const shop = page.frameLocator('iframe[title="Preview of the shop"]');
-  await expect(shop.locator('.ny-opens')).toBeVisible(); // the preview shows what visitors see
-  expect((await put({})).ok()).toBe(true);
+  await expect(shop.locator('.ny-clock')).toBeVisible(); // the preview shows what visitors see
+  await expect(shop.locator('footer')).toHaveCount(0);
+  expect((await put({ onlyCountdown: true })).ok()).toBe(true); // the New Year has come, and the shop stays closed
+  await visitor.goto('/');
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(before.heading);
+  await expect(visitor.locator('#root a, #root button, footer')).toHaveCount(0);
+  await page.reload();
+  await page.getByLabel('Keep the shop closed: visitors see only this page').uncheck();
+  await saved(page, save(page));
   await visitor.goto('/');
   await expect(visitor.getByRole('link', { name: 'Explore gift shop' })).toBeVisible();
   await visitor.close();
