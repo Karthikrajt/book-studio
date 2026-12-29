@@ -87,7 +87,7 @@ test('the owner sets up the New Year with a live preview, and from here on the w
 
   // The frame shows the real shop with what the form says, before anything is saved.
   const shop = page.frameLocator('iframe[title="Preview of the shop"]');
-  await expect(shop.getByRole('heading', { level: 1 })).toHaveText('An adventure into 2027 is coming!');
+  await expect(shop.getByRole('heading', { level: 1 })).toHaveText('New Year 2027 is coming!');
   await page.getByLabel('Heading of the countdown').fill('Ten, nine, eight');
   await expect(shop.getByRole('heading', { level: 1 })).toHaveText('Ten, nine, eight');
   await page.getByLabel('Prithvik', { exact: true }).uncheck();
@@ -99,7 +99,7 @@ test('the owner sets up the New Year with a live preview, and from here on the w
   await expect(shop.getByRole('heading', { level: 1 })).toHaveText('Happy New Year 2027!');
   await page.waitForTimeout(1500);
   await shot(page, 'admin-new-year');
-  expect((await (await page.request.get('/api/v1/shop')).json()).newYear.countdownHeading).toBe('An adventure into 2027 is coming!');
+  expect((await (await page.request.get('/api/v1/shop')).json()).newYear.countdownHeading).toBe('New Year 2027 is coming!');
 
   // What can't be is refused beside its field; preview mode hides it from visitors.
   const day = back => new Date(Date.now() - back * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });

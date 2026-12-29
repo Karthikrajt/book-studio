@@ -30,10 +30,10 @@ public sealed class NewYearSettings
     public string TimeZone { get; set; } = "Asia/Kolkata";
     public int CelebrationHours { get; set; } = 72;
 
-    public string CountdownHeading { get; set; } = "An adventure into 2027 is coming!";
-    public string Announcement { get; set; } = "Little gifts, big adventures. Start the new year with a story.";
+    public string CountdownHeading { get; set; } = "New Year 2027 is coming!";
+    public string Announcement { get; set; } = "New joy, new smiles and new stories are on the way. Let’s count down together!";
     public string Heading { get; set; } = "Happy New Year 2027!";
-    public string Text { get; set; } = "Welcome to another magical year of adventures!\nNew stories, new dreams and endless adventures await!";
+    public string Text { get; set; } = "Wishing you and your family joy, good health and lots of smiles!\nMay 2027 be full of happy stories and new adventures.";
 
     public List<string> Characters { get; set; } = [.. Everyone];
     public bool Fireworks { get; set; } = true;

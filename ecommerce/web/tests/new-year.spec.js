@@ -46,7 +46,7 @@ test('the rules: time left, India\'s midnight, phases and places', () => {
 
 test('the clock shows the real time left, goes on every second, and is right again after a reload', async ({ page }) => {
   await openAt(page, MIDNIGHT - (2 * 864e5 + 45296e3));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('An adventure into 2027 is coming!');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New Year 2027 is coming!');
   await expect.poll(() => clockSays(page).then(c => c.slice(0, 3))).toEqual([2, 12, 34]);
   const [, , , before] = await clockSays(page);
   await page.clock.runFor(3000);
@@ -75,7 +75,7 @@ test('at midnight in India the party begins by itself, without a reload, and end
   await page.clock.runFor(1500);
   await expect(scene(page)).toHaveAttribute('data-stage', 'celebration');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Happy New Year 2027!');
-  await expect(page.locator('.ny-welcome')).toContainText('Welcome to another magical year of adventures!');
+  await expect(page.locator('.ny-welcome')).toContainText('Wishing you and your family joy, good health and lots of smiles!');
   await expect(page.locator('.ny-confetti')).toHaveCount(1);
   await expect(page.locator('.ny-said')).toHaveText('Happy New Year 2027!');
   await expect(page.getByRole('link', { name: 'Explore gift shop' })).toBeVisible({ timeout: 10_000 });
@@ -217,7 +217,7 @@ test('no accessibility problems, and the page stays light', async ({ page }) => 
 test('the words, the clock and the friends are there before the script arrives', async ({ page }) => {
   await page.route(/assets\/.*\.js/, r => r.abort());
   await page.goto('/index-countdown.html');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('An adventure into 2027 is coming!');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New Year 2027 is coming!');
   await expect(page.locator('.ny-friend')).toHaveCount(6);
   await expect(page.getByRole('link', { name: 'Explore gift shop' })).toBeVisible();
   expect(await page.locator('.ny-land > img').evaluate(i => i.complete && i.naturalWidth)).toBeTruthy();
