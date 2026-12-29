@@ -106,17 +106,17 @@ public static class ShopAccess
     public static async Task<bool> IsTeamAsync(this HttpContext http) =>
         (await http.AuthenticateAsync(Admin)).Principal is { } who && !who.HasClaim(CodeNeeded, "yes");
 
-    /// <summary>Until the shop opens with the New Year, visitors get only the countdown (NewYearSettings.OnlyCountdown).</summary>
+    /// <summary>Until the owner opens the shop, visitors get only the New Year page (NewYearSettings.OnlyCountdown).</summary>
     public static async Task<bool> OnlyCountdownAsync(this HttpContext http, NewYearSettings newYear) =>
-        newYear.HidesShopAt(http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow()) && !await http.IsTeamAsync();
+        newYear.OnlyCountdown && !await http.IsTeamAsync();
 
-    /// <summary>The endpoint is part of the shop that opens with the New Year. Before that it answers only the team.</summary>
-    public static TBuilder OpensWithNewYear<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
+    /// <summary>The endpoint is part of the shop that is closed until the owner opens it. Before that it answers only the team.</summary>
+    public static TBuilder ClosedWithTheShop<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.AddEndpointFilter(async (context, next) =>
         {
             var http = context.HttpContext;
             var newYear = await http.RequestServices.GetRequiredService<ShopSettingsStore>().GetNewYearAsync(http.RequestAborted);
-            return await http.OnlyCountdownAsync(newYear) ? Problem(StatusCodes.Status403Forbidden, "The shop isn’t open yet. It opens with the New Year.") : await next(context);
+            return await http.OnlyCountdownAsync(newYear) ? Problem(StatusCodes.Status403Forbidden, "The shop isn’t open yet.") : await next(context);
         });
 
     public static string Id(this HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";

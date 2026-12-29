@@ -58,8 +58,9 @@ public static partial class ShopPages
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("BookStudio.Shop").LogError(ex, "The home page was sent as it is");
             (http.Response.ContentType, http.Response.Headers.CacheControl) = ("text/html; charset=utf-8", "no-cache");
             // Before the opening nobody can be recognised as the team now, so everybody gets the countdown.
-            var hidden = _newYear.HidesShopAt((http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow()) && File.Exists(Path.Combine(folder, Soon));
-            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, hidden ? Soon : PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
+            var soon = SoonFile(_newYear, (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow());
+            var hidden = _newYear.OnlyCountdown && File.Exists(Path.Combine(folder, soon));
+            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, hidden ? soon : PageFile(folder, _selling, NewYearPhase.Off)), http.RequestAborted), http.RequestAborted);
         }
     });
 
@@ -69,8 +70,8 @@ public static partial class ShopPages
     /// <summary>The New Year's settings the last time the database answered.</summary>
     private static volatile NewYearSettings _newYear = new();
 
-    /// <summary>The countdown and nothing else (prerender.js).</summary>
-    private const string Soon = "soon.html";
+    /// <summary>The page of the closed shop: the countdown or the New Year's wish, and nothing else (prerender.js).</summary>
+    private static string SoonFile(NewYearSettings n, DateTimeOffset now) => n.ClosedPhaseAt(now) == NewYearPhase.Countdown ? "soon.html" : "soon-celebration.html";
 
     private static bool IsPageFile(string path) => path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && path.LastIndexOf('/') == 0 && path != "/index.html";
 
@@ -115,7 +116,7 @@ public static partial class ShopPages
             }
 
             http.Response.ContentType = "text/html; charset=utf-8";
-            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, Soon), ct), ct);
+            await http.Response.WriteAsync(await File.ReadAllTextAsync(Path.Combine(folder, SoonFile(newYear, http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow())), ct), ct);
             return;
         }
 

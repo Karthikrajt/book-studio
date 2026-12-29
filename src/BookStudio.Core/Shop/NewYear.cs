@@ -20,7 +20,8 @@ public sealed class NewYearSettings
     /// <summary>Only the team sees it, through the admin portal.</summary>
     public bool PreviewOnly { get; set; }
 
-    /// <summary>The shop opens with the New Year: until then visitors get the countdown and nothing else. The team sees the whole shop.</summary>
+    /// <summary>The shop isn't open yet: visitors get the countdown, then the New Year's wish, and nothing else, until the owner takes this out.
+    /// It holds whatever the other settings say, so no date and no switch can open the shop by accident. The team sees the whole shop.</summary>
     public bool OnlyCountdown { get; set; } = true;
 
     /// <summary>Clock times in <see cref="TimeZone"/>, as the owner types them.</summary>
@@ -53,8 +54,8 @@ public sealed class NewYearSettings
     public NewYearPhase PhaseAt(DateTimeOffset now) =>
         !Enabled || PreviewOnly || now < StartsAt || now >= EndsAt ? NewYearPhase.Off : now < TargetAt ? NewYearPhase.Countdown : NewYearPhase.Celebration;
 
-    /// <summary>Whether the shop is still behind the countdown for everybody but the team.</summary>
-    public bool HidesShopAt(DateTimeOffset now) => OnlyCountdown && PhaseAt(now) == NewYearPhase.Countdown;
+    /// <summary>What the page of the closed shop shows: the countdown, and from midnight on the wish.</summary>
+    public NewYearPhase ClosedPhaseAt(DateTimeOffset now) => now < TargetAt ? NewYearPhase.Countdown : NewYearPhase.Celebration;
 
     /// <summary>Cleans what was typed, and says what is wrong with it.</summary>
     public void Check()
