@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { AGES, BUDGETS, CHILDREN, KINDS, MOST_CHILDREN, PRODUCTS, byId, cleanCart, from, matches, places, rupees, total, withAmount } from '../src/products.js';
 import { FACTS } from '../src/facts.jsx';
+import { press, weigh } from './helpers.js';
 
 const phone = page => page.viewportSize().width < 860;
 const cartButton = page => page.getByRole('button', { name: /^Cart, / });
@@ -62,7 +63,7 @@ test('B. every button and link has a name and is at least 48 px high', async ({ 
       .filter(e => e.offsetHeight < 48 || !(e.getAttribute('aria-label') || e.textContent.trim() || e.querySelector('img[alt]')?.alt))
       .map(e => e.outerHTML.slice(0, 90)));
   expect(await bad()).toEqual([]);
-  await products(page).first().getByRole('button', { name: /Add to cart/ }).click();
+  await press(products(page).first().getByRole('button', { name: /Add to cart/ }));
   await cartButton(page).click();
   expect(await bad()).toEqual([]);
 });
@@ -230,7 +231,7 @@ test('C. the party helper shows the gifts that fit, one for each guest, and the 
 
 test('C. the cart: add, change, remove, and it is still there after a reload', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add to cart: Brown teddy' }).click();
+  await press(page.getByRole('button', { name: 'Add to cart: Brown teddy' }));
   await expect(page.locator('.note')).toContainText('Brown teddy added.');
   await expect(page.locator('.flying')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add 20 to cart' }).click();
@@ -254,7 +255,7 @@ test('C. the cart: add, change, remove, and it is still there after a reload', a
 test('C. a product in the cart says how many, and can be changed and removed right there', async ({ page }) => {
   await page.goto('/');
   const teddy = products(page).filter({ hasText: 'Brown teddy' });
-  await teddy.getByRole('button', { name: 'Add to cart: Brown teddy' }).click();
+  await press(teddy.getByRole('button', { name: 'Add to cart: Brown teddy' }));
   await expect(teddy.getByRole('status')).toHaveText('1 in cart');
   await expect(teddy.getByRole('button', { name: 'One fewer: Brown teddy' })).toBeDisabled();
   await expect(teddy.getByRole('button', { name: 'One more: Brown teddy' })).toBeFocused();
@@ -277,7 +278,7 @@ test('C. a product in the cart says how many, and can be changed and removed rig
 
 test('C. the cart groups the products by kind', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Small potli bag', 'Brown teddy', byId('book').name, 'Little wooden train']) await page.getByRole('button', { name: `Add to cart: ${name}` }).click();
+  for (const name of ['Small potli bag', 'Brown teddy', byId('book').name, 'Little wooden train']) await press(page.getByRole('button', { name: `Add to cart: ${name}` }));
   await cartButton(page).click();
   const cart = page.getByRole('dialog');
   await expect(cart.locator('h3')).toHaveText(['Books', 'Add-ons', 'Return gifts']);
@@ -289,7 +290,7 @@ test('C. the cart groups the products by kind', async ({ page }) => {
 test('C. a PDF book goes into the cart once, and says that nothing is posted', async ({ page }) => {
   await page.goto('/');
   const book = page.locator('#book');
-  await book.getByRole('button', { name: `Add to cart: ${byId('book').name}` }).click();
+  await press(book.getByRole('button', { name: `Add to cart: ${byId('book').name}` }));
   await expect(page.locator('.note')).toContainText('added.');
   await expect(book).toContainText('1 in cart');
   await expect(book.getByRole('button', { name: /One more|Add to cart/ })).toHaveCount(0);
@@ -458,7 +459,7 @@ test('F. where the browser refuses to keep things, the cart still works', async 
     history.pushState = () => { throw new DOMException('refused', 'SecurityError'); };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add to cart: Brown teddy' }).click();
+  await press(page.getByRole('button', { name: 'Add to cart: Brown teddy' }));
   await cartButton(page).click();
   await expect(page.getByRole('dialog').locator('.sum b')).toHaveText('₹199');
   await page.keyboard.press('Escape');
@@ -479,10 +480,7 @@ test('G. with reduced motion nothing moves and everything still works', async ({
 });
 
 test('H. the page is light: under 1 MB', async ({ page }) => {
-  let size = 0;
-  page.on('response', async r => { size += (await r.request().sizes().catch(() => null))?.responseBodySize ?? 0; });
-  await page.goto('/', { waitUntil: 'load' });
-  await page.waitForTimeout(500);
+  const size = await weigh(page, '/');
   expect(size).toBeGreaterThan(100_000);
   expect(size).toBeLessThan(1_000_000);
 });

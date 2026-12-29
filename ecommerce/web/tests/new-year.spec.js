@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { DEFAULTS, FRIENDS, fromAdmin, fromServer, partsOf, phaseAt, places, split, zoned } from '../src/newyear/rules.js';
+import { press, weigh } from './helpers.js';
 
 const MIDNIGHT = Date.parse('2027-01-01T00:00:00+05:30');
 const HOUR = 36e5;
@@ -114,7 +115,7 @@ test('the shop works during the celebration: menu, products, cart, and a quiet l
   await page.route('**/api/v1/shop', r => r.fulfill({ json: answer(MIDNIGHT + HOUR) }));
   await page.goto('/index-celebration.html');
   await page.getByRole('link', { name: 'Explore gift shop' }).click();
-  await page.getByRole('button', { name: 'Add to cart: Brown teddy' }).click();
+  await press(page.getByRole('button', { name: 'Add to cart: Brown teddy' }));
   await expect(page.getByRole('button', { name: 'Cart, 1 item' })).toBeVisible();
   if (phone(page)) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('link', { name: 'Books' }).click();
@@ -201,14 +202,13 @@ test('with reduced motion nothing moves, the clock still counts and the party st
 });
 
 test('no accessibility problems, and the page stays light', async ({ page }) => {
-  let size = 0;
-  page.on('response', async r => { size += (await r.request().sizes().catch(() => null))?.responseBodySize ?? 0; });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [at, path] of [[MIDNIGHT - 864e5, '/index-countdown.html'], [MIDNIGHT + HOUR, '/index-celebration.html']]) {
     await page.route('**/api/v1/shop', r => r.fulfill({ json: answer(at) }));
-    await page.goto(path);
+    const size = await weigh(page, path);
+    expect(size).toBeGreaterThan(100_000);
+    expect(size).toBeLessThan(1_000_000);
     await expect(page.locator('.ny-go')).toBeVisible();
-    if (path.includes('count')) { await page.waitForTimeout(500); expect(size).toBeGreaterThan(100_000); expect(size).toBeLessThan(1_000_000); }
     const { violations } = await new AxeBuilder({ page }).include('.new-year').analyze();
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
   }
