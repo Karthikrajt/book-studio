@@ -2455,5 +2455,92 @@
       "type": "colouring book",
       "theme": "farm animals"
     }
+  },
+  {
+    "key": "learning.page-list",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "The words of a learning book (Phase 55): trace letters, numbers and first words. The app makes every page itself; this gives only the title, the blurb, what the book helps with and one word for each place in {{Places}}. The app replaces a word that breaks a rule. {{Parts}} are the parts the owner ticked.",
+    "text": "Choose the words of a first learning book for children aged {ageRange}: a write-in book to trace {{Parts}}. Theme: {theme}. Owner's idea: {idea}. The app makes every page itself. Return words: exactly {{count}} words in this order, one for each line:\n{{Places}}\nEach word is one common English word a child of this age knows, a thing that is easy to draw and to recognise as a small black-and-white picture, with 2 to 8 letters a to z, in lower case, no spaces, no names of people or brands, and each word only once. Use the theme where a good simple word exists; a clear and well-known word is better than a rare one that fits the theme. For a letter, choose a word that begins with the letter's usual sound (\"cat\" for c, not \"cell\"). Also write: title, a short, warm title that says what the child practises; subtitle, naming the parts and the ages; blurb, 2 or 3 honest sentences (40 to 70 words) for a parent about what the child practises, without promising any result at school; helps, exactly 4 short lines (3 to 7 words) on what the book helps children do, such as \"Practise pencil control\". Write in simple English. Never use known characters, brands, logos or real people. Return JSON: {\"title\": string, \"subtitle\": string, \"blurb\": string, \"helps\": [string], \"words\": [string]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "words"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blurb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "words": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-5",
+      "theme": "farm animals",
+      "idea": "Learn to write on the farm",
+      "Parts": "letters, numbers, words",
+      "count": "3",
+      "Places": "1: starts with a\n2: starts with b\n3: starts with c"
+    }
+  },
+  {
+    "key": "learning.picture",
+    "category": "Drawing",
+    "outputFormat": "image",
+    "notes": "One small picture of a learning book drawn again at Gate 2, on its own, in the style of the picture sheets (activity.sticker-sheet). {{word}} is the word it must show and {{note}} the owner's wish.",
+    "text": "One small, simple cartoon picture for a children's learning book (ages {ageRange}): {{word}}. Only this one thing, whole, large and centred, so that a young child says \"{{word}}\" at once. {{note}} Bold, thick, clean black outlines of even weight, no shading, no grey, no colour, no fill, pure white background, nothing behind it. No numbers, letters, words, frames or borders. Original design only: no known characters, brands or logos. {{VisualBible}}",
+    "samples": {
+      "ageRange": "3-5",
+      "word": "bee",
+      "note": "",
+      "VisualBible": ""
+    }
+  },
+  {
+    "key": "learning.sheet-check",
+    "category": "Checks",
+    "outputFormat": "vision",
+    "notes": "Checks the small pictures of a learning book against their words, one sheet at a time (or one picture that was drawn again). {{pictures}} lists them with their numbers. The names in issues tell the app which pages to flag.",
+    "text": "This image has small black-and-white pictures for a children's learning book (ages {ageRange}). When the list has 12, they stand in a grid of 4 across and 3 down, numbered from left to right and from top to bottom. When the list has one, it fills the image. They should be: {{pictures}}. Look at each picture. Would a young child say exactly this word when seeing it? Is it whole, on its own and drawn in black outlines on white, without letters, numbers or words? Is there nothing scary, unsafe or unkind, and no known character, brand or logo? passed is true only when every picture is right. When a picture is wrong, put its number in issues, such as \"picture-3\". Add \"safety\" only when a picture is unsafe for children or shows a known character, brand or logo, and give that picture's number too. In notes, say what is wrong in one short sentence.",
+    "samples": {
+      "ageRange": "3-5",
+      "pictures": "1 apple, 2 bee, 3 cat"
+    }
   }
 ]

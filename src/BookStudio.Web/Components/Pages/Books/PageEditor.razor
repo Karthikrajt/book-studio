@@ -154,20 +154,27 @@ else
                             <span class="chip @(paid ? "chip-making" : "chip-live")">@(paid ? "Built on an AI picture" : "Made by the app")</span>
                         </div>
                         <p class="small @(activity.Works ? "" : "form-error")">@(activity.Works ? "Checked: " : "Problem: ")@activity.Proof</p>
-                        @if (activity.Words.Count > 0)
+                        @if (pictureWords.Count > 0)
+                        {
+                            <p class="small muted">Small pictures: @string.Join(", ", pictureWords)</p>
+                        }
+                        else if (activity.Words.Count > 0)
                         {
                             <p class="small muted">Words: @string.Join(", ", activity.Words)</p>
                         }
                         <div class="row">
+                            @if (!FixedPage)
+                            {
                             <button type="button" class="button" @onclick="NewPuzzleAsync" disabled="@(Busy || !canEdit || current.Locked)" aria-busy="@(Busy && newPuzzle ? "true" : null)">
                                 <Icon Name="sparkles" Class="icon-sm" />@(Busy && newPuzzle ? "Making a new puzzle…" : "New puzzle (free)")
                             </button>
+                            }
                             @if (answerPath is not null)
                             {
                                 <button type="button" class="button button-secondary" aria-pressed="@(showAnswer ? "true" : "false")" @onclick="() => showAnswer = !showAnswer">@(showAnswer ? "Hide the answer" : "Show the answer")</button>
                             }
                         </div>
-                        <p class="small">@(paid ? "A new puzzle keeps this picture and makes new changes, dots or numbers where it can. To get a different picture, redraw it below (a paid AI call)." : "A new puzzle is made at once, with no AI call and no redraw used.")</p>
+                        <p class="small">@(FixedPage ? "The app draws the letters, numbers and words itself, so they are always right. You can change the small pictures below." : paid ? "A new puzzle keeps this picture and makes new changes, dots or numbers where it can. To get a different picture, redraw it below (a paid AI call)." : "A new puzzle is made at once, with no AI call and no redraw used.")</p>
                         @if (showAnswer && answerPath is not null)
                         {
                             <img class="answer-preview" src="@Ui.FileUrl(answerPath)" alt="The answer to page @current.Number" />
@@ -190,11 +197,24 @@ else
                     </div>
 
                     <div class="mode-switch" role="group" aria-label="How to change the page">
-                        <button type="button" class="@(mode == "prompt" ? "active" : "")" aria-pressed="@(mode == "prompt")" @onclick="@(() => mode = "prompt")">Redraw with a prompt</button>
-                        <button type="button" class="@(mode == "upload" ? "active" : "")" aria-pressed="@(mode == "upload")" @onclick="@(() => mode = "upload")">Use my own drawing</button>
+                        <button type="button" class="@(mode == "prompt" ? "active" : "")" aria-pressed="@(mode == "prompt")" @onclick="@(() => mode = "prompt")">@(pictureWords.Count > 0 ? "Redraw a picture" : "Redraw with a prompt")</button>
+                        <button type="button" class="@(mode == "upload" ? "active" : "")" aria-pressed="@(mode == "upload")" @onclick="@(() => mode = "upload")">@(pictureWords.Count > 0 ? "Use my own picture" : "Use my own drawing")</button>
                     </div>
+                    @if (pictureWords.Count > 0 && !current.RedoRequested)
+                    {
+                        <label class="field">
+                            <span>Which picture</span>
+                            <select @bind="pictureWord" disabled="@(!canEdit)">
+                                @foreach (var word in pictureWords)
+                                {
+                                    <option value="@word">@word</option>
+                                }
+                            </select>
+                            <span class="field-hint">The new picture goes on every page that shows it, except locked pages.</span>
+                        </label>
+                    }
 
-                    @if (mode == "prompt" && activity is not null && !BookStudio.Core.Activities.ActivityRules.NeedsPicture(activity.Kind))
+                    @if (mode == "prompt" && activity is not null && pictureWords.Count == 0 && !BookStudio.Core.Activities.ActivityRules.NeedsPicture(activity.Kind))
                     {
                         <p>The app makes this puzzle, so there is nothing to redraw: tap "New puzzle" above. You can also use your own page.</p>
                     }
@@ -202,7 +222,7 @@ else
                     {
                         @if (current.RedoRequested)
                         {
-                            <p class="form-ok">Waiting to be redrawn: @current.RedoNote@(current.RedoSubject is null ? "" : $" (new picture: {current.RedoSubject})")</p>
+                            <p class="form-ok">Waiting to be redrawn: @current.RedoNote@(current.RedoSubject is null ? "" : pictureWords.Count > 0 ? $" (the {current.RedoSubject})" : $" (new picture: {current.RedoSubject})")</p>
                             <div class="row">
                                 <button type="button" class="button button-secondary" @onclick="UnmarkAsync" disabled="@(Busy || !canEdit)">Don't redraw</button>
                                 <a class="button button-secondary" href="books/@book.Id/review">Back to all pages</a>
@@ -232,7 +252,7 @@ else
                                     <span class="field-hint">One panel is drawn on its own in its frame; the other panels stay as they are. Either way it is one AI picture.</span>
                                 </label>
                             }
-                            else
+                            else if (pictureWords.Count == 0)
                             {
                             <label class="field">
                                 <span>What this page shows</span>
@@ -251,7 +271,7 @@ else
                                 }
                             </div>
                             <div class="row">
-                                <button type="button" class="button" @onclick="() => RedrawAsync(true)" disabled="@(Busy || !canEdit)" aria-busy="@(Busy && redrawNow ? "true" : null)"><Icon Name="wand" Class="icon-sm" />@(Busy && redrawNow ? "Starting the redraw…" : "Redraw this page now")</button>
+                                <button type="button" class="button" @onclick="() => RedrawAsync(true)" disabled="@(Busy || !canEdit)" aria-busy="@(Busy && redrawNow ? "true" : null)"><Icon Name="wand" Class="icon-sm" />@(Busy && redrawNow ? "Starting the redraw…" : pictureWords.Count > 0 ? "Redraw this picture now" : "Redraw this page now")</button>
                                 <button type="button" class="button button-secondary" @onclick="() => RedrawAsync(false)" disabled="@(Busy || !canEdit)">Add to the redraw list</button>
                             </div>
                             <p class="small">"Now" redraws this page straight away (plus any others on the list) and you can watch it here. Each redraw is a paid AI call and counts towards the page's @maxRedos.</p>
@@ -264,7 +284,7 @@ else
                             <span>@(Busy ? "Uploading and laying out…" : "Choose a drawing")</span>
                             <small id="upload-hint">PNG or JPEG, up to 15 MB. @(Example ? "Upload the finished colour picture, with black outlines: the app makes the page to colour from it." : "Black lines on white work best.")</small>
                         </label>
-                        <p class="small">Your drawing replaces this page in a new version. It is cleaned up and checked like the AI drawings, and costs nothing.</p>
+                        <p class="small">@(pictureWords.Count > 0 ? "Your picture replaces the small one in a new version. It is cleaned up, and costs nothing. A big book takes a minute or two to lay out again." : "Your drawing replaces this page in a new version. It is cleaned up and checked like the AI drawings, and costs nothing.")</p>
                     }
                 </section>
 
@@ -402,9 +422,9 @@ else
                         <span class="field-hint">Printed above the drawing as "@Words.HeadingFor(string.IsNullOrWhiteSpace(pageName) ? "…" : pageName.Trim())". Leave empty for no heading.</span>
                     </label>
                     <label class="field">
-                        <span>@Words.FactHeading</span>
+                        <span>@(activity is not null ? "What the child does" : Words.FactHeading)</span>
                         <textarea rows="2" @bind="pageFact" maxlength="@Page.MaxFactLength" disabled="@(!canEdit)"></textarea>
-                        <span class="field-hint">One true, simple fact, printed under the drawing. Check it is right. Leave empty for no fact box.</span>
+                        <span class="field-hint">@(activity is not null ? "One short sentence, printed with the page." : "One true, simple fact, printed under the drawing. Check it is right. Leave empty for no fact box.")</span>
                     </label>
                     <button type="button" class="button button-secondary" @onclick="SaveWordsAsync" disabled="@(Busy || !canEdit)">Save words</button>
                 </section>
@@ -516,7 +536,7 @@ else
             await using var scope = ScopeFactory.CreateAsyncScope();
             var defaults = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync();
             PromptIdeas = defaults.QuickPromptsFor(book?.Type ?? BookType.Colouring);
-            Words = defaults.Texts;
+            Words = book is null ? defaults.Texts : defaults.Texts.For(book);
             maxRedos = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).RedosPerPage;
             PollWhile(() => Waiting(book), LoadAsync, 4);
         }
@@ -553,6 +573,14 @@ else
         }
 
         activity = book?.Type == BookType.Activity ? BookStudio.Core.Activities.ActivitySpec.Parse(current?.Text) : null;
+        pictureWords = version is null || current is null || activity is null ? [] : DraftEditor.SmallPictureWords(version, current);
+        if (!pictureWords.Contains(pictureWord))
+        {
+            // Start with the picture the check found wrong.
+            var found = current?.Checks.FirstOrDefault(c => c.Failed && c.Name == PageCheck.Vision)?.Detail ?? "";
+            pictureWord = pictureWords.FirstOrDefault(w => found.Contains($"\"{w}\"", StringComparison.Ordinal)) ?? pictureWords.FirstOrDefault() ?? "";
+        }
+
         comic = book?.Type == BookType.Comic ? ComicPageSpec.Parse(current?.Text) : null;
         newLayout = comic is null ? "" : ComicLayouts.For(comic.Layout, comic.Panels.Count).Name;
         panels = comic?.Panels.Select(p => new PanelEdit
@@ -570,6 +598,13 @@ else
     }
 
     private BookStudio.Core.Activities.ActivitySpec? activity;
+
+    // A learning page (Phase 55): the words whose small pictures it shows, and the one to change.
+    private IReadOnlyList<string> pictureWords = [];
+    private string pictureWord = "";
+
+    /// <summary>A page to trace is always the same; only the games and warm-ups can be made again.</summary>
+    private bool FixedPage => activity?.Kind is BookStudio.Core.Activities.ActivityKind.TraceLetter or BookStudio.Core.Activities.ActivityKind.TraceNumber or BookStudio.Core.Activities.ActivityKind.TraceWords;
 
     // Comic pages (Phase 22): the page as lettered by the app, and the owner's edits to its words.
     private ComicPageSpec? comic;
@@ -690,8 +725,10 @@ else
         var (s, p, seconds) = (subject, prompt, Seconds);
         redrawNow = now;
         var part = redrawPanel;
+        var word = pictureWord;
         var ok = await ActAsync(sp => comic is not null
                 ? sp.GetRequiredService<DraftEditor>().RedrawComicAsync(Id, Number, part == 0 ? null : part, p, now, by, seconds)
+                : pictureWords.Count > 0 ? sp.GetRequiredService<DraftEditor>().RedrawSmallPictureAsync(Id, Number, word, p, now, by, seconds)
                 : sp.GetRequiredService<DraftEditor>().RedrawPageAsync(Id, Number, s, p, now, by, seconds),
             now ? "Redrawing this page. Stay here to see the new drawing, or carry on with other pages." : "Added to the redraw list. Press \"Redraw\" on the pages screen when you're done.");
         redrawNow = false;
@@ -747,6 +784,20 @@ else
 
         var by = await UserNameAsync();
         var seconds = Seconds;
+        if (pictureWords.Count > 0)
+        {
+            var word = pictureWord;
+            string? locked = null;
+            var done = await ActAsync(async sp => locked = await sp.GetRequiredService<DraftEditor>().ReplaceSmallPictureAsync(Id, Number, word, bytes, by, seconds), "Your picture is on every page that shows it, and the files were laid out again.");
+            if (done && locked is not null)
+            {
+                Message = $"{Message} {locked}";
+            }
+
+            await LoadAsync();
+            return;
+        }
+
         await ActAsync(sp => sp.GetRequiredService<DraftEditor>().ReplaceDrawingAsync(Id, Number, bytes, by, seconds), "Your drawing is on the page, and the files were laid out again.");
         await LoadAsync();
     }

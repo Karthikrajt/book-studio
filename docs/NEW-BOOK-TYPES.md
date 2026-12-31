@@ -8,8 +8,8 @@ says what is approved.
 | Step | What | Who | Waits for |
 | --- | --- | --- | --- |
 | 1 | **Shared first step** (below), one small pull request | Account A | nothing, it is built |
-| 2 | [Phase 55, learning books](../specs/055-learning-books/spec.md): 2 pull requests | Account A | step 1 merged (approved 2026-12-31) |
-| 2 | [Phase 56, puzzle books](../specs/056-puzzle-books/spec.md): 2 pull requests | Account B | step 1 merged (approved 2026-12-31) |
+| 2 | [Phase 55, learning books](../specs/055-learning-books/spec.md): 2 pull requests | Account A | nothing, it is built |
+| 2 | [Phase 56, puzzle books](../specs/056-puzzle-books/spec.md): 2 pull requests | Account B | nothing: step 1 is merged (approved 2026-12-31) |
 | 3 | [Phase 57, kids' journals](../specs/057-kids-journals/spec.md): 1 pull request | whoever is free | first sales, and its own approval |
 
 ```mermaid

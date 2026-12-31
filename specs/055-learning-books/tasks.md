@@ -13,15 +13,15 @@ Approved 2026-12-31. The shared first step is built (`docs/NEW-BOOK-TYPES.md`).
 
 ## Pull request 2: the book
 
-- [ ] T007 Prompts `learning.page-list` and `learning.sheet-check`, with fakes
-- [ ] T008 Generator: words before Gate 1; up to 3 sheets; each picture checked; flags on the pages that use a wrong one
-- [ ] T009 Redraw or upload one picture and rebuild its pages; locked pages stay (tests)
-- [ ] T010 A learning book uses the shared both-sided printing; spine test
-- [ ] T011 Cost estimate by number of sheets; learning price, label and lines in Settings; listing words
-- [ ] T012 New book choice with parts and page count; Gate 1 and Gate 2 screens, checked at phone and desktop width
-- [ ] T013 Whole book through all three gates with fakes; time and file size of 100 pages written down
-- [ ] T014 Older books unchanged: activity plan, page count, price and cost tests
-- [ ] T015 `CLAUDE.md`, `docs/AI-AND-STORES.md`, roadmap; vision check in the pull request
+- [x] T007 Prompts `learning.page-list`, `learning.picture` and `learning.sheet-check`, with fakes
+- [x] T008 Generator: words before Gate 1; up to 3 sheets; each picture checked; flags on the pages that use a wrong one
+- [x] T009 Redraw or upload one picture and rebuild its pages; locked pages stay (tests)
+- [x] T010 A learning book uses the shared both-sided printing; spine test
+- [x] T011 Cost estimate by number of sheets; learning price, label and lines in Settings; listing words
+- [x] T012 New book choice with parts and page count; Gate 1 and Gate 2 screens, checked at phone and desktop width
+- [x] T013 Whole book through all three gates with fakes; time and file size of 100 pages written down (100 seconds on 4 processors with test AI, most of it the three PDFs; print file 21 MB)
+- [x] T014 Older books unchanged: activity plan, page count, price and cost tests
+- [x] T015 `CLAUDE.md`, `docs/AI-AND-STORES.md`, roadmap; vision check in the pull request
 
 ## The owner, after it is live
 

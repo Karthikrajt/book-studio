@@ -30,6 +30,9 @@ public static class LearningRules
     public const int MinWord = 2;
     public const int MaxWord = 8;
 
+    /// <summary>The ages the book can be for; the first is the usual one.</summary>
+    public static IReadOnlyList<string> Ages { get; } = ["3-5", "3-6", "5-7"];
+
     /// <summary>The words of a whole book: one for each letter, then ten more. Three sheets of small pictures.</summary>
     public const int AllWords = 36;
 
@@ -69,6 +72,24 @@ public static class LearningRules
 
     /// <summary>How many small pictures the book needs: whole sheets of <see cref="ActivityRules.Stickers"/>.</summary>
     public static int Pictures(LearningParts parts) => (parts & (LearningParts.Letters | LearningParts.Words)) != 0 ? AllWords : ActivityRules.Stickers;
+
+    /// <summary>What the AI is asked for: one line for each word, with the rule of its place.</summary>
+    public static string WordPlan(LearningParts parts)
+    {
+        var alphabet = Pictures(parts) == AllWords;
+        return string.Join('\n', Enumerable.Range(0, Pictures(parts)).Select(i => $"{i + 1}: " + (!alphabet || i >= Alphabet.Length ? "any word on the theme"
+            : Alphabet[i] == 'X' ? "starts or ends with x" : $"starts with {char.ToLowerInvariant(Alphabet[i])}")));
+    }
+
+    /// <summary>What a page is about, in a few words. No two pages of a book have the same.</summary>
+    public static string Subject(LearningPage page, int number) => page.Spec.Kind switch
+    {
+        ActivityKind.TraceLetter => $"{(char.IsUpper(page.Spec.Words[0][0]) ? "Big" : "Small")} letter {page.Spec.Words[0]} with {page.Spec.Words[1]}",
+        ActivityKind.TraceNumber => $"Number {page.Spec.Words[0]}",
+        ActivityKind.TraceWords => $"Words {string.Join(", ", page.Spec.Words)}",
+        ActivityKind.MatchLetters => $"Match the letters {string.Join(", ", page.Spec.Words)}",
+        _ => $"{page.Name}, page {number}",
+    };
 
     /// <summary>The number of pages to write on.</summary>
     public static int PageCount(LearningParts parts) => WarmUps

@@ -67,7 +67,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 51 | New Year 2027 in the gift shop: countdown, celebration, admin page | **Built** (asked for 2026-12-28) | [`specs/051-new-year`](../specs/051-new-year/spec.md) | S |
 | 53 | 1,083 more characters, and a thing library: 1,305 animals, plants, places, countries, flags and more | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/053-thing-library`](../specs/053-thing-library/spec.md) | M |
 | 52 | Many more stories (1,369), each a story book or a colouring book in one tap | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/052-more-stories`](../specs/052-more-stories/spec.md) | S |
-| 55 | Kids learning books (trace A–Z, numbers 1–20 and first words; letters drawn by the app) | **In progress** (approved 2026-12-31; the shared first step is built) | [`specs/055-learning-books`](../specs/055-learning-books/spec.md) | M |
+| 55 | Kids learning books (trace A–Z, numbers 1–20 and first words; letters drawn by the app) | **Built** 2026-12-31 | [`specs/055-learning-books`](../specs/055-learning-books/spec.md) | M |
 | 56 | Puzzle books (word search, 9 × 9 sudoku, mazes; large print for adults or ages 8 to 12) | **Approved** 2026-12-31, for the owner's second account | [`specs/056-puzzle-books`](../specs/056-puzzle-books/spec.md) | M |
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 
@@ -599,6 +599,8 @@ production-readiness report.
 
 - The owner asked for the plan on 2026-12-31 and chose "Build the full book" on a decision card the same day. Spec: `specs/055-learning-books`.
 - The step shared with Phases 56 and 57 is built (`MadeBook`). No database change, no AI cost.
+- Pull request 135 brought the letter shapes and the pages; the next one the book itself: New book, words, picture sheets, Gates 1 and 2, price and wording.
+- Left for the owner: make one real book, order one printed proof and try it with a child.
 
 ### Phases 56 and 57 – Puzzle books, and kids' journals
 

@@ -20,6 +20,10 @@ public sealed record ActivitySpec
     /// learning book choose their pictures; null for the others.</summary>
     public List<int>? Pictures { get; init; }
 
+    /// <summary>For each place in <see cref="Pictures"/>, the sheet or single picture the page was made with, so its checks stay right when
+    /// a picture is redrawn later.</summary>
+    public List<Guid>? PictureAssetIds { get; init; }
+
     /// <summary>The AI drawing a picture activity is built on (the page's image is the finished puzzle).</summary>
     public Guid? SourceAssetId { get; init; }
 

@@ -339,7 +339,11 @@ public sealed partial class ColouringGenerator(
         var version = book.CurrentVersion ?? throw new InvalidOperationException("The book has no page list.");
         try
         {
-            if (book.Type == BookType.Activity)
+            if (MadeBook.Of(book) == MadeBookKind.Learning)
+            {
+                await EnsureLearningSheetsAsync(book, version, cancellationToken);
+            }
+            else if (book.Type == BookType.Activity)
             {
                 // One sticker sheet for the whole book, before any page that uses its stickers.
                 await EnsureStickerSheetAsync(book, version, cancellationToken);
@@ -400,9 +404,10 @@ public sealed partial class ColouringGenerator(
 
             await CheckAllAsync(book, version, cancellationToken);
 
-            // Automatic checks failed on some pages: redraw them once without bothering the owner.
+            // Automatic checks failed on some pages: redraw them once without bothering the owner. (The small pictures of a learning
+            // book were drawn again with their sheet.)
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
-            var failed = version.Pages.Where(p => p.Flagged && p.CanAutoRedo(maxRedos) && ImageCheckFailed(p)).ToList();
+            var failed = version.Pages.Where(p => p.Flagged && p.CanAutoRedo(maxRedos) && ImageCheckFailed(p) && ActivitySpec.Parse(p.Text)?.Pictures is null).ToList();
             if (failed.Count > 0)
             {
                 book.MoveTo(BookStatus.ChecksFailed, $"{failed.Count} page(s) failed checks; redrawing");
@@ -496,8 +501,34 @@ public sealed partial class ColouringGenerator(
         {
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
             var kept = new List<int>();
+            var (redrawn, locked) = (new HashSet<int>(), new HashSet<int>());
             foreach (var page in version.Pages.Where(p => p.RedoRequested).ToList())
             {
+                if (await PictureToRedrawAsync(book, page, cancellationToken) is { } place)
+                {
+                    // A learning page: one of its small pictures is drawn again, once for all the pages that show it.
+                    if (page.CanRedo(maxRedos) && !redrawn.Contains(place))
+                    {
+                        page.RedoCount++;
+                        try
+                        {
+                            locked.UnionWith(await RedrawSmallPictureAsync(book, version, place, page.RedoNote, cancellationToken));
+                            redrawn.Add(place);
+                        }
+                        catch (AiServiceException ex) when (ex.SafetyRefused)
+                        {
+                            page.RedoCount--;
+                            kept.Add(page.Number);
+                            await KeptPictureAsync(book, page, ex, cancellationToken);
+                        }
+                    }
+
+                    page.RedoRequested = false;
+                    page.RedoSubject = null;
+                    await db.SaveChangesAsync(cancellationToken);
+                    continue;
+                }
+
                 var subject = page.Subject;
                 if (page.CanRedo(maxRedos) || (RedoCost(book, page) == 0 && !page.Locked))
                 {
@@ -527,7 +558,7 @@ public sealed partial class ColouringGenerator(
 
             await CheckAllAsync(book, version, cancellationToken);
             await LayoutAsync(book, version, cancellationToken);
-            book.MoveTo(BookStatus.DraftReady, RedrawnNote(kept));
+            book.MoveTo(BookStatus.DraftReady, $"{RedrawnNote(kept)} {LockedNote(locked)}".Trim() is { Length: > 0 } after ? after : null);
             db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Redrawn pages ready: {book.Title}" });
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -573,7 +604,7 @@ public sealed partial class ColouringGenerator(
 
         var coverIndex = 0;
         var examples = book.Type == BookType.ColourByExample ? new List<LayoutExample>() : null;
-        var texts = settings.Texts.For(book.Type).ForReaders(book.AgeRange);
+        var texts = settings.Texts.For(book).ForReaders(book.AgeRange);
         var activityBook = book.Type == BookType.Activity;
         var answers = new List<LayoutAnswer>();
         foreach (var page in version.Pages.OrderBy(p => p.Number))
@@ -660,10 +691,29 @@ public sealed partial class ColouringGenerator(
             FollowQr = settings.FollowLink.Length > 0 ? QrCode.Png(settings.FollowLink) : null,
         };
 
-        var interior = ColouringBookLayout.Interior(layoutBook);
+        // The three long files hold every page. Two at a time: a learning book has 100 pages, and the server has two processors.
+        byte[] interior = [], printable = [];
+        var others = new System.Collections.Concurrent.ConcurrentDictionary<PrintableSize, byte[]>();
+        List<Action> longFiles =
+        [
+            () => interior = ColouringBookLayout.Interior(layoutBook),
+            () => printable = ColouringBookLayout.Printable(layoutBook, PrintableSize.Letter),
+            .. PrintableSize.All.Where(s => s != PrintableSize.Letter).Select(size => (Action)(() =>
+            {
+                // Laid out for this paper, with a full-picture cover cut to its shape from the original picture.
+                var sized = settings.FullPictureCover && rawCoverArt is not null
+                    ? layoutBook with { CoverArt = FullFrontArt(rawCoverArt, size.Aspect, wordsInPicture) }
+                    : layoutBook;
+                others[size] = ColouringBookLayout.Printable(sized, size);
+            })),
+        ];
+        await Parallel.ForEachAsync(longFiles, new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = cancellationToken }, (make, _) =>
+        {
+            make();
+            return ValueTask.CompletedTask;
+        });
         var cover = ColouringBookLayout.Cover(layoutBook);
         var front = ColouringBookLayout.FrontCoverImage(layoutBook);
-        var printable = ColouringBookLayout.Printable(layoutBook, PrintableSize.Letter);
         var preview = ColouringBookLayout.FullCoverImage(layoutBook);
 
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
@@ -673,14 +723,11 @@ public sealed partial class ColouringGenerator(
         await files.SaveAsync(version.CoverPdfPath, cover, cancellationToken);
         await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), front, cancellationToken);
         await files.SaveAsync(version.PrintablePdfPath, printable, cancellationToken);
-        foreach (var size in PrintableSize.All.Where(s => s != PrintableSize.Letter))
+        foreach (var (size, file) in others)
         {
-            // Laid out for this paper, with a full-picture cover cut to its shape from the original picture.
-            var sized = settings.FullPictureCover && rawCoverArt is not null
-                ? layoutBook with { CoverArt = FullFrontArt(rawCoverArt, size.Aspect, wordsInPicture) }
-                : layoutBook;
-            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), ColouringBookLayout.Printable(sized, size), cancellationToken);
+            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), file, cancellationToken);
         }
+
         await files.SavePreviewsAsync(book.Id, version.Number, ColouringBookLayout.PrintablePreviews(layoutBook, BookFiles.PreviewCount), cancellationToken);
         await files.SaveAsync(BookFiles.CoverPreview(book.Id, version.Number), preview, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -957,7 +1004,9 @@ public sealed partial class ColouringGenerator(
         // The cover of a drawing book shows some of its characters as they look inside.
         var tale = LibraryStars.HasOwnPages(book.Type) ? library.CoverMembers(book).Take(CoverCharacters).Select(c => c.Describe()).ToList() : [];
         // A flag or a real person is never on the cover.
-        var things = tale.Count == 0 && library.Members(book).Count > 0 ? [ThingRules.CoverScene] : version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
+        var things = tale.Count == 0 && library.Members(book).Count > 0 ? [ThingRules.CoverScene]
+            : MadeBook.Of(book) == MadeBookKind.Learning ? StickerNames(version).Take(4)
+            : version.Pages.OrderBy(p => p.Number).Take(4).Select(p => p.Name ?? p.Subject);
         if (string.IsNullOrWhiteSpace(hero) && tale.Count > 0)
         {
             hero = string.Join(" ", tale);

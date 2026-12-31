@@ -82,6 +82,91 @@ public sealed class DraftEditor(
         }
     }
 
+    /// <summary>Asks for one small picture of a learning page to be drawn again (paid; it uses one of the page's redraws). It then goes on
+    /// every page that shows it. <paramref name="word"/> is the picture's word.</summary>
+    public async Task RedrawSmallPictureAsync(Guid bookId, int pageNumber, string word, string prompt, bool now, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        var (book, version) = await LoadDraftAsync(bookId, cancellationToken);
+        var page = PageOf(version, pageNumber);
+        PictureOf(version, page, word);
+        var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+        if (!page.CanRedo(maxRedos))
+        {
+            throw new InvalidOperationException(page.Locked
+                ? "This page is locked. Unlock it to redraw its picture."
+                : $"Page {page.Number} already used its {maxRedos} redraws. Upload your own picture, keep it, or reject the book.");
+        }
+
+        prompt = prompt.Trim();
+        if (prompt.Length > 0 && safety.Check(prompt) is { Count: > 0 } problems)
+        {
+            throw new InvalidOperationException("That prompt can't be used in a children's book: " + string.Join("; ", problems));
+        }
+
+        page.RedoRequested = true;
+        page.RedoNote = prompt.Length > 0 ? Truncate(prompt, 1000) : "Draw it again, clearer and simpler";
+        page.RedoSubject = word;
+        Edit(book, version, page, $"Page {page.Number} prompt", "", $"{word}: {page.RedoNote}", by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+        if (now)
+        {
+            await workflow.RedoDraftAsync(bookId, by, cancellationToken);
+        }
+    }
+
+    /// <summary>Puts the owner's own small picture for one word on every page of a learning book that shows it, in a new version. Returns a
+    /// sentence about the locked pages that keep the old picture, or null.</summary>
+    public async Task<string?> ReplaceSmallPictureAsync(Guid bookId, int pageNumber, string word, byte[] image, string by, int seconds, CancellationToken cancellationToken = default)
+    {
+        if (image.Length == 0 || image.Length > MaxUploadBytes)
+        {
+            throw new InvalidOperationException("Use a PNG or JPEG of up to 15 MB.");
+        }
+
+        GreyBitmap cleaned;
+        try
+        {
+            cleaned = LineArtProcessor.Clean(image);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not InvalidOperationException)
+        {
+            throw new InvalidOperationException("That file could not be read as a picture. Use a PNG or JPEG.");
+        }
+
+        var (book, current) = await LoadDraftAsync(bookId, cancellationToken);
+        if (PageOf(current, pageNumber).Locked)
+        {
+            throw new InvalidOperationException("This page is locked. Unlock it to change its picture.");
+        }
+
+        PictureOf(current, PageOf(current, pageNumber), word);
+        var version = NextVersion(book, current, $"The owner's own picture for \"{word}\"");
+        var page = PageOf(version, pageNumber);
+        var before = page.ImageAssetId?.ToString() ?? "";
+        page.RedoRequested = false;
+        page.RedoSubject = null;
+        var locked = await generator.UseOwnSmallPictureAsync(book, version, PictureOf(version, page, word), image, cleaned, cancellationToken);
+        Edit(book, version, page, $"Page {page.Number} drawing", before, $"Own picture for \"{word}\"", by, seconds);
+        await db.SaveChangesAsync(cancellationToken);
+        await LayoutAsync(book, version, cancellationToken);
+        return ColouringGenerator.LockedNote(locked);
+    }
+
+    /// <summary>The place of a word's picture on a learning page.</summary>
+    private static int PictureOf(BookVersion version, Page page, string word)
+    {
+        var words = ColouringGenerator.StickerNames(version);
+        return (ActivitySpec.Parse(page.Text)?.Pictures ?? []).Where(p => p < words.Count && words[p] == word).Select(p => (int?)p).FirstOrDefault()
+            ?? throw new InvalidOperationException($"Page {page.Number} has no picture for \"{word}\".");
+    }
+
+    /// <summary>The words whose small pictures are on a learning page, or none on other pages.</summary>
+    public static IReadOnlyList<string> SmallPictureWords(BookVersion version, Page page)
+    {
+        var words = ColouringGenerator.StickerNames(version);
+        return [.. (ActivitySpec.Parse(page.Text)?.Pictures ?? []).Where(p => p < words.Count).Select(p => words[p])];
+    }
+
     /// <summary>Puts the owner's own drawing on a page. It is cleaned up like an AI drawing, checked, and
     /// saved in a new version; the print files are laid out again.</summary>
     public async Task ReplaceDrawingAsync(Guid bookId, int pageNumber, byte[] image, string by, int seconds, CancellationToken cancellationToken = default)

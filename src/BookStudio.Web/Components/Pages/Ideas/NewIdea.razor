@@ -2,6 +2,7 @@
 @using System.ComponentModel.DataAnnotations
 @using System.Text.Json
 @using System.Text.Json.Nodes
+@using BookStudio.Core.Activities
 @using BookStudio.Core.Ai
 @using BookStudio.Core.Books
 @using BookStudio.Core.Characters
@@ -55,11 +56,12 @@
                 </div>
                 <label class="field">
                     <span>Kind of book</span>
-                    <InputSelect @bind-Value="form.Type" @bind-Value:after="TypeChanged">
+                    <InputSelect @bind-Value="KindOfBook" @bind-Value:after="TypeChanged">
                         <option value="@BookType.Colouring">Colouring book</option>
                         <option value="@BookType.ColourByExample">Colouring with example</option>
                         <option value="@BookType.HowToDraw">How to draw book</option>
                         <option value="@BookType.Activity">Activity book (mazes, dot-to-dot, puzzles)</option>
+                        <option value="@LearningKind">Learning book (A–Z, numbers, first words)</option>
                         <option value="@BookType.PictureStory">Picture story (full colour)</option>
                         <option value="@BookType.StoryCollection">Story collection (several short stories)</option>
                         <option value="@BookType.Comic">Comic story (panels and speech bubbles)</option>
@@ -70,6 +72,7 @@
                         BookType.HowToDraw => $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover.",
                         BookType.Comic => "A full-colour comic: 3 or 4 panels a page with speech bubbles. You read the whole script before any picture is drawn; the app writes every word in the bubbles, so they are always spelled right.",
                         BookType.StoryCollection => "Several short stories in one book. You give the idea for each story; each one is written, then drawn, and waits for your OK before the next.",
+                        BookType.Activity when form.Learning => "A write-in book: trace the letters, the numbers and first words, with small pictures to colour. The app draws every letter and number itself; the AI only draws the small pictures and the cover. Dishu and Ruva are on the cover.",
                         BookType.Activity => "Puzzles on one theme: mazes, dot-to-dot, spot the difference, matching and more, with the answers at the back. Most puzzles are made by the app for free; only a few pages need an AI picture.",
                         BookType.ColourByExample => "Each page has a small finished picture in colour at the top right, with a colour guide, and the same picture big below it to colour. Characters of old tales, such as Hanuman, come from the character library. For any other idea the app invents new characters; real film stars and film characters can't be sold.",
                         _ => "Black-and-white pictures for children to colour.",
@@ -83,7 +86,33 @@
                         <span class="validation-message">Write the idea in a line.</span>
                     }
                 </label>
-                @if (form.Type == BookType.Activity)
+                @if (Learning)
+                {
+                    <fieldset class="field" aria-describedby="learning-hint">
+                        <legend>What the child practises</legend>
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="form.Letters" />
+                            <span><strong>Letters A to Z</strong><br /><span class="muted small">A page for each big and each small letter, and letter games. @(Alphabet) pages.</span></span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="form.Numbers" />
+                            <span><strong>Numbers 1 to @LearningRules.LastNumber</strong><br /><span class="muted small">A page for each number with things to count, and counting games. @(LearningRules.LastNumber + LearningRules.CountingPages) pages.</span></span>
+                        </label>
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="form.FirstWords" />
+                            <span><strong>First words</strong><br /><span class="muted small">Three words a page, each beside its picture. @(LearningRules.AllWords / LearningRules.WordsPerPage) pages.</span></span>
+                        </label>
+                        @if (Parts == LearningParts.None)
+                        {
+                            <span class="validation-message" role="alert">Tick at least one part.</span>
+                        }
+                        else
+                        {
+                            <span class="field-hint" id="learning-hint">With @LearningRules.WarmUps warm-up pages: @LearningRules.PageCount(Parts) pages to write on, @LearningRules.PrintedPages(Parts) printed pages. @(LearningRules.PrintedPages(Parts) < 80 ? "Up to 110 pages, printing costs the same, so more parts make a better buy." : "")</span>
+                        }
+                    </fieldset>
+                }
+                else if (form.Type == BookType.Activity)
                 {
                     <label class="field">
                         <span>Activities</span>
@@ -293,12 +322,22 @@
                     <label class="field">
                         <span>Age range</span>
                         <InputSelect @bind-Value="form.AgeRange">
-                            @foreach (var range in AgeRanges)
+                            @foreach (var range in Learning ? LearningRules.Ages : AgeRanges)
                             {
                                 <option>@range</option>
                             }
                         </InputSelect>
                     </label>
+                    @if (Learning)
+                    {
+                        <div class="field">
+                            <span>Pages</span>
+                            <strong>@LearningRules.PageCount(Parts) pages to write on</strong>
+                            <span class="field-hint">The parts you ticked decide this. The printed book has @LearningRules.PrintedPages(Parts) pages, on both sides of the paper.</span>
+                        </div>
+                    }
+                    else
+                    {
                     <label class="field">
                         <span>@(form.Type switch { BookType.PictureStory => "Story pages", BookType.Comic => "Comic pages", BookType.StoryCollection => "Stories", BookType.Activity => "Activity pages", BookType.ColourByExample => "Pictures", _ => "Drawings" })</span>
                         <InputNumber @bind-Value="form.PageCount" min="@MinCount" max="@MaxCount" />
@@ -311,7 +350,14 @@
                             _ => $"Between {MinCount} and 80.",
                         })</span>
                     </label>
+                    }
                 </div>
+                @if (Learning)
+                {
+                    <p class="field-hint">Learning books are in English for now: Tamil letters need their own shapes.</p>
+                }
+                else
+                {
                 <label class="field">
                     <span>Language</span>
                     <InputSelect @bind-Value="form.Language" aria-describedby="language-hint">
@@ -322,6 +368,7 @@
                     </InputSelect>
                     <span class="field-hint" id="language-hint">English unless you choose another. Tamil books are written in Tamil and printed with a Tamil font.</span>
                 </label>
+                }
                 @if (KiteSquad.CanBe(form.Type) && !OwnPages && tales.Count == 0)
                 {
                     <label class="checkbox">
@@ -375,7 +422,7 @@
                 {
                     <p class="field-hint">A book for adults has a grown-up style and only its own characters. Dishu and Ruva are not in it, also not on the cover.</p>
                 }
-                else if (!Squad && !Anime && !OwnPages && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                else if (!Learning && !Squad && !Anime && !OwnPages && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                 {
                     <label class="field">
                         <span>Dishu and Ruva inside the book</span>
@@ -413,8 +460,8 @@
                 <dl class="summary-list">
                     <dt>Idea</dt><dd>@form.Idea</dd>
                     <dt>Title</dt><dd>@(string.IsNullOrWhiteSpace(form.Title) ? "Suggested by the AI" : form.Title)</dd>
-                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad || Anime ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · @GrownUps.Label(form.AgeRange) · @form.PageCount @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @form.Language</dd>
-                    @if (!Squad && !Anime && !WithoutBrothers && !OwnPages && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
+                    <dt>Book</dt><dd>@(form.Type switch { BookType.PictureStory => "Picture story", BookType.Comic => Squad || Anime ? "Comic story" : form.OwnCast || !hasHeroes ? "Comic story (own characters)" : "Comic story with Dishu and Ruva", BookType.StoryCollection => $"Story collection ({form.StoryKind})", BookType.HowToDraw => "How to draw book", BookType.Activity when form.Learning => $"Learning book ({string.Join(", ", MadeBook.Choices(LearningText))})", BookType.Activity => string.IsNullOrEmpty(form.Activity) ? "Activity book (mixed)" : $"Activity book ({ActivityName()})", BookType.ColourByExample => "Colouring book with a coloured example", _ => "Colouring book" }) · @GrownUps.Label(form.AgeRange) · @(Learning ? LearningRules.PageCount(Parts) : form.PageCount) @(form.Type switch { BookType.PictureStory => "story pages", BookType.Comic => "comic pages", BookType.StoryCollection => "stories", BookType.Activity when form.Learning => "pages to write on", BookType.Activity => "activity pages", BookType.ColourByExample => "pictures", _ => "drawings" }) · @(Learning ? BookLanguages.English : form.Language)</dd>
+                    @if (!Learning && !Squad && !Anime && !WithoutBrothers && !OwnPages && hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw or BookType.Comic))
                     {
                         <dt>Dishu and Ruva</dt><dd>@HeroPresenceRules.Label(form.HeroPresence)@(form.Superheroes ? " · superhero outfits" : "")</dd>
                     }
@@ -580,7 +627,7 @@
     private void Next()
     {
         ideaMissing = step == 1 && string.IsNullOrWhiteSpace(form.Idea);
-        if (!ideaMissing && StarsProblem is null && TalesProblem is null && ThingsProblem is null)
+        if (!ideaMissing && !(Learning && Parts == LearningParts.None) && StarsProblem is null && TalesProblem is null && ThingsProblem is null)
         {
             step++;
             if (step == 2 && !squadChosen && KiteSquad.IsSuggested(form.Theme, form.Idea) && KiteSquad.CanBe(form.Type) && !form.KiteSquad && !OwnPages && tales.Count == 0)
@@ -637,10 +684,10 @@
     }
 
     /// <summary>The book has Dishu and Ruva in it and can dress them as superheroes.</summary>
-    private bool CanBeSuperheroes => hasHeroes && !Squad && !OwnPages && tales.Count == 0 && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
+    private bool CanBeSuperheroes => !Learning && hasHeroes && !Squad && !OwnPages && tales.Count == 0 && !IsHistory && Superheroes.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     /// <summary>Dishu and Ruva are in the book in their everyday clothes, so their friends can join.</summary>
-    private bool CanHaveFriends => !WithoutBrothers && friendNames.Length > 0 && hasHeroes && !Squad && !Anime && !OwnPages && !IsHistory && !(CanBeSuperheroes && form.Superheroes)
+    private bool CanHaveFriends => !Learning && !WithoutBrothers && friendNames.Length > 0 && hasHeroes && !Squad && !Anime && !OwnPages && !IsHistory && !(CanBeSuperheroes && form.Superheroes)
         && Friends.CanBe(form.Type, form.Type == BookType.Comic && form.OwnCast ? HeroPresence.None : null);
 
     private string friendNames = "";
@@ -810,7 +857,7 @@
         var ok = await ActAsync(async sp =>
         {
             var book = await sp.GetRequiredService<BookWorkflow>().CreateIdeaAsync(
-                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad, HasStars ? [.. stars.Select(s => s.Id)] : null, CanHaveFriends && form.Friends, tales.Count > 0 ? [.. tales.Select(t => t.Id)] : null, HasThings ? [.. things.Select(t => t.Id)] : null, Anime), by);
+                new BookStudio.Infrastructure.Books.NewIdea(form.Type, form.Idea, form.Title ?? "", form.Theme ?? "", form.AgeRange, form.Type switch { BookType.PictureStory => StoryRules.ClampStoryPages(form.PageCount), BookType.Comic => ComicRules.ClampPages(form.PageCount), BookType.StoryCollection => StoryPartRules.ClampStories(form.PageCount), _ => form.PageCount }, form.Series, form.PenName, form.Language, form.Type == BookType.Comic ? (form.OwnCast || !hasHeroes ? HeroPresence.None : HeroPresence.EveryPage) : hasHeroes && form.Type is not (BookType.PictureStory or BookType.StoryCollection or BookType.HowToDraw) ? form.HeroPresence : null, CanBeSuperheroes && form.Superheroes, form.Type switch { BookType.StoryCollection => form.StoryKind, BookType.PictureStory or BookType.Comic => form.OneStoryKind, BookType.Activity => form.Learning ? LearningText : form.Activity, _ => null }, form.Type == BookType.StoryCollection ? form.StoryConcepts : null, form.FinerPictures, Squad, HasStars ? [.. stars.Select(s => s.Id)] : null, CanHaveFriends && form.Friends, tales.Count > 0 ? [.. tales.Select(t => t.Id)] : null, HasThings ? [.. things.Select(t => t.Id)] : null, Anime), by);
             id = book.Id;
             if (SuggestionId is { } suggestion)
             {
@@ -826,6 +873,12 @@
     /// <summary>Each kind of book starts at its usual size when the count is outside its range.</summary>
     private void TypeChanged()
     {
+        if (Learning)
+        {
+            form.AgeRange = LearningRules.Ages.Contains(form.AgeRange) ? form.AgeRange : LearningRules.Ages[0];
+            form.Language = BookLanguages.English;
+        }
+
         StartStories();
         // The idea the app wrote follows the kind of book; the owner's own words stay.
         if (stars.Count > 0 && LibraryStars.HasOwnPages(form.Type) && (form.Idea == LibraryStars.DrawingIdea(BookType.HowToDraw, stars) || form.Idea == LibraryStars.DrawingIdea(BookType.Colouring, stars)))
@@ -850,6 +903,24 @@
             };
         }
     }
+
+    /// <summary>A learning book is an activity book with a page list of its own, and has its own line in the list of kinds.</summary>
+    private const string LearningKind = "Learning";
+
+    private string KindOfBook
+    {
+        get => Learning ? LearningKind : form.Type.ToString();
+        set => (form.Learning, form.Type) = value == LearningKind ? (true, BookType.Activity) : (false, Enum.Parse<BookType>(value));
+    }
+
+    private bool Learning => form.Learning && form.Type == BookType.Activity;
+
+    private static int Alphabet => LearningRules.Alphabet.Length * 2 + LearningRules.LetterGames;
+
+    private LearningParts Parts => (form.Letters ? LearningParts.Letters : 0) | (form.Numbers ? LearningParts.Numbers : 0) | (form.FirstWords ? LearningParts.Words : 0);
+
+    /// <summary>With no part ticked, the workflow refuses the book and says why.</summary>
+    private string LearningText => Parts == LearningParts.None ? MadeBook.Text(MadeBookKind.Learning, []) : LearningRules.Text(Parts);
 
     private string ActivityName() => BookStudio.Core.Activities.ActivityRules.Parse(form.Activity) is { } kind ? BookStudio.Core.Activities.ActivityRules.Label(kind) : form.Activity;
 
@@ -924,6 +995,12 @@
 
         /// <summary>An activity book's one activity, or empty for a mixed book.</summary>
         public string Activity { get; set; } = "";
+
+        /// <summary>A learning book (an activity book the app plans), and the parts the owner ticked.</summary>
+        public bool Learning { get; set; }
+        public bool Letters { get; set; } = true;
+        public bool Numbers { get; set; } = true;
+        public bool FirstWords { get; set; } = true;
 
         [StringLength(Book.MaxStoryConceptsLength)]
         public string? StoryConcepts { get; set; }

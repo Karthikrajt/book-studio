@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using BookStudio.Core.Activities;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
@@ -43,7 +44,9 @@ public sealed class ListingBuilder(
             ["title"] = book.Title,
             ["type"] = book.Type == BookType.ColourByExample
                 ? "Colouring book with a coloured example: at the top right of each page a small finished picture in colour, beside it the names of its colours, and below it the same picture, large, to colour; each page has a blank back"
-                : book.TypeLabel,
+                : MadeBook.Of(book) == MadeBookKind.Learning
+                    ? $"Learning book to write in, printed on both sides: the child practises {string.Join(", ", MadeBook.Choices(book.StoryKind))} by tracing and writing; small pictures to colour; say what the child practises and never promise a result at school"
+                    : book.TypeLabel,
             ["theme"] = book.Theme,
             ["ageRange"] = book.AgeRange,
             ["pageCount"] = pages.Count.ToString(),
@@ -78,7 +81,7 @@ public sealed class ListingBuilder(
         var disclosure = settings.Disclosure;
         var onGumroad = await gumroad.TokenAsync(cancellationToken) is not null;
 
-        foreach (var (store, format, price, currency, words) in Products(settings, book.Type, keywords, tags))
+        foreach (var (store, format, price, currency, words) in Products(settings, book.Type, keywords, tags, book.StoryKind))
         {
             if (!stores.Value.Rules.Any(r => r.Store == store && r.Offers(format)) || (store == Store.Gumroad && !onGumroad))
             {
@@ -149,11 +152,11 @@ public sealed class ListingBuilder(
     }
 
     /// <summary>The products a kind of book is sold as, with the prices from Settings.</summary>
-    public static IEnumerable<(Store Store, BookFormat Format, decimal Price, string Currency, List<string> Keywords)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags)
+    public static IEnumerable<(Store Store, BookFormat Format, decimal Price, string Currency, List<string> Keywords)> Products(BookStudio.Infrastructure.Settings.BookDefaults settings, BookType type, List<string> keywords, List<string> tags, string? storyKind = null)
     {
         if (type is BookType.Colouring or BookType.Activity or BookType.HowToDraw)
         {
-            yield return (Store.Kdp, BookFormat.Paperback, settings.KdpPaperbackPriceUsd, "USD", keywords);
+            yield return (Store.Kdp, BookFormat.Paperback, MadeBook.Of(type, storyKind) == MadeBookKind.Learning ? settings.LearningPaperbackPriceUsd : settings.KdpPaperbackPriceUsd, "USD", keywords);
         }
         else if (type == BookType.ColourByExample)
         {

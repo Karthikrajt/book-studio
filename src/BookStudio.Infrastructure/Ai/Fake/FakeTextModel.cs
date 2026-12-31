@@ -22,6 +22,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "colouring.page-list" => PageList(Get(v, "theme", "Animals"), int.TryParse(Get(v, "count", "30"), out var n) ? n : 30, Get(v, "ageRange", "4-8"), Get(v, "heroes", "")),
             "trend.find" => Topics(Get(v, "topics", "")),
             "activity.page-list" => ActivityPlan(Get(v, "theme", "Rainy day"), Get(v, "Pages", "1: Maze")),
+            "learning.page-list" => LearningWords(Get(v, "theme", "Farm")),
             "listing.write" => Listing(Get(v, "title", "Colouring Book"), Get(v, "theme", "animals"), Get(v, "ageRange", "4-8"), Get(v, "pageCount", "30")),
             "story.plan" => Outline(Get(v, "idea", "a happy day"), int.TryParse(Get(v, "count", "16"), out var planned) ? planned : 16),
             "story.write" => Story(Get(v, "theme", "a happy day"), int.TryParse(Get(v, "count", "16"), out var pages) ? pages : 16, Get(v, "heroes", "none")),
@@ -123,6 +124,16 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             : [];
         return new { title = One("title"), subtitle = One("subtitle"), blurb = One("blurb"), helps = Many("helps"), talk = Many("talk"), texts = Many("texts") };
     }
+
+    /// <summary>A stand-in learning book: the app's own words, with one that breaks a rule for the app to replace.</summary>
+    private static object LearningWords(string theme) => new
+    {
+        title = $"My First {theme} Letters and Numbers",
+        subtitle = "Trace, count and write",
+        blurb = "Trace every letter from A to Z, write the numbers and read your first words. Each page has a big shape to follow and a small picture to colour.",
+        helps = new[] { "Practise pencil control", "Learn letters and numbers", "Read first words", "Count small things" },
+        words = BookStudio.Core.Activities.LearningRules.OwnWords.Select((w, i) => i == 1 ? "hen house" : w).ToArray(),
+    };
 
     /// <summary>A stand-in activity plan: one page for each line the app sent, with a title, an instruction and,
     /// where the activity needs them, words.</summary>

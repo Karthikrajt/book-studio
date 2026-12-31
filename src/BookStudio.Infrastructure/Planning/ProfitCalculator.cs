@@ -27,9 +27,12 @@ public sealed class ProfitCalculator(
     public async Task<IReadOnlyList<ProductProfit>> ForTypeAsync(BookType type, int count, string? storyKind = null, CancellationToken cancellationToken = default)
     {
         var settings = await defaults.GetAsync(cancellationToken);
-        var pages = PlannedPages(type, count, BookStudio.Core.Activities.MadeBook.BlankBacks(type, storyKind, settings.BlankBacks));
+        // A learning book's parts fix all its pages, the answers too.
+        var pages = BookStudio.Core.Activities.MadeBook.Of(type, storyKind) == BookStudio.Core.Activities.MadeBookKind.Learning
+            ? BookStudio.Core.Activities.LearningRules.PrintedPages(BookStudio.Core.Activities.LearningRules.Parts(storyKind))
+            : PlannedPages(type, count, BookStudio.Core.Activities.MadeBook.BlankBacks(type, storyKind, settings.BlankBacks));
         var onGumroad = await gumroad.TokenAsync(cancellationToken) is not null;
-        return [.. ListingBuilder.Products(settings, type, [], [])
+        return [.. ListingBuilder.Products(settings, type, [], [], storyKind)
             .Where(p => stores.Value.Rules.Any(r => r.Store == p.Store && (r.Formats.Count == 0 || r.Formats.Contains(p.Format))))
             .Where(p => p.Store != Store.Gumroad || onGumroad)
             .Select(p => new ProductProfit(p.Store, p.Format, p.Price, Calculate(p.Store, p.Format, p.Price, type, pages)))];

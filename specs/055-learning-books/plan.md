@@ -33,7 +33,7 @@ asks for `BookType.Activity` would need a second answer.
   data. A font can't be used: it has outlines, not the line a pencil follows.
 - **`ActivityKind`**: `TraceLetter`, `TraceNumber`, `TraceWords`, `MatchLetters` (their names are added in the shared first step).
 - **Prompts** (versioned rows): `learning.page-list` (36 words with pictures, title, blurb) and `learning.sheet-check` (is each numbered picture
-  the thing it should be?). The sheet itself uses `activity.sticker-sheet`.
+  the thing it should be?), and `learning.picture` (one picture drawn again at Gate 2). The sheet itself uses `activity.sticker-sheet`.
 - **Settings**: learning cover label, welcome and closing lines, paperback price (9.99).
 
 ## Files
@@ -51,7 +51,7 @@ asks for `BookType.Activity` would need a second answer.
 3. **After Gate 1**, the sheets are drawn and checked picture by picture. A sheet with a wrong picture is drawn once more. A picture that is
    still wrong flags its pages.
 4. The app draws all pages free of charge and proves each one: every stroke is inside the page, the letter is the planned one, and the picture is there.
-5. **A redraw at Gate 2** draws that one picture alone with `activity.picture`, uses one of the page's 3 redos, and rebuilds every page that
+5. **A redraw at Gate 2** draws that one picture alone with `learning.picture`, uses one of the page's 3 redos, and rebuilds every page that
    shows it, except locked ones, which are named.
 
 Letters-only and numbers-only books draw only the sheets they need.

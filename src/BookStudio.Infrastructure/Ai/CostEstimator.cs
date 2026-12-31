@@ -14,6 +14,8 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         BookType.StoryCollection => EstimateCollectionInr(book, picturesPerStory, referencesPerPage, referencesOnCover),
         BookType.Comic => EstimateComicInr(book, referencesPerPage, referencesOnCover),
         BookType.PictureStory => EstimateStoryBookInr(book, referencesPerPage, referencesOnCover),
+        BookType.Activity when BookStudio.Core.Activities.MadeBook.Of(book) == BookStudio.Core.Activities.MadeBookKind.Learning =>
+            EstimateActivityInr(0, 0, referencesOnCover, sheets: BookStudio.Core.Activities.LearningRules.Pictures(BookStudio.Core.Activities.LearningRules.Parts(book.StoryKind)) / BookStudio.Core.Activities.ActivityRules.Stickers),
         BookType.Activity => EstimateActivityInr(paidPages ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), referencesPerPage, referencesOnCover, gateway.PageShare(book)),
         _ => EstimateBookInr(book, referencesPerPage, referencesOnCover),
     };
@@ -40,7 +42,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     /// one check each, with a 30% redraw allowance); the app makes the other puzzles free. Plus the sticker sheet and
     /// its check, the colour cover and its check, the plan, the listing and the visual bible.
     /// <paramref name="paidPages"/> is the number of picture-activity pages in the plan.</summary>
-    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0, decimal pageShare = 1m)
+    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0, decimal pageShare = 1m, int sheets = 1)
     {
         var none = new Dictionary<string, string>();
         var drawing = image.EstimateCostUsd(new ImageRequest("activity.picture", new string('x', 600), 1024, 1536, References: Pictures(referencesPerPage)));
@@ -51,7 +53,7 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var plan = text.EstimateCostUsd(new TextRequest("activity.page-list", new string('x', 4000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
-        var usd = Math.Max(0, paidPages) * (drawing * pageShare + check) * 1.3m + stickers + cover + plan + listing + bible;
+        var usd = Math.Max(0, paidPages) * (drawing * pageShare + check) * 1.3m + stickers * (sheets > 1 ? sheets * 1.3m : 1) + cover + plan + listing + bible;
         return gateway.ToInr(usd);
     }
 

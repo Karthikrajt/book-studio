@@ -142,6 +142,19 @@ The years, the number of facts and the names never used (Gandhi, Nehru, Shivaji)
 `src/bookstudio.json`. The prompts are `history.facts`, `history.people`, `history.rules`, `history.pictures` and
 `history.fact-check`. The search price is `Ai__OpenAi__WebSearchUsd`; check it when OpenAI changes its prices.
 
+### Learning books
+
+"Learning book (A–Z, numbers, first words)" in New book makes a write-in book in English (`specs/055-learning-books`). The app draws every letter,
+number and word itself (`LearningRules`, `LetterStrokes`). The AI is used for three things only:
+
+- `learning.page-list`: one text call before Gate 1 for the words. A word that breaks a rule is replaced by one of the app's own.
+- `activity.sticker-sheet`: 3 sheets of 12 small pictures (1 for a book with only numbers), then the cover.
+- `learning.sheet-check`: each picture is checked against its word. A sheet with a wrong picture is drawn once more, and each word gets the
+  better of its two pictures. A picture that is still wrong flags its pages.
+
+At Gate 2, `learning.picture` draws one small picture again (paid, one of the page's 3 redraws), or the owner uploads their own (free). It goes
+on every page that shows it, except locked pages. The price ($9.99) and the wording are in Settings → Book defaults.
+
 ## Changing, trying and comparing prompts
 
 Settings → AI prompts holds every prompt the app sends, grouped by step (Ideas, Planning, Drawing, Covers, Checks,
