@@ -94,7 +94,7 @@ else
             @if (book.StatusNote is { Length: > 0 } statusNote)
             {
                 <p class="@(stopped ? "form-error" : "")">@statusNote</p>
-                @if (statusNote.StartsWith("Stopped:"))
+                @if (statusNote.StartsWith("Stopped:") && !BookStudio.Core.Ai.PictureRefusal.IsNote(statusNote))
                 {
                     <p><a href="settings?part=ai">Open Settings → AI service</a></p>
                 }

@@ -127,6 +127,7 @@ public static class DependencyInjection
         services.AddScoped<ListingBuilder>();
         services.AddScoped<Publisher>();
         services.AddScoped<BookWorkflow>();
+        services.AddScoped<RefusedPictures>();
         services.AddScoped<DatabaseBackup>();
         services.AddScoped<FilesBackup>();
         services.AddScoped<BookJobLock>();

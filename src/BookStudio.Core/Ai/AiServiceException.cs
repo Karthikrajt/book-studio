@@ -25,4 +25,8 @@ public sealed class AiServiceException(string message, Exception? inner = null, 
 
     /// <summary>True when the service can't follow the exact answer format that was sent with the call.</summary>
     public bool FormatRefused { get; init; }
+
+    /// <summary>True when the service's safety filter refused what the request asks for (see <see cref="PictureRefusal"/>).
+    /// The key and the settings are fine; the words of the request must change.</summary>
+    public bool SafetyRefused { get; init; }
 }

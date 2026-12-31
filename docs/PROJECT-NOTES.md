@@ -123,3 +123,14 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - Settings → Book defaults → "Finer pictures in story books and comics" (`FinerStoryPictures`, on by default): new
   story books and comics start with the finer drawing model at 2048 px (about 240 DPI in print). The owner can still
   switch it off for one book at Gate 1. About ₹100 more for a 16-page picture story.
+
+## 31 December 2026: pictures the drawing service refuses
+
+- OpenAI's safety filter can answer 400 "rejected by the safety system" for a harmless picture. That is about the words of
+  the picture, not the key or the settings (`AiServiceException.SafetyRefused`, `PictureRefusal`).
+- The app never sends a refused request again by itself, also not at the normal price after a half-price order. The page is
+  marked (`PageCheck.Refused`), the other pages are drawn, and the book then stops. After 3 refused pages it stops at once.
+- The stopped book shows what each refused page was to show. The owner changes the words (free, a new version and a
+  `HumanEdit`, checked for children's safety) and the book goes on, or tries the same words once more.
+- A refused redraw keeps the earlier picture and isn't counted. A refused cover leaves page 1 on the cover until Gate 2.
+- A refused story chart, sticker sheet or Gate 1 sample still stops the book, with a note that says it is about the words.

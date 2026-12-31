@@ -1,3 +1,4 @@
+using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Characters;
 using BookStudio.Core.Stories;
@@ -692,6 +693,12 @@ public sealed class BookWorkflow(
         if (book.Status == BookStatus.Idea)
         {
             note = BookJourney.LastRewrite(book)?.Note;
+        }
+
+        // The owner asks for it, so refused pictures may be sent once more.
+        foreach (var page in book.CurrentVersion?.Pages ?? [])
+        {
+            PictureRefusal.Clear(page);
         }
 
         await db.SaveChangesAsync(cancellationToken);

@@ -346,11 +346,16 @@ public sealed partial class ColouringGenerator(
             }
 
             var waiting = 0;
-            foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
+            foreach (var page in PagesToDraw(version))
             {
                 try
                 {
                     await DrawPageAsync(book, page, note: null, cancellationToken, AssetOrigins.First);
+                }
+                catch (AiServiceException ex) when (ex.SafetyRefused)
+                {
+                    await RefusedAsync(book, page, ex, cancellationToken);
+                    continue;
                 }
                 catch (PictureWaitingException)
                 {
@@ -368,12 +373,17 @@ public sealed partial class ColouringGenerator(
                 return;
             }
 
+            if (await StoppedByRefusalsAsync(book, version, cancellationToken))
+            {
+                return;
+            }
+
             if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
             {
                 book.StatusNote = "Painting the colour cover picture";
-                var art = await PaintCoverAsync(book, version, null, cancellationToken);
-                version.CoverArtAssetId = art.Id;
-                if (art.CheckPassed == false)
+                var art = await FirstCoverAsync(book, version, () => PaintCoverAsync(book, version, null, cancellationToken));
+                version.CoverArtAssetId = art?.Id;
+                if (art?.CheckPassed == false)
                 {
                     version.CoverPageNumber ??= 1;
                     db.Alerts.Add(new Alert
@@ -409,6 +419,12 @@ public sealed partial class ColouringGenerator(
                     try
                     {
                         await DrawPageAsync(book, page, correction.Note, cancellationToken, AssetOrigins.Automatic, correction.Reason);
+                    }
+                    catch (AiServiceException ex) when (ex.SafetyRefused)
+                    {
+                        // The first picture stays, with its failed check, and the owner decides at Gate 2.
+                        await KeptPictureAsync(book, page, ex, cancellationToken);
+                        continue;
                     }
                     catch (PictureWaitingException)
                     {
@@ -479,8 +495,10 @@ public sealed partial class ColouringGenerator(
         try
         {
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+            var kept = new List<int>();
             foreach (var page in version.Pages.Where(p => p.RedoRequested).ToList())
             {
+                var subject = page.Subject;
                 if (page.CanRedo(maxRedos) || (RedoCost(book, page) == 0 && !page.Locked))
                 {
                     if (!string.IsNullOrWhiteSpace(page.RedoSubject))
@@ -489,7 +507,17 @@ public sealed partial class ColouringGenerator(
                     }
 
                     page.RedoCount += RedoCost(book, page);
-                    await DrawPageAsync(book, page, page.RedoNote, cancellationToken, AssetOrigins.Owner);
+                    try
+                    {
+                        await DrawPageAsync(book, page, page.RedoNote, cancellationToken, AssetOrigins.Owner);
+                    }
+                    catch (AiServiceException ex) when (ex.SafetyRefused)
+                    {
+                        // The earlier picture stays with its own description, and the try isn't counted.
+                        (page.Subject, page.RedoCount) = (subject, page.RedoCount - RedoCost(book, page));
+                        kept.Add(page.Number);
+                        await KeptPictureAsync(book, page, ex, cancellationToken);
+                    }
                 }
 
                 page.RedoRequested = false;
@@ -499,7 +527,7 @@ public sealed partial class ColouringGenerator(
 
             await CheckAllAsync(book, version, cancellationToken);
             await LayoutAsync(book, version, cancellationToken);
-            book.MoveTo(BookStatus.DraftReady, "Redrawn pages are ready");
+            book.MoveTo(BookStatus.DraftReady, RedrawnNote(kept));
             db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Redrawn pages ready: {book.Title}" });
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -1247,8 +1275,82 @@ public sealed partial class ColouringGenerator(
         logger.LogWarning("AI call failed for book {BookId}: {Reason}", book.Id, ex.Message);
     }
 
+    /// <summary>The pages still to draw, one after the other: not those whose request was refused, and none after
+    /// <see cref="PictureRefusal.MaxPages"/> refusals.</summary>
+    internal static IEnumerable<Page> PagesToDraw(BookVersion version, int? storyNumber = null) =>
+        version.Pages.Where(p => p.ImageAssetId is null && (storyNumber is null || p.StoryNumber == storyNumber)).OrderBy(p => p.Number)
+            .Except(PictureRefusal.Pages(version)).ToList()
+            .TakeWhile(_ => PictureRefusal.Pages(version).Count < PictureRefusal.MaxPages);
+
+    /// <summary>The drawing service refused what a page shows. The other pages are still drawn.</summary>
+    internal async Task RefusedAsync(Book book, Page page, AiServiceException ex, CancellationToken cancellationToken)
+    {
+        PictureRefusal.Mark(page, Truncate(ex.Message, 400));
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogWarning("The picture of page {Page} of book {BookId} was refused: {Reason}", page.Number, book.Id, ex.Message);
+    }
+
+    /// <summary>A redraw was refused: the page keeps the picture it had, and the owner is told.</summary>
+    internal async Task KeptPictureAsync(Book book, Page page, AiServiceException ex, CancellationToken cancellationToken)
+    {
+        db.Alerts.Add(new Alert
+        {
+            Level = AlertLevel.Warning,
+            BookId = book.Id,
+            At = clock.GetUtcNow(),
+            Message = $"The {PictureRefusal.Words} the new picture of page {page.Number} of \"{book.Title}\", so the earlier one stays. Describe the picture in other words to try again. ({Truncate(ex.Message, 300)})",
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogWarning("The new picture of page {Page} of book {BookId} was refused: {Reason}", page.Number, book.Id, ex.Message);
+    }
+
+    /// <summary>The note of a draft that comes back from the owner's redraws.</summary>
+    internal static string RedrawnNote(IReadOnlyList<int> kept) => kept.Count == 0
+        ? "Redrawn pages are ready"
+        : $"The {PictureRefusal.Words} the new picture of {PictureRefusal.PageList(kept)}, so the earlier one stays. Describe it in other words to try again";
+
+    /// <summary>The cover picture made with the book. When it is refused, the book goes on with page 1 on the cover, as after a
+    /// failed check, and the owner can ask for another one at Gate 2.</summary>
+    internal async Task<Asset?> FirstCoverAsync(Book book, BookVersion version, Func<Task<Asset>> paint)
+    {
+        try
+        {
+            return await paint();
+        }
+        catch (AiServiceException ex) when (ex.SafetyRefused)
+        {
+            version.CoverPageNumber ??= 1;
+            db.Alerts.Add(new Alert
+            {
+                Level = AlertLevel.Warning,
+                BookId = book.Id,
+                At = clock.GetUtcNow(),
+                Message = $"The {PictureRefusal.Words} the cover picture for \"{book.Title}\". The first picture is on the cover for now; make another cover option in the cover editor. ({Truncate(ex.Message, 300)})",
+            });
+            return null;
+        }
+    }
+
+    /// <summary>Stops the book when pages were refused: the owner changes what they show. False when there are none.</summary>
+    internal async Task<bool> StoppedByRefusalsAsync(Book book, BookVersion version, CancellationToken cancellationToken)
+    {
+        var refused = PictureRefusal.Pages(version);
+        if (refused.Count == 0)
+        {
+            return false;
+        }
+
+        var pages = PictureRefusal.PageList([.. refused.Select(p => p.Number)]);
+        book.StatusNote = $"Stopped: the {PictureRefusal.Words} {pages}. Your key and settings are fine, and refused pictures cost nothing. Change what {(refused.Count == 1 ? "the page shows" : "these pages show")}, then the book goes on.";
+        db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"\"{book.Title}\" stopped: the {PictureRefusal.Words} {pages}. Open the book and change what is drawn there." });
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     /// <summary>The note shown on a book whose step stopped because the AI service failed.</summary>
-    public static string StoppedNote(AiServiceException ex) => ex.BadAnswer
+    public static string StoppedNote(AiServiceException ex) => ex.SafetyRefused
+        ? $"Stopped: the {PictureRefusal.Words} this picture. Your key and settings are fine, and a refused picture costs nothing. Try again; if it is refused again, change the words that describe it. The service said: {Truncate(ex.Message, 400)}"
+        : ex.BadAnswer
         ? $"Stopped: {Truncate(ex.Message, 500)} Both answers were charged as normal calls. Try again; if it keeps happening, check this prompt's wording in Settings → AI prompts."
         : ex.Transient
         ? $"Stopped: {Truncate(ex.Message, 500)} Nothing was charged for the failed calls. The service is usually back within minutes: try again later."
