@@ -25,7 +25,7 @@ public sealed class QualityReporter(IFileStore files, PrintChecker print, BookDe
             drawings.Add(new DrawingFacts(page.Number, hash, page.Image.Width, page.Image.Height));
         }
 
-        var printChecks = version.InteriorPdfPath is null && version.CoverPdfPath is null ? [] : await print.CheckAsync(version, cancellationToken, type);
+        var printChecks = version.InteriorPdfPath is null && version.CoverPdfPath is null ? [] : await print.CheckAsync(version, cancellationToken, type, book?.StoryKind);
         var story = book is null ? [] : StoryChecks.For(book, version, (await defaults.GetAsync(cancellationToken)).AgeProfiles);
         return QualityReport.Build(version.Pages, drawings, printChecks, story);
     }

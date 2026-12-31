@@ -241,7 +241,7 @@ else
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
             paper = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.BookDefaultsStore>().GetAsync()).Paper;
-            printChecks = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Layout.PrintChecker>().CheckAsync(current, type: book.Type);
+            printChecks = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Layout.PrintChecker>().CheckAsync(current, type: book.Type, storyKind: book.StoryKind);
         }
         if (listing is not null)
         {

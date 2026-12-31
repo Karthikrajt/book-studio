@@ -646,7 +646,7 @@ public sealed partial class ColouringGenerator(
             Examples = examples ?? [],
             InteriorPageCount = examples is null ? null : ColourExample.InteriorPages(drawings.Count),
             SpinePerPage = examples is null ? null : ColourExample.SpinePerPage(ColourExample.InteriorPages(drawings.Count)),
-            BlankBacks = settings.BlankBacks || examples is not null,
+            BlankBacks = MadeBook.BlankBacks(book.Type, book.StoryKind, settings.BlankBacks) || examples is not null,
             CoverArt = coverArt,
             BackBullets = string.IsNullOrWhiteSpace(version.HelpsKids)
                 ? settings.BackBulletsFor(drawings.Count, book.Theme, book.AgeRange)

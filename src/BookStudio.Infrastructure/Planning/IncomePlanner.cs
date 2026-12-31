@@ -161,7 +161,7 @@ public sealed partial class IncomePlanner(
         {
             var book = new Book { Type = p.Type, PageCount = p.PageCount, AgeRange = p.AgeRange };
             var references = await characters.CountAsync(book, cancellationToken);
-            views.Add(new ProposalView(p, await profits.ForTypeAsync(p.Type, p.PageCount, cancellationToken),
+            views.Add(new ProposalView(p, await profits.ForTypeAsync(p.Type, p.PageCount, cancellationToken: cancellationToken),
                 estimator.EstimateInr(book, pictures, references.PerPage, references.Cover)));
         }
 

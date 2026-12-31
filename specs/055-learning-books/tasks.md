@@ -1,6 +1,6 @@
 # Tasks: Kids learning books (Phase 55)
 
-Not started. Waits for the owner's approval and the shared first step.
+Approved 2026-12-31. The shared first step is built (`docs/NEW-BOOK-TYPES.md`).
 
 ## Pull request 1: the pages
 

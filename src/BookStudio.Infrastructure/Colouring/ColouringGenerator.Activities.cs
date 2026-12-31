@@ -34,6 +34,18 @@ public sealed partial class ColouringGenerator
     /// instructions, words, stickers and blurb. No picture is drawn before Gate 1.</summary>
     private async Task PlanActivityBookAsync(Book book, string? note, CancellationToken cancellationToken)
     {
+        switch (MadeBook.Of(book))
+        {
+            case MadeBookKind.Learning:
+                await PlanLearningBookAsync(book, note, cancellationToken);
+                return;
+            case MadeBookKind.Puzzles:
+                await PlanPuzzleBookAsync(book, note, cancellationToken);
+                return;
+            case { } kind:
+                throw NotReady(kind);
+        }
+
         var settings = await defaults.GetAsync(cancellationToken);
         var brandHeroes = settings.HeroesFor(book);
         var seed = Math.Abs(book.Id.GetHashCode()) + book.Versions.Count;
@@ -97,6 +109,9 @@ public sealed partial class ColouringGenerator
         book.StatusNote = null;
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Stops a made book whose phase isn't finished. New book doesn't offer it yet.</summary>
+    private static InvalidOperationException NotReady(MadeBookKind kind) => new($"The app can't make this kind of book yet ({kind}).");
 
     /// <summary>The numbers a page's instruction should use, after its activity's name.</summary>
     private static string Numbers(ActivityKind kind, int age) => kind switch

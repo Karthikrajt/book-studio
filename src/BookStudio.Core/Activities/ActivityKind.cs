@@ -16,4 +16,16 @@ public enum ActivityKind
     ColourByNumber,
     PictureSudoku,
     OtherHalf,
+
+    // Only in made books (see MadeBook), never in a mixed or one-activity book. Learning books (Phase 55):
+    TraceLetter,
+    TraceNumber,
+    TraceWords,
+    MatchLetters,
+
+    // Puzzle books (Phase 56):
+    NumberSudoku,
+
+    // Journals (Phase 57):
+    JournalPage,
 }

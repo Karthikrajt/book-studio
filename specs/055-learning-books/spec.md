@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/055-learning-books`
 
-**Created**: 2026-12-31 | **Status**: planned, waits for the owner's approval. Nothing is built.
+**Created**: 2026-12-31 | **Status**: approved by the owner on 2026-12-31 (decision card: "Build the full book"). In progress.
 
 **Input** (the owner, 2026-12-31): a list of "Top 10 KDP products" from an Instagram reel. Of the kinds Book Studio can't fully make,
 kids learning books (counting, tracing, alphabet) were recommended first. The owner answered "Ok plan it".

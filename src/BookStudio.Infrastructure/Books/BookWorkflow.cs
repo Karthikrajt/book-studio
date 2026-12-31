@@ -76,12 +76,12 @@ public sealed class BookWorkflow(
             Superheroes = !kiteSquad && stars is null && ownPages == 0 && stories is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             // Story books start with finer pictures when Settings say so (they print sharp); the owner's own choice wins.
             FinerPictures = (idea.FinerPictures ?? settings.FinerStoryPictures) && BookTypes.IsStory(idea.Type),
-            // A story collection's kind of stories; an activity book's one activity (null makes a mixed book).
+            // A story collection's kind of stories; an activity book's one activity (null makes a mixed book) or a made book's choices.
             StoryKind = idea.Type switch
             {
                 BookType.StoryCollection => settings.KindFor(idea.StoryKind).Name,
                 BookType.PictureStory or BookType.Comic => settings.KindNamed(idea.StoryKind)?.Name,
-                BookType.Activity => BookStudio.Core.Activities.ActivityRules.Parse(idea.StoryKind)?.ToString(),
+                BookType.Activity => BookStudio.Core.Activities.MadeBook.Keep(idea.StoryKind),
                 _ => null,
             },
             StoryConcepts = idea.Type == BookType.StoryCollection ? (idea.StoryConcepts ?? "").Length > Book.MaxStoryConceptsLength ? idea.StoryConcepts![..Book.MaxStoryConceptsLength] : idea.StoryConcepts ?? "" : null,
