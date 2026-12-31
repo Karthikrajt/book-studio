@@ -553,7 +553,7 @@ else
         decimal Estimate() => estimator.EstimateInr(book, picturesPerStory, references.PerPage, references.Cover,
             version?.Pages.Count(p => BookStudio.Core.Activities.ActivitySpec.Parse(p.Text) is { } a && BookStudio.Core.Activities.ActivityRules.NeedsPicture(a.Kind)));
         products = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Planning.ProfitCalculator>()
-            .ForTypeAsync(book.Type, version is { Pages.Count: > 0 } && !collection ? version.Pages.Count : book.PageCount);
+            .ForTypeAsync(book.Type, version is { Pages.Count: > 0 } && !collection ? version.Pages.Count : book.PageCount, book.StoryKind);
 
         if (story)
         {

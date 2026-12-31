@@ -24,10 +24,10 @@ public sealed class ProfitCalculator(
     IFileStore files)
 {
     /// <summary>The products a kind of book is sold as, at the prices in Settings.</summary>
-    public async Task<IReadOnlyList<ProductProfit>> ForTypeAsync(BookType type, int count, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProductProfit>> ForTypeAsync(BookType type, int count, string? storyKind = null, CancellationToken cancellationToken = default)
     {
         var settings = await defaults.GetAsync(cancellationToken);
-        var pages = PlannedPages(type, count, settings.BlankBacks);
+        var pages = PlannedPages(type, count, BookStudio.Core.Activities.MadeBook.BlankBacks(type, storyKind, settings.BlankBacks));
         var onGumroad = await gumroad.TokenAsync(cancellationToken) is not null;
         return [.. ListingBuilder.Products(settings, type, [], [])
             .Where(p => stores.Value.Rules.Any(r => r.Store == p.Store && (r.Formats.Count == 0 || r.Formats.Contains(p.Format))))

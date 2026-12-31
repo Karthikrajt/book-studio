@@ -8,7 +8,7 @@ namespace BookStudio.Infrastructure.Activities;
 /// <summary>Draws activity pages and their answers as SVG (lines, letters and numbers stay sharp; pictures are
 /// embedded as PNG). The canvas is the drawing area of a page, <see cref="Width"/> × <see cref="Height"/> pixels at
 /// 300 DPI; the page heading and the instruction line are printed above it by the book layout.</summary>
-public static class ActivitySvg
+public static partial class ActivitySvg
 {
     public const int Width = 2100;
     public const int Height = 2550;

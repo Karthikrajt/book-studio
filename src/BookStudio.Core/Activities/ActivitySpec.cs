@@ -16,6 +16,10 @@ public sealed record ActivitySpec
     /// <summary>Theme words: the word-search words, the hidden things to find, or words to trace.</summary>
     public List<string> Words { get; init; } = [];
 
+    /// <summary>The places of this page's small pictures on the book's picture sheets, in the order of the page. Only the pages of a
+    /// learning book choose their pictures; null for the others.</summary>
+    public List<int>? Pictures { get; init; }
+
     /// <summary>The AI drawing a picture activity is built on (the page's image is the finished puzzle).</summary>
     public Guid? SourceAssetId { get; init; }
 

@@ -107,7 +107,7 @@ public sealed class TrendFinder(
         {
             var type = Enum.Parse<BookType>(found.Type, ignoreCase: true);
             var pages = limits.PagesFor(type);
-            var profit = (await profits.ForTypeAsync(type, pages, cancellationToken)).Max(p => p.Profit?.KeepInr);
+            var profit = (await profits.ForTypeAsync(type, pages, cancellationToken: cancellationToken)).Max(p => p.Profit?.KeepInr);
             var reason = TrendRules.Refuse(found.Trend, mustLast, used, profit, limits)
                 ?? (titles.Any(t => IncomePlanner.Same(t, found.Title)) ? "a book with this title exists or was turned down" : null)
                 ?? (safety.Check(string.Join(". ", found.Trend.Topic, found.Trend.Search, found.Title, found.Idea, found.Theme, found.Buyer, found.Why)).Count > 0 ? "not suitable for a children's book" : null);

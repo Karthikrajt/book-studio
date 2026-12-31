@@ -6,8 +6,12 @@ namespace BookStudio.Core.Activities;
 /// puzzle is for an age, and how a mixed book's pages are chosen.</summary>
 public static class ActivityRules
 {
-    /// <summary>Every activity, in the order they are shown to the owner.</summary>
-    public static IReadOnlyList<ActivityKind> All { get; } = Enum.GetValues<ActivityKind>();
+    /// <summary>Every activity the owner can choose, in the order they are shown. The pages of made books
+    /// (<see cref="MadeBook"/>) are not among them.</summary>
+    public static IReadOnlyList<ActivityKind> All { get; } = Enum.GetValues<ActivityKind>().Where(k => !OnlyInMadeBooks(k)).ToList();
+
+    /// <summary>True for the pages that only made books have.</summary>
+    public static bool OnlyInMadeBooks(ActivityKind kind) => kind >= ActivityKind.TraceLetter;
 
     /// <summary>In a mixed book, at most this share of the pages needs a paid picture.</summary>
     public const double MaxPaidShare = 0.4;
@@ -27,7 +31,8 @@ public static class ActivityRules
     /// <summary>True when the activity has an answer for the answers section at the back.</summary>
     public static bool HasAnswer(ActivityKind kind) =>
         kind is ActivityKind.Maze or ActivityKind.DotToDot or ActivityKind.SpotTheDifference or ActivityKind.WordSearch
-            or ActivityKind.MatchPairs or ActivityKind.CountAndWrite or ActivityKind.WhatComesNext or ActivityKind.PictureSudoku;
+            or ActivityKind.MatchPairs or ActivityKind.CountAndWrite or ActivityKind.WhatComesNext or ActivityKind.PictureSudoku
+            or ActivityKind.MatchLetters or ActivityKind.NumberSudoku;
 
     /// <summary>The youngest age an activity suits.</summary>
     public static int MinAge(ActivityKind kind) => kind switch
@@ -60,6 +65,12 @@ public static class ActivityRules
         ActivityKind.ColourByNumber => "Colour by number",
         ActivityKind.PictureSudoku => "Picture sudoku",
         ActivityKind.OtherHalf => "Draw the other half",
+        ActivityKind.TraceLetter => "Trace the letter",
+        ActivityKind.TraceNumber => "Trace the number",
+        ActivityKind.TraceWords => "Trace the words",
+        ActivityKind.MatchLetters => "Match the letters",
+        ActivityKind.NumberSudoku => "Sudoku",
+        ActivityKind.JournalPage => "Journal page",
         _ => kind.ToString(),
     };
 
