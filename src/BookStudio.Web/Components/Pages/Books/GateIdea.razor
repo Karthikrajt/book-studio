@@ -189,7 +189,11 @@ else
                                 </div>
                             </div>
                         }
-                        @if (!story && !book.KiteSquad && book.HeroPresence != HeroPresence.None && !string.IsNullOrWhiteSpace(version.Hero))
+                        @if (learning)
+                        {
+                            <p class="small">The app draws every letter, number and word itself. The AI only draws the small pictures (after you approve) and the cover. The printed book has @BookStudio.Core.Activities.LearningRules.PrintedPages(BookStudio.Core.Activities.LearningRules.Parts(book.StoryKind)) pages, on both sides of the paper. To change a word, ask for a redo with a note such as "K: kitten".</p>
+                        }
+                        else if (!story && !book.KiteSquad && book.HeroPresence != HeroPresence.None && !string.IsNullOrWhiteSpace(version.Hero))
                         {
                             <label class="field">
                                 <span>Dishu and Ruva inside the book</span>
@@ -250,7 +254,7 @@ else
                                     else if (BookStudio.Core.Activities.ActivitySpec.Parse(item.Text) is { } activity)
                                     {
                                         var paid = BookStudio.Core.Activities.ActivityRules.NeedsPicture(activity.Kind);
-                                        <span class="chip @(paid ? "chip-making" : "chip-live")">@BookStudio.Core.Activities.ActivityRules.Label(activity.Kind) · @(paid ? "AI picture" : "Free")</span>
+                                        <span class="chip @(paid ? "chip-making" : "chip-live")">@BookStudio.Core.Activities.ActivityRules.Label(activity.Kind)@(learning ? "" : paid ? " · AI picture" : " · Free")</span>
                                         <br />
                                         @if (!string.IsNullOrWhiteSpace(item.Name))
                                         {
@@ -264,7 +268,7 @@ else
                                         {
                                             <br /><small class="muted">Picture: @item.Subject</small>
                                         }
-                                        @if (activity.Words.Count > 0)
+                                        @if (activity.Words.Count > 0 && !learning)
                                         {
                                             <br /><small class="muted">Words: @string.Join(", ", activity.Words)</small>
                                         }
@@ -319,7 +323,7 @@ else
                     <section class="card" aria-labelledby="cost-heading">
                         <h2 id="cost-heading">Cost and size</h2>
                         <div class="stat-row">
-                            <div class="stat"><span>@(collection ? "Stories" : book.Type == BookType.Comic ? "Comic pages" : story ? "Story pages" : book.Type == BookType.Activity ? "Activity pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
+                            <div class="stat"><span>@(collection ? "Stories" : book.Type == BookType.Comic ? "Comic pages" : story ? "Story pages" : learning ? "Pages to write on" : book.Type == BookType.Activity ? "Activity pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
                             <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
                             <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
                         </div>
@@ -410,6 +414,9 @@ else
 @code {
     /// <summary>A picture story shows its words and picture descriptions instead of a drawing list.</summary>
     private bool story;
+
+    /// <summary>A learning book (Phase 55): the app makes every page, so there is no picture page to choose.</summary>
+    private bool learning;
 
     /// <summary>A story collection shows its story ideas; nothing is written yet.</summary>
     private bool collection;
@@ -520,6 +527,7 @@ else
         outfitsMissing = await characters.OutfitsMissingAsync(book);
         collection = book.Type == BookType.StoryCollection;
         story = BookTypes.IsStory(book.Type);
+        learning = BookStudio.Core.Activities.MadeBook.Of(book) == BookStudio.Core.Activities.MadeBookKind.Learning;
         var estimator = scope.ServiceProvider.GetRequiredService<CostEstimator>();
         history = BookStudio.Core.Stories.HistoryRules.IsHistory(book);
         notReady = [];
@@ -542,7 +550,7 @@ else
             book.FinerPictures = !book.FinerPictures;
         }
 
-        offersHalfPrice = Book.CanWaitForPictures(book.Type) && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersHalfPrice;
+        offersHalfPrice = !learning && Book.CanWaitForPictures(book.Type) && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersHalfPrice;
         if (offersHalfPrice)
         {
             book.HalfPricePictures = !book.HalfPricePictures;

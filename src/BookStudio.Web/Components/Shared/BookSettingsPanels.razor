@@ -64,6 +64,7 @@
         <h3>Starting prices (US$)</h3>
         <div class="grid">
             <label class="field"><span>KDP colouring paperback</span><input type="number" min="0.99" step="0.01" @bind="form.KdpPaperbackPriceUsd" /></label>
+            <label class="field"><span>KDP learning paperback</span><input type="number" min="0.99" step="0.01" @bind="form.LearningPaperbackPriceUsd" /></label>
             <label class="field"><span>Etsy printable PDF</span><input type="number" min="0.99" step="0.01" @bind="form.EtsyPrintablePriceUsd" /></label>
             <label class="field"><span>Gumroad printable PDF</span><input type="number" min="0.99" step="0.01" @bind="form.GumroadPrintablePriceUsd" /></label>
             <label class="field"><span>KDP story ebook (not sold yet)</span><input type="number" min="0.99" step="0.01" @bind="form.StoryEbookPriceUsd" /></label>
@@ -269,6 +270,9 @@
             <label class="field"><span>Activity book: page heading</span><input @bind="form.Texts.ActivityHeading" maxlength="400" /><span class="field-hint">{name} is the page's title.</span></label>
             <label class="field"><span>Activity book: welcome line</span><input @bind="form.Texts.ActivityWelcomeLine" maxlength="400" /><span class="field-hint">{count} is the number of puzzles.</span></label>
             <label class="field"><span>Activity book: last page line</span><input @bind="form.Texts.ActivityClosingLine" maxlength="400" /></label>
+            <label class="field"><span>Learning book: cover label</span><input @bind="form.Texts.LearningCoverLabel" maxlength="400" /></label>
+            <label class="field"><span>Learning book: welcome line</span><input @bind="form.Texts.LearningWelcomeLine" maxlength="400" /><span class="field-hint">{count} is the number of pages to write on.</span></label>
+            <label class="field"><span>Learning book: last page line</span><input @bind="form.Texts.LearningClosingLine" maxlength="400" /></label>
             <label class="field"><span>Activity book: answers heading</span><input @bind="form.Texts.AnswersHeading" maxlength="400" /></label>
             <label class="field"><span>Activity book: answer label</span><input @bind="form.Texts.AnswerLabel" maxlength="400" /><span class="field-hint">{number} is the puzzle's page number.</span></label>
             <label class="field"><span>Colouring with example: cover label</span><input @bind="form.Texts.ExampleCoverLabel" maxlength="400" /></label>

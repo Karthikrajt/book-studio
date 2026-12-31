@@ -1,3 +1,4 @@
+using BookStudio.Core.Activities;
 using BookStudio.Core.Publishing;
 
 namespace BookStudio.Core.Books;
@@ -133,6 +134,7 @@ public sealed class Book
         BookType.Colouring => "Colouring book",
         BookType.PictureStory => "Picture story",
         BookType.StoryCollection => "Story collection",
+        BookType.Activity when MadeBook.Of(this) == MadeBookKind.Learning => "Learning book",
         BookType.Activity => "Activity book",
         BookType.HowToDraw => "How to draw book",
         BookType.Comic => "Comic story",

@@ -58,6 +58,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Colouring with example** (ColourByExample): one AI colour picture per page, printed small at the top; the large drawing to
   colour is traced from its black outlines and the colour guide is read from its colours, both by the app (`ColourTrace`,
   `ColourGuide`).
+- **Learning book** (an Activity book with `StoryKind` `Learning:letters,numbers,words`, rules in `LearningRules`): trace A–Z, 1–20 and first words. The app
+  draws every letter, number and word; the AI only draws the small pictures, 12 on a sheet, and the cover. English only, printed on both sides, 110 pages at most.
 - **Books for adults** (`GrownUps`; the owner's decision of 2026-12-28): a book with the age range Adults that isn't a story or comic has
   a grown-up style and words, and only its own characters, never Dishu and Ruva, on its pages and cover. The logo stays.
 - **Sky Kite Squad** (`Book.KiteSquad`, rules in `KiteSquad`): the brand's own anime-style team, for colouring books, colouring

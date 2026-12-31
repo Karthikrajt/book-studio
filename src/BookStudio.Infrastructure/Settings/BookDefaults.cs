@@ -110,6 +110,9 @@ public sealed record BookDefaults
     public int PageCount { get; set; } = 30;
 
     public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
+
+    /// <summary>A learning book has about 100 pages to write on. From $9.99, KDP pays 60% instead of 50%.</summary>
+    public decimal LearningPaperbackPriceUsd { get; set; } = 9.99m;
     public decimal EtsyPrintablePriceUsd { get; set; } = 3.00m;
 
     /// <summary>Higher than on Etsy: Gumroad's fixed fees take $0.80 from every sale.</summary>
@@ -268,7 +271,7 @@ public sealed record BookDefaults
             return "The page count must be between 10 and 80.";
         }
 
-        if (new[] { KdpPaperbackPriceUsd, EtsyPrintablePriceUsd, GumroadPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd, ExamplePaperbackPriceUsd, ExamplePrintablePriceUsd }.Any(p => p is <= 0 or > 1000))
+        if (new[] { KdpPaperbackPriceUsd, LearningPaperbackPriceUsd, EtsyPrintablePriceUsd, GumroadPrintablePriceUsd, StoryEbookPriceUsd, StoryPaperbackPriceUsd, ExamplePaperbackPriceUsd, ExamplePrintablePriceUsd }.Any(p => p is <= 0 or > 1000))
         {
             return "Prices must be more than $0 and at most $1,000.";
         }
@@ -517,6 +520,14 @@ public sealed record BookTexts
 
     public string ActivityClosingLine { get; set; } = "You finished every puzzle in";
 
+    // ---- Learning books (Phase 55): these replace the activity words above ----
+
+    public string LearningCoverLabel { get; set; } = "TRACE & LEARN";
+
+    public string LearningWelcomeLine { get; set; } = "Grab a pencil! There are {count} pages to trace, count and write. Start at the dot, follow the arrows and take your time.";
+
+    public string LearningClosingLine { get; set; } = "You wrote on every page of";
+
     /// <summary>The heading of the answers section at the back.</summary>
     public string AnswersHeading { get; set; } = "Answers";
 
@@ -549,7 +560,12 @@ public sealed record BookTexts
 
     public string DrawOwnHeading { get; set; } = "Draw and colour your own character";
 
-    /// <summary>The words for one book: the "how to draw" ones in a how-to-draw book, the activity ones in an activity book.</summary>
+    /// <summary>The words for one book. A learning book has its own label and lines on top of the activity ones.</summary>
+    public BookTexts For(Book book) => BookStudio.Core.Activities.MadeBook.Of(book) == BookStudio.Core.Activities.MadeBookKind.Learning
+        ? For(book.Type) with { CoverLabel = LearningCoverLabel, WelcomeLine = LearningWelcomeLine, ClosingLine = LearningClosingLine }
+        : For(book.Type);
+
+    /// <summary>The words for one kind of book: the "how to draw" ones in a how-to-draw book, the activity ones in an activity book.</summary>
     public BookTexts For(BookType type) => type switch
     {
         BookType.HowToDraw => this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine },
@@ -571,7 +587,7 @@ public sealed record BookTexts
         ? this with { WelcomeHeading = GrownUpWelcomeHeading, BackHeading = GrownUpBackHeading, BrandTagline = GrownUpTagline }
         : this;
 
-    public IEnumerable<string> All => [GrownUpWelcomeHeading, GrownUpBackHeading, GrownUpTagline, CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, GuideHeading, GuideColours, ExampleIntroLine, DrawOwnHeading];
+    public IEnumerable<string> All => [GrownUpWelcomeHeading, GrownUpBackHeading, GrownUpTagline, CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, LearningCoverLabel, LearningWelcomeLine, LearningClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, GuideHeading, GuideColours, ExampleIntroLine, DrawOwnHeading];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);

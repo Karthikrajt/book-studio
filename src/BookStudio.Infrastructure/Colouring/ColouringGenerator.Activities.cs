@@ -25,9 +25,9 @@ public sealed partial class ColouringGenerator
     internal const string HeroStickersView = "heroes";
 
     /// <summary>How many paid redraws a redo of this page uses: none for an app-made activity page (a new
-    /// puzzle is free), one otherwise.</summary>
+    /// puzzle is free), one otherwise. On a learning page the redraw is of a small picture, which is paid.</summary>
     internal static int RedoCost(Book book, Page page) =>
-        book.Type == BookType.Activity && ActivitySpec.Parse(page.Text) is { } spec && !ActivityRules.NeedsPicture(spec.Kind) ? 0 : 1;
+        book.Type == BookType.Activity && ActivitySpec.Parse(page.Text) is { } spec && !ActivityRules.NeedsPicture(spec.Kind) && spec.Pictures is null ? 0 : 1;
 
     /// <summary>Gate 1 for an activity book: the app picks the activity of every page (from Settings, the ages and
     /// the book's language, or the one activity the owner chose), then one text call writes the titles,
@@ -315,7 +315,17 @@ public sealed partial class ColouringGenerator
         }
 
         var settings = await defaults.GetAsync(cancellationToken);
-        var (stickers, heroes) = await StickersAsync(book.Id, cancellationToken);
+        IReadOnlyList<GreyBitmap> stickers;
+        var heroes = false;
+        if (MadeBook.Of(book) == MadeBookKind.Learning)
+        {
+            (stickers, spec) = await LearningStickersAsync(book, spec, cancellationToken);
+        }
+        else
+        {
+            (stickers, heroes) = await StickersAsync(book.Id, cancellationToken);
+        }
+
         var built = ActivityMaker.Build(new ActivityInput(spec, book.AgeRange, book.Language, stickers, heroes, source, settings.Texts.ColourList()));
 
         var puzzle = new Asset
@@ -396,6 +406,11 @@ public sealed partial class ColouringGenerator
         var checks = new List<PageCheck> { new() { Name = "Puzzle works", Passed = spec.Works, Detail = spec.Proof } };
         if (!ActivityRules.NeedsPicture(spec.Kind))
         {
+            if (await SmallPictureCheckAsync(book, spec, cancellationToken) is { } pictures)
+            {
+                checks.Add(pictures);
+            }
+
             return checks;
         }
 

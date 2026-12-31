@@ -1,3 +1,4 @@
+using BookStudio.Core.Activities;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
 using BookStudio.Core.Characters;
@@ -29,7 +30,14 @@ public sealed class BookWorkflow(
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
     {
-        var language = BookLanguages.Normalise(idea.Language)
+        // A learning book: its parts fix the number of pages, and its letters are the English ones (Phase 55).
+        var learning = idea.Type == BookType.Activity && MadeBook.Of(idea.Type, idea.StoryKind) == MadeBookKind.Learning;
+        if (learning && LearningRules.Parts(idea.StoryKind) == LearningParts.None)
+        {
+            throw new InvalidOperationException("Choose at least one part of the learning book: letters, numbers or first words.");
+        }
+
+        var language = learning ? BookLanguages.English : BookLanguages.Normalise(idea.Language)
             ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
         var settings = await defaults.GetAsync(cancellationToken);
         var stars = library.Choose(idea.Type, idea.LibraryCharacters);
@@ -46,7 +54,7 @@ public sealed class BookWorkflow(
             Idea = idea.Idea.Trim(),
             Theme = string.IsNullOrWhiteSpace(idea.Theme) ? idea.Idea.Trim() : idea.Theme.Trim(),
             AgeRange = idea.AgeRange.Trim(),
-            PageCount = idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, Math.Max(10, ownPages), stars is null && library.OnlyFlags(things) ? ownPages : 80),
+            PageCount = learning ? LearningRules.PageCount(LearningRules.Parts(idea.StoryKind)) : idea.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(idea.PageCount) : Math.Clamp(idea.PageCount, Math.Max(10, ownPages), stars is null && library.OnlyFlags(things) ? ownPages : 80),
             Language = language,
             PenName = string.IsNullOrWhiteSpace(idea.PenName) ? settings.PenName : idea.PenName.Trim(),
             // A picture story follows Dishu and Ruva, so they are in every scene. A superhero book is about the boys
@@ -64,6 +72,7 @@ public sealed class BookWorkflow(
                 // A book for adults has only its own characters, also on the cover (the owner's decision of 2026-12-28).
                 _ when GrownUps.WithoutBrothers(idea.Type, idea.AgeRange) && !idea.Superheroes => HeroPresence.None,
                 BookType.HowToDraw => HeroPresence.CoverOnly,
+                _ when learning => HeroPresence.CoverOnly,
                 // The pages of a drawing book belong to the library characters; the owner can add the boys at Gate 1.
                 _ when stars is not null || ownPages > 0 => HeroPresence.CoverOnly,
                 _ => idea.HeroPresence ?? (idea.Superheroes ? HeroPresence.EveryPage : HeroPresenceRules.Suggest(idea.Theme, idea.Idea, settings.DefaultHeroPresence)),
@@ -73,7 +82,7 @@ public sealed class BookWorkflow(
             LibraryCharacterIds = stars,
             LibraryStoryIds = stories,
             LibraryThingIds = things,
-            Superheroes = !kiteSquad && stars is null && ownPages == 0 && stories is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
+            Superheroes = !kiteSquad && !learning && stars is null && ownPages == 0 && stories is null && idea.Superheroes && Superheroes.CanBe(idea.Type, idea.HeroPresence) && !(idea.Type == BookType.StoryCollection && HistoryRules.IsHistoryKind(idea.StoryKind)),
             // Story books start with finer pictures when Settings say so (they print sharp); the owner's own choice wins.
             FinerPictures = (idea.FinerPictures ?? settings.FinerStoryPictures) && BookTypes.IsStory(idea.Type),
             // A story collection's kind of stories; an activity book's one activity (null makes a mixed book) or a made book's choices.
@@ -81,7 +90,7 @@ public sealed class BookWorkflow(
             {
                 BookType.StoryCollection => settings.KindFor(idea.StoryKind).Name,
                 BookType.PictureStory or BookType.Comic => settings.KindNamed(idea.StoryKind)?.Name,
-                BookType.Activity => BookStudio.Core.Activities.MadeBook.Keep(idea.StoryKind),
+                BookType.Activity => MadeBook.Keep(idea.StoryKind),
                 _ => null,
             },
             StoryConcepts = idea.Type == BookType.StoryCollection ? (idea.StoryConcepts ?? "").Length > Book.MaxStoryConceptsLength ? idea.StoryConcepts![..Book.MaxStoryConceptsLength] : idea.StoryConcepts ?? "" : null,
