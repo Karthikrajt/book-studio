@@ -31,7 +31,8 @@ public static class ActivityRules
     /// <summary>True when the activity has an answer for the answers section at the back.</summary>
     public static bool HasAnswer(ActivityKind kind) =>
         kind is ActivityKind.Maze or ActivityKind.DotToDot or ActivityKind.SpotTheDifference or ActivityKind.WordSearch
-            or ActivityKind.MatchPairs or ActivityKind.CountAndWrite or ActivityKind.WhatComesNext or ActivityKind.PictureSudoku;
+            or ActivityKind.MatchPairs or ActivityKind.CountAndWrite or ActivityKind.WhatComesNext or ActivityKind.PictureSudoku
+            or ActivityKind.MatchLetters or ActivityKind.NumberSudoku;
 
     /// <summary>The youngest age an activity suits.</summary>
     public static int MinAge(ActivityKind kind) => kind switch

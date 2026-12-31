@@ -26,7 +26,7 @@ public sealed record BuiltActivity(byte[] Puzzle, byte[]? Answer, bool Works, st
 
 /// <summary>Makes activity pages with no AI call: the puzzle from its seed and the stickers or AI drawing, the
 /// app's proof that it works, and the puzzle and answer pictures (SVG drawn to PNG at 300 DPI).</summary>
-public static class ActivityMaker
+public static partial class ActivityMaker
 {
     /// <summary>App-made puzzles that fail their proof are made again from the next seed, up to this many times.</summary>
     private const int Tries = 12;
@@ -127,6 +127,11 @@ public static class ActivityMaker
                 var rows = SmallPuzzles.Trace(words.Count > 0 ? 4 : 5, Enumerable.Range(0, theme.Count).OrderBy(_ => random.Next()).ToList(), age, seed);
                 return (ActivitySvg.Trace(rows, theme, words), null, true, $"{rows.Count} lines to trace{(words.Count > 0 ? $" and {words.Count} word(s)" : "")}.");
             }
+        }
+
+        if (kind is ActivityKind.TraceLetter or ActivityKind.TraceNumber or ActivityKind.TraceWords or ActivityKind.MatchLetters)
+        {
+            return MakeLearningPage(input, seed);
         }
 
         // Picture activities, built on the AI drawing.

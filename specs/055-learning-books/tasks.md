@@ -4,12 +4,12 @@ Approved 2026-12-31. The shared first step is built (`docs/NEW-BOOK-TYPES.md`).
 
 ## Pull request 1: the pages
 
-- [ ] T001 Tests: all parts give 100 pages in order, every letter and number once per page type, 106 printed pages; each choice of parts gives 24 to 110
-- [ ] T002 Tests: word rules (first letter, X, 2 to 8 letters, unsafe words, the app's own word when one fails); own list is complete
-- [ ] T003 `LearningRules`: parts, `StoryKind` text, page list, words, page count
-- [ ] T004 `LetterStrokes`: A–Z, a–z, 0–9, with tests that every stroke is inside its box
-- [ ] T005 Four new page kinds in `ActivityMaker` and `ActivitySvg`, with proofs; mixed activity books never get them (test)
-- [ ] T006 One picture with all 62 letters and numbers, for the owner to check stroke order and shape
+- [x] T001 Tests: all parts give 100 pages in order, every letter and number once per page type, 106 printed pages; each choice of parts gives 24 to 110
+- [x] T002 Tests: word rules (first letter, X, 2 to 8 letters, unsafe words, the app's own word when one fails); own list is complete
+- [x] T003 `LearningRules`: parts, `StoryKind` text, page list, words, page count
+- [x] T004 `LetterStrokes`: A–Z, a–z, 0–9, with tests that every stroke is inside its box
+- [x] T005 Four new page kinds in `ActivityMaker` and `ActivitySvg`, with proofs; mixed activity books never get them (test)
+- [x] T006 One picture with all 62 letters and numbers, for the owner to check stroke order and shape ([`letter-shapes.png`](letter-shapes.png))
 
 ## Pull request 2: the book
 
