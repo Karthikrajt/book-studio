@@ -67,6 +67,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 51 | New Year 2027 in the gift shop: countdown, celebration, admin page | **Built** (asked for 2026-12-28) | [`specs/051-new-year`](../specs/051-new-year/spec.md) | S |
 | 53 | 1,083 more characters, and a thing library: 1,305 animals, plants, places, countries, flags and more | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/053-thing-library`](../specs/053-thing-library/spec.md) | M |
 | 52 | Many more stories (1,369), each a story book or a colouring book in one tap | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/052-more-stories`](../specs/052-more-stories/spec.md) | S |
+| 55 | Kids learning books (trace A–Z, numbers 1–20 and first words; letters drawn by the app) | **Planned**, waits for the owner's approval | [`specs/055-learning-books`](../specs/055-learning-books/spec.md) | M |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -591,3 +592,7 @@ production-readiness report.
 
 - The owner approved the plan and going live on 2026-12-29. A tick in New book draws an old tale, such as The Jungle Book, in an anime style of our
   own. Spec: `specs/054-anime-old-tales`.
+
+### Phase 55 – Kids learning books
+
+- The owner asked for the plan on 2026-12-31. Not approved and not built. Spec: `specs/055-learning-books`.
