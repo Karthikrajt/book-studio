@@ -1,6 +1,6 @@
 # Tasks: Puzzle books (Phase 56)
 
-Not started. Waits for the owner's approval and the shared first step.
+Approved 2026-12-31. Starts when the shared first step is on `main`.
 
 ## Pull request 1: the puzzles
 

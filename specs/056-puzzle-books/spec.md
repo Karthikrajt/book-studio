@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/056-puzzle-books`
 
-**Created**: 2026-12-31 | **Status**: planned, waits for the owner's approval. Nothing is built.
+**Created**: 2026-12-31 | **Status**: approved by the owner on 2026-12-31 (decision card: "Yes, side by side"). Not started.
 
 **Input** (the owner, 2026-12-31): "Also plan for other book type also.. like two accounts work at same time". Puzzle books were the second
 recommendation from the reel's list. How two accounts share the work: [`docs/NEW-BOOK-TYPES.md`](../../docs/NEW-BOOK-TYPES.md).

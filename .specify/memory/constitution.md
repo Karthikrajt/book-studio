@@ -104,7 +104,8 @@ The existing repository is the source of truth. Work extends what is there; it d
 
 ## Delivery process (Spec Kit, phase by phase)
 
-- Work follows `docs/IMPLEMENTATION-ROADMAP.md`, one phase at a time. Each phase is a Spec Kit feature folder
+- Work follows `docs/IMPLEMENTATION-ROADMAP.md`, one phase at a time. Two phases may run side by side when the
+  owner approved both and their plans say which files each one owns (the owner's decision of 2026-12-31). Each phase is a Spec Kit feature folder
   under `specs/NNN-name/` with `spec.md` (what and why), `plan.md` (how, exact files, database, API and UI changes,
   compatibility risks) and `tasks.md` (ordered tasks).
 - A phase starts only after the owner explicitly approves its spec and plan. Approval of one phase never covers the
@@ -127,4 +128,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.8.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-28
+**Version**: 1.9.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-31

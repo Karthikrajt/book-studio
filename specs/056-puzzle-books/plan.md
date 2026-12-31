@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/056-puzzle-books` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
 
-**Status**: waits for the owner's approval. Needs the shared first step in [`docs/NEW-BOOK-TYPES.md`](../../docs/NEW-BOOK-TYPES.md).
+**Status**: approved 2026-12-31. Uses the shared first step in [`docs/NEW-BOOK-TYPES.md`](../../docs/NEW-BOOK-TYPES.md).
 
 ## Summary
 

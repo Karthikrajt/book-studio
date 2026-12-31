@@ -9,7 +9,7 @@ says what is approved.
 | --- | --- | --- | --- |
 | 1 | **Shared first step** (below), one small pull request | Account A | nothing, it is built |
 | 2 | [Phase 55, learning books](../specs/055-learning-books/spec.md): 2 pull requests | Account A | step 1 merged (approved 2026-12-31) |
-| 2 | [Phase 56, puzzle books](../specs/056-puzzle-books/spec.md): 2 pull requests | Account B | step 1 merged, and the owner's approval |
+| 2 | [Phase 56, puzzle books](../specs/056-puzzle-books/spec.md): 2 pull requests | Account B | step 1 merged (approved 2026-12-31) |
 | 3 | [Phase 57, kids' journals](../specs/057-kids-journals/spec.md): 1 pull request | whoever is free | first sales, and its own approval |
 
 ```mermaid
@@ -47,10 +47,10 @@ Left to each phase: its price, wording, cost estimate and its choice in New book
 6. **The owner merges one pull request at a time** and waits for the deploy to finish. Each merge goes to the live server.
 7. **The second account starts by reading** `CLAUDE.md`, this page and its phase folder.
 
-## One rule to change
+## The rule that allows this
 
-The constitution says "one phase at a time". Working side by side needs the owner's approval of this change: two phases may run at the same time when the owner
-approved both and their plans say which files each one owns. Until then, Phase 56 waits for Phase 55.
+The owner approved Phase 56 and working side by side on 2026-12-31 (decision card: "Yes, side by side"). The constitution (1.9.0) now allows two phases at the
+same time when the owner approved both and their plans say which files each one owns.
 
 ## What was left out
 
