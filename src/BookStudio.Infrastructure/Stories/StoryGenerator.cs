@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using BookStudio.Core.Ai;
 using BookStudio.Core.Books;
+using BookStudio.Core.Comics;
 using BookStudio.Core.Common;
 using BookStudio.Core.Money;
 using BookStudio.Core.Prompts;
@@ -213,11 +214,16 @@ public sealed partial class StoryGenerator(
 
             var chart = await ChartAsync(version, cancellationToken);
             var waiting = 0;
-            foreach (var page in version.Pages.OrderBy(p => p.Number).Where(p => p.ImageAssetId is null))
+            foreach (var page in ColouringGenerator.PagesToDraw(version))
             {
                 try
                 {
                     await DrawPageAsync(book, version, page, chart, note: null, AssetOrigins.First, cancellationToken);
+                }
+                catch (AiServiceException ex) when (ex.SafetyRefused)
+                {
+                    await colouring.RefusedAsync(book, page, ex, cancellationToken);
+                    continue;
                 }
                 catch (PictureWaitingException)
                 {
@@ -235,12 +241,17 @@ public sealed partial class StoryGenerator(
                 return;
             }
 
+            if (await colouring.StoppedByRefusalsAsync(book, version, cancellationToken))
+            {
+                return;
+            }
+
             if (version.CoverArtAssetId is null && (await defaults.GetAsync(cancellationToken)).ColourCover)
             {
                 book.StatusNote = "Painting the cover picture";
-                var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", chart is null ? null : [chart]);
-                version.CoverArtAssetId = art.Id;
-                if (art.CheckPassed == false)
+                var art = await colouring.FirstCoverAsync(book, version, () => colouring.PaintCoverAsync(book, version, null, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", chart is null ? null : [chart]));
+                version.CoverArtAssetId = art?.Id;
+                if (art?.CheckPassed == false)
                 {
                     version.CoverPageNumber ??= 1;
                     db.Alerts.Add(new Alert
@@ -272,6 +283,12 @@ public sealed partial class StoryGenerator(
                     try
                     {
                         await CorrectPageAsync(book, version, page, chart, cancellationToken);
+                    }
+                    catch (AiServiceException ex) when (ex.SafetyRefused)
+                    {
+                        // The first picture stays, with its failed check, and the owner decides at Gate 2.
+                        await colouring.KeptPictureAsync(book, page, ex, cancellationToken);
+                        continue;
                     }
                     catch (PictureWaitingException)
                     {
@@ -374,8 +391,10 @@ public sealed partial class StoryGenerator(
         {
             var chart = await ChartAsync(version, cancellationToken);
             var maxRedos = (await settings.GetSpendLimitsAsync(cancellationToken)).RedosPerPage;
+            var kept = new List<int>();
             foreach (var page in version.Pages.Where(p => p.RedoRequested).ToList())
             {
+                var subject = page.Subject;
                 if (page.CanRedo(maxRedos))
                 {
                     if (!string.IsNullOrWhiteSpace(page.RedoSubject))
@@ -384,7 +403,18 @@ public sealed partial class StoryGenerator(
                     }
 
                     page.RedoCount++;
-                    await DrawPageAsync(book, version, page, chart, page.RedoNote, AssetOrigins.Owner, cancellationToken);
+                    try
+                    {
+                        await DrawPageAsync(book, version, page, chart, page.RedoNote, AssetOrigins.Owner, cancellationToken);
+                    }
+                    catch (AiServiceException ex) when (ex.SafetyRefused)
+                    {
+                        // The earlier picture stays with its own description, and the try isn't counted.
+                        (page.Subject, page.RedoCount) = (subject, page.RedoCount - 1);
+                        page.Text = ComicPageSpec.Parse(page.Text) is { RedoPanel: not null } comic ? (comic with { RedoPanel = null }).ToJson() : page.Text;
+                        kept.Add(page.Number);
+                        await colouring.KeptPictureAsync(book, page, ex, cancellationToken);
+                    }
                 }
 
                 page.RedoRequested = false;
@@ -394,7 +424,7 @@ public sealed partial class StoryGenerator(
 
             await CheckAllAsync(book, version, cancellationToken);
             await LayoutAsync(book, version, cancellationToken);
-            book.MoveTo(BookStatus.DraftReady, "Redrawn pages are ready");
+            book.MoveTo(BookStatus.DraftReady, ColouringGenerator.RedrawnNote(kept));
             db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Redrawn pages ready: {book.Title}" });
             await db.SaveChangesAsync(cancellationToken);
         }

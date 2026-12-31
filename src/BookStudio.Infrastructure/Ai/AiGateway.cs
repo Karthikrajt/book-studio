@@ -116,6 +116,12 @@ public sealed class AiGateway(
                 order.UsedAt = clock.GetUtcNow();
                 return result with { Seconds = 0 };
 
+            case PictureOrderState.Refused when PictureRefusal.IsRefusal(order.Problem):
+                // Refused for what it shows: the same words are not sent again at the normal price.
+                order.UsedAt = clock.GetUtcNow();
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw new AiServiceException(order.Problem!) { SafetyRefused = true, Status = 400 };
+
             default:
                 await RaiseAlertOnceAsync(AlertLevel.Warning, $"The AI service did not draw some pictures at half price ({order.Problem}). They are drawn at the normal price.", bookId, cancellationToken);
                 var now = await DrawNowAsync(bookId, purpose, chosen, cancellationToken);

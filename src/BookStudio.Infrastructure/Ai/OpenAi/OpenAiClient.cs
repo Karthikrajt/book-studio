@@ -413,7 +413,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
             timedOut += error!.TimedOutCalls;
             if (!error.Transient)
             {
-                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut, FormatRefused = error.FormatRefused, Status = error.Status };
+                throw new AiServiceException(error.Message, error) { TimedOutCalls = timedOut, FormatRefused = error.FormatRefused, SafetyRefused = error.SafetyRefused, Status = error.Status };
             }
 
             if (attempt >= retries)
@@ -457,7 +457,7 @@ public sealed class OpenAiClient(HttpClient http, AiServiceCache service) : ITex
                 // The body holds the provider's error message; it never contains our key.
                 var error = new AiServiceException(
                     $"The AI service answered {(int)response.StatusCode} for {path}: {ErrorMessage(text)}",
-                    transient: IsTransient((int)response.StatusCode, text)) { FormatRefused = RefusesFormat((int)response.StatusCode, text), Status = (int)response.StatusCode };
+                    transient: IsTransient((int)response.StatusCode, text)) { FormatRefused = RefusesFormat((int)response.StatusCode, text), SafetyRefused = response.StatusCode == System.Net.HttpStatusCode.BadRequest && PictureRefusal.IsRefusal(text), Status = (int)response.StatusCode };
                 return (null, error, RetryAfter(response));
             }
 

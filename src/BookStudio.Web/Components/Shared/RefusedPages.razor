@@ -1,0 +1,70 @@
+@using BookStudio.Core.Ai
+@using BookStudio.Core.Books
+@using BookStudio.Core.Stories
+@using BookStudio.Infrastructure.Books
+@using BookStudio.Infrastructure.Stories
+@inherits StudioPage
+@* A stopped book whose pictures the drawing service refused: the owner changes what those pages show, and the book goes on. *@
+@if (pages.Count > 0)
+{
+    <div class="stack">
+        <Notice Error="@Error" Message="@Message" />
+        <p class="small">The filter reads the words below together with the look of the book, and sometimes gets harmless ones wrong. Say plainly what is in the picture, and leave out anything that could sound violent, frightening or undressed. Keep the character's name. This is free, and the page's title and fact stay as they are.</p>
+        @foreach (var sheet in pages)
+        {
+            var texts = scenes[sheet.Number];
+            @for (var i = 0; i < texts.Count; i++)
+            {
+                var n = i;
+                <label class="field">
+                    <span>Page @sheet.Number@(texts.Count > 1 ? $", panel {n + 1}" : "") shows</span>
+                    <textarea rows="3" maxlength="@StoryImprover.MaxSceneLength" @bind="texts[n]" @bind:event="oninput" disabled="@Busy"></textarea>
+                </label>
+            }
+            <details>
+                <summary class="small">What the service said about page @sheet.Number</summary>
+                <p class="small muted">@sheet.Checks.First(c => c.Name == PageCheck.Refused).Detail</p>
+            </details>
+        }
+        <button type="button" class="button" @onclick="SaveAsync" disabled="@(Busy || !Changed())" aria-busy="@(Busy ? "true" : null)"><Icon Name="check" Class="icon-sm" />Save and go on</button>
+    </div>
+}
+
+@code {
+    /// <summary>The book, loaded with its versions and pages.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>Called after saving, so the page reloads.</summary>
+    [Parameter] public EventCallback Saved { get; set; }
+
+    private readonly DateTimeOffset openedAt = DateTimeOffset.UtcNow;
+    private IReadOnlyList<Page> pages = [];
+    private Guid? version;
+    private Dictionary<int, List<string>> scenes = [];
+
+    protected override void OnParametersSet()
+    {
+        pages = PictureRefusal.Pages(Book.CurrentVersion);
+        // The page reloads by itself: what the owner is typing stays.
+        if (version != Book.CurrentVersion?.Id || pages.Any(p => !scenes.ContainsKey(p.Number)))
+        {
+            version = Book.CurrentVersion?.Id;
+            scenes = pages.ToDictionary(p => p.Number, StoryWords.Scenes);
+        }
+    }
+
+    private bool Changed(Page page) => !scenes[page.Number].SequenceEqual(StoryWords.Scenes(page));
+
+    private bool Changed() => pages.Any(Changed);
+
+    private async Task SaveAsync()
+    {
+        var (id, by) = (Book.Id, await UserNameAsync());
+        var changed = pages.Where(Changed).ToDictionary(p => p.Number, p => (IReadOnlyList<string>)scenes[p.Number].ToList());
+        var seconds = (int)Math.Clamp((DateTimeOffset.UtcNow - openedAt).TotalSeconds, 0, 3600);
+        if (await ActAsync(sp => sp.GetRequiredService<RefusedPictures>().ChangeAsync(id, changed, by, seconds), "Saved. The book goes on."))
+        {
+            await Saved.InvokeAsync();
+        }
+    }
+}

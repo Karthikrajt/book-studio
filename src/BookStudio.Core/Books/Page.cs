@@ -193,6 +193,9 @@ public sealed record PageCheck
     /// <summary>The name of the AI's check of a picture. A new picture starts without it.</summary>
     public const string Vision = "Vision check";
 
+    /// <summary>The mark of a page whose picture the drawing service refused to draw. The page has no picture yet.</summary>
+    public const string Refused = "Refused by the drawing service";
+
     /// <summary>Fresh results that keep the owner's "accept anyway": only for the same check with the same finding,
     /// and never for a safety check.</summary>
     public static List<PageCheck> KeepAccepted(IEnumerable<PageCheck> before, IEnumerable<PageCheck> fresh)

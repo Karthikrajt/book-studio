@@ -307,7 +307,17 @@ public sealed class CollectionGenerator(
         try
         {
             var chart = await stories.ChartAsync(next, cancellationToken);
-            await stories.DrawPageAsync(book, next, page, chart, note, AssetOrigins.Owner, cancellationToken);
+            try
+            {
+                await stories.DrawPageAsync(book, next, page, chart, note, AssetOrigins.Owner, cancellationToken);
+            }
+            catch (AiServiceException ex) when (ex.SafetyRefused)
+            {
+                // The earlier picture stays, and the try isn't counted.
+                page.RedoCount--;
+                await colouring.KeptPictureAsync(book, page, ex, cancellationToken);
+            }
+
             await stories.CheckAllAsync(book, next, cancellationToken, part.Number);
             var nextPart = next.StoryParts.First(p => p.Number == part.Number);
             StoryPartRules.MoveTo(nextPart, StoryPartState.PicturesReady);
@@ -475,12 +485,26 @@ public sealed class CollectionGenerator(
     {
         var chart = await stories.ChartAsync(version, cancellationToken);
         var pages = version.Pages.Where(p => p.StoryNumber == part.Number).OrderBy(p => p.Number).ToList();
-        foreach (var page in pages.Where(p => p.ImageAssetId is null))
+        foreach (var page in ColouringGenerator.PagesToDraw(version, part.Number))
         {
             book.StatusNote = $"Drawing story {part.Number}: picture {pages.IndexOf(page) + 1} of {pages.Count}";
             await db.SaveChangesAsync(cancellationToken);
-            await stories.DrawPageAsync(book, version, page, chart, note: null, AssetOrigins.First, cancellationToken);
+            try
+            {
+                await stories.DrawPageAsync(book, version, page, chart, note: null, AssetOrigins.First, cancellationToken);
+            }
+            catch (AiServiceException ex) when (ex.SafetyRefused)
+            {
+                await colouring.RefusedAsync(book, page, ex, cancellationToken);
+                continue;
+            }
+
             await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (await colouring.StoppedByRefusalsAsync(book, version, cancellationToken))
+        {
+            return;
         }
 
         await stories.CheckAllAsync(book, version, cancellationToken, part.Number);
@@ -493,7 +517,17 @@ public sealed class CollectionGenerator(
                 // Doesn't use up the owner's redraws.
                 page.AutoRedoCount++;
                 var before = ReplacedPicture.Of(page);
-                await stories.CorrectPageAsync(book, version, page, chart, cancellationToken);
+                try
+                {
+                    await stories.CorrectPageAsync(book, version, page, chart, cancellationToken);
+                }
+                catch (AiServiceException ex) when (ex.SafetyRefused)
+                {
+                    // The first picture stays, with its failed check, and the owner decides.
+                    await colouring.KeptPictureAsync(book, page, ex, cancellationToken);
+                    continue;
+                }
+
                 ReplacedPicture.Remember(page, before);
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -521,9 +555,9 @@ public sealed class CollectionGenerator(
             book.StatusNote = "Painting the cover picture";
             await db.SaveChangesAsync(cancellationToken);
             var chart = await stories.ChartAsync(version, cancellationToken);
-            var art = await colouring.PaintCoverAsync(book, version, null, cancellationToken, "story.cover-art", chart is null ? null : [chart]);
-            version.CoverArtAssetId = art.Id;
-            if (art.CheckPassed == false)
+            var art = await colouring.FirstCoverAsync(book, version, () => colouring.PaintCoverAsync(book, version, null, cancellationToken, "story.cover-art", chart is null ? null : [chart]));
+            version.CoverArtAssetId = art?.Id;
+            if (art?.CheckPassed == false)
             {
                 version.CoverPageNumber ??= 1;
                 db.Alerts.Add(new Alert

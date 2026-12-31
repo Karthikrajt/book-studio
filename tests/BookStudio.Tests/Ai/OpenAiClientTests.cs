@@ -358,6 +358,8 @@ public sealed class OpenAiClientTests
         Assert.Equal(1, handler.Calls);
         Assert.False(error.Transient);
         Assert.Contains(((int)status).ToString(), error.Message);
+        // Only a content refusal asks the owner for other words.
+        Assert.Equal(status == HttpStatusCode.BadRequest, error.SafetyRefused);
     }
 
     [Fact]
