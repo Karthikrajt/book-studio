@@ -68,6 +68,8 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 53 | 1,083 more characters, and a thing library: 1,305 animals, plants, places, countries, flags and more | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/053-thing-library`](../specs/053-thing-library/spec.md) | M |
 | 52 | Many more stories (1,369), each a story book or a colouring book in one tap | **Built** (asked for 2026-12-28), not tried with the real AI | [`specs/052-more-stories`](../specs/052-more-stories/spec.md) | S |
 | 55 | Kids learning books (trace A–Z, numbers 1–20 and first words; letters drawn by the app) | **Planned**, waits for the owner's approval | [`specs/055-learning-books`](../specs/055-learning-books/spec.md) | M |
+| 56 | Puzzle books (word search, 9 × 9 sudoku, mazes; large print for adults or ages 8 to 12) | **Planned**, waits for the owner's approval | [`specs/056-puzzle-books`](../specs/056-puzzle-books/spec.md) | M |
+| 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -596,3 +598,8 @@ production-readiness report.
 ### Phase 55 – Kids learning books
 
 - The owner asked for the plan on 2026-12-31. Not approved and not built. Spec: `specs/055-learning-books`.
+
+### Phases 56 and 57 – Puzzle books, and kids' journals
+
+- The owner asked on 2026-12-31 to plan the other book types too, for two accounts working at the same time. Not approved and not built. Who does what,
+  and the shared first step: [`NEW-BOOK-TYPES.md`](NEW-BOOK-TYPES.md).

@@ -90,7 +90,7 @@ print and royalty figures are the ones in `src/bookstudio.json`, compared with A
 - **Tamil letters.** Tamil needs its own stroke shapes for 247 letters, and a person who can check them. It would suit your shop, so it is the
   natural next step if the English book works.
 - Joined-up handwriting, left-handed editions, sums, sight-word lists, wipe-clean or spiral books.
-- Crosswords, 9×9 sudoku and large-print puzzle books for adults (the second recommendation).
+- Crosswords, 9×9 sudoku and large-print puzzle books for adults (planned as Phase 56).
 - Suggestions from the income planner, until one book has sold.
 
 ## Success

@@ -2,7 +2,7 @@
 
 **Feature folder**: `specs/055-learning-books` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
 
-**Status**: waits for the owner's approval.
+**Status**: waits for the owner's approval. Needs the shared first step in [`docs/NEW-BOOK-TYPES.md`](../../docs/NEW-BOOK-TYPES.md).
 
 ## Summary
 
@@ -28,11 +28,10 @@ asks for `BookType.Activity` would need a second answer.
 ## New pieces
 
 - **Core `Activities/LearningRules`**: the parts, reading and writing `StoryKind`, the fixed page list, the word rules, the app's own list
-  of 36 safe words (A to Z and 10 more), the page count, and `BlankBacks(book, setting)`, which is false for a learning book.
+  of 36 safe words (A to Z and 10 more) and the page count.
 - **Core `Activities/LetterStrokes`**: strokes for A–Z, a–z and 0–9 as centre lines on a fixed grid, in writing order. Our own drawing
   data. A font can't be used: it has outlines, not the line a pencil follows.
-- **`ActivityKind`**: `TraceLetter`, `TraceNumber`, `TraceWords`, `MatchLetters`. They are left out of the lists for mixed and one-activity
-  books and of Settings → Activities.
+- **`ActivityKind`**: `TraceLetter`, `TraceNumber`, `TraceWords`, `MatchLetters` (their names are added in the shared first step).
 - **Prompts** (versioned rows): `learning.page-list` (36 words with pictures, title, blurb) and `learning.sheet-check` (is each numbered picture
   the thing it should be?). The sheet itself uses `activity.sticker-sheet`.
 - **Settings**: learning cover label, welcome and closing lines, paperback price (9.99).
@@ -63,7 +62,7 @@ Letters-only and numbers-only books draw only the sheets they need.
 | --- | --- |
 | Old books change | `StoryKind` without `Learning:` takes today's path; tests compare plans and page counts |
 | The release is rolled back | No migration. The old code reads a learning book as an activity book with unknown pages, so don't work on one until the release is back |
-| `BlankBacks` is read in several places (layout, print checks, cover editor, profit) | All ask `LearningRules.BlankBacks`; a test checks that the cover's spine matches the interior |
+| `BlankBacks` is read in several places (layout, print checks, cover editor, profit) | Done once, in the shared first step; a test checks that the cover's spine matches the interior |
 | 100 pages are slow to draw or heavy to show | Measured with fakes before the second pull request opens; Gate 2 already loads small previews |
 | A stroke looks odd | A test draws all 62 letters and numbers on one sheet, which the owner looks at in the first pull request |
 | Pictures are hard to tell apart when small | The check by picture; the owner's upload |
