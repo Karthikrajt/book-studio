@@ -62,6 +62,10 @@ public sealed class BookJobs(
         }, cancellationToken);
 
     [AutomaticRetry(Attempts = 1)]
+    public Task DrawSample(Guid bookId, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(DrawSample), ShortJob, () => colouring.DrawSampleAsync(bookId, cancellationToken), cancellationToken);
+
+    [AutomaticRetry(Attempts = 1)]
     public Task RedoVisualBible(Guid bookId, string? note) =>
         ForBookAsync(bookId, nameof(RedoVisualBible), ShortJob, () => colouring.RedoVisualBibleAsync(bookId, note));
 

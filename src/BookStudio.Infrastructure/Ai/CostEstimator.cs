@@ -5,7 +5,7 @@ using BookStudio.Core.Stories;
 namespace BookStudio.Infrastructure.Ai;
 
 /// <summary>Estimates what a book will cost in AI calls, shown at Gate 1 before any money is spent on drawings.</summary>
-public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionModel vision, AiGateway gateway)
+public sealed class CostEstimator(ITextModel text, IVisionModel vision, AiGateway gateway)
 {
     /// <summary>The estimate for any kind of book.</summary>
     /// <param name="paidPages">An activity book's picture pages, once they are planned; the usual share before that.</param>
@@ -15,8 +15,8 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         BookType.Comic => EstimateComicInr(book, referencesPerPage, referencesOnCover),
         BookType.PictureStory => EstimateStoryBookInr(book, referencesPerPage, referencesOnCover),
         BookType.Activity when BookStudio.Core.Activities.MadeBook.Of(book) == BookStudio.Core.Activities.MadeBookKind.Learning =>
-            EstimateActivityInr(0, 0, referencesOnCover, sheets: BookStudio.Core.Activities.LearningRules.Pictures(BookStudio.Core.Activities.LearningRules.Parts(book.StoryKind)) / BookStudio.Core.Activities.ActivityRules.Stickers),
-        BookType.Activity => EstimateActivityInr(paidPages ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), referencesPerPage, referencesOnCover, gateway.PageShare(book)),
+            EstimateActivityInr(0, 0, referencesOnCover, drawer: book.DrawingService, sheets: BookStudio.Core.Activities.LearningRules.Pictures(BookStudio.Core.Activities.LearningRules.Parts(book.StoryKind)) / BookStudio.Core.Activities.ActivityRules.Stickers),
+        BookType.Activity => EstimateActivityInr(paidPages ?? (int)(book.PageCount * BookStudio.Core.Activities.ActivityRules.MaxPaidShare), referencesPerPage, referencesOnCover, gateway.PageShare(book), drawer: book.DrawingService),
         _ => EstimateBookInr(book, referencesPerPage, referencesOnCover),
     };
 
@@ -28,11 +28,11 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     {
         var pages = Math.Max(1, book.PageCount);
         var none = new Dictionary<string, string>();
-        var drawing = image.EstimateCostUsd(new ImageRequest("colouring.line-art", new string('x', 400), 1024, 1536, References: Pictures(referencesPerPage)));
+        var drawing = gateway.EstimateUsd(new ImageRequest("colouring.line-art", new string('x', 400), 1024, 1536, References: Pictures(referencesPerPage)), book.DrawingService);
         var check = vision.EstimateCostUsd(new VisionRequest("colouring.vision-check", new string('x', 600), [], References: Pictures(referencesPerPage)));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
-        var cover = image.EstimateCostUsd(new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover)))
+        var cover = gateway.EstimateUsd(new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover)), book.DrawingService)
             + vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 300), []));
         var usd = pages * (drawing * gateway.PageShare(book) + check) * 1.3m + cover + listing + bible;
         return gateway.ToInr(usd);
@@ -42,14 +42,14 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     /// one check each, with a 30% redraw allowance); the app makes the other puzzles free. Plus the sticker sheet and
     /// its check, the colour cover and its check, the plan, the listing and the visual bible.
     /// <paramref name="paidPages"/> is the number of picture-activity pages in the plan.</summary>
-    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0, decimal pageShare = 1m, int sheets = 1)
+    public decimal EstimateActivityInr(int paidPages, int referencesPerPage = 0, int referencesOnCover = 0, decimal pageShare = 1m, int sheets = 1, string? drawer = null)
     {
         var none = new Dictionary<string, string>();
-        var drawing = image.EstimateCostUsd(new ImageRequest("activity.picture", new string('x', 600), 1024, 1536, References: Pictures(referencesPerPage)));
+        var drawing = gateway.EstimateUsd(new ImageRequest("activity.picture", new string('x', 600), 1024, 1536, References: Pictures(referencesPerPage)), drawer);
         var check = vision.EstimateCostUsd(new VisionRequest("activity.vision-check", new string('x', 700), [], References: Pictures(referencesPerPage)));
         var plainCheck = vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 400), []));
-        var stickers = image.EstimateCostUsd(new ImageRequest("activity.sticker-sheet", new string('x', 600), 1536, 1024, References: Pictures(referencesPerPage))) + plainCheck;
-        var cover = image.EstimateCostUsd(new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover))) + plainCheck;
+        var stickers = gateway.EstimateUsd(new ImageRequest("activity.sticker-sheet", new string('x', 600), 1536, 1024, References: Pictures(referencesPerPage)), drawer) + plainCheck;
+        var cover = gateway.EstimateUsd(new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover)), drawer) + plainCheck;
         var plan = text.EstimateCostUsd(new TextRequest("activity.page-list", new string('x', 4000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
@@ -64,11 +64,11 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     {
         var pages = StoryRules.ClampStoryPages(book.PageCount);
         var none = new Dictionary<string, string>();
-        var picture = DrawnUsd(book.FinerPictures, new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)));
+        var picture = DrawnUsd(book.FinerPictures, new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)), book.DrawingService);
         var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), [], References: Pictures(referencesPerPage + 1)));
         var plainCheck = vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 600), []));
-        var chart = DrawnUsd(book.FinerPictures, new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + plainCheck;
-        var cover = DrawnUsd(book.FinerPictures, new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + plainCheck;
+        var chart = DrawnUsd(book.FinerPictures, new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover)), book.DrawingService) + plainCheck;
+        var cover = DrawnUsd(book.FinerPictures, new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1)), book.DrawingService) + plainCheck;
         var story = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("story.write", new string('x', 3000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
@@ -83,11 +83,11 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
     {
         var pages = BookStudio.Core.Comics.ComicRules.ClampPages(book.PageCount);
         var none = new Dictionary<string, string>();
-        var picture = DrawnUsd(book.FinerPictures, new ImageRequest("comic.page-picture", new string('x', 900), 1024, 1536, References: Pictures(referencesPerPage + 1)));
+        var picture = DrawnUsd(book.FinerPictures, new ImageRequest("comic.page-picture", new string('x', 900), 1024, 1536, References: Pictures(referencesPerPage + 1)), book.DrawingService);
         var check = vision.EstimateCostUsd(new VisionRequest("comic.vision-check", new string('x', 800), [], References: Pictures(referencesPerPage + 1)));
         var plainCheck = vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 600), []));
-        var chart = DrawnUsd(book.FinerPictures, new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + plainCheck;
-        var cover = DrawnUsd(book.FinerPictures, new ImageRequest("comic.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + plainCheck;
+        var chart = DrawnUsd(book.FinerPictures, new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover)), book.DrawingService) + plainCheck;
+        var cover = DrawnUsd(book.FinerPictures, new ImageRequest("comic.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1)), book.DrawingService) + plainCheck;
         var script = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("comic.script", new string('x', 6000), none));
         var listing = text.EstimateCostUsd(new TextRequest("listing.write", new string('x', 2000), none));
         var bible = text.EstimateCostUsd(new TextRequest("book.visual-bible", new string('x', 2500), none));
@@ -97,9 +97,9 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
 
     /// <summary>What redrawing one comic page or one panel costs: a picture with the chart (and the heroes'
     /// pictures) and the page check.</summary>
-    public decimal EstimateComicRedrawInr(int pages, int referencesPerPage = 0, bool finer = false)
+    public decimal EstimateComicRedrawInr(int pages, int referencesPerPage = 0, bool finer = false, string? drawer = null)
     {
-        var picture = DrawnUsd(finer, new ImageRequest("comic.page-picture", new string('x', 900), 1024, 1536, References: Pictures(referencesPerPage + 1)));
+        var picture = DrawnUsd(finer, new ImageRequest("comic.page-picture", new string('x', 900), 1024, 1536, References: Pictures(referencesPerPage + 1)), drawer);
         var check = vision.EstimateCostUsd(new VisionRequest("comic.vision-check", new string('x', 800), [], References: Pictures(referencesPerPage + 1)));
         return gateway.ToInr(Math.Max(0, pages) * (picture + check));
     }
@@ -112,11 +112,11 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var stories = StoryPartRules.ClampStories(book.PageCount);
         var pictures = stories * StoryPartRules.ClampPictures(picturesPerStory);
         var none = new Dictionary<string, string>();
-        var picture = DrawnUsd(book.FinerPictures, new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)));
+        var picture = DrawnUsd(book.FinerPictures, new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)), book.DrawingService);
         var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), [], References: Pictures(referencesPerPage + 1)));
         var plainCheck = vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 600), []));
-        var chart = DrawnUsd(book.FinerPictures, new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover))) + plainCheck;
-        var cover = DrawnUsd(book.FinerPictures, new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1))) + plainCheck;
+        var chart = DrawnUsd(book.FinerPictures, new ImageRequest("story.chart", new string('x', 800), 1536, 1024, References: Pictures(referencesOnCover)), book.DrawingService) + plainCheck;
+        var cover = DrawnUsd(book.FinerPictures, new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1)), book.DrawingService) + plainCheck;
         var plan = text.EstimateCostUsd(new TextRequest("collection.plan", new string('x', 2500), none));
         var words = OutlineUsd() + CheckUsd() + text.EstimateCostUsd(new TextRequest("collection.write-story", new string('x', 5000), none))
             + text.EstimateCostUsd(new TextRequest("collection.story-check", new string('x', 3500), none));
@@ -136,16 +136,16 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
         var calls = book.Type == BookType.StoryCollection ? 1 + Math.Max(0, stories) : 1;
         var translate = text.EstimateCostUsd(new TextRequest("story.translate", new string('x', book.Type == BookType.StoryCollection ? 5000 : 3000), none));
         var cover = newCover
-            ? DrawnUsd(book.FinerPictures, new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1)))
+            ? DrawnUsd(book.FinerPictures, new ImageRequest("story.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + 1)), book.DrawingService)
               + vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), []))
             : 0m;
         return gateway.ToInr(calls * translate + cover + AnswerRoom());
     }
 
     /// <summary>What redrawing one story page costs: a picture with the heroes' pictures and the chart, and its check.</summary>
-    public decimal EstimateStoryRedrawInr(int pages, int referencesPerPage = 0, bool finer = false)
+    public decimal EstimateStoryRedrawInr(int pages, int referencesPerPage = 0, bool finer = false, string? drawer = null)
     {
-        var picture = DrawnUsd(finer, new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)));
+        var picture = DrawnUsd(finer, new ImageRequest("story.picture", new string('x', 600), 1024, 1024, References: Pictures(referencesPerPage + 1)), drawer);
         var check = vision.EstimateCostUsd(new VisionRequest("story.vision-check", new string('x', 600), [], References: Pictures(referencesPerPage + 1)));
         return gateway.ToInr(Math.Max(0, pages) * (picture + check));
     }
@@ -156,15 +156,15 @@ public sealed class CostEstimator(ITextModel text, IImageModel image, IVisionMod
 
     /// <summary>What redrawing <paramref name="pages"/> pages costs: a drawing and its check each, with the
     /// book's character pictures. Shown before the owner confirms a group redraw.</summary>
-    public decimal EstimateRedrawInr(int pages, int referencesPerPage = 0)
+    public decimal EstimateRedrawInr(int pages, int referencesPerPage = 0, string? drawer = null)
     {
-        var drawing = image.EstimateCostUsd(new ImageRequest("colouring.line-art", new string('x', 400), 1024, 1536, References: Pictures(referencesPerPage)));
+        var drawing = gateway.EstimateUsd(new ImageRequest("colouring.line-art", new string('x', 400), 1024, 1536, References: Pictures(referencesPerPage)), drawer);
         var check = vision.EstimateCostUsd(new VisionRequest("colouring.vision-check", new string('x', 600), [], References: Pictures(referencesPerPage)));
         return gateway.ToInr(Math.Max(0, pages) * (drawing + check));
     }
 
     /// <summary>A picture at the model and size it will be drawn with.</summary>
-    private decimal DrawnUsd(bool finer, ImageRequest request) => image.EstimateCostUsd(gateway.Drawn(request, finer));
+    private decimal DrawnUsd(bool finer, ImageRequest request, string? drawer = null) => gateway.EstimateUsd(gateway.Drawn(request, finer, drawer), drawer);
 
     /// <summary>One story outline (<c>story.plan</c>): one for each story.</summary>
     private decimal OutlineUsd() => text.EstimateCostUsd(new TextRequest("story.plan", new string('x', 4000), new Dictionary<string, string>()));

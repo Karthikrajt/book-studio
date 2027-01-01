@@ -59,6 +59,9 @@ public sealed record ImageRequest(
 
     /// <summary>Another model than the one in Settings, for this picture only. Null uses the one in Settings.</summary>
     public string? Model { get; init; }
+
+    /// <summary>Who draws this picture (see <see cref="DrawingServices"/>). Null is the one the book has.</summary>
+    public string? Service { get; init; }
 }
 
 /// <summary>A generated image as PNG bytes.</summary>

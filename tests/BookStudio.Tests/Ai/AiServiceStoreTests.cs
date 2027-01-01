@@ -88,6 +88,60 @@ public sealed class AiServiceStoreTests : IAsyncLifetime
         Assert.Contains("Only the owner", await store.ResetAsync("nobody"));
     }
 
+    [Fact]
+    public async Task The_google_key_is_kept_encrypted_beside_the_other_one()
+    {
+        await using var services = new TestServices(database);
+        var (admin, other) = await UsersAsync(services);
+        const string google = "AIza-test-0987654321wxyz";
+        using var scope = services.Scope();
+        var store = services.Get<AiServiceStore>(scope);
+        var cache = services.Get<AiServiceCache>(scope);
+
+        Assert.Null(await store.SaveAsync(OpenAi(), "sk-test-123456789", false, admin, "Owner"));
+        Assert.False(cache.Current.OffersGoogle);
+        Assert.Contains("Only the owner", await store.SaveAsync(OpenAi(), null, false, other, "Spouse", google));
+        Assert.Contains("Google API key", await store.SaveAsync(OpenAi(), null, false, admin, "Owner", "with a space"));
+        Assert.Contains("Google's drawing model", await store.SaveAsync(OpenAi() with { GoogleImageModel = " " }, null, false, admin, "Owner", google));
+        Assert.Null(await store.SaveAsync(OpenAi() with { GoogleForNewBooks = true, GoogleImageOutputUsdPerMillion = 31 }, null, false, admin, "Owner", google));
+
+        Assert.True(cache.Current.OffersGoogle);
+        Assert.Equal(google, cache.Current.Google.ApiKey);
+        Assert.Equal("sk-test-123456789", cache.Current.OpenAi.ApiKey);
+        Assert.Equal(31, cache.Current.Google.ImageOutputUsdPerMillion);
+        Assert.True(cache.Current.Google.ForNewBooks);
+        var row = await services.Db(scope).Settings.AsNoTracking().SingleAsync(s => s.Key == AiServiceStore.Key);
+        Assert.DoesNotContain("0987654321", row.Value);
+        var view = await store.GetAsync();
+        Assert.True(view.HasGoogleKey);
+        Assert.Equal("wxyz", view.Settings.GoogleKeyHint);
+        Assert.Null(view.Settings.GoogleProtectedApiKey);
+
+        // Saving something else keeps it; the stand-in AI never uses it; deleting it leaves the other key alone.
+        Assert.Null(await store.SaveAsync(view.Settings with { Provider = "Fake" }, null, false, admin, "Owner"));
+        Assert.False(cache.Current.OffersGoogle);
+        Assert.Null(await store.SaveAsync(view.Settings, null, false, admin, "Owner"));
+        Assert.True(cache.Current.OffersGoogle);
+        Assert.Null(await store.SaveAsync(view.Settings, null, false, admin, "Owner", null, removeGoogleKey: true));
+        Assert.False(cache.Current.OffersGoogle);
+        Assert.Equal("sk-test-123456789", cache.Current.OpenAi.ApiKey);
+    }
+
+    [Fact]
+    public async Task Settings_saved_before_google_still_work()
+    {
+        await using var services = new TestServices(database);
+        using var scope = services.Scope();
+        var settings = services.Get<AppSettings>(scope);
+        await settings.SetAsync(AiServiceStore.Key, """{"provider":"OpenAi","baseUrl":"https://example.test/v1/","textModel":"t","visionModel":"v","imageModel":"i"}""");
+        await settings.SaveAsync();
+        await services.Get<AiServiceStore>(scope).RefreshAsync();
+        var current = services.Get<AiServiceCache>(scope).Current;
+        Assert.Equal("gemini-nano-banana-2.1", current.Google.ImageModel);
+        Assert.Equal(30, current.Google.ImageOutputUsdPerMillion);
+        Assert.False(current.OffersGoogle);
+    }
+
     private static AiServiceSettings OpenAi() => new()
     {
         Provider = "OpenAi",

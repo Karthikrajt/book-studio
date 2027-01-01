@@ -16,6 +16,23 @@ Sign in with the owner's account (the first one made), open **Settings → AI se
 - The web app uses it at once; the night jobs pick it up within 30 seconds. No restart needed.
 - If the server's encryption keys are lost, Settings says so and asks for the key again.
 
+### Google AI Studio (Nano Banana) as a second drawing service
+
+Optional. On the same screen, paste a key from [aistudio.google.com](https://aistudio.google.com/apikey) (billing must be on: Google has no
+free pictures for apps) under "Google AI Studio (Nano Banana)", save, and press **Test the AI service**: it then also draws one picture with
+Google (about ₹3.50).
+
+- The key is kept like the other one: encrypted, never shown again, and only the first account can change it.
+- **New book** and Gate 1 then ask who draws the pictures, with both prices. The choice ends when the idea is approved, and one service draws
+  the whole book. If a sample page is already there, changing the choice draws it again.
+- "Use Google for new books" makes Google the start for every new book, also those from the income planner.
+- OpenAI still writes and checks everything, and draws the characters' reference pictures. Half-price pictures are only for OpenAI's books.
+- When Google refuses or its key is missing, the book stops and says why. It never goes to OpenAI by itself.
+- The real cost is worked out from the token counts Google sends back, with the prices under "Google's model and prices".
+- Story books are clearly cheaper with Google; colouring books are not, because their pages need Google's larger size to print sharp.
+- Only the studio may call Google. Its terms don't allow apps aimed at children, so the children's app must never do so.
+- On the server it also works as `Ai__Google__ApiKey` in the env file below.
+
 ## The server env file (still works)
 
 Before anything is saved in Settings, the values below are used. Settings overrides them once saved, and

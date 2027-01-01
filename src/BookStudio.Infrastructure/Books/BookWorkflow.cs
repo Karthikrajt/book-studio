@@ -26,6 +26,7 @@ public sealed class BookWorkflow(
     HistoryResearcher researcher,
     LibraryCast library,
     BookStudio.Infrastructure.Characters.FriendsCast friends,
+    BookStudio.Infrastructure.Ai.AiServiceCache ai,
     TimeProvider clock)
 {
     public async Task<Book> CreateIdeaAsync(NewIdea idea, string by, CancellationToken cancellationToken = default)
@@ -97,6 +98,7 @@ public sealed class BookWorkflow(
             CreatedBy = by,
             CreatedAt = clock.GetUtcNow(),
         };
+        book.DrawingService = ai.Current.OffersGoogle && (idea.DrawnByGoogle ?? ai.Current.Google.ForNewBooks) ? DrawingServices.Google : null;
         if (idea.Friends && !kiteSquad && stars is null && !book.Superheroes && !HistoryRules.IsHistory(book) && settings.Heroes.Trim().Length > 0 && Friends.CanBe(book.Type, book.HeroPresence))
         {
             book.FriendsLook = await friends.LookAsync(cancellationToken);
@@ -185,6 +187,7 @@ public sealed class BookWorkflow(
             LibraryThingIds = source.LibraryThingIds,
             FriendsLook = source.FriendsLook,
             FinerPictures = source.FinerPictures,
+            DrawingService = source.DrawingService,
             StoryKind = source.StoryKind,
             StoryConcepts = source.StoryConcepts,
             EditionOfId = source.Id,
@@ -398,8 +401,63 @@ public sealed class BookWorkflow(
             throw new InvalidOperationException("Half-price pictures are not for story collections: every story would wait up to a day.");
         }
 
+        if (halfPrice && DrawingServices.IsGoogle(book.DrawingService))
+        {
+            throw new InvalidOperationException("Half-price pictures are only for books drawn by OpenAI.");
+        }
+
         book.HalfPricePictures = halfPrice;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The note on an idea while only its sample page is drawn.</summary>
+    public const string SampleNote = "Drawing the sample page";
+
+    /// <summary>Gate 1: who draws the book. The whole book gets one hand, so a sample page that is already drawn is drawn
+    /// again by the new one; the page list and the look stay as they are.</summary>
+    public async Task SetDrawingServiceAsync(Guid bookId, bool google, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        var current = AtGateOne(book);
+        if (DrawingServices.IsGoogle(book.DrawingService) == google)
+        {
+            return;
+        }
+
+        if (google && !ai.Current.OffersGoogle)
+        {
+            throw new InvalidOperationException("Add a Google AI Studio key in Settings, under AI service, first.");
+        }
+
+        var drawsSample = await DrawsSampleAsync(book, cancellationToken);
+        var sample = current.Pages.OrderBy(p => p.Number).FirstOrDefault();
+        if (drawsSample && sample?.ImageAssetId is null && !BookJourney.IsStopped(book.StatusNote))
+        {
+            throw new InvalidOperationException("The sample page is being drawn. Wait a minute, then try again.");
+        }
+
+        book.DrawingService = google ? DrawingServices.Google : null;
+        book.HalfPricePictures &= !google;
+        if (sample?.ImageAssetId is not null)
+        {
+            var next = current.CopyAsNext($"Pictures by {DrawingServices.Label(book.DrawingService)}");
+            var page = next.Pages.First(p => p.Number == sample.Number);
+            page.ImageAssetId = null;
+            page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat")];
+            db.BookVersions.Add(next);
+            book.Versions.Add(next);
+        }
+
+        if (drawsSample)
+        {
+            book.StatusNote = SampleNote;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (drawsSample)
+        {
+            jobs.Enqueue<BookJobs>(j => j.DrawSample(book.Id, CancellationToken.None));
+        }
     }
 
     /// <summary>Gate 1: puts the heroes on one page, or takes them off it, in a new version.</summary>
@@ -672,8 +730,11 @@ public sealed class BookWorkflow(
 
     /// <summary>The page list is there, but the sample drawing that comes with it is not.</summary>
     private async Task<bool> SampleMissingAsync(Book book, BookVersion version, CancellationToken cancellationToken) =>
+        version.Pages.OrderBy(p => p.Number).FirstOrDefault()?.ImageAssetId is null && await DrawsSampleAsync(book, cancellationToken);
+
+    /// <summary>Whether this book shows a sample drawing at Gate 1.</summary>
+    private async Task<bool> DrawsSampleAsync(Book book, CancellationToken cancellationToken) =>
         !BookTypes.IsStory(book.Type) && book.Type != BookType.Activity
-        && version.Pages.OrderBy(p => p.Number).FirstOrDefault()?.ImageAssetId is null
         && (book.Type == BookType.ColourByExample || (await defaults.GetAsync(cancellationToken)).SampleAtGate1);
 
     private async Task<bool> ResumeStepAsync(Book book, string? before, CancellationToken cancellationToken)
@@ -696,6 +757,14 @@ public sealed class BookWorkflow(
                 book.StatusNote = null;
                 await db.SaveChangesAsync(cancellationToken);
                 return false;
+            }
+            else
+            {
+                // Only the drawing is missing: the owner keeps the page list that was paid for.
+                book.StatusNote = SampleNote;
+                await db.SaveChangesAsync(cancellationToken);
+                jobs.Enqueue<BookJobs>(j => j.DrawSample(book.Id, CancellationToken.None));
+                return true;
             }
         }
 
@@ -786,4 +855,5 @@ public sealed record NewIdea(
     bool Friends = false,
     IReadOnlyList<string>? LibraryStories = null,
     IReadOnlyList<string>? LibraryThings = null,
-    bool AnimeStyle = false);
+    bool AnimeStyle = false,
+    bool? DrawnByGoogle = null);

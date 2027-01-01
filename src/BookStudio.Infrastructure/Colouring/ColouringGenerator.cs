@@ -184,10 +184,40 @@ public sealed partial class ColouringGenerator(
             // A colouring book with examples always shows one real pair: the page to colour is only as good as the outlines.
             if (book.Type == BookType.ColourByExample || (await defaults.GetAsync(cancellationToken)).SampleAtGate1)
             {
-                await DrawPageAsync(book, version.Pages[0], note: null, cancellationToken, AssetOrigins.First);
-                version.Pages[0].Checks = [.. version.Pages[0].Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. await CheckImageAsync(book, version.Pages[0], cancellationToken)];
+                await DrawSampleAsync(book, version.Pages[0], cancellationToken);
             }
 
+            book.StatusNote = null;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (SpendLimitException ex)
+        {
+            await NoteAsync(book, ex.Message, cancellationToken);
+        }
+        catch (AiServiceException ex)
+        {
+            await StopAsync(book, ex, cancellationToken);
+        }
+    }
+
+    private async Task DrawSampleAsync(Book book, Page page, CancellationToken cancellationToken)
+    {
+        await DrawPageAsync(book, page, note: null, cancellationToken, AssetOrigins.First);
+        page.Checks = [.. page.Checks.Where(c => c.Name is "Safe subject" or "Not a repeat"), .. await CheckImageAsync(book, page, cancellationToken)];
+    }
+
+    /// <summary>Gate 1: draws only the missing sample page of a book whose page list is there.</summary>
+    public async Task DrawSampleAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var book = await LoadAsync(bookId, cancellationToken);
+        if (book.Status != BookStatus.Idea || book.CurrentVersion?.Pages.OrderBy(p => p.Number).FirstOrDefault() is not { ImageAssetId: null } page)
+        {
+            return;
+        }
+
+        try
+        {
+            await DrawSampleAsync(book, page, cancellationToken);
             book.StatusNote = null;
             await db.SaveChangesAsync(cancellationToken);
         }

@@ -96,8 +96,8 @@ The existing repository is the source of truth. Work extends what is there; it d
 
 ### VII. Secrets stay secret
 
-- API keys and connection strings come from environment variables or GitHub secrets. The AI service key and the stores'
-  keys and tokens (Etsy, Gumroad) may also be entered in Settings, and the online shop's connections (Razorpay, Google,
+- API keys and connection strings come from environment variables or GitHub secrets. The AI service key, the Google AI
+  Studio key (2027-01-02) and the stores' keys and tokens (Etsy, Gumroad) may also be entered in Settings, and the online shop's connections (Razorpay, Google,
   couriers, email) in its admin portal, where they are encrypted with ASP.NET Core data
   protection and never shown again.
 - Never commit, log or send a secret to the browser. The repository is public.
@@ -128,4 +128,4 @@ The existing repository is the source of truth. Work extends what is there; it d
 - Amendments: proposed in a pull request that explains the change; the owner approves by merging. Versioning:
   MAJOR when a principle is removed or redefined, MINOR when one is added or expanded, PATCH for wording.
 
-**Version**: 1.9.0 | **Ratified**: 2026-12-20 | **Last Amended**: 2026-12-31
+**Version**: 1.9.1 | **Ratified**: 2026-12-20 | **Last Amended**: 2027-01-02
