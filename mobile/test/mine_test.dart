@@ -515,7 +515,10 @@ void main() {
       await rest(tester);
       expect(painting().steps.last, isA<GroundStep>());
       await tester.tap(find.byTooltip('Done'));
-      await rest(tester);
+      await until(
+        tester,
+        () => find.text('Give it a name').evaluate().isNotEmpty,
+      );
       await tester.ensureVisible(find.text('Give it a name'));
       await tester.tap(find.text('Give it a name'));
       await rest(tester);

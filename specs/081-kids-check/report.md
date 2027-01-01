@@ -30,6 +30,7 @@ No serious finding is open. This was a check by Claude with tests, not by an out
 2. The maze was one large nameless button for a screen reader. Now the four arrows speak for it.
 3. The app now refuses connections without encryption by its own setting too.
 4. A package had added permissions for fingerprint and face, which the app never uses. They are taken out.
+5. A picture that was closed and opened again within a moment, on a slow phone, could open without its last marks. Now it waits for them.
 
 ## Known and accepted
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -84,6 +85,17 @@ class Artworks extends Cubit<List<Artwork>> {
   /// Pictures that are open right now. Nothing from another phone is put in their place.
   final held = <String>{};
 
+  /// Pictures whose last marks are still being written after their screen was closed.
+  final _closing = <String, Future<void>>{};
+
+  /// Lets a picture go once [saving] is through. Opened again before, it waits for it.
+  Future<void> letGo(String id, Future<void> saving) async {
+    held.remove(id);
+    _closing[id] = saving;
+    await saving;
+    if (_closing[id] == saving) unawaited(_closing.remove(id));
+  }
+
   /// How often each picture was changed since the app started, so that a change during sending isn't taken for sent.
   final _touched = <String, int>{};
 
@@ -133,6 +145,7 @@ class Artworks extends Cubit<List<Artwork>> {
 
   /// The picture as it was saved last. When that file is damaged, the one before.
   Future<KeptPicture?> open(String id) async {
+    await _closing[id];
     for (final ending in const ['steps', 'before']) {
       try {
         return KeptPicture.fromBytes(
@@ -251,7 +264,9 @@ class Artworks extends Cubit<List<Artwork>> {
     int touched,
   ) async {
     bool mayNot() =>
-        held.contains(theirs.id) || this.touched(theirs.id) != touched;
+        held.contains(theirs.id) ||
+        _closing.containsKey(theirs.id) ||
+        this.touched(theirs.id) != touched;
     if (mayNot()) return false;
     if (files case final files?) {
       await _writeFiles(theirs.id, files.$1, files.$2);

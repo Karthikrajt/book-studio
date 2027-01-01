@@ -119,6 +119,14 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Waits until something is true, however slow this computer is. A phone writes pictures in its own time.
+Future<void> until(WidgetTester tester, bool Function() what) async {
+  for (var i = 0; i < 200 && !what(); i++) {
+    await settle(tester);
+  }
+  expect(what(), isTrue);
+}
+
 KidsDatabase memoryDatabase() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final database = KidsDatabase(NativeDatabase.memory());
