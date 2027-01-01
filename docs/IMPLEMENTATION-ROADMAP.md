@@ -73,6 +73,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
 | 61 | Book Studio's Today page redesigned: waiting books first (second page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/061-today-page`](../specs/061-today-page/spec.md) | S |
 | 62 | Book Studio's three approval pages redesigned: key facts first, "Change it" beside Approve (third page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/062-approval-pages`](../specs/062-approval-pages/spec.md) | S |
+| 63 | The shop admin's menu and Setup page redesigned: a short menu, settings in four groups (fourth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/063-admin-setup`](../specs/063-admin-setup/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -623,3 +624,7 @@ production-readiness report.
 ### Phase 62 – The three approval pages
 
 - The third page of the website redesign, chosen by the owner on 2027-01-01. No change to books, gates, checks or the database. Spec: `specs/062-approval-pages`.
+
+### Phase 63 – The shop admin's menu and Setup page
+
+- The fourth page of the website redesign, chosen by the owner on 2027-01-01. Addresses, permissions and the server stay as they are. Spec: `specs/063-admin-setup`.

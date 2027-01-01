@@ -57,16 +57,16 @@ small { font-size: 14px; }
 .dock a { display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 14px; color: var(--muted); font-size: 14px; line-height: 1.2; text-decoration: none; }
 .dock span { display: grid; place-items: center; width: 52px; height: 32px; border-radius: 16px; }
 .dock a[aria-current] { color: var(--navy); }
-.dock a[aria-current] span { background: var(--area); color: var(--on); }
+.dock a[aria-current] span { background: var(--sun); }
 .side { display: none; }
 .rooms { position: relative; display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
 .chips { position: relative; display: flex; gap: 8px; padding: 2px 2px 6px; border: 0; overflow-x: auto; scrollbar-width: none; }
 .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 16px; flex: none; border: 2px solid var(--sky-deep); border-radius: 22px; background: #fff; color: var(--navy); line-height: 1.2; text-decoration: none; white-space: nowrap; }
-.chip:is([aria-current], [aria-pressed=true]) { border-color: var(--area); background: var(--area); color: var(--on); }
+.chip:is([aria-current], [aria-pressed=true]) { border-color: var(--sun); background: var(--sun); }
 main { display: grid; align-content: start; gap: 18px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 16px calc(var(--dock) + 40px); }
 @media (width >= 1024px) {
   .desk { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
-  .top, .dock, .rooms, main > .back { display: none; }
+  .top, .dock, .rooms { display: none; }
   .side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; height: 100vh; padding: 18px 14px; overflow: auto; background: var(--navy); color: #fff; }
   .side > * { flex: none; }
   .side > a { justify-content: center; }
@@ -239,6 +239,7 @@ td.main a:hover { text-decoration: underline; }
 .sign b { padding: 8px 22px; border: 4px solid #fff; border-radius: 14px; background: var(--bad); color: #fff; font: 600 22px/1.1 var(--display); box-shadow: 0 3px 0 #14234f33; rotate: -2deg; }
 .sign.open b { background: #1d6f33; }
 @media (width >= 768px) { .front { padding: 56px 34px 0; } .front img { width: 170px; } .front h1 { font-size: 38px; } }
+.group { display: grid; gap: 10px; }
 .jobs { display: grid; gap: 10px; }
 .job { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 16px 10px 12px; border-radius: var(--corner); background: #fff; color: var(--navy); font: 600 18px/1.25 var(--display); text-decoration: none; }
 .job > span:nth-child(2) { flex: 1; }

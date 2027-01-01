@@ -12,16 +12,36 @@ import { Customers, Enquiries, Reviews, Roles, Team } from './People.jsx';
 import { Codes, Connections, Content, Delivery, Emails, Health, Log, SignInRules, Store, Templates } from './Setup.jsx';
 import NewYear from './NewYear.jsx';
 
+/** Setup, in the groups its page shows. */
+const SETUP = [
+  ['Your shop', [
+    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, suppliers, open or close'],
+    ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'],
+    ['places', 'States, cities and places', Places, 'settings.edit', 'pin', 'The lists every address takes its towns from'],
+    ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'],
+    ['new-year', 'New Year', NewYear, 'marketing.edit', 'star', 'The countdown and the celebration on the first screen'],
+    ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
+  ]],
+  ['Connections and email', [
+    ['integrations', 'Connections', Connections, 'integrations.edit', 'plug', 'Razorpay, couriers, Google, email'],
+    ['health', 'Health check', Health, 'integrations.edit', 'pulse', 'Is everything working?'],
+    ['templates', 'Email texts', Templates, 'content.edit', 'mail', 'What buyers and the team receive'],
+    ['emails', 'Emails sent', Emails, 'content.edit', 'list', 'What went out, and what failed'],
+  ]],
+  ['Team and sign-in', [
+    ['team', 'Team', Team, 'users.edit', 'team', 'Invite people and give them roles'],
+    ['roles', 'Roles', Roles, 'users.edit', 'key', 'What each role may do'],
+    ['sign-in', 'Sign-in rules', SignInRules, 'settings.edit', 'lock', 'Codes and Google addresses'],
+    ['log', 'Who changed what', Log, 'audit.view', 'list', 'Every change, with name and time'],
+  ]],
+];
 /** The five rooms, and what is in each: [address, name, page, the permission it needs, icon, one line for the Setup page] */
 const ROOMS = [
   ['home', 'Home', 'home', [['', 'Home', Dashboard, 'dashboard.view'], ['notices', 'Notifications', Notices], ['reports', 'Reports', Reports, 'reports.view']]],
   ['orders', 'Orders', 'bag', [['orders', 'Orders', Orders, 'orders.view'], ['returns', 'Returns', Returns, 'orders.view'], ['shipments', 'Parcels', Shipments, 'orders.view'], ['payments', 'Payments', Payments, 'payments.view'], ['refunds', 'Refunds', Refunds, 'payments.view'], ['invoices', 'Invoices', Invoices, 'orders.view']]],
   ['goods', 'Products', 'box', [['products', 'Products', Products, 'catalog.edit'], ['books', 'Books from Book Studio', Books, 'books.review'], ['inventory', 'Stock', Stock, 'inventory.edit'], ['categories', 'Categories', Categories, 'catalog.edit'], ['purchases', 'Purchase orders', Purchases, 'purchasing.edit'], ['suppliers', 'Suppliers', Suppliers, 'purchasing.edit'], ['warehouses', 'Warehouses', Warehouses, 'inventory.edit'], ['moves', 'Stock history', Moves, 'inventory.edit']]],
   ['people', 'Customers', 'people', [['customers', 'Customers', Customers, 'customers.view'], ['enquiries', 'Enquiries', Enquiries, 'customers.view'], ['reviews', 'Reviews', Reviews, 'reviews.edit'], ['coupons', 'Coupons', Codes, 'marketing.edit'], ['promotions', 'Promotions', Codes, 'marketing.edit']]],
-  ['setup', 'Setup', 'tools', [
-    ['store', 'Store details', Store, 'settings.edit', 'shop', 'Your business, suppliers, open or close'], ['delivery', 'Delivery and returns', Delivery, 'settings.edit', 'truck', 'Charges, free delivery, days to return'], ['places', 'States, cities and places', Places, 'settings.edit', 'pin', 'The lists every address takes its towns from'], ['content', 'Policies and home page', Content, 'content.edit', 'page', 'Your texts, questions and answers'], ['new-year', 'New Year', NewYear, 'marketing.edit', 'star', 'The countdown and the celebration on the first screen'], ['taxes', 'GST and taxes', Taxes, 'tax.edit', 'percent', 'Codes and rates from your accountant'],
-    ['integrations', 'Connections', Connections, 'integrations.edit', 'plug', 'Razorpay, couriers, Google, email'], ['health', 'Health check', Health, 'integrations.edit', 'pulse', 'Is everything working?'], ['templates', 'Email texts', Templates, 'content.edit', 'mail', 'What buyers and the team receive'], ['emails', 'Emails sent', Emails, 'content.edit', 'list', 'What went out, and what failed'],
-    ['team', 'Team', Team, 'users.edit', 'team', 'Invite people and give them roles'], ['roles', 'Roles', Roles, 'users.edit', 'key', 'What each role may do'], ['sign-in', 'Sign-in rules', SignInRules, 'settings.edit', 'lock', 'Codes and Google addresses'], ['log', 'Who changed what', Log, 'audit.view', 'list', 'Every change, with name and time']]],
+  ['setup', 'Setup', 'tools', SETUP.flatMap(([, links]) => links)],
 ];
 /** Only for a shop that also buys from others: a tick in Store details. */
 const BUYING = ['suppliers', 'purchases'];
@@ -141,16 +161,27 @@ function Own({ me, refresh }) {
 /** Everything that is set once, and the way out. On a phone it is also the page behind "Setup" in the bar. */
 function Setup({ links, me, out }) {
   const [answer, setAnswer] = useState(null);
+  const groups = SETUP.map(([title, all]) => [title, all.filter(l => links.includes(l))]);
   return (
     <>
       <Head title="Setup" />
-      <div className="jobs three">
-        {links.map(([to, name, , , icon, line]) => <a className="job" key={to} href={`#/${to}`}><Tile icon={icon} area="setup" /><span>{name}<small>{line}</small></span></a>)}
-        <a className="job" href="#/me"><Tile icon="person" area="orders" /><span>My account<small>{me.email}</small></span></a>
-        <a className="job" href="../" target="_blank" rel="noreferrer"><Tile icon="eye" area="goods" /><span>See the shop<small>As your customers see it</small></span></a>
-        {!isApp() && <button className="job" onClick={async () => setAnswer(await install())}><Tile icon="download" area="setup" /><span>Install as an app<small>Its own icon on your phone or computer</small></span></button>}
-      </div>
-      <p role="status" hidden={!answer}>{answer}</p>
+      {groups.map(([title, pages]) => (title === 'Team and sign-in' || pages.length > 0) && (
+        <section className="group" key={title}>
+          <h2>{title}</h2>
+          <div className="jobs three">
+            {pages.map(([to, name, , , icon, line]) => <a className="job" key={to} href={`#/${to}`}><Tile icon={icon} area="setup" /><span>{name}<small>{line}</small></span></a>)}
+            {title === 'Team and sign-in' && <a className="job" href="#/me"><Tile icon="person" area="setup" /><span>My account<small>{me.email}</small></span></a>}
+          </div>
+        </section>
+      ))}
+      <section className="group">
+        <h2>This device</h2>
+        <div className="jobs three">
+          <a className="job" href="../" target="_blank" rel="noreferrer"><Tile icon="eye" area="goods" /><span>See the shop<small>As your customers see it</small></span></a>
+          {!isApp() && <button className="job" onClick={async () => setAnswer(await install())}><Tile icon="download" area="setup" /><span>Install as an app<small>Its own icon on your phone or computer</small></span></button>}
+        </div>
+        <p role="status" hidden={!answer}>{answer}</p>
+      </section>
       <div><button className="button line" onClick={out}><Icon name="out" />Sign out</button></div>
     </>
   );
@@ -222,8 +253,8 @@ export default function App() {
           <a href="#/"><img src="../pictures/logo-wide.webp" alt="Dhi-Ruv’s Adventure, to the start" width="560" height="218" /></a>
           <nav aria-label="Admin">{rooms.map(r => (
             <div key={r.id}>
-              <a className="room" href={`#/${first(r)}`} aria-current={first(r) === start ? 'page' : undefined}><Tile icon={r.icon} area={r.id} />{r.text}</a>
-              <ul hidden={r.id !== room}>{r.links.filter(l => l[0] !== first(r)).map(([to, text]) => <li key={to}><a href={`#/${to}`} aria-current={to === start ? 'page' : undefined}>{text}{to === 'notices' && badge}</a></li>)}</ul>
+              <a className="room" href={`#/${first(r)}`} aria-current={first(r) === start ? 'page' : r.id === 'setup' && room === 'setup' && name !== 'me' ? 'true' : undefined}><Tile icon={r.icon} area={r.id} />{r.text}</a>
+              {r.id !== 'setup' && <ul hidden={r.id !== room}>{r.links.filter(l => l[0] !== first(r)).map(([to, text]) => <li key={to}><a href={`#/${to}`} aria-current={to === start ? 'page' : undefined}>{text}{to === 'notices' && badge}</a></li>)}</ul>}
             </div>
           ))}</nav>
           <div className="foot"><a href="../" target="_blank" rel="noreferrer"><Icon name="eye" />See the shop</a><a href="#/me" aria-current={name === 'me' ? 'page' : undefined}><Icon name="person" />{me.name}</a><button className="plain" onClick={out}>Sign out</button></div>

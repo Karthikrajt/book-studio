@@ -79,7 +79,11 @@ test('the owner sets up the New Year with a live preview, and from here on the w
   const bad = strict(page);
   await signIn(page);
   await page.goto('/admin/#/setup');
+  // The menu at the side stays short: Setup's own pages are only on the page Setup, which stays marked while one is open.
+  await expect(page.locator('.side').getByRole('link', { name: 'Store details' })).toHaveCount(0);
   await page.getByRole('link', { name: /^New Year The countdown/ }).click();
+  await expect(page.locator('.side .room[aria-current]')).toHaveText('Setup');
+  await expect(page.locator('main .back')).toBeVisible();
   await expect(page.getByLabel('The New Year begins')).toHaveValue('2027-01-01T00:00');
   // The page's own starting values are the server's.
   const now = await (await page.request.get(`${API}/new-year`)).json();
@@ -460,7 +464,11 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
     const page = await (await browser.newContext({ baseURL: 'http://localhost:4181', ...view })).newPage();
     const bad = strict(page);
     await signIn(page);
-    const pages = [...new Set(await page.locator('.side nav a').evaluateAll(links => links.map(a => a.getAttribute('href'))))];
+    const addresses = list => list.evaluateAll(links => links.map(a => a.getAttribute('href')));
+    const menu = await addresses(page.locator('.side nav a'));
+    await page.goto('/admin/#/setup');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Your shop', 'Connections and email', 'Team and sign-in', 'This device']);
+    const pages = [...new Set([...menu, ...await addresses(page.locator('.jobs a[href^="#/"]'))])];
     expect(pages.length).toBeGreaterThan(28);
     const first = async list => (await (await page.request.get(`${API}/${list}`)).json()).items.at(-1).id;
     for (const address of [...pages, '#/setup', '#/me', `#/orders/${await first('orders')}`, `#/products/${await first('products')}`, '#/products/new', '#/places/33']) {
