@@ -71,6 +71,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 56 | Puzzle books (word search, 9 × 9 sudoku, mazes; large print for adults or ages 8 to 12) | **Approved** 2026-12-31, for the owner's second account | [`specs/056-puzzle-books`](../specs/056-puzzle-books/spec.md) | M |
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 | 58 | Story videos (a short upright video from a finished story book; Wan 2.2 clips as an extra) | **Planned** 2027-01-01, waits for approval | [`specs/058-story-videos`](../specs/058-story-videos/spec.md) | M |
+| 59 | Page pictures drawn free on the owner's laptop, with words and prompts from OpenAI | **Planned** 2027-01-01, waits for a trial on the laptop | [`specs/059-laptop-pictures`](../specs/059-laptop-pictures/spec.md) | M |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -612,3 +613,8 @@ production-readiness report.
 ### Phase 58 – Story videos
 
 - The owner asked on 2027-01-01 whether Wan 2.2 can be used, and then for this plan. Nothing is built. Spec: `specs/058-story-videos`.
+
+### Phase 59 – Pictures drawn free on the laptop
+
+- The owner asked on 2027-01-01 to use free, open-source AI as much as possible for books: words and prompts from OpenAI, the rest on the laptop. A trial of
+  6 pictures comes before any code. Spec: `specs/059-laptop-pictures`.
