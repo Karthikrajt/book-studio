@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kids/ads/ads.dart';
 import 'package:kids/app.dart';
 import 'package:kids/data/badges.dart';
 import 'package:kids/data/database.dart';
@@ -60,6 +61,7 @@ Future<void> openApp(
   MyGames? games,
   Badges? badges,
   Downloads? downloads,
+  AdSource? ads,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -96,6 +98,7 @@ Future<void> openApp(
       artworks: own,
       games: played,
       network: network,
+      ads: Ads(ads ?? PretendAds()),
       downloads:
           downloads ?? downloadsFor(memoryDatabase(), books, folder, network),
       badges: badges ?? Badges(memoryDatabase(), rules, mine, own, played),
@@ -528,3 +531,24 @@ Downloads downloadsFor(
   network,
   Space(database, () async => folder, ofArtwork ?? () async => const {}),
 );
+
+/// Ads without Google. [fails] is a phone without a network, or one that blocks ads.
+class PretendAds implements AdSource {
+  PretendAds({this.fails = false});
+
+  bool fails;
+  final asked = <AdSpot>[];
+  int shown = 0;
+
+  @override
+  Future<ReadyAd?> load(AdSpot spot) async {
+    asked.add(spot);
+    if (fails) throw const SocketException('No network');
+    shown++;
+    return ReadyAd(
+      const ColoredBox(key: ValueKey('an ad'), color: Color(0xFF00FF00)),
+      const Size(320, 50),
+      () => shown--,
+    );
+  }
+}

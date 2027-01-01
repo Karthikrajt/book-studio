@@ -47,7 +47,7 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K9-01](#k9-01) | Downloads | M | K8-02, D6 | Under Review |
 | [K9-02](#k9-02) | Space | S | K9-01 | Under Review |
 | [K9-03](#k9-03) | Syncing in the background and hardening | M | K9-01, K8-03 | Under Review |
-| [K10-01](#k10-01) | Ad places and switch | S | K4-04 | Not Started |
+| [K10-01](#k10-01) | Ad places and switch | S | K4-04 | Under Review |
 | [K10-02](#k10-02) | AdMob account and real check | S | K10-01, D4, the owner's AdMob account | Not Started |
 | [K11-01](#k11-01) | Security and privacy check | M | K5 to K10 | Not Started |
 | [K11-02](#k11-02) | Speed, access, Tamil | M | K5 to K10 | Not Started |
@@ -754,7 +754,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | --- | --- |
 | Priority | Must |
 | Existing files affected | None |
-| New files | `mobile/lib/features/ads/` |
+| New files | `mobile/lib/ads/` |
 | Database | `Settings` |
 | API | `ads` in `/config` |
 | Needs | K4-04 |
@@ -762,7 +762,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Child treatment, rating G, two places, no gap; with Google's test ads |
 | Tests | Every other screen has none; switched off; offline |
 | Accepted when | ADS-1 to 4 with test ads |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k10-02"></a>
 

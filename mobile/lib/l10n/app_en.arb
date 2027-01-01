@@ -243,6 +243,7 @@
   "takeOff": "Take {name} off the phone",
   "takeAllOff": "Take all books off the phone",
   "takeAllOffAsk": "All books and sounds go from this phone. They come again when they are opened with a network. What your child drew stays.",
+  "ad": "Ad",
   "@signedInAs": {
     "placeholders": {
       "name": {

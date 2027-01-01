@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ads/ads.dart';
 import '../data/library.dart';
 import '../data/my_shelf.dart';
 import '../data/remote_settings.dart';
@@ -257,9 +258,19 @@ class _BooksScreenState extends State<BooksScreen> {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, safe.bottom + 16),
                 sliver: SliverToBoxAdapter(
-                  child: before.isEmpty
-                      ? null
-                      : ShelfRow(title: words.readBefore, books: before),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (before.isNotEmpty)
+                        ShelfRow(title: words.readBefore, books: before),
+                      if (books.isNotEmpty && !shown.offline)
+                        ?switch (part) {
+                          Part.stories => const AdPlace(AdSpot.stories),
+                          Part.colour => const AdPlace(AdSpot.colouring),
+                          _ => null,
+                        },
+                    ],
+                  ),
                 ),
               ),
             ],

@@ -35,6 +35,15 @@ public sealed class KidsSettings
     public List<string> AdsIn { get; set; } = [];
     public int SecondsBetweenAds { get; set; } = 120;
 
+    /// <summary>The owner's public number at AdMob, such as pub-1234567890123456. Empty: no account yet.</summary>
+    public string AdPublisher { get; set; } = "";
+
+    public static bool IsPublisher(string value) =>
+        value.Length == 20 && value.StartsWith("pub-", StringComparison.Ordinal) && value[4..].All(char.IsAsciiDigit);
+
+    /// <summary>What /app-ads.txt says: only Google may sell places in this app (the last part is Google's own mark). Null: nothing to say.</summary>
+    public string? AppAds => IsPublisher(AdPublisher) ? $"google.com, {AdPublisher}, DIRECT, f08c47fec0942fa0\n" : null;
+
     /// <summary>The places that show an ad now: none while ads are off, and never one outside <see cref="AdPlaces"/>.</summary>
     public IReadOnlyList<string> AdPlacesNow => AdsOn ? [.. AdPlaces.Where(AdsIn.Contains)] : [];
 }

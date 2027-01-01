@@ -39,6 +39,7 @@ public sealed class SiteAddressTests : IDisposable
     [InlineData("/studio/books/3", "/studio|/books/3")]
     [InlineData("/health", "|/health")]
     [InlineData("/health/ready", "|/health/ready")]
+    [InlineData("/app-ads.txt", "|/app-ads.txt")]
     [InlineData("/version", "|/version")]
     [InlineData("/api/v1/shop", "|/api/v1/shop")]
     public async Task Book_studio_gets_its_own_requests(string path, string expected) =>
