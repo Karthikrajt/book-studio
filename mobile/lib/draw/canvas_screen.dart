@@ -220,10 +220,7 @@ class _CanvasScreenState extends State<CanvasScreen> {
     final painting = _painting;
     // What was done last is saved before the picture is let go.
     unawaited(
-      _save().whenComplete(() {
-        _works.held.remove(_id);
-        painting?.dispose();
-      }),
+      _works.letGo(_id, _save()).whenComplete(() => painting?.dispose()),
     );
     _book?.close();
     super.dispose();

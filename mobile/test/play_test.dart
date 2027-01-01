@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kids/data/library.dart';
 import 'package:kids/play/game_screen.dart';
 import 'package:kids/play/game.dart';
 import 'package:kids/play/my_games.dart';
@@ -155,54 +154,7 @@ void main() {
       server = PretendLibrary();
       ears = PretendEars();
       games = MyGames(memoryDatabase());
-      Json things(int count) => {
-        'things': [
-          for (var i = 0; i < count; i++)
-            {'word': 'Bear $i', 'picture': server.picture(i), 'place': i % 2},
-        ],
-      };
-      server.games = [
-        server.game('jigsaw', 'jigsaw', {'picture': server.picture(0)}),
-        server.game('pictures', 'pictures', things(3)),
-        server.game('words', 'words', things(3)),
-        server.game('memory', 'memory', things(2)),
-        server.game('quiz', 'quiz', {
-          'questions': [
-            {
-              'text': 'Who sleeps all winter?',
-              'answers': ['The bear', 'The cow', 'The fish'],
-              'picture': server.picture(1),
-            },
-          ],
-        }),
-        for (final kind in [
-          'counting',
-          'numbers',
-          'letters',
-          'shapes',
-          'colours',
-        ])
-          server.game(kind, kind),
-        server.game('hidden', 'hidden', {
-          'picture': server.picture(0),
-          'spots': [
-            {'x': .3, 'y': .3, 'r': .1, 'label': 'Button'},
-            {'x': .7, 'y': .7, 'r': .1, 'label': 'Spoon'},
-          ],
-        }),
-        server.game('maze', 'maze'),
-        server.game('sort', 'sort', {
-          ...things(4),
-          'places': ['In the sea', 'On land'],
-        }),
-        server.game('later', 'dancing'),
-        server.game('challenge', 'challenge', {
-          'games': [
-            {'id': 'hidden', 'kind': 'hidden', 'name': 'x'},
-            {'id': 'pictures', 'kind': 'pictures', 'name': 'y'},
-          ],
-        }),
-      ];
+      server.games = everyGame(server);
     });
 
     Future<void> open(

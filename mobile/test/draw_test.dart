@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -218,6 +219,20 @@ void main() {
       expect(await works.open('other'), isNull);
     });
 
+    test('opened again at once, it waits for its last marks', () async {
+      final saving = Completer<void>();
+      works.held.add('a');
+      final gone = works.letGo('a', saving.future);
+      KeptPicture? back;
+      final opening = works.open('a').then((it) => back = it);
+      await save([line(10)]);
+      expect(back, isNull);
+      saving.complete();
+      await (gone, opening).wait;
+      expect(back!.steps, hasLength(1));
+      expect(works.held, isEmpty);
+    });
+
     test('the bin gives back what was thrown away', () async {
       await save([line(10)]);
       expect(works.of('b', 1)?.name, 'Bear');
@@ -344,6 +359,7 @@ void main() {
       await rest(tester);
       await tester.tap(find.byTooltip('Back'));
       await rest(tester);
+      await until(tester, () => works.state.isNotEmpty);
       expect(works.state.single.page, 1);
 
       await firstPage(tester);
@@ -415,7 +431,10 @@ void main() {
       await rest(tester);
       await tester.tap(find.byTooltip('Done'));
       await rest(tester);
-      expect(find.text('What a picture!'), findsOneWidget);
+      await until(
+        tester,
+        () => find.text('What a picture!').evaluate().isNotEmpty,
+      );
       expect(works.state.single.finished, isTrue);
       await tester.tap(find.text('Save as a photo'));
       await rest(tester);

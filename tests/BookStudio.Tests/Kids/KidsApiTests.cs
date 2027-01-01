@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using BookStudio.Core.Kids;
@@ -57,6 +58,23 @@ public sealed class KidsApiTests(ShopSite site) : IClassFixture<ShopSite>
         var served = site.Addresses("/api/mobile/v1/").Where(a => !a.Path.Contains("**", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(served);
         Assert.All(served, a => Assert.Matches($@"\| {a.Method} \| [^|]*`{Regex.Escape(Regex.Replace(a.Path["/api/mobile/v1".Length..], ":[a-z]+}", "}"))}[`?]", page));
+    }
+
+    /// <summary>What answers without a key is written here by name, so a new address is closed until somebody thinks about it.</summary>
+    [Fact]
+    public async Task Everything_else_asks_for_the_key_of_an_account()
+    {
+        string[] open = ["/config", "/home", "/books", "/books/{id:guid}", "/files/{hash}", "/activities", "/activities/{id:guid}", "/counts", "/auth/google", "/auth/refresh"];
+        var stranger = site.Browser(ownHeader: false);
+        var closed = site.Addresses("/api/mobile/v1/").Where(a => !a.Path.Contains("**", StringComparison.Ordinal) && !open.Contains(a.Path["/api/mobile/v1".Length..])).ToList();
+        Assert.NotEmpty(closed);
+        foreach (var (method, path) in closed)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), Regex.Replace(path, @"\{[^}]+\}", Guid.NewGuid().ToString()) + "?basedOn=1");
+            if (method is "POST" or "PUT" or "DELETE") request.Content = JsonContent.Create(new { });
+            request.Headers.Add("Authorization", "Bearer made-up");
+            Assert.True(HttpStatusCode.Unauthorized == (await stranger.SendAsync(request)).StatusCode, $"{method} {path}");
+        }
     }
 
     private static string Root()

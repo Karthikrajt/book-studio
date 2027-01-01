@@ -119,6 +119,14 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Waits until something is true, however slow this computer is. A phone writes pictures in its own time.
+Future<void> until(WidgetTester tester, bool Function() what) async {
+  for (var i = 0; i < 200 && !what(); i++) {
+    await settle(tester);
+  }
+  expect(what(), isTrue);
+}
+
 KidsDatabase memoryDatabase() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final database = KidsDatabase(NativeDatabase.memory());
@@ -551,4 +559,50 @@ class PretendAds implements AdSource {
       () => shown--,
     );
   }
+}
+
+/// One game of each kind, and one of a kind this app doesn't know.
+List<Json> everyGame(PretendLibrary server) {
+  Json things(int count) => {
+    'things': [
+      for (var i = 0; i < count; i++)
+        {'word': 'Bear $i', 'picture': server.picture(i), 'place': i % 2},
+    ],
+  };
+  return [
+    server.game('jigsaw', 'jigsaw', {'picture': server.picture(0)}),
+    server.game('pictures', 'pictures', things(3)),
+    server.game('words', 'words', things(3)),
+    server.game('memory', 'memory', things(2)),
+    server.game('quiz', 'quiz', {
+      'questions': [
+        {
+          'text': 'Who sleeps all winter?',
+          'answers': ['The bear', 'The cow', 'The fish'],
+          'picture': server.picture(1),
+        },
+      ],
+    }),
+    for (final kind in ['counting', 'numbers', 'letters', 'shapes', 'colours'])
+      server.game(kind, kind),
+    server.game('hidden', 'hidden', {
+      'picture': server.picture(0),
+      'spots': [
+        {'x': .3, 'y': .3, 'r': .1, 'label': 'Button'},
+        {'x': .7, 'y': .7, 'r': .1, 'label': 'Spoon'},
+      ],
+    }),
+    server.game('maze', 'maze'),
+    server.game('sort', 'sort', {
+      ...things(4),
+      'places': ['In the sea', 'On land'],
+    }),
+    server.game('later', 'dancing'),
+    server.game('challenge', 'challenge', {
+      'games': [
+        {'id': 'hidden', 'kind': 'hidden', 'name': 'x'},
+        {'id': 'pictures', 'kind': 'pictures', 'name': 'y'},
+      ],
+    }),
+  ];
 }
