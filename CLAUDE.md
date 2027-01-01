@@ -39,6 +39,7 @@ data/story-library              1,369 old and true stories, most of them free to
 data/thing-library              1,300 real things to draw or put in a story: animals, plants, places, countries, flags, great people of the past
 ecommerce/                     the owner's online shop: customers' pages and the admin portal (React), served at the main address and /admin.
                                Its server side is in the Shop folders of Core, Infrastructure and Web (docs/ecommerce)
+mobile/                         the children's phone app (Flutter, Android first): its own checks and build in mobile.yml
 deploy/                        VPS setup script, systemd units, nginx config
 .github/workflows/             ci.yml (PR build and test), deploy.yml (main → VPS)
 ```

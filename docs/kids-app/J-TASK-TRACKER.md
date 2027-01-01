@@ -1,7 +1,7 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 2 Under Review, 1 In Progress, 42 Not Started, 45 in all. **No code of the app exists.**
+The tracker is updated in the same pull request as the work. On 2027-01-01: 2 Under Review, 6 In Progress, 37 Not Started, 45 in all. The server's first part and the app's first screens exist.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
 D2 is answered and K2 is approved (2027-01-01); every later phase waits for its own approval. Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
@@ -13,11 +13,11 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | [K0-01](#k0-01) | Audit of Book Studio and the 13 answers | S | None | Under Review |
 | [K1-01](#k1-01) | Specification pages A to J, 13 diagrams, first look | M | K0-01 | Under Review |
 | [K1-02](#k1-02) | Decisions D2 to D7 | S | K1-01 | In Progress |
-| [K2-01](#k2-01) | Kids part of the server, with settings | M | K1-02, approval of K2 | Not Started |
-| [K2-02](#k2-02) | Gmail sessions on the server | M | K2-01 | Not Started |
-| [K2-03](#k2-03) | App project, look and GitHub checks | M | K1-02, approval of K2 | Not Started |
-| [K2-04](#k2-04) | Phone storage, outbox, settings, home and states | M | K2-01, K2-03 | Not Started |
-| [K2-05](#k2-05) | Grown-ups: sign-in, sign out, delete account, privacy text | M | K2-02, K2-04 | Not Started |
+| [K2-01](#k2-01) | Kids part of the server, with settings | M | K1-02, approval of K2 | In Progress |
+| [K2-02](#k2-02) | Gmail sessions on the server | M | K2-01 | In Progress |
+| [K2-03](#k2-03) | App project, look and GitHub checks | M | K1-02, approval of K2 | In Progress |
+| [K2-04](#k2-04) | Phone storage, outbox, settings, home and states | M | K2-01, K2-03 | In Progress |
+| [K2-05](#k2-05) | Grown-ups: sign-in, sign out, delete account, privacy text | M | K2-02, K2-04 | In Progress |
 | [K3-01](#k3-01) | Titles, categories and releases | M | K2-01, D3 | Not Started |
 | [K3-02](#k3-02) | Prepare: fixed copy, sizes and files | M | K3-01 | Not Started |
 | [K3-03](#k3-03) | Library addresses | M | K3-02 | Not Started |
@@ -132,7 +132,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | How | Own pipeline for `/api/mobile`; no cookies; migration at start |
 | Tests | Address list test; limits; shop and studio tests unchanged |
 | Accepted when | `/config` answers on the server; nothing else changed |
-| State | Not Started |
+| State | In Progress |
 
 <a id="k2-02"></a>
 
@@ -150,7 +150,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | How | Shared check of Google's statement, one-time number, 15-minute bearer token, renewal key swapped each time, three account rules |
 | Tests | Wrong signature, audience, time, number; key used twice; blocked; account with a shop password |
 | Accepted when | AUTH-1 to 3, 5, 7, 9 on the server |
-| State | Not Started |
+| State | In Progress |
 
 <a id="k2-03"></a>
 
@@ -168,7 +168,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | How | Flutter project, colours, fonts, English and Tamil words, crayon box, routes, log without names |
 | Tests | Analyse, unit, widget and picture comparison; contrast table |
 | Accepted when | GitHub builds an Android file that opens on a phone |
-| State | Not Started |
+| State | In Progress |
 
 <a id="k2-04"></a>
 
@@ -186,7 +186,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | How | Drift tables with `owner`, outbox, settings kept for offline, empty, offline and "update" screens, `EntitlementService` with the free answer |
 | Tests | First start without network; old server; phone database from version 1 |
 | Accepted when | REL-1 for home; journey J1 |
-| State | Not Started |
+| State | In Progress |
 
 <a id="k2-05"></a>
 
@@ -204,7 +204,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | How | Year of birth not saved, Google's own button, protected storage, every failure with its sentence |
 | Tests | Journey J2; the year is in no log; account with and without orders |
 | Accepted when | AUTH-4, 6, 8 on a real phone |
-| State | Not Started |
+| State | In Progress |
 
 ## K3: Content and studio
 
