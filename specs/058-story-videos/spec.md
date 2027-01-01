@@ -13,21 +13,17 @@ real voice. Wan 2.2 can bring a few of the pictures to life.
 
 ## Where Wan 2.2 can run
 
-Wan 2.2 is open source (Apache 2.0): free to download and use, also for business. The computer that runs it is the cost. What counts is the **graphics
-card's own memory**, not the laptop's 16 GB of ordinary memory.
+Wan 2.2 is open source (Apache 2.0), free to download and use. The computer that runs it is the cost: the small model needs
+[about 8 GB on the graphics card](https://docs.comfy.org/tutorials/video/wan/wan2_2).
 
 | Where | Works? | Cost |
 | --- | --- | --- |
 | Our server (2 processors, 4 GB, no graphics card) | No | – |
-| Laptop with an NVIDIA card of 8 GB or more | Yes, the small model (5B). One tester's 8 GB card took [about 11 minutes for a 5-second 720p clip](https://www.alexanderharte.com/wan-2-2-comfyui-guide/), on a computer with 30 GB of memory. 16 GB may be tight | Free, plus electricity |
-| Laptop with a smaller NVIDIA card (4 to 6 GB) | Not proven. Small, short clips at best | Free |
-| Laptop without an NVIDIA card | Not practical: [many minutes to hours a clip, with 32 GB or more advised](https://localaimaster.com/blog/local-text-to-video-low-vram) | – |
-| Kaggle's free graphics cards | Not for regular work: its staff are reported to say that [image generation services are not a fit](https://dev.to/furkangozukara/free-gpu-for-comfyui-on-kaggle-2026-rules-setup-speeds-3jk4) for the free computers | Free |
-| Alibaba Cloud | Yes, nothing to install | [$0.036 a second at 720p](https://www.alibabacloud.com/help/en/model-studio/wan2-2-i2v-flash): about ₹16 for a 5-second clip. New accounts get [some free use for 90 days](https://www.alibabacloud.com/help/en/model-studio/new-free-quota); how much for this model is not confirmed |
+| The owner's laptop (4 GB graphics card, 16 GB memory) | No | – |
+| fal, Wan 2.2 Turbo | Yes | [$0.10 a clip at 720p](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo), about ₹9; the clip's length is not on that page and is checked in the test |
+| Alibaba Cloud | Yes | [$0.036 a second at 720p](https://www.alibabacloud.com/help/en/model-studio/wan2-2-i2v-flash), about ₹16 for 5 seconds |
 
-**To find the card on Windows:** press Ctrl + Shift + Esc, open Performance, choose GPU, and read the name and "Dedicated GPU memory".
-
-So the plan does not depend on Wan 2.2. The app makes the whole video without it, and clips from any of these places can be added.
+The plan does not depend on Wan 2.2. The app makes the whole video without it, and a few clips are added where movement helps.
 
 ## The video
 
@@ -35,7 +31,8 @@ So the plan does not depend on Wan 2.2. The app makes the whole video without it
   is a taste of the book, so it does not give the ending away.
 - Story pictures are square. Each sits in the middle with a soft, blurred copy behind it, and zooms or slides slowly.
 - The page's short words are printed by the app, never by AI.
-- The voice is a recording made on the phone by the owner or another adult, one page at a time. No voice is also possible.
+- The voice is a recording made on the phone by the owner or another adult, one page at a time. No voice is also possible. An ElevenLabs voice (Tamil and
+  English are listed) is tried in the test, and built only if the owner likes it.
 - No music in the first version: a track needs rights that hold on both platforms.
 
 ## Vision check
@@ -56,9 +53,9 @@ So the plan does not depend on Wan 2.2. The app makes the whole video without it
 | Video | Cost |
 | --- | --- |
 | Moving pictures, own voice | ₹0 |
-| With 2 Wan clips from Alibaba Cloud (10 seconds) | about ₹32 |
-| With all 6 pages as Wan clips (30 seconds) | about ₹97 |
-| With clips made on the laptop | ₹0 |
+| With 2 Wan clips from fal | about ₹18 |
+| With all 6 pages as Wan clips from fal | about ₹54 |
+| An ElevenLabs voice instead of a recording ([$0.04 to $0.08 for 1,000 letters](https://elevenlabs.io/pricing/api)) | about ₹3 to ₹6 more |
 
 Paid clips count towards the book's ₹300 limit and the monthly limit. Above the book's limit, the owner is asked first.
 
@@ -85,4 +82,4 @@ Paid clips count towards the book's ₹300 limit and the monthly limit. Above th
 
 - **Posting by itself** to Instagram and YouTube. Both have official ways to do it, but they need accounts, permissions and the owner's approval of that
   plan. Until then the owner posts the downloaded video from the phone.
-- Full-length story videos, other book types, music, AI voices, and running Wan 2.2 on the server.
+- Full-length story videos, other book types, music, and running Wan 2.2 on the server or the laptop.

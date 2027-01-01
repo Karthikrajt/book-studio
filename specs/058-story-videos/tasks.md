@@ -4,8 +4,8 @@ Nothing starts before the owner approves the phase. Part 3 needs its own approva
 
 ## Before building (no app code)
 
-- [ ] T001 The owner says which graphics card the laptop has
-- [ ] T002 One sample video from a finished book, made outside the app, for the owner to judge on the phone
+- [x] T001 The laptop's graphics card: 4 GB, too small for Wan 2.2 (2027-01-02)
+- [ ] T002 One sample video from a finished book, made outside the app with one Wan clip and one ElevenLabs voice sample, for the owner to judge on the phone
 
 ## Pull request 1: the video
 

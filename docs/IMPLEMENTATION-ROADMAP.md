@@ -71,7 +71,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 56 | Puzzle books (word search, 9 × 9 sudoku, mazes; large print for adults or ages 8 to 12) | **Approved** 2026-12-31, for the owner's second account | [`specs/056-puzzle-books`](../specs/056-puzzle-books/spec.md) | M |
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 | 58 | Story videos (a short upright video from a finished story book; Wan 2.2 clips as an extra) | **Planned** 2027-01-01, waits for approval | [`specs/058-story-videos`](../specs/058-story-videos/spec.md) | M |
-| 59 | Page pictures drawn free on the owner's laptop, with words and prompts from OpenAI | **Planned** 2027-01-01, waits for a trial on the laptop | [`specs/059-laptop-pictures`](../specs/059-laptop-pictures/spec.md) | M |
+| 59 | Cheaper pictures: Nano Banana 2.1 as a second drawing service, words still from OpenAI | **Planned** 2027-01-02, waits for a 6-page test | [`specs/059-cheaper-pictures`](../specs/059-cheaper-pictures/spec.md) | S |
 | 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
 | 61 | Book Studio's Today page redesigned: waiting books first (second page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/061-today-page`](../specs/061-today-page/spec.md) | S |
 | 62 | Book Studio's three approval pages redesigned: key facts first, "Change it" beside Approve (third page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/062-approval-pages`](../specs/062-approval-pages/spec.md) | S |
@@ -619,10 +619,10 @@ production-readiness report.
 
 - The owner asked on 2027-01-01 whether Wan 2.2 can be used, and then for this plan. Nothing is built. Spec: `specs/058-story-videos`.
 
-### Phase 59 – Pictures drawn free on the laptop
+### Phase 59 – Cheaper pictures
 
-- The owner asked on 2027-01-01 to use free, open-source AI as much as possible for books: words and prompts from OpenAI, the rest on the laptop. A trial of
-  6 pictures comes before any code. Spec: `specs/059-laptop-pictures`.
+- The owner asked on 2027-01-01 to use free, open-source AI as much as possible. The laptop's 4 GB graphics card is too small for it, so the plan is a cheaper
+  online service, which the owner had also asked about. A test of 6 pages comes before any code. Spec: `specs/059-cheaper-pictures`.
 
 ### Phase 60 – The shop's gift lists and product page
 

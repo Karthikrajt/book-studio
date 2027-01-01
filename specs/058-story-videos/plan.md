@@ -7,7 +7,7 @@
 ## Summary
 
 The worker builds the video with **ffmpeg** from files the app already has. Wan 2.2 is an extra: first as a clip the owner uploads, then, in a part with
-its own approval, as a paid call to Alibaba Cloud.
+its own approval, as a paid call to fal.
 
 **Tried on 2027-01-01** in a cloud container held to 2 processors: 5 seconds of 1080 × 1920 video from one square picture, with zoom and blurred
 background, took 4 seconds and 510 MB of memory. The server's processors may be slower, and it has 4 GB for everything, so part 1 measures it there.
@@ -37,13 +37,14 @@ background, took 4 seconds and 510 MB of memory. The server's processors may be 
 **Why ffmpeg:** it is the standard free tool for this, and runs as a separate program. Ubuntu's build is under the GPL, which is fine for a program that we
 run and don't hand out.
 
-## Part 3: clips from Alibaba Cloud
+## Part 3: clips from fal
 
 - `IVideoModel` in Core (start from a picture, ask whether it is ready, fetch it), a client in Infrastructure and a fake for tests. It is the fourth model interface, so
   the constitution's principle IV and `CLAUDE.md` are amended in the same pull request.
-- Compare `wan2.2-i2v-flash` with the newer Wan versions on the same two pages before choosing one.
+- Compare Wan 2.2 Turbo on fal with Alibaba Cloud's `wan2.2-i2v-flash` on the same two pages before choosing one.
+- An ElevenLabs voice, if the owner chooses it, is another paid service and goes through the same guards.
 - The prompt `video.bring-to-life` allows only small movements (blink, wave, wind) and no new things in the picture.
-- Before building: check that Alibaba Cloud accepts the owner's card and GST details, and what its terms say about the pictures sent to it.
+- Before building: check that the service accepts the owner's card, and what its terms say about the pictures sent to it.
 
 ## Risks
 
@@ -52,7 +53,7 @@ run and don't hand out.
 | Making a video slows the studio and the shop | One at a time, low priority, a memory limit, and a measurement on the server before part 2 |
 | The server's 50 GB disk fills up | Size limits; working files are deleted; the screen shows the size of each video |
 | Backups grow | Decide in part 1 whether videos are backed up or can be made again from their scenes |
-| The laptop can't run Wan 2.2 | Nothing waits for it: still pictures always work |
+| A clip service is down or dearer | Nothing waits for it: still pictures always work |
 | A harmful uploaded file | Signed-in accounts only, size and length limits, re-encoded before use |
 
 ## Constitution Check
@@ -71,4 +72,4 @@ run and don't hand out.
 
 1. **The video**: rules, table, maker, tests. Measured on the server.
 2. **The screen**: pages, voice, own clips, preview, approval, download. After it, the owner makes and posts the first videos.
-3. **Wan clips at Alibaba Cloud**: only after the owner has seen the first videos and approves this part.
+3. **Wan clips at fal**: only after the owner has seen the first videos and approves this part.
