@@ -1,6 +1,6 @@
 # Spec 073: books in the kids' app (phase K3)
 
-**Waits for the owner's approval.** Asked for with "Go need plan" on 2027-01-01. Background: [`docs/kids-app`](../../docs/kids-app/README.md).
+**Approved by the owner on 2027-01-01** ("Build and merge all" on a decision card; then "Do all the phase. do not wait for me" for the phases after it). Asked for with "Go need plan". Background: [`docs/kids-app`](../../docs/kids-app/README.md).
 Phase K2 (the app opens, grown-ups' area, server settings) is built. Until now the app has no books in it.
 
 ## What the owner gets

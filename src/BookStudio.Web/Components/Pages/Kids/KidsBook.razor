@@ -26,17 +26,17 @@ else
             <Info>
                 @if (shelf.InApp is { } live)
                 {
-                    <span class="chip chip-live">In the app</span>
+                    <div><span class="chip chip-live">In the app</span></div>
                     <p class="muted">Since @Ui.When(live.PublishedAt!.Value), published by @live.PublishedBy.</p>
                 }
                 else if (shelf.TakenOut is { } taken)
                 {
-                    <span class="chip chip-idle">Taken out</span>
+                    <div><span class="chip chip-idle">Taken out</span></div>
                     <p class="muted">@Ui.When(taken.WithdrawnAt!.Value): @taken.WithdrawnWhy</p>
                 }
                 else
                 {
-                    <span class="chip chip-idle">Not in the app</span>
+                    <div><span class="chip chip-idle">Not in the app</span></div>
                 }
             </Info>
         </PageHeader>

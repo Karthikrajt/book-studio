@@ -90,7 +90,7 @@ deploy/                        VPS setup script, systemd units, nginx config
   `docs/ecommerce/ECOMMERCE_DATABASE_DESIGN.md`). It only reads Book Studio's tables, and only takes books past all three gates.
 - **Kids' app** (`docs/kids-app`, `specs/072-kids-base`): a children's phone app, in the making. Its server side is in the Kids folders of Core,
   Infrastructure and Web, its tables in the schema `kids` (`KidsDbContext`), its API under `/api/mobile/v1` (no cookies; the list is page E, and a test
-  checks it). Nobody needs an account, and it only ever serves books past all three gates.
+  checks it). Nobody needs an account, and it only ever serves books past all three gates, as a fixed copy (`Release`) that the owner published on the page Kids app.
 - **Alert** (Today) and the shop's **AdminNotice**: news for the owner. The worker also sends each one to the phones and computers that
   asked for it (**PushDevice**, `specs/049-notifications`), so new news only needs a new alert or notice.
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
@@ -162,6 +162,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - Gate 3 listing
   - KDP upload pack
   - Books list
+  - Kids app (under Books): finished books and their state in the kids' app; the page of one book: look at every page, publish, take out
   - Book detail
   - Publishing calendar
   - Money

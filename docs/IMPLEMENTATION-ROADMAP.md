@@ -640,4 +640,5 @@ production-readiness report.
   Everything is in [`kids-app/`](kids-app/README.md); its phases K0 to K13 are 70 to 83 here. The owner chose that signing in with Gmail is optional, for grown-ups.
 - On 2027-01-01 the owner chose "Add it and start" on a decision card: the app is part V8 of the vision, and phase 72 (K2, base and sign-in) may be built.
   It is built (pull requests 146 and the one after it) and waits for a try on a real phone. Spec: `specs/072-kids-base`. Every later phase needs its own approval.
-- Phase 73 (K3, books in the app) is planned in `specs/073-kids-library` and waits for the owner's approval.
+- Phase 73 (K3, books in the app) is in `specs/073-kids-library`, approved on 2027-01-01.
+- The same evening the owner wrote "Do all the phase. do not wait for me": phases 73 to 82 (K3 to K12) may be built and merged one after another without a new question. Accounts, payments, the law and the first store upload stay the owner's.
