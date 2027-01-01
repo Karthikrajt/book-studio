@@ -196,7 +196,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | --- | --- |
 | Priority | Must |
 | Existing files affected | `src/BookStudio.Web/Shop/ShopAccounts.cs` (deleting also clears the kids part) |
-| New files | `mobile/lib/features/grownups/`, a delete-account web page, privacy text (draft) |
+| New files | `mobile/lib/grownups/`, `mobile/lib/data/session.dart`, `ecommerce/web/public/kids/` (privacy and delete-account pages, drafts for the owner) |
 | Database | None |
 | API | `DELETE /me` |
 | Needs | K2-02, K2-04 |
