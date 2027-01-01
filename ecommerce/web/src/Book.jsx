@@ -85,16 +85,13 @@ export default function Book({ book, buying, onLook }) {
           <li><Icon name="printer" />Print at home</li>
           <li><Icon name="crayon" />Colour it in</li>
         </ul>}
-        <div className="actions">
-          <button className="button line" onClick={() => to(FRONT)}>Front</button>
-          <button className="button line" onClick={() => to(BACK)}>Back</button>
-        </div>
         <div className="book-buy">
           <Format product={book} />
           {book.sample && <span className="sample">Sample</span>}
           <p className="price"><b>{rupees(book.price)}</b></p>
           {left(buying.shop, book.id) === 0 && !buying.cart[book.id] ? <a className="button" href={`#/request/back/${book.id}`}>Tell me when it is back</a> : <Buy product={book} most={left(buying.shop, book.id)} {...buying} small={false} picture={() => box.current.querySelector('.cover')} />}
           <button className="button line" onClick={() => onLook(book.id)}>What you get</button>
+          <button className="button line" onClick={() => to(box.current.dataset.side === 'front' ? BACK : FRONT)}>Turn it round</button>
         </div>
       </div>
     </section>

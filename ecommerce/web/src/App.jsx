@@ -86,6 +86,18 @@ function Header({ items, cartButton, onCart, me }) {
   );
 }
 
+/** One list of links at the end of the page. On a phone it opens with a tap. */
+function Foot({ name, label, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <nav aria-label={label} data-open={open}>
+      <button className="foot-open" aria-expanded={open} onClick={() => setOpen(!open)}>{name}<Icon name={open ? 'minus' : 'plus'} /></button>
+      <strong>{name}</strong>
+      <div>{children}</div>
+    </nav>
+  );
+}
+
 const Else = () => (
   <section className="else" id="request">
     <div>
@@ -292,26 +304,23 @@ export default function App({ live = false, soon = false, newYear }) {
           <img src="./pictures/logo-emblem.webp" alt="Dhi-Ruv’s Adventure" width="420" height="431" loading="lazy" />
           <p>Two little brothers.<br />Endless adventures!</p>
         </div>
-        <nav aria-label="Shop, at the end of the page">
-          <strong>Shop</strong>
+        <Foot label="Shop, at the end of the page" name="Shop">
           {Object.entries(KINDS).map(([kind, k]) => <a key={kind} href={`#/${kind}`}>{k.name}</a>)}
           <a href="#party">Party gift finder</a>
           <a href="#/gift-builder">Build a gift pack</a>
           <a href="#/about">About us</a>
-        </nav>
-        <nav aria-label="Help">
-          <strong>Help</strong>
+        </Foot>
+        <Foot label="Help" name="Help">
           <a href="#/help">Questions</a>
           <a href="#/track">Follow my order</a>
           <a href="#/account">My account</a>
           <a href="#/request/help">Ask us or complain</a>
           {Object.entries(FACTS).map(([id, f]) => <button className="plain" key={id} onClick={() => open({ fact: id })}>{f.title}</button>)}
-        </nav>
-        <nav className="foot-policies" aria-label="Policies">
-          <strong>{Object.keys(POLICIES).some(id => shop.policies[id]) ? 'Policies' : 'Policies (drafts)'}</strong>
+        </Foot>
+        <Foot label="Policies" name={Object.keys(POLICIES).some(id => shop.policies[id]) ? 'Policies' : 'Policies (drafts)'}>
           {Object.entries(POLICIES).filter(([id]) => id !== 'privacy').map(([id, [title]]) => <a key={id} href={`#/policy/${id}`}>{title}</a>)}
-        </nav>
-        <p className="rights">© 2026 Dhi-Ruv’s Adventure{shop.seller && <>. Sold by {shop.seller.name}, {shop.seller.address}. <a href={`mailto:${shop.seller.email}`}>{shop.seller.email}</a>, <a href={`tel:${shop.seller.phone}`}>{shop.seller.phone}</a></>}</p>
+        </Foot>
+        <p className="rights">© <span suppressHydrationWarning>{new Date().getFullYear()}</span> Dhi-Ruv’s Adventure{shop.seller && <>. Sold by {shop.seller.name}, {shop.seller.address}. <a href={`mailto:${shop.seller.email}`}>{shop.seller.email}</a>, <a href={`tel:${shop.seller.phone}`}>{shop.seller.phone}</a></>}</p>
       </footer>}
       {!only && shop.whatsApp && <a className="chat" href={chatLink(shop.whatsApp, page, bySlug(page.split('?')[0].split('/')[1]))} target="_blank" rel="noreferrer" aria-label="Write to us on WhatsApp"><Icon name="chat" /><span>WhatsApp</span></a>}
       <div className="note" role="status" data-on={Boolean(note)}>
