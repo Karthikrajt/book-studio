@@ -91,9 +91,7 @@ public sealed class GoogleSignIn(
             }, Provider, cancellationToken);
             var claims = await ValidateAsync(answer.At("id_token").Text() ?? "", google["ClientId"], trip.Nonce, discovery);
             await integrations.NoteAsync(IntegrationStore.Google, null, cancellationToken);
-            return (trip.Purpose, new Person(
-                claims.FindFirst("sub")!.Value, claims.FindFirst("email")?.Value.ToLowerInvariant() ?? "", string.Equals(claims.FindFirst("email_verified")?.Value, "true", StringComparison.OrdinalIgnoreCase),
-                claims.FindFirst("name")?.Value ?? "", claims.FindFirst("picture")?.Value, claims.FindFirst("hd")?.Value, answer.At("refresh_token").Text()));
+            return (trip.Purpose, PersonOf(claims, answer.At("refresh_token").Text()));
         }
         catch (Exception ex) when (ex is IntegrationException or SecurityTokenException or ShopRuleException or InvalidOperationException)
         {
@@ -101,6 +99,33 @@ public sealed class GoogleSignIn(
             throw new GoogleProblem(trip.Purpose, "failed");
         }
     }
+
+    /// <summary>Who signed in on a phone. The app gets Google's statement itself, made out to the same client as the website's,
+    /// and here it passes the same checks. Null: the statement isn't valid.</summary>
+    public async Task<Person?> OnPhoneAsync(string idToken, string nonce, CancellationToken cancellationToken)
+    {
+        var google = await integrations.GetAsync(IntegrationStore.Google, cancellationToken);
+        google.EnsureReady();
+        try
+        {
+            return PersonOf(await ValidateAsync(idToken, google["ClientId"], nonce, await DiscoverAsync(cancellationToken)), null);
+        }
+        catch (SecurityTokenException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The client the phone asks Google's statement for: its public number, or null while Google isn't connected.</summary>
+    public async Task<string?> ClientIdAsync(CancellationToken cancellationToken)
+    {
+        var google = await integrations.GetAsync(IntegrationStore.Google, cancellationToken);
+        return google.Ready ? google["ClientId"] : null;
+    }
+
+    private static Person PersonOf(ClaimsIdentity claims, string? refreshToken) => new(
+        claims.FindFirst("sub")!.Value, claims.FindFirst("email")?.Value.ToLowerInvariant() ?? "", string.Equals(claims.FindFirst("email_verified")?.Value, "true", StringComparison.OrdinalIgnoreCase),
+        claims.FindFirst("name")?.Value ?? "", claims.FindFirst("picture")?.Value, claims.FindFirst("hd")?.Value, refreshToken);
 
     private static async Task<ClaimsIdentity> ValidateAsync(string token, string clientId, string nonce, OpenIdConnectConfiguration discovery)
     {

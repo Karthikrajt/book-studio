@@ -88,6 +88,9 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **PictureOrder**: one page picture ordered at half price, drawn within a day (`Book.HalfPricePictures`, the owner's choice at Gate 1).
 - **Online shop**: products, stock, orders, payments, parcels and its own accounts, in the database schema `shop` (`ShopDbContext`,
   `docs/ecommerce/ECOMMERCE_DATABASE_DESIGN.md`). It only reads Book Studio's tables, and only takes books past all three gates.
+- **Kids' app** (`docs/kids-app`, `specs/072-kids-base`): a children's phone app, in the making. Its server side is in the Kids folders of Core,
+  Infrastructure and Web, its tables in the schema `kids` (`KidsDbContext`), its API under `/api/mobile/v1` (no cookies; the list is page E, and a test
+  checks it). Nobody needs an account, and it only ever serves books past all three gates.
 - **Alert** (Today) and the shop's **AdminNotice**: news for the owner. The worker also sends each one to the phones and computers that
   asked for it (**PushDevice**, `specs/049-notifications`), so new news only needs a new alert or notice.
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
