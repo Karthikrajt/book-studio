@@ -673,6 +673,73 @@ code {
     }
 }
 
+/* The three approval pages: "Change it" beside the one main button. */
+.decision-bar > .button-secondary {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.change-it {
+    align-items: flex-start;
+}
+
+.change-it > :not(.button) {
+    width: 100%;
+}
+
+.change-it h2 {
+    scroll-margin-block: 72px 200px;
+}
+
+.change-it h2:focus,
+.select-sheet:focus {
+    outline: none;
+}
+
+.select-sheet {
+    scroll-margin-block: 72px 200px;
+}
+
+/* The numbers a decision turns on (KeyFacts). */
+.card.key-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+}
+
+.key-facts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 4px;
+    padding-inline: 12px;
+}
+
+.key-facts > div:first-child {
+    padding-left: 0;
+}
+
+.key-facts > div + div {
+    border-left: 1px solid var(--border);
+}
+
+.key-facts dt {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.key-facts dd {
+    margin: 0;
+    font-size: clamp(20px, 5.6vw, 30px);
+}
+
+.key-facts .warn dt,
+.key-facts .warn dd {
+    color: var(--warn-text);
+}
+
 /* Two-step confirmation for destructive actions (ConfirmButton). */
 .confirm {
     display: flex;
@@ -1060,6 +1127,14 @@ details[open] > summary::after {
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    position: relative;
+}
+
+/* A finger gets 48 px, though the tag looks small. */
+.hero-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
 }
 
 .hero-toggle.on { background: var(--primary-tint); border-color: var(--primary-tint); color: var(--primary-hover); }
@@ -1230,6 +1305,29 @@ ul.updates .check-bad::before {
         grid-template-columns: 1fr 1fr;
         column-gap: var(--space-8);
     }
+}
+
+/* The pages of a plan, each with a line above it. */
+.plan-list > li + li {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-3);
+}
+
+.plan-list > li {
+    padding-bottom: var(--space-1);
+}
+
+.fact-switch {
+    align-self: flex-start;
+}
+
+.check-list + .button {
+    margin-block: var(--space-2);
+}
+
+/* Gate 3: the cover small beside its name, so the words of the listing start sooner. */
+.cover-card .sample {
+    max-width: 168px;
 }
 
 .copy-field {
@@ -2907,6 +3005,11 @@ button.wizard-step:hover {
 .journey-step {
     position: relative;
     min-width: 0;
+}
+
+/* On a phone the strip opens at the step this screen shows, with the one before it in view (browsers that don't know this start at the first step). */
+.journey-step:has(+ .here) {
+    scroll-initial-target: nearest;
 }
 
 .journey-link {
