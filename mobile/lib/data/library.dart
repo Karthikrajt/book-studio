@@ -1,0 +1,301 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'database.dart';
+import 'pictures.dart';
+
+typedef Json = Map<String, dynamic>;
+
+enum BookKind {
+  story,
+  colouring,
+  comic;
+
+  /// Null: a kind this app is too old for. Such a book isn't shown.
+  static BookKind? of(Object? word) => values.asNameMap()[word];
+}
+
+/// What a list shows of a book.
+class BookCard {
+  const BookCard(this.id, this.kind, this.name, this.cover);
+
+  final String id, name, cover;
+  final BookKind kind;
+
+  static List<BookCard> list(Object? books) => [
+    for (final book in books as List)
+      if (book case {
+        'id': final String id,
+        'kind': final Object kind,
+        'name': final String name,
+        'cover': final String cover,
+      })
+        if (BookKind.of(kind) case final known?)
+          BookCard(id, known, name, cover),
+  ];
+}
+
+class BookRow {
+  const BookRow(this.key, this.books);
+
+  final String key;
+  final List<BookCard> books;
+
+  static List<BookRow> list(Json json) => [
+    for (final row in json['rows'] as List)
+      if (row case {'key': final String key, 'books': final Object books})
+        BookRow(key, BookCard.list(books)),
+  ];
+}
+
+class BookList {
+  const BookList(this.books, {required this.more, this.pages = 1});
+
+  factory BookList.fromJson(Json json) =>
+      BookList(BookCard.list(json['books']), more: json['more'] == true);
+
+  final List<BookCard> books;
+  final bool more;
+  final int pages;
+}
+
+class PagePicture {
+  const PagePicture(this.small, this.large, this.shape);
+
+  PagePicture.fromJson(Json json)
+    : small = json['small'] as String,
+      large = json['large'] as String,
+      shape = (json['width'] as num) / (json['height'] as num);
+
+  final String small, large;
+
+  /// Width by height.
+  final double shape;
+}
+
+class BookPage {
+  BookPage.fromJson(Json json)
+    : number = json['number'] as int,
+      heading = json['heading'] as String?,
+      text = json['text'] as String,
+      picture = PagePicture.fromJson(json['picture'] as Json);
+
+  final int number;
+  final String? heading;
+  final String text;
+  final PagePicture picture;
+}
+
+/// One fixed copy of a book, as the owner published it.
+class Book {
+  Book.fromJson(Json json)
+    : id = json['id'] as String,
+      release = json['release'] as int,
+      kind = BookKind.of(json['kind'])!,
+      name = json['name'] as String,
+      blurb = json['blurb'] as String,
+      language = json['language'] as String,
+      ageFrom = json['ageFrom'] as int,
+      ageTo = json['ageTo'] as int,
+      ai = json['ai'] as String,
+      cover = PagePicture.fromJson(json['cover'] as Json),
+      pages = [
+        for (final page in json['pages'] as List)
+          BookPage.fromJson(page as Json),
+      ];
+
+  final String id, name, blurb, language, ai;
+  final int release, ageFrom, ageTo;
+  final BookKind kind;
+  final PagePicture cover;
+  final List<BookPage> pages;
+
+  /// Everything the reader shows.
+  Iterable<String> get pictures sync* {
+    yield cover.large;
+    for (final page in pages) {
+      yield page.picture.large;
+    }
+  }
+}
+
+/// What a screen knows: [what] may be from an earlier day while the server is asked.
+class Shown<T> {
+  const Shown({this.what, this.offline = false, this.gone = false});
+
+  final T? what;
+
+  /// The server couldn't be asked.
+  final bool offline;
+
+  /// The owner took it out of the app.
+  final bool gone;
+}
+
+/// An answer of the server that is kept on the phone: the kept one shows at once, a newer one takes its place.
+class Kept<T> extends Cubit<Shown<T>> {
+  Kept(this._library, this._path, this._read) : super(Shown<T>());
+
+  final Library _library;
+  final String _path;
+  final T Function(Json) _read;
+  String? _tag;
+  DateTime? _askedAt;
+  Future<void>? _asking;
+
+  /// Asks again, unless that was less than five minutes ago: a book the owner takes out is gone by then.
+  Future<void> refresh({bool now = false}) {
+    final last = _askedAt;
+    if (!now && last != null && DateTime.now().difference(last).inMinutes < 5) {
+      return Future.value();
+    }
+    return _asking ??= _ask().whenComplete(() {
+      _asking = null;
+    });
+  }
+
+  Future<void> _ask() async {
+    if (state.what == null) {
+      if (await _library._database.read(_path) case final kept?) {
+        final Json all = jsonDecode(kept) as Json;
+        if (_try(all['body'] as String) case final what?) {
+          _tag = all['tag'] as String?;
+          _show(Shown(what: what));
+        }
+      }
+    }
+    try {
+      final answer = await _library._server.get<String>(
+        _path,
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: {'If-None-Match': ?_tag},
+          validateStatus: (status) => status == 200 || status == 304,
+        ),
+      );
+      if (answer.statusCode == 200) {
+        final body = answer.data ?? '';
+        final what = _try(body);
+        // Some networks answer with their own sign-in page.
+        if (what == null) return _show(Shown(what: state.what, offline: true));
+        // A picture that can't be had leaves the old copy, and doesn't mean that the book is gone.
+        if (!await arrived(state.what, what)) {
+          return _show(Shown(what: state.what));
+        }
+        _tag = answer.headers.value('etag');
+        await _library._database.write(
+          _path,
+          jsonEncode({'tag': _tag, 'body': body}),
+        );
+        _show(Shown(what: what));
+      } else {
+        _show(Shown(what: state.what));
+      }
+      _askedAt = DateTime.now();
+    } on DioException catch (problem) {
+      if (problem.response?.statusCode == 404) {
+        await _library._database.forget(_path);
+        _show(Shown(gone: true));
+      } else {
+        _show(Shown(what: state.what, offline: true));
+      }
+    } on Exception {
+      // No space left on the phone, for example. What is there stays.
+      _show(Shown(what: state.what, offline: true));
+    }
+  }
+
+  /// Before something new takes the place of the old. False: the old one stays for now.
+  Future<bool> arrived(T? old, T fresh) async => true;
+
+  void _show(Shown<T> shown) {
+    if (!isClosed) emit(shown);
+  }
+
+  T? _try(String body) {
+    try {
+      return _read(jsonDecode(body) as Json);
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null; // An answer of another shape.
+    }
+  }
+}
+
+/// One kind of books, page after page. Only the first page is kept for a day without a network.
+class BooksOfAKind extends Kept<BookList> {
+  BooksOfAKind(Library library, String kind)
+    : _kind = kind,
+      super(library, '/books?kind=$kind', BookList.fromJson);
+
+  final String _kind;
+  bool _busy = false;
+
+  Future<void> more() async {
+    final now = state.what;
+    if (_busy || now == null || !now.more) return;
+    _busy = true;
+    try {
+      final answer = await _library._server.get<String>(
+        '/books?kind=$_kind&page=${now.pages + 1}',
+        options: Options(responseType: ResponseType.plain),
+      );
+      final next = _try(answer.data ?? '');
+      // The first page may have come anew meanwhile; then the child scrolls on from there.
+      if (next == null || state.what != now) return;
+      final here = {for (final book in now.books) book.id};
+      _show(
+        Shown(
+          what: BookList(
+            [...now.books, ...next.books.where((b) => !here.contains(b.id))],
+            more: next.more,
+            pages: now.pages + 1,
+          ),
+        ),
+      );
+    } on DioException {
+      _show(Shown(what: now, offline: true));
+    } finally {
+      _busy = false;
+    }
+  }
+}
+
+class OneBook extends Kept<Book> {
+  OneBook(Library library, String id)
+    : super(library, '/books/$id', Book.fromJson);
+
+  /// A book that is wholly on the phone is only replaced by one that is too. Until then the old one stays readable.
+  @override
+  Future<bool> arrived(Book? old, Book fresh) async {
+    if (old == null || old.release == fresh.release) return true;
+    final pictures = _library.pictures;
+    for (final hash in old.pictures) {
+      if (!await pictures.has(hash)) return true;
+    }
+    try {
+      await pictures.keep(fresh.pictures);
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+}
+
+/// The books of the app.
+class Library {
+  Library(this._database, this._server, this.pictures);
+
+  final KidsDatabase _database;
+  final Dio _server;
+  final PictureBox pictures;
+
+  late final home = Kept(this, '/home', BookRow.list);
+  late final stories = BooksOfAKind(this, 'story');
+  late final colouring = BooksOfAKind(this, 'colouring');
+
+  OneBook book(String id) => OneBook(this, id);
+}

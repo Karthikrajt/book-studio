@@ -1,0 +1,255 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/library.dart';
+import '../l10n/words.dart';
+import '../look/look.dart';
+import '../parts/part.dart';
+import 'shelf.dart';
+
+/// Where a book of this kind lives in the app.
+Part partOf(BookKind? kind) =>
+    kind == BookKind.colouring ? Part.colour : Part.stories;
+
+/// Keeps one book of the library for a screen.
+mixin WithOneBook<W extends StatefulWidget> on State<W> {
+  String get bookId;
+  late final OneBook book = context.read<Library>().book(bookId)..refresh();
+
+  @override
+  void dispose() {
+    book.close();
+    super.dispose();
+  }
+}
+
+/// A book before it is opened: its cover, what it is about, and one big button.
+class BookScreen extends StatefulWidget {
+  const BookScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  State<BookScreen> createState() => _BookScreenState();
+}
+
+class _BookScreenState extends State<BookScreen> with WithOneBook {
+  @override
+  String get bookId => widget.id;
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<OneBook, Shown<Book>>(
+    bloc: book,
+    builder: (context, shown) {
+      final part = partOf(shown.what?.kind);
+      return Scaffold(
+        backgroundColor: part.ground,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: RoundButton(
+                  icon: Icons.arrow_back_rounded,
+                  name: Words.of(context).back,
+                  onPressed: () => leave(context, part),
+                ),
+              ),
+              Expanded(
+                child: switch (shown) {
+                  Shown(what: final what?) => _About(book: what, part: part),
+                  Shown(gone: true) => GoneNote(part: part),
+                  Shown(offline: true) => Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: OfflineNote(
+                      text: Words.of(context).noBooksYet,
+                      onTry: () => book.refresh(now: true),
+                    ),
+                  ),
+                  _ => const SizedBox(),
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Back to where the child came from, or to the part's books when the app was opened right here.
+void leave(BuildContext context, Part part) =>
+    context.canPop() ? context.pop() : context.go(part.path);
+
+class _About extends StatelessWidget {
+  const _About({required this.book, required this.part});
+
+  final Book book;
+  final Part part;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final text = Theme.of(context).textTheme;
+    final cover = Center(
+      child: AspectRatio(
+        aspectRatio: book.cover.shape,
+        child: Cover(hash: book.cover.large, name: book.name),
+      ),
+    );
+    final about = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(book.name, style: text.headlineMedium),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${words.ages(book.ageFrom, book.ageTo)}, ${languageName(book.language)}',
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: 12),
+        Text(book.blurb, style: text.bodyLarge),
+        const SizedBox(height: 16),
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 16),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            title: Text(words.howMade, style: text.bodyMedium),
+            children: [Text(book.ai, style: text.bodyMedium)],
+          ),
+        ),
+      ],
+    );
+    final open = FilledButton.icon(
+      onPressed: () => context.push('/read/${book.id}'),
+      style: FilledButton.styleFrom(
+        backgroundColor: part.crayon,
+        foregroundColor: part.onCrayon,
+        minimumSize: const Size.fromHeight(64),
+      ),
+      icon: Icon(part.icon),
+      label: Text(
+        book.kind == BookKind.colouring ? words.lookAtPages : words.read,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, space) => space.maxWidth > space.maxHeight
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Row(
+                spacing: 32,
+                children: [
+                  Expanded(child: cover),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(child: SingleChildScrollView(child: about)),
+                        open,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(height: space.maxHeight * .46, child: cover),
+                        const SizedBox(height: 24),
+                        about,
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                  child: open,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// A book's language in that language.
+String languageName(String language) => switch (language) {
+  'Tamil' => 'தமிழ்',
+  'Hindi' => 'हिन्दी',
+  _ => language,
+};
+
+/// The owner took the book out of the app.
+class GoneNote extends StatelessWidget {
+  const GoneNote({super.key, required this.part});
+
+  final Part part;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          ExcludeSemantics(child: Image.asset(part.child, height: 220)),
+          const SizedBox(height: 16),
+          Text(
+            Words.of(context).bookGone,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => context.go(part.path),
+            style: FilledButton.styleFrom(
+              backgroundColor: part.crayon,
+              foregroundColor: part.onCrayon,
+            ),
+            child: Text(Words.of(context).moreBooks),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A round button with a picture and a spoken name.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.icon,
+    required this.name,
+    required this.onPressed,
+    this.ground = Hue.paper,
+    this.ink = Hue.line,
+  });
+
+  final IconData icon;
+  final String name;
+  final VoidCallback? onPressed;
+  final Color ground, ink;
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+    onPressed: onPressed,
+    tooltip: name,
+    style: IconButton.styleFrom(
+      backgroundColor: ground,
+      foregroundColor: ink,
+      disabledBackgroundColor: Colors.transparent,
+      disabledForegroundColor: Colors.transparent,
+      fixedSize: const Size.square(touch),
+    ),
+    icon: Icon(icon, size: 30),
+  );
+}

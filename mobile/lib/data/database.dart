@@ -44,6 +44,9 @@ class KidsDatabase extends _$KidsDatabase {
         SavedCompanion.insert(key: key, json: json, savedAt: DateTime.now()),
       );
 
+  Future<void> forget(String key) =>
+      (delete(saved)..where((s) => s.key.equals(key))).go();
+
   /// Puts a change in the list. Call it in the same [transaction] as the change itself, so that neither is ever lost alone.
   Future<void> queue({
     required String id,

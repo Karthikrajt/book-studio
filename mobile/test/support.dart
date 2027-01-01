@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kids/app.dart';
 import 'package:kids/data/database.dart';
+import 'package:kids/data/library.dart';
+import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/data/session.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +40,7 @@ Future<void> openApp(
   bool still = false,
   SettingsCubit? settings,
   SessionCubit? session,
+  Library? library,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -55,9 +59,21 @@ Future<void> openApp(
       session:
           session ??
           SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
+      library: library ?? PretendLibrary().library(),
       locale: Locale(language),
     ),
   );
+  await settle(tester);
+}
+
+/// The pretend server, the files and the pictures need real time, not the test's.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 15)),
+    );
+    await tester.pump();
+  }
   await tester.pumpAndSettle();
 }
 
@@ -89,11 +105,13 @@ class PretendServer implements HttpClientAdapter {
     asked++;
     if (answers case final own?) {
       final (status, body) = own(options);
+      if (body is Uint8List) return ResponseBody.fromBytes(body, status);
       return ResponseBody.fromString(
         jsonEncode(body),
         status,
         headers: {
           'content-type': ['application/json'],
+          'etag': ['"${sha256.convert(utf8.encode(jsonEncode(body)))}"'],
         },
       );
     }
@@ -123,4 +141,107 @@ class PretendKeyBox implements KeyBox {
 
   @override
   Future<void> write(String? text) async => kept = text;
+}
+
+/// A server with books. The app's own pictures stand in for the books' pages.
+class PretendLibrary {
+  PretendLibrary({this.books = const []}) {
+    server.answers = _answer;
+    for (final name in ['brothers', 'friend-girl', 'ny-land']) {
+      final bytes = File('assets/pictures/$name.webp').readAsBytesSync();
+      pictures['${sha256.convert(bytes)}'] = bytes;
+    }
+  }
+
+  final server = PretendServer();
+  final pictures = <String, Uint8List>{};
+  final asked = <String>[];
+  List<Json> books;
+  bool online = true;
+
+  Library library({KidsDatabase? database, Directory? folder}) {
+    final place = folder ?? newFolder();
+    return Library(
+      database ?? memoryDatabase(),
+      server.dio,
+      PictureBox(server.dio, () async => place),
+    );
+  }
+
+  static Directory newFolder() {
+    final folder = Directory.systemTemp.createTempSync('kids');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    return folder;
+  }
+
+  Json book(
+    String id,
+    String name, {
+    String kind = 'story',
+    int release = 1,
+    List<String> pages = const ['Ruva lost a red button.', 'They looked.'],
+  }) {
+    Json picture(int i) => {
+      'small': pictures.keys.elementAt(i % 3),
+      'large': pictures.keys.elementAt(i % 3),
+      'width': 1000,
+      'height': 1200,
+    };
+    return {
+      'id': id,
+      'release': release,
+      'kind': kind,
+      'name': name,
+      'blurb': 'Two brothers look twice.',
+      'language': 'English',
+      'ageFrom': 3,
+      'ageTo': 6,
+      'languages': <Object>[],
+      'ai': 'Made with the help of AI.',
+      'cover': picture(0),
+      'pages': [
+        for (final (i, text) in pages.indexed)
+          {'number': i + 1, 'text': text, 'picture': picture(i + 1)},
+      ],
+      'bytes': 1,
+    };
+  }
+
+  (int, Object?) _answer(RequestOptions request) {
+    if (!online) throw const SocketException('No network');
+    asked.add(
+      '${request.uri.pathSegments.skip(3).join('/')}?${request.uri.query}',
+    );
+    List<Json> cards(Iterable<Json> from) => [
+      for (final book in from)
+        {...book, 'cover': (book['cover'] as Json)['small']},
+    ];
+    bool ofKind(Json book, String? kind) =>
+        (book['kind'] == 'colouring') == (kind == 'colouring');
+    final body = switch (request.uri.pathSegments.skip(3).toList()) {
+      ['home'] => {
+        'rows': [
+          if (books.isNotEmpty) {'key': 'new', 'books': cards(books)},
+          {'key': 'a_row_of_later', 'books': cards(books)},
+        ],
+      },
+      ['books'] => () {
+        final page = int.parse(request.uri.queryParameters['page'] ?? '1');
+        final all = books
+            .where((b) => ofKind(b, request.uri.queryParameters['kind']))
+            .toList();
+        return {
+          'books': cards(all.skip((page - 1) * 24).take(24)),
+          'page': page,
+          'more': all.length > page * 24,
+        };
+      }(),
+      ['books', final id] => books.where((b) => b['id'] == id).firstOrNull,
+      ['files', final hash] => pictures[hash],
+      _ => null,
+    };
+    if (body == null) return (404, {'code': 'gone'});
+    final tag = '"${sha256.convert(utf8.encode(jsonEncode(body)))}"';
+    return request.headers['If-None-Match'] == tag ? (304, null) : (200, body);
+  }
 }

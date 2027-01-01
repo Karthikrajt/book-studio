@@ -50,6 +50,25 @@
   "troubleOff": "Signing in is closed at the moment. Everything works without it.",
   "troubleRefused": "Google couldn't confirm the account. Please try again.",
   "troubleWrongAccount": "Please choose the Google account you are signed in with.",
+  "rowFirst": "Look here first",
+  "rowNew": "New",
+  "noBooksYet": "There is no connection yet. The books come as soon as there is one.",
+  "offline": "No connection. Books you have read open all the same.",
+  "tryAgain": "Try again",
+  "read": "Read",
+  "lookAtPages": "Look at the pages",
+  "ages": "Ages {from} to {to}",
+  "howMade": "How it was made",
+  "bookGone": "This book is no longer in the app.",
+  "moreBooks": "More books",
+  "pageOf": "{page} of {pages}",
+  "pageOn": "Next page",
+  "pageBack": "Page before",
+  "close": "Close the book",
+  "pictureOfPage": "Picture on page {page}",
+  "pictureMissing": "The picture hasn't arrived yet.",
+  "theEnd": "The end",
+  "again": "Once more",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -61,6 +80,33 @@
     "placeholders": {
       "number": {
         "type": "String"
+      }
+    }
+  },
+  "@ages": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "@pageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "@pictureOfPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
       }
     }
   }
