@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../books/shelf.dart';
+import '../data/downloads.dart';
 import '../data/library.dart';
 import '../data/my_shelf.dart';
 import '../data/remote_settings.dart';
@@ -124,6 +125,10 @@ class _RowsState extends State<_Rows> {
     final words = Words.of(context);
     final shelf = context.watch<MyShelf>();
     final begun = shelf.carryOn().take(10).toList();
+    final here = [
+      for (final download in context.watch<Downloads>().state)
+        if (download.progress == Progress.ready) download.card,
+    ];
     return BlocBuilder<Kept<List<BookRow>>, Shown<List<BookRow>>>(
       bloc: _home,
       builder: (context, shown) {
@@ -153,6 +158,8 @@ class _RowsState extends State<_Rows> {
                 words.homeEmpty,
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
+            if (shown.offline && here.isNotEmpty)
+              ShelfRow(title: words.onThisPhone, books: here),
             if (begun.isNotEmpty) ShelfRow(title: words.carryOn, books: begun),
             ...rows,
           ],

@@ -40,13 +40,25 @@ class PictureBox {
   /// Where the sound is on the phone, after fetching it if it must.
   Future<File> sound(String hash) async {
     final file = await _file(hash, 'sounds', '');
-    if (!await file.exists()) {
-      // The book is being kept while its first page is already asked for: both wait for the same one.
-      await (_coming[file.path] ??= _fetch(hash, file).whenComplete(() {
-        _coming.remove(file.path);
-      }));
-    }
+    if (!await file.exists()) await _fetchSound(hash, file);
     return file;
+  }
+
+  /// The book is being kept while its first page is already asked for: both wait for the same one.
+  Future<Uint8List> _fetchSound(String hash, File file) =>
+      _coming[file.path] ??= _fetch(hash, file).whenComplete(() {
+        _coming.remove(file.path);
+      });
+
+  /// Makes sure that the file is here and whole, and says how large it is. A damaged one is fetched again.
+  Future<int> sure(String hash, {required bool sound}) async {
+    if (!sound) return (await read(hash)).length;
+    final file = await _file(hash, 'sounds', '');
+    if (await file.exists()) {
+      final kept = await file.readAsBytes();
+      if (_isIt(kept, hash)) return kept.length;
+    }
+    return (await _fetchSound(hash, file)).length;
   }
 
   Future<void> keepSounds(Iterable<String> hashes) async {

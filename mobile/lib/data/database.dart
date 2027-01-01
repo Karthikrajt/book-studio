@@ -90,16 +90,44 @@ class EarnedBadges extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Books somebody wants on this phone with everything in them.
+@DataClassName('DownloadRow')
+class DownloadTable extends Table {
+  @override
+  String get tableName => 'downloads';
+
+  TextColumn get id => text()();
+  TextColumn get kind => text()();
+  TextColumn get name => text()();
+  TextColumn get cover => text()();
+  IntColumn get bytes => integer()();
+  DateTimeColumn get askedAt => dateTime()();
+
+  /// When it was all here the last time it was looked at. Null: something is missing.
+  DateTimeColumn get readyAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Everything the app keeps on this phone. It opens without a network; the server only ever has a copy.
 @DriftDatabase(
-  tables: [Saved, MyBooks, Sums, ArtworkTable, GameResults, EarnedBadges],
+  tables: [
+    Saved,
+    MyBooks,
+    Sums,
+    ArtworkTable,
+    GameResults,
+    EarnedBadges,
+    DownloadTable,
+  ],
 )
 class KidsDatabase extends _$KidsDatabase {
   KidsDatabase([QueryExecutor? where])
     : super(where ?? driftDatabase(name: 'kids'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -112,6 +140,7 @@ class KidsDatabase extends _$KidsDatabase {
       if (from < 3) await m.createTable(artworkTable);
       if (from < 4) await m.createTable(gameResults);
       if (from < 5) await m.createTable(earnedBadges);
+      if (from < 6) await m.createTable(downloadTable);
     },
   );
 
@@ -122,6 +151,12 @@ class KidsDatabase extends _$KidsDatabase {
   Future<void> write(String key, String json) => into(saved)
       .insertOnConflictUpdate(
         SavedCompanion.insert(key: key, json: json, savedAt: DateTime.now()),
+      );
+
+  /// Somebody opened it just now: [Saved.savedAt] says when something was used last.
+  Future<void> touch(String key) =>
+      (update(saved)..where((s) => s.key.equals(key))).write(
+        SavedCompanion(savedAt: Value(DateTime.now())),
       );
 
   Future<void> forget(String key) =>

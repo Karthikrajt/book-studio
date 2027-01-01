@@ -204,6 +204,7 @@ class Book {
           Voice.fromJson(voice as Json),
       ],
       music = json['music'] as String?,
+      bytes = json['bytes'] as int? ?? 0,
       pages = [
         for (final page in json['pages'] as List)
           BookPage.fromJson(page as Json),
@@ -211,6 +212,9 @@ class Book {
 
   final String id, name, blurb, language, ai;
   final int release, ageFrom, ageTo;
+
+  /// Of all its files, as the server counts them.
+  final int bytes;
   final BookKind kind;
   final PagePicture cover;
   final List<BookPage> pages;
@@ -262,11 +266,15 @@ class Shown<T> {
 
 /// An answer of the server that is kept on the phone: the kept one shows at once, a newer one takes its place.
 class Kept<T> extends Cubit<Shown<T>> {
-  Kept(this._library, this._path, this._read) : super(Shown<T>());
+  Kept(this._library, this._path, this._read, {this.looks = true})
+    : super(Shown<T>());
 
   final Library _library;
   final String _path;
   final T Function(Json) _read;
+
+  /// Somebody looks at it. What nobody looked at for the longest time leaves the phone first.
+  final bool looks;
   String? _tag;
   DateTime? _askedAt;
   Future<void>? _asking;
@@ -288,6 +296,7 @@ class Kept<T> extends Cubit<Shown<T>> {
         final Json all = jsonDecode(kept) as Json;
         if (_try(all['body'] as String) case final what?) {
           _tag = all['tag'] as String?;
+          if (looks) await _library._database.touch(_path);
           _show(Shown(what: what));
         }
       }
@@ -416,7 +425,7 @@ class BooksOfAKind extends Kept<BookList> {
 }
 
 class OneBook extends Kept<Book> {
-  OneBook(Library library, String id)
+  OneBook(Library library, String id, {super.looks})
     : super(library, '/books/$id', Book.fromJson);
 
   /// A book that is wholly on the phone is only replaced by one that is too. Until then the old one stays readable.
@@ -462,7 +471,9 @@ class Library {
     '/activities',
     (Json json) => GameCard.list(json['games']),
   );
-  Kept<Game> game(String id) => Kept(this, '/activities/$id', Game.fromJson);
+  Kept<Game> game(String id, {bool looks = true}) =>
+      Kept(this, '/activities/$id', Game.fromJson, looks: looks);
 
-  OneBook book(String id) => OneBook(this, id);
+  OneBook book(String id, {bool looks = true}) =>
+      OneBook(this, id, looks: looks);
 }

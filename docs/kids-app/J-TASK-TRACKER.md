@@ -44,9 +44,9 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K8-01](#k8-01) | Gallery and bin | M | K6-04 | Under Review |
 | [K8-02](#k8-02) | Free drawing, badges and stars | M | K8-01, K7-02, K4-03 | Under Review |
 | [K8-03](#k8-03) | Artwork online | L | K8-01, K2-02 | Under Review |
-| [K9-01](#k9-01) | Downloads | M | K8-02, D6 | Not Started |
-| [K9-02](#k9-02) | Space | S | K9-01 | Not Started |
-| [K9-03](#k9-03) | Syncing in the background and hardening | M | K9-01, K8-03 | Not Started |
+| [K9-01](#k9-01) | Downloads | M | K8-02, D6 | Under Review |
+| [K9-02](#k9-02) | Space | S | K9-01 | Under Review |
+| [K9-03](#k9-03) | Syncing in the background and hardening | M | K9-01, K8-03 | Under Review |
 | [K10-01](#k10-01) | Ad places and switch | S | K4-04 | Not Started |
 | [K10-02](#k10-02) | AdMob account and real check | S | K10-01, D4, the owner's AdMob account | Not Started |
 | [K11-01](#k11-01) | Security and privacy check | M | K5 to K10 | Not Started |
@@ -698,7 +698,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | --- | --- |
 | Priority | Must |
 | Existing files affected | None |
-| New files | `mobile/lib/data/downloads/` |
+| New files | `mobile/lib/data/downloads.dart` |
 | Database | None |
 | API | File list in `/books/{id}` |
 | Needs | K8-02, D6 |
@@ -706,7 +706,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Queue, carries on, fingerprint, Wi-Fi only choice |
 | Tests | Cut 100 times; damaged file; restart |
 | Accepted when | OFF-1 to 3 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k9-02"></a>
 
@@ -716,7 +716,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | --- | --- |
 | Priority | Must |
 | Existing files affected | None |
-| New files | `mobile/lib/features/grownups/downloads/` |
+| New files | `mobile/lib/data/space.dart`, `grownups/downloads_screen.dart` |
 | Database | On the phone only |
 | API | None |
 | Needs | K9-01 |
@@ -724,7 +724,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | 1 GB at first, oldest unused goes, artwork never |
 | Tests | Limit reached; phone full |
 | Accepted when | OFF-4 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k9-03"></a>
 
@@ -734,7 +734,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | --- | --- |
 | Priority | Must |
 | Existing files affected | `docs/architecture/RELIABILITY.md` |
-| New files | `mobile/lib/data/sync/` |
+| New files | `mobile/lib/data/syncer.dart` |
 | Database | None |
 | API | `/sync` |
 | Needs | K9-01, K8-03 |
@@ -742,7 +742,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | When the network returns and now and then; waits longer after each failure |
 | Tests | All hard cases in I; server off |
 | Accepted when | OFF-5; journey J7 |
-| State | Not Started |
+| State | Under Review |
 
 ## K10: Ads
 

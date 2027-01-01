@@ -34,3 +34,11 @@ No schema change: the reservation is an ordinary `Cost` row.
 
 Each book job runs inside a log scope with `BookId` and `Job`; the worker's console log (journald) prints scopes.
 Secrets are never logged.
+
+## The kids' app (`mobile/lib/data/syncer.dart`, `specs/079-kids-offline`)
+
+- The phone keeps everything first and tells the server later. `Again` tries after 1, 2, 4 … 60 minutes, at once when the
+  network is back, and every half hour while the app is open and all is well.
+- Every request can be sent twice without harm: reading, hearts, games and badges are joined by rule (`SyncApi`), and a picture
+  is only replaced by one that goes on from the newest version (`ArtworkRules.MaySave`). Otherwise both are kept.
+- Files are written beside the old one and then renamed, so a phone switched off at any moment has the old or the new one whole.

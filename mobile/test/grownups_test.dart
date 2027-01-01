@@ -296,7 +296,8 @@ void main() {
         );
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
-        expect(find.byType(OutlinedButton), findsNWidgets(2));
+        // Both ways to sign out, and below them the books on this phone.
+        expect(find.byType(OutlinedButton), findsAtLeast(2));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         reader.dispose();

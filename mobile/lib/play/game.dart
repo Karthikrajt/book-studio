@@ -117,6 +117,13 @@ class Game {
   final List<String> places;
   final List<HiddenThing> hidden;
 
+  /// Everything the game shows.
+  Iterable<String> get pictures => [
+    ?picture?.large,
+    for (final thing in things) ?thing.picture?.small,
+    for (final question in questions) ?question.picture?.large,
+  ];
+
   /// The games of a challenge.
   final List<GameCard> games;
 }
