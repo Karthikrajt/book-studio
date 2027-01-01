@@ -1,6 +1,6 @@
 # E. API
 
-State: **proposed**. Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTPS only.
+State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`, `GET /me`, `DELETE /me` and `PUT /me/preferences`, which are built (K2-01, K2-02, K2-05). Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTPS only.
 
 ## The brief's addresses
 
@@ -21,12 +21,12 @@ State: **proposed**. Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTP
 - **Errors**: RFC 9457, as in the shop's API, plus a fixed `code` for the app. `detail` is a sentence for people.
 - **Keeping**: lists and books have an `ETag`; asking again with `If-None-Match` answers 304. Lists may be kept 5 minutes, files for ever.
 - **Changes** stay compatible: fields are added, never renamed or removed. Anything else is `/v2`. `/v1` lives as long as an app version that is still allowed uses it.
-- **Description** for machines at `/api/mobile/v1/openapi.json`, for the shop's team only, as today.
+- **Description** for machines isn't served: this page is the list, and a test compares it with the addresses in the code.
 
 | Status | `code` | The app does |
 | --- | --- | --- |
 | 400 | `invalid` (with `field`) | Shows the sentence |
-| 401 | `signed_out`, `expired` | Renews once, then shows Grown-ups |
+| 401 | `signed_out`, `expired` | `expired`: renews once. `signed_out`: shows Grown-ups |
 | 403 | `accounts_off`, `blocked` | Carries on without an account |
 | 404 | `not_found` | Takes it out of the library |
 | 409 | `newer_version` (with `current`) | Keeps both pictures |
@@ -35,7 +35,7 @@ State: **proposed**. Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTP
 | 429 | `slow_down` (with `Retry-After`) | Waits |
 | 500, 503 | `broken`, `closed` | Uses what is on the phone |
 
-| Limit | For one address | For one session |
+| Limit | For one address | For one session (later, with syncing) |
 | --- | --- | --- |
 | Reading | 600 a minute | 300 a minute |
 | Sign-in | 30 a minute | – |
@@ -50,9 +50,9 @@ State: **proposed**. Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTP
 | POST | `/auth/google` | no | Swap Google's statement for a session |
 | POST | `/auth/refresh` | renewal key | New pair of keys |
 | POST | `/auth/logout` | yes | End this session; `?all=true` ends all |
-| GET | `/me` | yes | Name, sessions, space used |
-| PUT | `/me/preferences` | yes | |
-| DELETE | `/me` | yes | Delete the account, needs a sign-in less than 10 minutes old |
+| GET | `/me` | yes | Name, email address, preferences, phones; space used from K8 |
+| PUT | `/me/preferences` | yes | A small JSON object, at most 4,000 letters |
+| DELETE | `/me` | yes | Delete the account, with a fresh statement of Google's for the same person: `{ idToken, nonce }` |
 | GET | `/home` | no | Rows of the home screen |
 | GET | `/categories` | no | |
 | GET | `/books` | no | Filter: `kind category age language voice sort` |
@@ -90,7 +90,7 @@ The phone never sends an email address. Wrong statement: 401 `signed_out`. An ad
 GET /api/mobile/v1/config
 
 200
-{ "accountRule": "optional", "minAppVersion": "1.0.0", "serverTime": "2027-03-01T08:00:00Z",
+{ "accountRule": "optional", "googleClientId": "1234….apps.googleusercontent.com", "minAppVersion": "1.0.0", "serverTime": "2027-03-01T08:00:00Z",
   "features": ["standard"], "filesUrl": "https://dhiruvs.in/kids-files/",
   "ads": { "on": true, "places": ["stories_list", "colouring_list"], "minSecondsBetween": 120 },
   "badges": [{ "key": "stories_5", "count": "stories_finished", "at": 5 }] }

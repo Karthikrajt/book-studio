@@ -5,11 +5,13 @@ using BookStudio.Infrastructure;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Identity;
 using BookStudio.Infrastructure.Jobs;
+using BookStudio.Infrastructure.Kids;
 using BookStudio.Infrastructure.Prompts;
 using BookStudio.Infrastructure.Settings;
 using BookStudio.Web;
 using BookStudio.Infrastructure.Shop;
 using BookStudio.Web.Files;
+using BookStudio.Web.Kids;
 using BookStudio.Web.Shop;
 using Hangfire;
 using BookStudio.Web.Auth;
@@ -107,6 +109,9 @@ builder.Services.AddAuthorizationBuilder()
 builder.AddShopAccess();
 builder.Services.AddScoped<OrderDoor>();
 
+// The kids' phone app (docs/kids-app).
+builder.AddKidsApi();
+
 builder.Services.AddSingleton(new SetupCode(
     builder.Configuration["Setup:CodePath"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "setup-code.txt")));
 
@@ -118,6 +123,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<BookStudioDbContext>();
     await db.Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<ShopDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<KidsDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<ShopSeed>().RunAsync();
     await scope.ServiceProvider.GetRequiredService<PromptLibrary>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterStudio>().SeedAsync();
@@ -159,6 +165,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseShopApi();
+app.UseKidsApi();
 // Named here so that addresses are matched after /studio has been taken off, not before.
 app.UseRouting();
 
@@ -195,6 +202,7 @@ app.MapEtsyEndpoints();
 app.MapFileEndpoints();
 app.MapShopApi();
 app.MapAdminApi();
+app.MapKidsApi();
 app.MapStudioDoor();
 // The description of the shop's API, for the team only.
 app.MapOpenApi("/api/{documentName}/openapi.json").RequireAuthorization(ShopAccess.Admin);

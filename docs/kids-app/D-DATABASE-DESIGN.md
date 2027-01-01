@@ -1,6 +1,6 @@
 # D. Database design
 
-State: **proposed**. Nothing was created. Schema `kids` in the same PostgreSQL database, with `KidsDbContext` and its own migrations in `Infrastructure/Kids/Migrations`.
+State: **proposed**, except `Settings`, `Accounts` and `Sessions`, which are built. Schema `kids` in the same PostgreSQL database, with `KidsDbContext` and its own migrations in `Infrastructure/Kids/Migrations`.
 No existing table is changed.
 
 ## The brief's tables
@@ -142,8 +142,8 @@ Id, Kind varchar(40), Name, Instructions varchar(300), InstructionsSound?, AgeFr
 
 | Table | Columns | Keys | Kept |
 | --- | --- | --- | --- |
-| Accounts | UserId varchar(450), CreatedAt, AdultConfirmedAt, ConsentVersion, PreferencesJson jsonb, DeleteAskedAt? | PK UserId | Until deleted |
-| Sessions | Id, UserId, KeyHash char(64), OldKeyHash?, DeviceName varchar(100), Platform, AppVersion, CreatedAt, LastUsedAt, ExpiresAt, EndedAt?, EndReason? | PK Id, UQ KeyHash, IX OldKeyHash, IX UserId | 30 days after the end |
+| Accounts | UserId, CreatedAt, AdultConfirmedAt, ConsentVersion, PreferencesJson jsonb | PK UserId | Until deleted |
+| Sessions | Id, UserId, KeyHash, OldKeyHash?, Turn, TurnSeen, StatementHash, DeviceName, Platform, AppVersion, CreatedAt, LastUsedAt, EndedAt?, EndReason? | PK Id, FK UserId, UQ KeyHash, UQ StatementHash, IX OldKeyHash, IX UserId | Ends after 60 quiet days or a year; deleted 30 days after signing out, at the next sign-in |
 | ReadingProgress | UserId, TitleId, LastPage, FurthestPage, VoiceMs, FinishedAt?, ListenedAt?, OpenedAt, ChangedAt | PK UserId + TitleId, IX UserId + ChangedAt | Until deleted |
 | ActivityProgress | UserId, ActivityId, BestStars (1 to 3), TimesDone, FirstDoneAt, ChangedAt | PK UserId + ActivityId | Until deleted |
 | Favourites | UserId, Kind, TargetId varchar(64), Removed, ChangedAt | PK UserId + Kind + TargetId | Removed ones 90 days |

@@ -113,9 +113,10 @@ Small, tested changes to existing files:
 | `deploy/nginx/bookstudio.conf` | `/kids-files/` served from disk |
 | `Infrastructure/Backup/FilesBackup.cs` | Leaves out artwork, which gets its own copy |
 
-**Access keys.** The short key (15 minutes) uses ASP.NET Core's built-in bearer tokens, protected with the keys the server already keeps and backs up. It does
-the job of a JWT without a new package or a new secret. The long key (renewal) is a random number; only its fingerprint is stored, in `kids.Sessions`.
-Every request looks the session up, as the shop does with cookies, so signing out and blocking count at once.
+**Access keys** (built, K2-02). The short key (15 minutes) holds only the session's number and its end, protected with the data-protection keys the server already
+keeps and backs up. It does the job of a JWT without a new package or a new secret. The long key (renewal) is a random number; only its fingerprint is stored, in
+`kids.Sessions`. Every request looks the session up, as the shop does with cookies, so signing out and blocking count at once. A used renewal key that comes back ends the
+session, with one exception: if its successor was never used, the answer was lost on a weak network, and the phone gets a new pair.
 
 **Memory and processor.** The kids queue has one thread. Cutting pictures into sizes and finding areas happens once, when the owner prepares a release, never when a phone asks.
 
@@ -159,7 +160,7 @@ sequenceDiagram
   A->>A: Renewal key into protected storage
   Note over A,S: Later
   A->>S: POST /auth/refresh
-  S->>D: Key used before? End the whole session. Else swap it
+  S->>D: Key used before and its successor in use? End the whole session. Else swap it
   S-->>A: New pair
 ```
 
