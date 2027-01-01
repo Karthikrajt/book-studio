@@ -16,6 +16,9 @@ window.bookStudio = {
         }
     },
 
+    // How wide and high something is on the screen now.
+    size: element => [element.clientWidth, element.clientHeight],
+
     // Opens the browser's own "Install" question. Says "app" (this is the installed app), "yes", "no" (the owner closed the
     // question) or "menu" (the browser can't ask from a button, so the owner uses its menu).
     install: async function () {

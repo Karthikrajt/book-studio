@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import 'books/book_screen.dart';
 import 'books/books_screen.dart';
 import 'books/reader_screen.dart';
 import 'data/library.dart';
+import 'data/my_shelf.dart';
 import 'data/remote_settings.dart';
 import 'data/session.dart';
 import 'grownups/gate_screen.dart';
@@ -23,12 +26,14 @@ class KidsApp extends StatefulWidget {
     required this.settings,
     required this.session,
     required this.library,
+    required this.shelf,
     this.locale,
   });
 
   final SettingsCubit settings;
   final SessionCubit session;
   final Library library;
+  final MyShelf shelf;
 
   final Locale? locale;
 
@@ -42,6 +47,7 @@ class _KidsAppState extends State<KidsApp> {
     onResume: () {
       widget.settings.refresh();
       widget.library.home.refresh();
+      _tell();
     },
   );
 
@@ -49,11 +55,25 @@ class _KidsAppState extends State<KidsApp> {
   void initState() {
     super.initState();
     _life;
+    _session = widget.session.stream
+        .map((s) => s.signedIn)
+        .distinct()
+        .listen((signedIn) => signedIn ? _tell() : null);
+    _tell();
+  }
+
+  late final StreamSubscription<void> _session;
+
+  /// The other phones of the account, and the day's sums. Neither is ever waited for.
+  void _tell() {
+    unawaited(widget.shelf.sync(widget.session));
+    unawaited(widget.shelf.sendSums());
   }
 
   @override
   void dispose() {
     _life.dispose();
+    _session.cancel();
     _ways.dispose();
     super.dispose();
   }
@@ -64,6 +84,7 @@ class _KidsAppState extends State<KidsApp> {
       RepositoryProvider.value(value: widget.library),
       BlocProvider.value(value: widget.settings),
       BlocProvider.value(value: widget.session),
+      BlocProvider.value(value: widget.shelf),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
@@ -92,8 +113,11 @@ GoRouter _routes() => GoRouter(
     ),
     GoRoute(
       path: '/read/:id',
-      builder: (context, state) =>
-          ReaderScreen(id: state.pathParameters['id']!),
+      builder: (context, state) => ReaderScreen(
+        key: state.pageKey,
+        id: state.pathParameters['id']!,
+        page: int.tryParse(state.uri.queryParameters['page'] ?? '') ?? 1,
+      ),
     ),
     ShellRoute(
       builder: (context, state, child) => PopScope(

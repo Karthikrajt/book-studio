@@ -1,10 +1,12 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using BookStudio.Core.Books;
 using BookStudio.Core.Common;
 using BookStudio.Core.Kids;
 using BookStudio.Infrastructure.Books;
 using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Shop;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,6 +105,35 @@ public sealed partial class TitleService(KidsDbContext db, BookStudioDbContext s
         (title.Name, title.Blurb, title.AgeFrom, title.AgeTo, title.PreparingSince, title.Problem) = (name, blurb, ageFrom, ageTo, now, null);
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<KidsJobs>(KidsJobs.Queue, j => j.Prepare(title.Id, now, by, CancellationToken.None));
+    }
+
+    /// <summary>What the owner added to the pages of this book, by page.</summary>
+    public async Task<Dictionary<int, PageExtras>> ExtrasAsync(Guid titleId, CancellationToken cancellationToken = default) =>
+        await db.PageExtras.AsNoTracking().Where(e => e.TitleId == titleId).ToDictionaryAsync(e => e.PageNumber, cancellationToken);
+
+    /// <summary>Saves what the owner adds to one page. Children see it after the next copy is published.</summary>
+    public async Task SaveExtrasAsync(Guid titleId, int page, PageLayout layout, PageMotion motion, IReadOnlyList<KidsSpot> spots, CancellationToken cancellationToken = default)
+    {
+        var title = await TitleAsync(titleId, cancellationToken);
+        var pages = (await AllowedAsync(title.BookId, cancellationToken)).CurrentVersion!.Pages.Count;
+        if (page < 1 || page > pages)
+        {
+            throw new KidsRuleException("This book doesn't have such a page any more.");
+        }
+
+        if (SpotRules.WhyNot(spots, page, pages) is { } why)
+        {
+            throw new KidsRuleException(why);
+        }
+
+        var extras = await db.PageExtras.FirstOrDefaultAsync(e => e.TitleId == titleId && e.PageNumber == page, cancellationToken);
+        if (extras is null)
+        {
+            db.PageExtras.Add(extras = new PageExtras { TitleId = titleId, PageNumber = page });
+        }
+
+        (extras.Layout, extras.Motion, extras.SpotsJson) = (layout, motion, JsonSerializer.Serialize(spots.Select(SpotRules.Tidy), ShopJson.Options));
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>The owner looked at this copy and wants it in the app. It takes the place of the one that is there.</summary>

@@ -1,0 +1,187 @@
+@page "/books/kids/{BookId:guid}/pages/{Number:int}"
+@using System.Globalization
+@using System.Text.Json
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@using BookStudio.Infrastructure.Shop
+@using Microsoft.AspNetCore.Components.Web
+@inherits StudioPage
+@inject IJSRuntime JS
+
+<PageTitle>Page @Number · Kids app</PageTitle>
+
+@if (!loaded)
+{
+    <Skeleton />
+}
+else if (title is null || sheet is null)
+{
+    <div class="page">
+        <PageHeader BackHref="@($"books/kids/{BookId}")" BackLabel="The book" Title="No such page" />
+        <EmptyState IconName="books" Title="Prepare a copy of the book first" />
+    </div>
+}
+else
+{
+    <div class="page">
+        <PageHeader BackHref="@($"books/kids/{BookId}")" BackLabel="The book" Eyebrow="@title.Name" Title="@($"Page {Number} of {pages}")" />
+        <Notice Error="@Error" Message="@Message" />
+
+        <section class="card stack" aria-labelledby="spots">
+            <h2 id="spots">Places to touch</h2>
+            <p class="muted">Tap the picture to add one. Tap a ring to change it.</p>
+            <div class="spot-board" @ref="board" @onclick="PlaceAsync" style="aspect-ratio: @sheet.Picture.Width / @sheet.Picture.Height">
+                <img src="@Ui.FileUrl(ReleaseBuilder.PathOf(sheet.Picture.Small))" alt="Page @Number" />
+                @for (var i = 0; i < spots.Count; i++)
+                {
+                    var (at, spot) = (i, spots[i]);
+                    <button type="button" class="spot" aria-pressed="@(at == chosen ? "true" : "false")" aria-label="@(spot.Label.Length > 0 ? spot.Label : $"Spot {at + 1}")" @onclick="() => chosen = at" @onclick:stopPropagation="true"
+                            style="@($"left:{Percent(spot.X)};top:{Percent(spot.Y)};width:{Percent(spot.R * 2)}")">@(at + 1)</button>
+                }
+            </div>
+
+            @if (chosen is { } now && now < spots.Count)
+            {
+                var spot = spots[now];
+                <div class="form" @key="now">
+                    <h3>Spot @(now + 1)</h3>
+                    <label class="field"><span>What is there</span><input value="@spot.Label" maxlength="@SpotRules.MaxLabel" placeholder="Bear" @onchange="e => Change(now, s => s with { Label = Text(e) })" /></label>
+                    <label class="field">
+                        <span>When a child touches it</span>
+                        <select value="@spot.Kind" @onchange="e => Change(now, s => s with { Kind = Enum.Parse<SpotKind>(Text(e)) })">
+                            <option value="@SpotKind.Speak">It says something</option>
+                            <option value="@SpotKind.Move">It jumps</option>
+                            <option value="@SpotKind.Find">A hidden thing is found</option>
+                            <option value="@SpotKind.Go">The book opens at another page</option>
+                        </select>
+                    </label>
+                    @if (spot.Kind == SpotKind.Speak)
+                    {
+                        <label class="field"><span>What it says</span><input value="@spot.Say" maxlength="@SpotRules.MaxSay" placeholder="Hello!" @onchange="e => Change(now, s => s with { Say = Text(e) })" /></label>
+                    }
+                    @if (spot.Kind == SpotKind.Go)
+                    {
+                        <label class="field"><span>Which page</span><input type="number" min="1" max="@pages" inputmode="numeric" value="@spot.Page" @onchange="e => Change(now, s => s with { Page = int.TryParse(Text(e), out var page) ? page : null })" /></label>
+                    }
+                    <label class="field">
+                        <span>Size</span>
+                        <input type="range" min="@Number1(SpotRules.Smallest)" max="@Number1(SpotRules.Largest)" step="0.01" value="@Number1(spot.R)" @oninput="e => Change(now, s => s with { R = double.Parse(Text(e), CultureInfo.InvariantCulture) })" />
+                    </label>
+                    <button type="button" class="button button-secondary" @onclick="Remove">Take this spot away</button>
+                </div>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="whole">
+            <h2 id="whole">The whole page</h2>
+            <div class="form">
+                <label class="field">
+                    <span>Movement when the page opens</span>
+                    <select @bind="motion">
+                        <option value="@PageMotion.None">None</option>
+                        <option value="@PageMotion.Float">Floats up and down</option>
+                        <option value="@PageMotion.Grow">Comes a little closer</option>
+                        <option value="@PageMotion.Wiggle">Wiggles</option>
+                        <option value="@PageMotion.Drift">Drifts to the side</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Words</span>
+                    <select @bind="layout">
+                        <option value="@PageLayout.Normal">Below the picture</option>
+                        <option value="@PageLayout.PictureOnly">None, the picture tells it all</option>
+                    </select>
+                </label>
+                <p class="muted">Children see it after you prepare a new copy of the book and publish it.</p>
+                <button type="button" class="button" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="SaveAsync">Save this page</button>
+                <div class="row">
+                    @if (Number > 1)
+                    {
+                        <a class="button button-secondary" href="books/kids/@BookId/pages/@(Number - 1)">Page @(Number - 1)</a>
+                    }
+                    @if (Number < pages)
+                    {
+                        <a class="button button-secondary" href="books/kids/@BookId/pages/@(Number + 1)">Page @(Number + 1)</a>
+                    }
+                </div>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid BookId { get; set; }
+    [Parameter] public int Number { get; set; }
+
+    private bool loaded;
+    private KidsTitle? title;
+    private KidsPage? sheet;
+    private int pages;
+    private List<KidsSpot> spots = [];
+    private int? chosen;
+    private PageMotion motion;
+    private PageLayout layout;
+    private ElementReference board;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (Error, Message, chosen) = (null, null, null);
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var titles = scope.ServiceProvider.GetRequiredService<TitleService>();
+        var shelf = await titles.FindAsync(BookId);
+        title = shelf?.Title;
+        if (title is not null && (shelf!.Waiting ?? shelf.InApp ?? shelf.TakenOut) is { } copy)
+        {
+            var content = JsonSerializer.Deserialize<ReleaseContent>(copy.ContentJson, ShopJson.Options)!;
+            (pages, sheet) = (content.Pages.Count, content.Pages.FirstOrDefault(p => p.Number == Number));
+            var extras = (await titles.ExtrasAsync(title.Id)).GetValueOrDefault(Number) ?? new PageExtras();
+            (motion, layout, spots) = (extras.Motion, extras.Layout, JsonSerializer.Deserialize<List<KidsSpot>>(extras.SpotsJson, ShopJson.Options)!);
+        }
+
+        loaded = true;
+    }
+
+    private async Task PlaceAsync(MouseEventArgs e)
+    {
+        var size = await JS.InvokeAsync<double[]>("bookStudio.size", board);
+        if (size is not [> 0, > 0])
+        {
+            return;
+        }
+
+        if (spots.Count >= SpotRules.Most)
+        {
+            Error = $"A page can have at most {SpotRules.Most} spots.";
+            return;
+        }
+
+        spots.Add(new KidsSpot(Math.Clamp(e.OffsetX / size[0], 0, 1), Math.Clamp(e.OffsetY / size[1], 0, 1), SpotRules.Usual, SpotKind.Speak, ""));
+        (chosen, Message) = (spots.Count - 1, null);
+    }
+
+    /// <summary>Changes the spot as it is now: on a slow line the owner may be two fields ahead of the page.</summary>
+    private void Change(int at, Func<KidsSpot, KidsSpot> change)
+    {
+        if (at < spots.Count)
+        {
+            spots[at] = change(spots[at]);
+        }
+    }
+
+    private void Remove()
+    {
+        if (chosen is { } at)
+        {
+            spots.RemoveAt(at);
+            chosen = null;
+        }
+    }
+
+    private Task SaveAsync() => ActAsync(sp => sp.GetRequiredService<TitleService>().SaveExtrasAsync(title!.Id, Number, layout, motion, spots), "Saved. Prepare a new copy of the book to see it in the app.");
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    private static string Percent(double share) => FormattableString.Invariant($"{share * 100:0.##}%");
+
+    private static string Number1(double number) => number.ToString("0.##", CultureInfo.InvariantCulture);
+}

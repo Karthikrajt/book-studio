@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../books/shelf.dart';
 import '../data/library.dart';
+import '../data/my_shelf.dart';
 import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
@@ -116,6 +117,8 @@ class _RowsState extends State<_Rows> {
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
+    final shelf = context.watch<MyShelf>();
+    final begun = shelf.carryOn().take(10).toList();
     return BlocBuilder<Kept<List<BookRow>>, Shown<List<BookRow>>>(
       bloc: _home,
       builder: (context, shown) {
@@ -123,6 +126,7 @@ class _RowsState extends State<_Rows> {
           for (final row in shown.what ?? const <BookRow>[])
             if ((switch (row.key) {
                   'first' => words.rowFirst,
+                  'popular' => words.rowPopular,
                   'new' => words.rowNew,
                   'stories' => words.stories,
                   'colouring' => words.colour,
@@ -144,6 +148,7 @@ class _RowsState extends State<_Rows> {
                 words.homeEmpty,
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
+            if (begun.isNotEmpty) ShelfRow(title: words.carryOn, books: begun),
             ...rows,
           ],
         );

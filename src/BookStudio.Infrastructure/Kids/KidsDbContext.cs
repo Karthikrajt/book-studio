@@ -17,6 +17,10 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
     public DbSet<KidsTitle> Titles => Set<KidsTitle>();
     public DbSet<Release> Releases => Set<Release>();
     public DbSet<ReleaseFile> ReleaseFiles => Set<ReleaseFile>();
+    public DbSet<PageExtras> PageExtras => Set<PageExtras>();
+    public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
+    public DbSet<Favourite> Favourites => Set<Favourite>();
+    public DbSet<DailyCount> DailyCounts => Set<DailyCount>();
 
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options.UseNpgsql(connectionString, o => o.MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schema));
@@ -73,6 +77,31 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
             b.Property(x => x.Hash).HasMaxLength(64);
             b.HasIndex(x => x.Hash);
             b.HasOne<Release>().WithMany().HasForeignKey(x => x.ReleaseId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<PageExtras>(b =>
+        {
+            b.HasKey(x => new { x.TitleId, x.PageNumber });
+            b.Property(x => x.SpotsJson).HasMaxLength(-1).HasColumnType("jsonb");
+            b.HasOne<KidsTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ReadingProgress>(b =>
+        {
+            b.HasKey(x => new { x.UserId, x.TitleId });
+            b.Property(x => x.UserId).HasMaxLength(450);
+            b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<KidsTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Favourite>(b =>
+        {
+            b.HasKey(x => new { x.UserId, x.TitleId });
+            b.Property(x => x.UserId).HasMaxLength(450);
+            b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<KidsTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<DailyCount>(b =>
+        {
+            b.HasKey(x => new { x.Day, x.Measure, x.TitleId });
+            b.Property(x => x.Measure).HasMaxLength(40);
         });
     }
 }

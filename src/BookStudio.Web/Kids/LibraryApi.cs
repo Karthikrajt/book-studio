@@ -14,7 +14,7 @@ public static class LibraryApi
     private const int PageSize = 24, RowSize = 10;
 
     /// <summary>What a list shows of a book.</summary>
-    private sealed record Card(Guid Id, string Kind, string Name, string Language, int AgeFrom, int AgeTo, string Cover);
+    internal sealed record Card(Guid Id, string Kind, string Name, string Language, int AgeFrom, int AgeTo, string Cover);
 
     public static void MapKidsLibrary(this IEndpointRouteBuilder api)
     {
@@ -25,9 +25,9 @@ public static class LibraryApi
         api.MapGet("/files/{hash}", FileAsync).DisableRateLimiting(); // One book is some forty files.
     }
 
-    private static IQueryable<Release> InApp(KidsDbContext db) => db.Releases.AsNoTracking().Where(r => r.State == ReleaseState.Published);
+    internal static IQueryable<Release> InApp(KidsDbContext db) => db.Releases.AsNoTracking().Where(r => r.State == ReleaseState.Published);
 
-    private static async Task<List<Card>> CardsAsync(IQueryable<Release> releases, CancellationToken cancellationToken) =>
+    internal static async Task<List<Card>> CardsAsync(IQueryable<Release> releases, CancellationToken cancellationToken) =>
         [.. (await releases.Select(r => new { r.TitleId, r.Kind, r.Name, r.Language, r.AgeFrom, r.AgeTo, r.Cover }).ToListAsync(cancellationToken))
             .Select(r => new Card(r.TitleId, Word(r.Kind), r.Name, r.Language, r.AgeFrom, r.AgeTo, r.Cover))];
 
@@ -37,12 +37,21 @@ public static class LibraryApi
     private static IQueryable<Release> Newest(KidsDbContext db, IQueryable<Release> releases) =>
         releases.OrderByDescending(r => db.Releases.Where(o => o.TitleId == r.TitleId).Min(o => o.PublishedAt)).ThenBy(r => r.Id);
 
-    private static async Task<IResult> HomeAsync(HttpContext http, KidsDbContext db, CancellationToken cancellationToken)
+    /// <summary>The books opened most in the last days. The worth of one early reader says nothing, so a few opens are needed.</summary>
+    private static IQueryable<Release> Popular(KidsDbContext db, IQueryable<Release> releases, DateOnly since) =>
+        from release in releases
+        let opened = db.DailyCounts.Where(c => c.TitleId == release.TitleId && c.Measure == "opened" && c.Day >= since).Sum(c => (long?)c.Count) ?? 0
+        where opened >= 10
+        orderby opened descending, release.Id
+        select release;
+
+    private static async Task<IResult> HomeAsync(HttpContext http, KidsDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var all = InApp(db);
         var rows = new (string Key, IQueryable<Release> Releases)[]
         {
             ("first", Newest(db, all.Where(r => db.Titles.Any(t => t.Id == r.TitleId && t.Featured)))),
+            ("popular", Popular(db, all, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-30))),
             ("new", Newest(db, all)),
             ("stories", Newest(db, all.Where(r => r.Kind != TitleKind.Colouring))),
             ("colouring", Newest(db, all.Where(r => r.Kind == TitleKind.Colouring))),
@@ -59,7 +68,7 @@ public static class LibraryApi
         return Answer(http, new { Rows = full });
     }
 
-    private static async Task<IResult> BooksAsync(string? kind, int? age, string? language, int? page, HttpContext http, KidsDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> BooksAsync(string? kind, int? age, string? language, string? q, int? page, HttpContext http, KidsDbContext db, CancellationToken cancellationToken)
     {
         var books = InApp(db);
         if (!string.IsNullOrEmpty(kind))
@@ -84,6 +93,13 @@ public static class LibraryApi
             books = books.Where(r => r.Language == language);
         }
 
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var words = q.Trim();
+            words = (words.Length > 60 ? words[..60] : words).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+            books = books.Where(r => EF.Functions.ILike(r.Name, $"%{words}%"));
+        }
+
         var number = Math.Clamp(page ?? 1, 1, 10_000);
         var cards = await CardsAsync(Newest(db, books).Skip((number - 1) * PageSize).Take(PageSize + 1), cancellationToken);
         return Answer(http, new { Books = cards.Take(PageSize), Page = number, More = cards.Count > PageSize });
@@ -102,7 +118,7 @@ public static class LibraryApi
         var content = JsonSerializer.Deserialize<ReleaseContent>(release.ContentJson, ShopJson.Options)!;
         return Answer(http, new
         {
-            Id = id, Release = release.Number, Kind = Word(release.Kind), release.Name, release.Blurb, release.Language, release.AgeFrom, release.AgeTo, Languages = languages, content.Ai, content.Cover, content.Pages, content.Bytes,
+            Id = id, Release = release.Number, Kind = Word(release.Kind), release.Name, release.Blurb, release.Language, release.AgeFrom, release.AgeTo, Languages = languages, content.Ai, content.Cover, Pages = content.Pages.Select(p => new { p.Number, p.Heading, p.Text, p.Picture, Layout = p.Layout?.ToLowerInvariant(), Motion = p.Motion?.ToLowerInvariant(), Spots = p.Spots?.Select(s => new { s.X, s.Y, s.R, Kind = s.Kind.ToString().ToLowerInvariant(), s.Label, s.Say, s.Page }) }), content.Bytes,
         });
     }
 

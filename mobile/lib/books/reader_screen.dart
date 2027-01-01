@@ -5,18 +5,23 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/library.dart';
-import '../data/pictures.dart';
+import '../data/my_shelf.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
 import 'book_screen.dart';
+import 'page_picture.dart';
+import 'reader_settings.dart';
 import 'shelf.dart';
 
 /// Reads a book: one page at a time, the picture above and the words below, or beside each other when the phone lies on its side.
 class ReaderScreen extends StatefulWidget {
-  const ReaderScreen({super.key, required this.id});
+  const ReaderScreen({super.key, required this.id, this.page = 1});
 
   final String id;
+
+  /// Where to begin, counted from 1.
+  final int page;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -37,7 +42,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WithOneBook {
         bloc: book,
         builder: (context, shown) {
           if ((_open ??= shown.what) case final open?) {
-            return _Pages(book: open);
+            return _Pages(book: open, first: widget.page);
           }
           final part = partOf(null);
           return switch (shown) {
@@ -58,18 +63,20 @@ class _ReaderScreenState extends State<ReaderScreen> with WithOneBook {
 }
 
 class _Pages extends StatefulWidget {
-  const _Pages({required this.book});
+  const _Pages({required this.book, required this.first});
 
   final Book book;
+  final int first;
 
   @override
   State<_Pages> createState() => _PagesState();
 }
 
 class _PagesState extends State<_Pages> {
-  final _pages = PageController();
+  late final _pages = PageController(initialPage: _now);
+  late final _shelf = context.read<MyShelf>();
   final _place = GlobalKey();
-  int _now = 0;
+  late int _now = (widget.first - 1).clamp(0, _book.pages.length - 1);
 
   Book get _book => widget.book;
   late final Part _part = partOf(_book.kind);
@@ -78,6 +85,25 @@ class _PagesState extends State<_Pages> {
   void initState() {
     super.initState();
     _keep();
+    _shelf.opened(_book);
+    _shelf.turned(_book, _now + 1);
+  }
+
+  void _arrived(int page) {
+    setState(() => _now = page);
+    if (page < _book.pages.length) {
+      _shelf.turned(_book, page + 1);
+    } else {
+      _shelf.finished(_book);
+    }
+  }
+
+  Future<void> _settings() async {
+    final other = await showReaderSettings(context, _book);
+    if (other == null || !mounted) return;
+    // The same page in the other language.
+    final page = _now < _book.pages.length ? _now + 1 : 1;
+    context.pushReplacement('/read/$other?page=$page');
   }
 
   /// All pages come while the first is being read, so that the book goes on in a tunnel.
@@ -123,6 +149,13 @@ class _PagesState extends State<_Pages> {
         style: text.labelLarge,
       ),
     );
+    final letters = _part == Part.stories || _book.languages.isNotEmpty
+        ? RoundButton(
+            icon: Icons.text_fields_rounded,
+            name: words.letters,
+            onPressed: _settings,
+          )
+        : const SizedBox.square(dimension: touch);
     final back = _now > 0
         ? RoundButton(
             icon: Icons.arrow_back_rounded,
@@ -144,10 +177,15 @@ class _PagesState extends State<_Pages> {
       key: _place, // The same page after the phone was turned.
       controller: _pages,
       itemCount: count + 1,
-      onPageChanged: (page) => setState(() => _now = page),
-      itemBuilder: (context, i) => i < count
-          ? _OnePage(page: _book.pages[i])
-          : _TheEnd(part: _part, onAgain: () => _turn(0)),
+      onPageChanged: _arrived,
+      itemBuilder: (context, i) => _Hinge(
+        pages: _pages,
+        place: i,
+        first: _now,
+        child: i < count
+            ? _OnePage(page: _book.pages[i], onGo: (page) => _turn(page - 1))
+            : _TheEnd(book: _book, part: _part, onAgain: () => _turn(0)),
+      ),
     );
     return LayoutBuilder(
       builder: (context, space) => space.maxHeight < 480
@@ -166,6 +204,7 @@ class _PagesState extends State<_Pages> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        letters,
                         FittedBox(fit: BoxFit.scaleDown, child: place),
                         on,
                       ],
@@ -182,7 +221,7 @@ class _PagesState extends State<_Pages> {
                     children: [
                       close,
                       Expanded(child: place),
-                      const SizedBox(width: touch),
+                      letters,
                     ],
                   ),
                 ),
@@ -200,10 +239,48 @@ class _PagesState extends State<_Pages> {
   }
 }
 
+/// Two pages hang together at the edge between them, like in a real book, while a finger turns them.
+class _Hinge extends StatelessWidget {
+  const _Hinge({
+    required this.pages,
+    required this.place,
+    required this.first,
+    required this.child,
+  });
+
+  final PageController pages;
+  final int place, first;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedBuilder(
+          animation: pages,
+          builder: (context, child) {
+            final now = pages.hasClients && pages.position.haveDimensions
+                ? pages.page!
+                : first.toDouble();
+            final away = (place - now).clamp(-1.0, 1.0);
+            return Transform(
+              alignment: away < 0
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .0012)
+                ..rotateY(away * .9),
+              child: child,
+            );
+          },
+          child: child,
+        );
+}
+
 class _OnePage extends StatelessWidget {
-  const _OnePage({required this.page});
+  const _OnePage({required this.page, required this.onGo});
 
   final BookPage page;
+  final ValueChanged<int> onGo;
 
   @override
   Widget build(BuildContext context) {
@@ -219,19 +296,22 @@ class _OnePage extends StatelessWidget {
             child: Text(heading, style: text.headlineMedium),
           ),
         if (page.text.isNotEmpty)
-          Text(
-            page.text,
-            style: text.bodyLarge?.copyWith(
-              fontSize: 24,
-              fontWeight: FontWeight.w400,
+          ValueListenableBuilder(
+            valueListenable: context.read<MyShelf>().textSize,
+            builder: (context, step, _) => Text(
+              page.text,
+              style: text.bodyLarge?.copyWith(
+                fontSize: letterSizes[step],
+                fontWeight: FontWeight.w400,
+              ),
             ),
           ),
       ],
     );
-    final picture = PictureOfPage(page: page);
+    final picture = PictureOfPage(page: page, onGo: onGo);
     return LayoutBuilder(
       builder: (context, space) {
-        if (page.text.isEmpty) {
+        if (page.text.isEmpty || page.pictureOnly) {
           // A page to colour: the drawing has the whole place, and its name stands below.
           return Column(
             children: [
@@ -284,71 +364,35 @@ class _OnePage extends StatelessWidget {
   }
 }
 
-/// A page's picture in its own shape, from the first moment on, so nothing jumps when it arrives.
-class PictureOfPage extends StatefulWidget {
-  const PictureOfPage({super.key, required this.page});
-
-  final BookPage page;
-
-  @override
-  State<PictureOfPage> createState() => _PictureOfPageState();
-}
-
-class _PictureOfPageState extends State<PictureOfPage> {
-  int _tries = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = Words.of(context);
-    final picture = widget.page.picture;
-    return AspectRatio(
-      aspectRatio: picture.shape,
-      child: Image(
-        key: ValueKey(_tries),
-        image: BookPicture(context.read<Library>().pictures, picture.large),
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-        semanticLabel:
-            widget.page.heading ?? words.pictureOfPage(widget.page.number),
-        frameBuilder: (context, child, frame, _) =>
-            frame == null ? const ColoredBox(color: Hue.sky) : child,
-        errorBuilder: (context, _, _) => ColoredBox(
-          color: Hue.sky,
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                spacing: 12,
-                children: [
-                  Text(
-                    words.pictureMissing,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => setState(() => _tries++),
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: Text(words.tryAgain),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _TheEnd extends StatelessWidget {
-  const _TheEnd({required this.part, required this.onAgain});
+  const _TheEnd({
+    required this.book,
+    required this.part,
+    required this.onAgain,
+  });
 
+  final Book book;
   final Part part;
   final VoidCallback onAgain;
 
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
+    final library = context.read<Library>();
+    final shelf = context.read<MyShelf>();
+    // The newest of the same kind that weren't read yet.
+    final next = [
+      for (final other
+          in (part == Part.colour ? library.colouring : library.stories)
+                  .state
+                  .what
+                  ?.books ??
+              const <BookCard>[])
+        if (other.id != book.id &&
+            !book.languages.containsValue(other.id) &&
+            shelf.find(other.id)?.finishedAt == null)
+          other,
+    ].take(3).toList();
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -372,7 +416,7 @@ class _TheEnd extends StatelessWidget {
                 foregroundColor: part.onCrayon,
               ),
               icon: Icon(part.icon),
-              label: Text(words.moreBooks),
+              label: Text(part.label(words)),
             ),
             FilledButton.icon(
               onPressed: onAgain,
@@ -383,6 +427,7 @@ class _TheEnd extends StatelessWidget {
               icon: const Icon(Icons.replay_rounded),
               label: Text(words.again),
             ),
+            if (next.isNotEmpty) ShelfRow(title: words.moreBooks, books: next),
           ],
         ),
       ),

@@ -1,6 +1,6 @@
 # D. Database design
 
-State: **proposed**, except `Settings`, `Accounts`, `Sessions`, `Titles`, `Releases` and `ReleaseFiles`, which are built (the classes in `Core/Kids` and the migrations are the exact truth). Schema `kids` in the same PostgreSQL database, with `KidsDbContext` and its own migrations in `Infrastructure/Kids/Migrations`.
+State: **proposed**, except `Settings`, `Accounts`, `Sessions`, `Titles`, `Releases`, `ReleaseFiles`, `PageExtras`, `ReadingProgress`, `Favourites` and `DailyCounts`, which are built (the classes in `Core/Kids` and the migrations are the exact truth). Schema `kids` in the same PostgreSQL database, with `KidsDbContext` and its own migrations in `Infrastructure/Kids/Migrations`.
 No existing table is changed.
 
 ## The brief's tables
@@ -26,7 +26,7 @@ No existing table is changed.
 | DownloadRecord | On the phone only. What someone downloaded is not our business |
 | Subscription, Plan, Entitlement, Transaction | **Later**. Not created |
 
-31 in all: 8 exist, 12 new, 7 without a table, 4 later. Ten more small tables are needed: `Titles`, `Categories`, `TitleCategories`, `ReleaseFiles`, `Sounds`, `Accounts`, `SyncedLines`, `ArtworkVersions`, `DailyCounts` and `Settings`.
+31 in all: 8 exist, 12 new, 7 without a table, 4 later. Nine more small tables are needed: `Titles`, `Categories`, `TitleCategories`, `ReleaseFiles`, `Sounds`, `Accounts`, `ArtworkVersions`, `DailyCounts` and `Settings`.
 
 ## How they hang together
 
@@ -155,7 +155,6 @@ Id, Kind varchar(40), Name, Instructions varchar(300), InstructionsSound?, AgeFr
 | ActivityProgress | UserId, ActivityId, BestStars (1 to 3), TimesDone, FirstDoneAt, ChangedAt | PK UserId + ActivityId | Until deleted |
 | Favourites | UserId, Kind, TargetId varchar(64), Removed, ChangedAt | PK UserId + Kind + TargetId | Removed ones 90 days |
 | Achievements | UserId, Key varchar(60), EarnedAt | PK UserId + Key | Until deleted |
-| SyncedLines | UserId, LineId uuid, At | PK UserId + LineId | 90 days |
 
 Stars aren't stored as a sum: they are counted from finished things, so they can't go wrong.
 
@@ -188,10 +187,9 @@ Stars aren't stored as a sum: they are counted from finished things, so they can
 | `downloads` | Queue, order, tries |
 | `reading`, `activity_results`, `favourites`, `badges` | As on the server, with `owner` = this phone or an account |
 | `artworks`, `artwork_versions` | Where the files are, version, last version the server has |
-| `outbox` | Line id, kind, content, made at, tries |
 | `settings` | Remote settings as last seen, and this phone's own |
 
-`owner` is what makes "no account" and "signed in" the same design. Signing in changes the owner of this phone's rows to the account and puts them in the outbox. Signing out asks first if something isn't synced yet.
+There is no `owner`: what is on the phone joins the account that signs in, and stays on the phone after signing out. There is no outbox either: merging gives the same end however often news comes, so the phone sends what it knows (`data/my_shelf.dart`).
 
 ## Migrations
 

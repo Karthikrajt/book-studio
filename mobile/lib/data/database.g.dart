@@ -264,24 +264,11 @@ class SavedCompanion extends UpdateCompanion<SavedData> {
   }
 }
 
-class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
+class $MyBooksTable extends MyBooks with TableInfo<$MyBooksTable, MyBook> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $OutboxTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _placeMeta = const VerificationMeta('place');
-  @override
-  late final GeneratedColumn<int> place = GeneratedColumn<int>(
-    'place',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
+  $MyBooksTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -290,16 +277,6 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
-  );
-  static const VerificationMeta _ownerMeta = const VerificationMeta('owner');
-  @override
-  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
-    'owner',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
   );
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
@@ -310,72 +287,119 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
-  late final GeneratedColumn<String> json = GeneratedColumn<String>(
-    'json',
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _madeAtMeta = const VerificationMeta('madeAt');
+  static const VerificationMeta _coverMeta = const VerificationMeta('cover');
   @override
-  late final GeneratedColumn<DateTime> madeAt = GeneratedColumn<DateTime>(
-    'made_at',
+  late final GeneratedColumn<String> cover = GeneratedColumn<String>(
+    'cover',
     aliasedName,
     false,
-    type: DriftSqlType.dateTime,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _triesMeta = const VerificationMeta('tries');
+  static const VerificationMeta _pageMeta = const VerificationMeta('page');
   @override
-  late final GeneratedColumn<int> tries = GeneratedColumn<int>(
-    'tries',
+  late final GeneratedColumn<int> page = GeneratedColumn<int>(
+    'page',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _furthestMeta = const VerificationMeta(
+    'furthest',
+  );
+  @override
+  late final GeneratedColumn<int> furthest = GeneratedColumn<int>(
+    'furthest',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _finishedAtMeta = const VerificationMeta(
+    'finishedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> finishedAt = GeneratedColumn<DateTime>(
+    'finished_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
+  @override
+  late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
+    'read_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _heartMeta = const VerificationMeta('heart');
+  @override
+  late final GeneratedColumn<bool> heart = GeneratedColumn<bool>(
+    'heart',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("heart" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _heartAtMeta = const VerificationMeta(
+    'heartAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> heartAt = GeneratedColumn<DateTime>(
+    'heart_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
-    place,
     id,
-    owner,
     kind,
-    json,
-    madeAt,
-    tries,
+    name,
+    cover,
+    page,
+    furthest,
+    finishedAt,
+    readAt,
+    heart,
+    heartAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'outbox';
+  static const String $name = 'my_books';
   @override
   VerificationContext validateIntegrity(
-    Insertable<OutboxData> instance, {
+    Insertable<MyBook> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('place')) {
-      context.handle(
-        _placeMeta,
-        place.isAcceptableOrUnknown(data['place']!, _placeMeta),
-      );
-    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
-    }
-    if (data.containsKey('owner')) {
-      context.handle(
-        _ownerMeta,
-        owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
-      );
     }
     if (data.containsKey('kind')) {
       context.handle(
@@ -385,315 +409,711 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
     } else if (isInserting) {
       context.missing(_kindMeta);
     }
-    if (data.containsKey('json')) {
+    if (data.containsKey('name')) {
       context.handle(
-        _jsonMeta,
-        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     } else if (isInserting) {
-      context.missing(_jsonMeta);
+      context.missing(_nameMeta);
     }
-    if (data.containsKey('made_at')) {
+    if (data.containsKey('cover')) {
       context.handle(
-        _madeAtMeta,
-        madeAt.isAcceptableOrUnknown(data['made_at']!, _madeAtMeta),
+        _coverMeta,
+        cover.isAcceptableOrUnknown(data['cover']!, _coverMeta),
       );
     } else if (isInserting) {
-      context.missing(_madeAtMeta);
+      context.missing(_coverMeta);
     }
-    if (data.containsKey('tries')) {
+    if (data.containsKey('page')) {
       context.handle(
-        _triesMeta,
-        tries.isAcceptableOrUnknown(data['tries']!, _triesMeta),
+        _pageMeta,
+        page.isAcceptableOrUnknown(data['page']!, _pageMeta),
+      );
+    }
+    if (data.containsKey('furthest')) {
+      context.handle(
+        _furthestMeta,
+        furthest.isAcceptableOrUnknown(data['furthest']!, _furthestMeta),
+      );
+    }
+    if (data.containsKey('finished_at')) {
+      context.handle(
+        _finishedAtMeta,
+        finishedAt.isAcceptableOrUnknown(data['finished_at']!, _finishedAtMeta),
+      );
+    }
+    if (data.containsKey('read_at')) {
+      context.handle(
+        _readAtMeta,
+        readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
+      );
+    }
+    if (data.containsKey('heart')) {
+      context.handle(
+        _heartMeta,
+        heart.isAcceptableOrUnknown(data['heart']!, _heartMeta),
+      );
+    }
+    if (data.containsKey('heart_at')) {
+      context.handle(
+        _heartAtMeta,
+        heartAt.isAcceptableOrUnknown(data['heart_at']!, _heartAtMeta),
       );
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {place};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  OutboxData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MyBook map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return OutboxData(
-      place: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}place'],
-      )!,
+    return MyBook(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      owner: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}owner'],
-      ),
       kind: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
       )!,
-      json: attachedDatabase.typeMapping.read(
+      name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}json'],
+        data['${effectivePrefix}name'],
       )!,
-      madeAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}made_at'],
+      cover: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cover'],
       )!,
-      tries: attachedDatabase.typeMapping.read(
+      page: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}tries'],
+        data['${effectivePrefix}page'],
       )!,
+      furthest: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}furthest'],
+      )!,
+      finishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}finished_at'],
+      ),
+      readAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}read_at'],
+      ),
+      heart: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}heart'],
+      )!,
+      heartAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}heart_at'],
+      ),
     );
   }
 
   @override
-  $OutboxTable createAlias(String alias) {
-    return $OutboxTable(attachedDatabase, alias);
+  $MyBooksTable createAlias(String alias) {
+    return $MyBooksTable(attachedDatabase, alias);
   }
 }
 
-class OutboxData extends DataClass implements Insertable<OutboxData> {
-  final int place;
+class MyBook extends DataClass implements Insertable<MyBook> {
   final String id;
-
-  /// The account the change belongs to. Null: nobody is signed in, and the change stays on this phone.
-  final String? owner;
   final String kind;
-  final String json;
-  final DateTime madeAt;
-  final int tries;
-  const OutboxData({
-    required this.place,
+  final String name;
+  final String cover;
+
+  /// The page to go on with. 0 after the end, and before the start.
+  final int page;
+  final int furthest;
+  final DateTime? finishedAt;
+  final DateTime? readAt;
+  final bool heart;
+  final DateTime? heartAt;
+  const MyBook({
     required this.id,
-    this.owner,
     required this.kind,
-    required this.json,
-    required this.madeAt,
-    required this.tries,
+    required this.name,
+    required this.cover,
+    required this.page,
+    required this.furthest,
+    this.finishedAt,
+    this.readAt,
+    required this.heart,
+    this.heartAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['place'] = Variable<int>(place);
     map['id'] = Variable<String>(id);
-    if (!nullToAbsent || owner != null) {
-      map['owner'] = Variable<String>(owner);
-    }
     map['kind'] = Variable<String>(kind);
-    map['json'] = Variable<String>(json);
-    map['made_at'] = Variable<DateTime>(madeAt);
-    map['tries'] = Variable<int>(tries);
+    map['name'] = Variable<String>(name);
+    map['cover'] = Variable<String>(cover);
+    map['page'] = Variable<int>(page);
+    map['furthest'] = Variable<int>(furthest);
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<DateTime>(finishedAt);
+    }
+    if (!nullToAbsent || readAt != null) {
+      map['read_at'] = Variable<DateTime>(readAt);
+    }
+    map['heart'] = Variable<bool>(heart);
+    if (!nullToAbsent || heartAt != null) {
+      map['heart_at'] = Variable<DateTime>(heartAt);
+    }
     return map;
   }
 
-  OutboxCompanion toCompanion(bool nullToAbsent) {
-    return OutboxCompanion(
-      place: Value(place),
+  MyBooksCompanion toCompanion(bool nullToAbsent) {
+    return MyBooksCompanion(
       id: Value(id),
-      owner: owner == null && nullToAbsent
-          ? const Value.absent()
-          : Value(owner),
       kind: Value(kind),
-      json: Value(json),
-      madeAt: Value(madeAt),
-      tries: Value(tries),
+      name: Value(name),
+      cover: Value(cover),
+      page: Value(page),
+      furthest: Value(furthest),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
+      readAt: readAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readAt),
+      heart: Value(heart),
+      heartAt: heartAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(heartAt),
     );
   }
 
-  factory OutboxData.fromJson(
+  factory MyBook.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return OutboxData(
-      place: serializer.fromJson<int>(json['place']),
+    return MyBook(
       id: serializer.fromJson<String>(json['id']),
-      owner: serializer.fromJson<String?>(json['owner']),
       kind: serializer.fromJson<String>(json['kind']),
-      json: serializer.fromJson<String>(json['json']),
-      madeAt: serializer.fromJson<DateTime>(json['madeAt']),
-      tries: serializer.fromJson<int>(json['tries']),
+      name: serializer.fromJson<String>(json['name']),
+      cover: serializer.fromJson<String>(json['cover']),
+      page: serializer.fromJson<int>(json['page']),
+      furthest: serializer.fromJson<int>(json['furthest']),
+      finishedAt: serializer.fromJson<DateTime?>(json['finishedAt']),
+      readAt: serializer.fromJson<DateTime?>(json['readAt']),
+      heart: serializer.fromJson<bool>(json['heart']),
+      heartAt: serializer.fromJson<DateTime?>(json['heartAt']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'place': serializer.toJson<int>(place),
       'id': serializer.toJson<String>(id),
-      'owner': serializer.toJson<String?>(owner),
       'kind': serializer.toJson<String>(kind),
-      'json': serializer.toJson<String>(json),
-      'madeAt': serializer.toJson<DateTime>(madeAt),
-      'tries': serializer.toJson<int>(tries),
+      'name': serializer.toJson<String>(name),
+      'cover': serializer.toJson<String>(cover),
+      'page': serializer.toJson<int>(page),
+      'furthest': serializer.toJson<int>(furthest),
+      'finishedAt': serializer.toJson<DateTime?>(finishedAt),
+      'readAt': serializer.toJson<DateTime?>(readAt),
+      'heart': serializer.toJson<bool>(heart),
+      'heartAt': serializer.toJson<DateTime?>(heartAt),
     };
   }
 
-  OutboxData copyWith({
-    int? place,
+  MyBook copyWith({
     String? id,
-    Value<String?> owner = const Value.absent(),
     String? kind,
-    String? json,
-    DateTime? madeAt,
-    int? tries,
-  }) => OutboxData(
-    place: place ?? this.place,
+    String? name,
+    String? cover,
+    int? page,
+    int? furthest,
+    Value<DateTime?> finishedAt = const Value.absent(),
+    Value<DateTime?> readAt = const Value.absent(),
+    bool? heart,
+    Value<DateTime?> heartAt = const Value.absent(),
+  }) => MyBook(
     id: id ?? this.id,
-    owner: owner.present ? owner.value : this.owner,
     kind: kind ?? this.kind,
-    json: json ?? this.json,
-    madeAt: madeAt ?? this.madeAt,
-    tries: tries ?? this.tries,
+    name: name ?? this.name,
+    cover: cover ?? this.cover,
+    page: page ?? this.page,
+    furthest: furthest ?? this.furthest,
+    finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+    readAt: readAt.present ? readAt.value : this.readAt,
+    heart: heart ?? this.heart,
+    heartAt: heartAt.present ? heartAt.value : this.heartAt,
   );
-  OutboxData copyWithCompanion(OutboxCompanion data) {
-    return OutboxData(
-      place: data.place.present ? data.place.value : this.place,
+  MyBook copyWithCompanion(MyBooksCompanion data) {
+    return MyBook(
       id: data.id.present ? data.id.value : this.id,
-      owner: data.owner.present ? data.owner.value : this.owner,
       kind: data.kind.present ? data.kind.value : this.kind,
-      json: data.json.present ? data.json.value : this.json,
-      madeAt: data.madeAt.present ? data.madeAt.value : this.madeAt,
-      tries: data.tries.present ? data.tries.value : this.tries,
+      name: data.name.present ? data.name.value : this.name,
+      cover: data.cover.present ? data.cover.value : this.cover,
+      page: data.page.present ? data.page.value : this.page,
+      furthest: data.furthest.present ? data.furthest.value : this.furthest,
+      finishedAt: data.finishedAt.present
+          ? data.finishedAt.value
+          : this.finishedAt,
+      readAt: data.readAt.present ? data.readAt.value : this.readAt,
+      heart: data.heart.present ? data.heart.value : this.heart,
+      heartAt: data.heartAt.present ? data.heartAt.value : this.heartAt,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('OutboxData(')
-          ..write('place: $place, ')
+    return (StringBuffer('MyBook(')
           ..write('id: $id, ')
-          ..write('owner: $owner, ')
           ..write('kind: $kind, ')
-          ..write('json: $json, ')
-          ..write('madeAt: $madeAt, ')
-          ..write('tries: $tries')
+          ..write('name: $name, ')
+          ..write('cover: $cover, ')
+          ..write('page: $page, ')
+          ..write('furthest: $furthest, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('readAt: $readAt, ')
+          ..write('heart: $heart, ')
+          ..write('heartAt: $heartAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(place, id, owner, kind, json, madeAt, tries);
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    name,
+    cover,
+    page,
+    furthest,
+    finishedAt,
+    readAt,
+    heart,
+    heartAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is OutboxData &&
-          other.place == this.place &&
+      (other is MyBook &&
           other.id == this.id &&
-          other.owner == this.owner &&
           other.kind == this.kind &&
-          other.json == this.json &&
-          other.madeAt == this.madeAt &&
-          other.tries == this.tries);
+          other.name == this.name &&
+          other.cover == this.cover &&
+          other.page == this.page &&
+          other.furthest == this.furthest &&
+          other.finishedAt == this.finishedAt &&
+          other.readAt == this.readAt &&
+          other.heart == this.heart &&
+          other.heartAt == this.heartAt);
 }
 
-class OutboxCompanion extends UpdateCompanion<OutboxData> {
-  final Value<int> place;
+class MyBooksCompanion extends UpdateCompanion<MyBook> {
   final Value<String> id;
-  final Value<String?> owner;
   final Value<String> kind;
-  final Value<String> json;
-  final Value<DateTime> madeAt;
-  final Value<int> tries;
-  const OutboxCompanion({
-    this.place = const Value.absent(),
+  final Value<String> name;
+  final Value<String> cover;
+  final Value<int> page;
+  final Value<int> furthest;
+  final Value<DateTime?> finishedAt;
+  final Value<DateTime?> readAt;
+  final Value<bool> heart;
+  final Value<DateTime?> heartAt;
+  final Value<int> rowid;
+  const MyBooksCompanion({
     this.id = const Value.absent(),
-    this.owner = const Value.absent(),
     this.kind = const Value.absent(),
-    this.json = const Value.absent(),
-    this.madeAt = const Value.absent(),
-    this.tries = const Value.absent(),
+    this.name = const Value.absent(),
+    this.cover = const Value.absent(),
+    this.page = const Value.absent(),
+    this.furthest = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.heart = const Value.absent(),
+    this.heartAt = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
-  OutboxCompanion.insert({
-    this.place = const Value.absent(),
+  MyBooksCompanion.insert({
     required String id,
-    this.owner = const Value.absent(),
     required String kind,
-    required String json,
-    required DateTime madeAt,
-    this.tries = const Value.absent(),
+    required String name,
+    required String cover,
+    this.page = const Value.absent(),
+    this.furthest = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.heart = const Value.absent(),
+    this.heartAt = const Value.absent(),
+    this.rowid = const Value.absent(),
   }) : id = Value(id),
        kind = Value(kind),
-       json = Value(json),
-       madeAt = Value(madeAt);
-  static Insertable<OutboxData> custom({
-    Expression<int>? place,
+       name = Value(name),
+       cover = Value(cover);
+  static Insertable<MyBook> custom({
     Expression<String>? id,
-    Expression<String>? owner,
     Expression<String>? kind,
-    Expression<String>? json,
-    Expression<DateTime>? madeAt,
-    Expression<int>? tries,
+    Expression<String>? name,
+    Expression<String>? cover,
+    Expression<int>? page,
+    Expression<int>? furthest,
+    Expression<DateTime>? finishedAt,
+    Expression<DateTime>? readAt,
+    Expression<bool>? heart,
+    Expression<DateTime>? heartAt,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (place != null) 'place': place,
       if (id != null) 'id': id,
-      if (owner != null) 'owner': owner,
       if (kind != null) 'kind': kind,
-      if (json != null) 'json': json,
-      if (madeAt != null) 'made_at': madeAt,
-      if (tries != null) 'tries': tries,
+      if (name != null) 'name': name,
+      if (cover != null) 'cover': cover,
+      if (page != null) 'page': page,
+      if (furthest != null) 'furthest': furthest,
+      if (finishedAt != null) 'finished_at': finishedAt,
+      if (readAt != null) 'read_at': readAt,
+      if (heart != null) 'heart': heart,
+      if (heartAt != null) 'heart_at': heartAt,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
-  OutboxCompanion copyWith({
-    Value<int>? place,
+  MyBooksCompanion copyWith({
     Value<String>? id,
-    Value<String?>? owner,
     Value<String>? kind,
-    Value<String>? json,
-    Value<DateTime>? madeAt,
-    Value<int>? tries,
+    Value<String>? name,
+    Value<String>? cover,
+    Value<int>? page,
+    Value<int>? furthest,
+    Value<DateTime?>? finishedAt,
+    Value<DateTime?>? readAt,
+    Value<bool>? heart,
+    Value<DateTime?>? heartAt,
+    Value<int>? rowid,
   }) {
-    return OutboxCompanion(
-      place: place ?? this.place,
+    return MyBooksCompanion(
       id: id ?? this.id,
-      owner: owner ?? this.owner,
       kind: kind ?? this.kind,
-      json: json ?? this.json,
-      madeAt: madeAt ?? this.madeAt,
-      tries: tries ?? this.tries,
+      name: name ?? this.name,
+      cover: cover ?? this.cover,
+      page: page ?? this.page,
+      furthest: furthest ?? this.furthest,
+      finishedAt: finishedAt ?? this.finishedAt,
+      readAt: readAt ?? this.readAt,
+      heart: heart ?? this.heart,
+      heartAt: heartAt ?? this.heartAt,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (place.present) {
-      map['place'] = Variable<int>(place.value);
-    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
-    }
-    if (owner.present) {
-      map['owner'] = Variable<String>(owner.value);
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
-    if (json.present) {
-      map['json'] = Variable<String>(json.value);
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
     }
-    if (madeAt.present) {
-      map['made_at'] = Variable<DateTime>(madeAt.value);
+    if (cover.present) {
+      map['cover'] = Variable<String>(cover.value);
     }
-    if (tries.present) {
-      map['tries'] = Variable<int>(tries.value);
+    if (page.present) {
+      map['page'] = Variable<int>(page.value);
+    }
+    if (furthest.present) {
+      map['furthest'] = Variable<int>(furthest.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<DateTime>(finishedAt.value);
+    }
+    if (readAt.present) {
+      map['read_at'] = Variable<DateTime>(readAt.value);
+    }
+    if (heart.present) {
+      map['heart'] = Variable<bool>(heart.value);
+    }
+    if (heartAt.present) {
+      map['heart_at'] = Variable<DateTime>(heartAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
     }
     return map;
   }
 
   @override
   String toString() {
-    return (StringBuffer('OutboxCompanion(')
-          ..write('place: $place, ')
+    return (StringBuffer('MyBooksCompanion(')
           ..write('id: $id, ')
-          ..write('owner: $owner, ')
           ..write('kind: $kind, ')
-          ..write('json: $json, ')
-          ..write('madeAt: $madeAt, ')
-          ..write('tries: $tries')
+          ..write('name: $name, ')
+          ..write('cover: $cover, ')
+          ..write('page: $page, ')
+          ..write('furthest: $furthest, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('readAt: $readAt, ')
+          ..write('heart: $heart, ')
+          ..write('heartAt: $heartAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SumsTable extends Sums with TableInfo<$SumsTable, Sum> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SumsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _measureMeta = const VerificationMeta(
+    'measure',
+  );
+  @override
+  late final GeneratedColumn<String> measure = GeneratedColumn<String>(
+    'measure',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookMeta = const VerificationMeta('book');
+  @override
+  late final GeneratedColumn<String> book = GeneratedColumn<String>(
+    'book',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _countMeta = const VerificationMeta('count');
+  @override
+  late final GeneratedColumn<int> count = GeneratedColumn<int>(
+    'count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [measure, book, count];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sums';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Sum> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('measure')) {
+      context.handle(
+        _measureMeta,
+        measure.isAcceptableOrUnknown(data['measure']!, _measureMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_measureMeta);
+    }
+    if (data.containsKey('book')) {
+      context.handle(
+        _bookMeta,
+        book.isAcceptableOrUnknown(data['book']!, _bookMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookMeta);
+    }
+    if (data.containsKey('count')) {
+      context.handle(
+        _countMeta,
+        count.isAcceptableOrUnknown(data['count']!, _countMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_countMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {measure, book};
+  @override
+  Sum map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Sum(
+      measure: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}measure'],
+      )!,
+      book: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book'],
+      )!,
+      count: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}count'],
+      )!,
+    );
+  }
+
+  @override
+  $SumsTable createAlias(String alias) {
+    return $SumsTable(attachedDatabase, alias);
+  }
+}
+
+class Sum extends DataClass implements Insertable<Sum> {
+  final String measure;
+  final String book;
+  final int count;
+  const Sum({required this.measure, required this.book, required this.count});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['measure'] = Variable<String>(measure);
+    map['book'] = Variable<String>(book);
+    map['count'] = Variable<int>(count);
+    return map;
+  }
+
+  SumsCompanion toCompanion(bool nullToAbsent) {
+    return SumsCompanion(
+      measure: Value(measure),
+      book: Value(book),
+      count: Value(count),
+    );
+  }
+
+  factory Sum.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Sum(
+      measure: serializer.fromJson<String>(json['measure']),
+      book: serializer.fromJson<String>(json['book']),
+      count: serializer.fromJson<int>(json['count']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'measure': serializer.toJson<String>(measure),
+      'book': serializer.toJson<String>(book),
+      'count': serializer.toJson<int>(count),
+    };
+  }
+
+  Sum copyWith({String? measure, String? book, int? count}) => Sum(
+    measure: measure ?? this.measure,
+    book: book ?? this.book,
+    count: count ?? this.count,
+  );
+  Sum copyWithCompanion(SumsCompanion data) {
+    return Sum(
+      measure: data.measure.present ? data.measure.value : this.measure,
+      book: data.book.present ? data.book.value : this.book,
+      count: data.count.present ? data.count.value : this.count,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Sum(')
+          ..write('measure: $measure, ')
+          ..write('book: $book, ')
+          ..write('count: $count')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(measure, book, count);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Sum &&
+          other.measure == this.measure &&
+          other.book == this.book &&
+          other.count == this.count);
+}
+
+class SumsCompanion extends UpdateCompanion<Sum> {
+  final Value<String> measure;
+  final Value<String> book;
+  final Value<int> count;
+  final Value<int> rowid;
+  const SumsCompanion({
+    this.measure = const Value.absent(),
+    this.book = const Value.absent(),
+    this.count = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SumsCompanion.insert({
+    required String measure,
+    required String book,
+    required int count,
+    this.rowid = const Value.absent(),
+  }) : measure = Value(measure),
+       book = Value(book),
+       count = Value(count);
+  static Insertable<Sum> custom({
+    Expression<String>? measure,
+    Expression<String>? book,
+    Expression<int>? count,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (measure != null) 'measure': measure,
+      if (book != null) 'book': book,
+      if (count != null) 'count': count,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SumsCompanion copyWith({
+    Value<String>? measure,
+    Value<String>? book,
+    Value<int>? count,
+    Value<int>? rowid,
+  }) {
+    return SumsCompanion(
+      measure: measure ?? this.measure,
+      book: book ?? this.book,
+      count: count ?? this.count,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (measure.present) {
+      map['measure'] = Variable<String>(measure.value);
+    }
+    if (book.present) {
+      map['book'] = Variable<String>(book.value);
+    }
+    if (count.present) {
+      map['count'] = Variable<int>(count.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SumsCompanion(')
+          ..write('measure: $measure, ')
+          ..write('book: $book, ')
+          ..write('count: $count, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -703,12 +1123,13 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
   _$KidsDatabase(QueryExecutor e) : super(e);
   $KidsDatabaseManager get managers => $KidsDatabaseManager(this);
   late final $SavedTable saved = $SavedTable(this);
-  late final $OutboxTable outbox = $OutboxTable(this);
+  late final $MyBooksTable myBooks = $MyBooksTable(this);
+  late final $SumsTable sums = $SumsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [saved, outbox];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [saved, myBooks, sums];
 }
 
 typedef $$SavedTableCreateCompanionBuilder = SavedCompanion Function({
@@ -873,46 +1294,44 @@ typedef $$SavedTableProcessedTableManager =
       SavedData,
       PrefetchHooks Function()
     >;
-typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
-  Value<int> place,
+typedef $$MyBooksTableCreateCompanionBuilder = MyBooksCompanion Function({
   required String id,
-  Value<String?> owner,
   required String kind,
-  required String json,
-  required DateTime madeAt,
-  Value<int> tries,
+  required String name,
+  required String cover,
+  Value<int> page,
+  Value<int> furthest,
+  Value<DateTime?> finishedAt,
+  Value<DateTime?> readAt,
+  Value<bool> heart,
+  Value<DateTime?> heartAt,
+  Value<int> rowid,
 });
-typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
-  Value<int> place,
+typedef $$MyBooksTableUpdateCompanionBuilder = MyBooksCompanion Function({
   Value<String> id,
-  Value<String?> owner,
   Value<String> kind,
-  Value<String> json,
-  Value<DateTime> madeAt,
-  Value<int> tries,
+  Value<String> name,
+  Value<String> cover,
+  Value<int> page,
+  Value<int> furthest,
+  Value<DateTime?> finishedAt,
+  Value<DateTime?> readAt,
+  Value<bool> heart,
+  Value<DateTime?> heartAt,
+  Value<int> rowid,
 });
 
-class $$OutboxTableFilterComposer
-    extends Composer<_$KidsDatabase, $OutboxTable> {
-  $$OutboxTableFilterComposer({
+class $$MyBooksTableFilterComposer
+    extends Composer<_$KidsDatabase, $MyBooksTable> {
+  $$MyBooksTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get place => $composableBuilder(
-    column: $table.place,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get owner => $composableBuilder(
-    column: $table.owner,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -921,43 +1340,58 @@ class $$OutboxTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get json => $composableBuilder(
-    column: $table.json,
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<DateTime> get madeAt => $composableBuilder(
-    column: $table.madeAt,
+  ColumnFilters<String> get cover => $composableBuilder(
+    column: $table.cover,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get tries => $composableBuilder(
-    column: $table.tries,
+  ColumnFilters<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get furthest => $composableBuilder(
+    column: $table.furthest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get heart => $composableBuilder(
+    column: $table.heart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get heartAt => $composableBuilder(
+    column: $table.heartAt,
     builder: (column) => ColumnFilters(column),
   );
 }
 
-class $$OutboxTableOrderingComposer
-    extends Composer<_$KidsDatabase, $OutboxTable> {
-  $$OutboxTableOrderingComposer({
+class $$MyBooksTableOrderingComposer
+    extends Composer<_$KidsDatabase, $MyBooksTable> {
+  $$MyBooksTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get place => $composableBuilder(
-    column: $table.place,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get owner => $composableBuilder(
-    column: $table.owner,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -966,123 +1400,172 @@ class $$OutboxTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get json => $composableBuilder(
-    column: $table.json,
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<DateTime> get madeAt => $composableBuilder(
-    column: $table.madeAt,
+  ColumnOrderings<String> get cover => $composableBuilder(
+    column: $table.cover,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get tries => $composableBuilder(
-    column: $table.tries,
+  ColumnOrderings<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get furthest => $composableBuilder(
+    column: $table.furthest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get heart => $composableBuilder(
+    column: $table.heart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get heartAt => $composableBuilder(
+    column: $table.heartAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
 
-class $$OutboxTableAnnotationComposer
-    extends Composer<_$KidsDatabase, $OutboxTable> {
-  $$OutboxTableAnnotationComposer({
+class $$MyBooksTableAnnotationComposer
+    extends Composer<_$KidsDatabase, $MyBooksTable> {
+  $$MyBooksTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get place =>
-      $composableBuilder(column: $table.place, builder: (column) => column);
-
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get owner =>
-      $composableBuilder(column: $table.owner, builder: (column) => column);
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
 
-  GeneratedColumn<String> get json =>
-      $composableBuilder(column: $table.json, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get madeAt =>
-      $composableBuilder(column: $table.madeAt, builder: (column) => column);
+  GeneratedColumn<String> get cover =>
+      $composableBuilder(column: $table.cover, builder: (column) => column);
 
-  GeneratedColumn<int> get tries =>
-      $composableBuilder(column: $table.tries, builder: (column) => column);
+  GeneratedColumn<int> get page =>
+      $composableBuilder(column: $table.page, builder: (column) => column);
+
+  GeneratedColumn<int> get furthest =>
+      $composableBuilder(column: $table.furthest, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get finishedAt => $composableBuilder(
+    column: $table.finishedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get heart =>
+      $composableBuilder(column: $table.heart, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get heartAt =>
+      $composableBuilder(column: $table.heartAt, builder: (column) => column);
 }
 
-class $$OutboxTableTableManager
+class $$MyBooksTableTableManager
     extends
         RootTableManager<
           _$KidsDatabase,
-          $OutboxTable,
-          OutboxData,
-          $$OutboxTableFilterComposer,
-          $$OutboxTableOrderingComposer,
-          $$OutboxTableAnnotationComposer,
-          $$OutboxTableCreateCompanionBuilder,
-          $$OutboxTableUpdateCompanionBuilder,
-          (
-            OutboxData,
-            BaseReferences<_$KidsDatabase, $OutboxTable, OutboxData>,
-          ),
-          OutboxData,
+          $MyBooksTable,
+          MyBook,
+          $$MyBooksTableFilterComposer,
+          $$MyBooksTableOrderingComposer,
+          $$MyBooksTableAnnotationComposer,
+          $$MyBooksTableCreateCompanionBuilder,
+          $$MyBooksTableUpdateCompanionBuilder,
+          (MyBook, BaseReferences<_$KidsDatabase, $MyBooksTable, MyBook>),
+          MyBook,
           PrefetchHooks Function()
         > {
-  $$OutboxTableTableManager(_$KidsDatabase db, $OutboxTable table)
+  $$MyBooksTableTableManager(_$KidsDatabase db, $MyBooksTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$OutboxTableFilterComposer($db: db, $table: table),
+              $$MyBooksTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$OutboxTableOrderingComposer($db: db, $table: table),
+              $$MyBooksTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$OutboxTableAnnotationComposer($db: db, $table: table),
+              $$MyBooksTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> place = const Value.absent(),
                 Value<String> id = const Value.absent(),
-                Value<String?> owner = const Value.absent(),
                 Value<String> kind = const Value.absent(),
-                Value<String> json = const Value.absent(),
-                Value<DateTime> madeAt = const Value.absent(),
-                Value<int> tries = const Value.absent(),
-              }) => OutboxCompanion(
-                place: place,
+                Value<String> name = const Value.absent(),
+                Value<String> cover = const Value.absent(),
+                Value<int> page = const Value.absent(),
+                Value<int> furthest = const Value.absent(),
+                Value<DateTime?> finishedAt = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<bool> heart = const Value.absent(),
+                Value<DateTime?> heartAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MyBooksCompanion(
                 id: id,
-                owner: owner,
                 kind: kind,
-                json: json,
-                madeAt: madeAt,
-                tries: tries,
+                name: name,
+                cover: cover,
+                page: page,
+                furthest: furthest,
+                finishedAt: finishedAt,
+                readAt: readAt,
+                heart: heart,
+                heartAt: heartAt,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> place = const Value.absent(),
                 required String id,
-                Value<String?> owner = const Value.absent(),
                 required String kind,
-                required String json,
-                required DateTime madeAt,
-                Value<int> tries = const Value.absent(),
-              }) => OutboxCompanion.insert(
-                place: place,
+                required String name,
+                required String cover,
+                Value<int> page = const Value.absent(),
+                Value<int> furthest = const Value.absent(),
+                Value<DateTime?> finishedAt = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<bool> heart = const Value.absent(),
+                Value<DateTime?> heartAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MyBooksCompanion.insert(
                 id: id,
-                owner: owner,
                 kind: kind,
-                json: json,
-                madeAt: madeAt,
-                tries: tries,
+                name: name,
+                cover: cover,
+                page: page,
+                furthest: furthest,
+                finishedAt: finishedAt,
+                readAt: readAt,
+                heart: heart,
+                heartAt: heartAt,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$OutboxTable, OutboxData>(table),
-                  BaseReferences<_$KidsDatabase, $OutboxTable, OutboxData>(
+                  e.readTable<$MyBooksTable, MyBook>(table),
+                  BaseReferences<_$KidsDatabase, $MyBooksTable, MyBook>(
                     db,
                     table,
                     e,
@@ -1095,18 +1578,175 @@ class $$OutboxTableTableManager
       );
 }
 
-typedef $$OutboxTableProcessedTableManager =
+typedef $$MyBooksTableProcessedTableManager =
     ProcessedTableManager<
       _$KidsDatabase,
-      $OutboxTable,
-      OutboxData,
-      $$OutboxTableFilterComposer,
-      $$OutboxTableOrderingComposer,
-      $$OutboxTableAnnotationComposer,
-      $$OutboxTableCreateCompanionBuilder,
-      $$OutboxTableUpdateCompanionBuilder,
-      (OutboxData, BaseReferences<_$KidsDatabase, $OutboxTable, OutboxData>),
-      OutboxData,
+      $MyBooksTable,
+      MyBook,
+      $$MyBooksTableFilterComposer,
+      $$MyBooksTableOrderingComposer,
+      $$MyBooksTableAnnotationComposer,
+      $$MyBooksTableCreateCompanionBuilder,
+      $$MyBooksTableUpdateCompanionBuilder,
+      (MyBook, BaseReferences<_$KidsDatabase, $MyBooksTable, MyBook>),
+      MyBook,
+      PrefetchHooks Function()
+    >;
+typedef $$SumsTableCreateCompanionBuilder = SumsCompanion Function({
+  required String measure,
+  required String book,
+  required int count,
+  Value<int> rowid,
+});
+typedef $$SumsTableUpdateCompanionBuilder = SumsCompanion Function({
+  Value<String> measure,
+  Value<String> book,
+  Value<int> count,
+  Value<int> rowid,
+});
+
+class $$SumsTableFilterComposer extends Composer<_$KidsDatabase, $SumsTable> {
+  $$SumsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get measure => $composableBuilder(
+    column: $table.measure,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get book => $composableBuilder(
+    column: $table.book,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SumsTableOrderingComposer extends Composer<_$KidsDatabase, $SumsTable> {
+  $$SumsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get measure => $composableBuilder(
+    column: $table.measure,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get book => $composableBuilder(
+    column: $table.book,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get count => $composableBuilder(
+    column: $table.count,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SumsTableAnnotationComposer
+    extends Composer<_$KidsDatabase, $SumsTable> {
+  $$SumsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get measure =>
+      $composableBuilder(column: $table.measure, builder: (column) => column);
+
+  GeneratedColumn<String> get book =>
+      $composableBuilder(column: $table.book, builder: (column) => column);
+
+  GeneratedColumn<int> get count =>
+      $composableBuilder(column: $table.count, builder: (column) => column);
+}
+
+class $$SumsTableTableManager
+    extends
+        RootTableManager<
+          _$KidsDatabase,
+          $SumsTable,
+          Sum,
+          $$SumsTableFilterComposer,
+          $$SumsTableOrderingComposer,
+          $$SumsTableAnnotationComposer,
+          $$SumsTableCreateCompanionBuilder,
+          $$SumsTableUpdateCompanionBuilder,
+          (Sum, BaseReferences<_$KidsDatabase, $SumsTable, Sum>),
+          Sum,
+          PrefetchHooks Function()
+        > {
+  $$SumsTableTableManager(_$KidsDatabase db, $SumsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SumsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SumsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SumsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> measure = const Value.absent(),
+                Value<String> book = const Value.absent(),
+                Value<int> count = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SumsCompanion(
+                measure: measure,
+                book: book,
+                count: count,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String measure,
+                required String book,
+                required int count,
+                Value<int> rowid = const Value.absent(),
+              }) => SumsCompanion.insert(
+                measure: measure,
+                book: book,
+                count: count,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SumsTable, Sum>(table),
+                  BaseReferences<_$KidsDatabase, $SumsTable, Sum>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SumsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KidsDatabase,
+      $SumsTable,
+      Sum,
+      $$SumsTableFilterComposer,
+      $$SumsTableOrderingComposer,
+      $$SumsTableAnnotationComposer,
+      $$SumsTableCreateCompanionBuilder,
+      $$SumsTableUpdateCompanionBuilder,
+      (Sum, BaseReferences<_$KidsDatabase, $SumsTable, Sum>),
+      Sum,
       PrefetchHooks Function()
     >;
 
@@ -1115,6 +1755,7 @@ class $KidsDatabaseManager {
   $KidsDatabaseManager(this._db);
   $$SavedTableTableManager get saved =>
       $$SavedTableTableManager(_db, _db.saved);
-  $$OutboxTableTableManager get outbox =>
-      $$OutboxTableTableManager(_db, _db.outbox);
+  $$MyBooksTableTableManager get myBooks =>
+      $$MyBooksTableTableManager(_db, _db.myBooks);
+  $$SumsTableTableManager get sums => $$SumsTableTableManager(_db, _db.sums);
 }

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/library.dart';
+import '../data/my_shelf.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
@@ -39,8 +40,10 @@ class _BookScreenState extends State<BookScreen> with WithOneBook {
   String get bookId => widget.id;
 
   @override
-  Widget build(BuildContext context) => BlocBuilder<OneBook, Shown<Book>>(
+  Widget build(BuildContext context) => BlocConsumer<OneBook, Shown<Book>>(
     bloc: book,
+    listener: (context, shown) =>
+        shown.gone ? context.read<MyShelf>().forget(widget.id) : null,
     builder: (context, shown) {
       final part = partOf(shown.what?.kind);
       return Scaffold(
@@ -51,10 +54,16 @@ class _BookScreenState extends State<BookScreen> with WithOneBook {
             children: [
               Padding(
                 padding: const EdgeInsets.all(8),
-                child: RoundButton(
-                  icon: Icons.arrow_back_rounded,
-                  name: Words.of(context).back,
-                  onPressed: () => leave(context, part),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    RoundButton(
+                      icon: Icons.arrow_back_rounded,
+                      name: Words.of(context).back,
+                      onPressed: () => leave(context, part),
+                    ),
+                    if (shown.what case final what?) _Heart(book: what),
+                  ],
                 ),
               ),
               Expanded(
@@ -126,8 +135,11 @@ class _About extends StatelessWidget {
         ),
       ],
     );
-    final open = FilledButton.icon(
-      onPressed: () => context.push('/read/${book.id}'),
+    final page = context.select((MyShelf s) => s.find(book.id)?.page ?? 0);
+    final goesOn = page > 1 && page <= book.pages.length;
+    final start = FilledButton.icon(
+      onPressed: () =>
+          context.push('/read/${book.id}${goesOn ? '?page=$page' : ''}'),
       style: FilledButton.styleFrom(
         backgroundColor: part.crayon,
         foregroundColor: part.onCrayon,
@@ -135,8 +147,29 @@ class _About extends StatelessWidget {
       ),
       icon: Icon(part.icon),
       label: Text(
-        book.kind == BookKind.colouring ? words.lookAtPages : words.read,
+        goesOn
+            ? (book.kind == BookKind.colouring
+                  ? words.carryOn
+                  : words.carryOnReading)
+            : book.kind == BookKind.colouring
+            ? words.lookAtPages
+            : words.read,
       ),
+    );
+    final open = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        start,
+        if (goesOn)
+          TextButton(
+            onPressed: () => context.push('/read/${book.id}'),
+            style: TextButton.styleFrom(
+              foregroundColor: Hue.line,
+              minimumSize: const Size(touch, touch),
+            ),
+            child: Text(words.fromTheStart),
+          ),
+      ],
     );
     return LayoutBuilder(
       builder: (context, space) => space.maxWidth > space.maxHeight
@@ -178,6 +211,24 @@ class _About extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _Heart extends StatelessWidget {
+  const _Heart({required this.book});
+
+  final Book book;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final on = context.select((MyShelf s) => s.find(book.id)?.heart ?? false);
+    return RoundButton(
+      icon: on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      name: on ? words.heartOff : words.heartOn,
+      ink: on ? Hue.pink : Hue.line,
+      onPressed: () => context.read<MyShelf>().setHeart(book, !on),
     );
   }
 }

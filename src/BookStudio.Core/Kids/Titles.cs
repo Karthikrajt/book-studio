@@ -110,7 +110,8 @@ public sealed class ReleaseFile
 public sealed record KidsPicture(string Small, string Large, int Width, int Height);
 
 /// <param name="Heading">The name of the story that starts here, or of the picture to colour.</param>
-public sealed record KidsPage(int Number, string? Heading, string Text, KidsPicture Picture);
+/// <param name="Layout">Null for the normal one, as <paramref name="Motion"/> and <paramref name="Spots"/> are when there is nothing.</param>
+public sealed record KidsPage(int Number, string? Heading, string Text, KidsPicture Picture, string? Layout = null, string? Motion = null, IReadOnlyList<KidsSpot>? Spots = null);
 
 /// <summary>The inside of a copy, as the phone gets it.</summary>
 /// <param name="Ai">How AI was used, in a sentence for parents.</param>

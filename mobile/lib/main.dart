@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/database.dart';
 import 'data/library.dart';
+import 'data/my_shelf.dart';
 import 'data/pictures.dart';
 import 'data/remote_settings.dart';
 import 'data/server.dart';
@@ -24,7 +25,14 @@ void main() {
     server,
     PictureBox(server, getApplicationSupportDirectory),
   );
-  runApp(KidsApp(settings: settings, session: session, library: library));
+  runApp(
+    KidsApp(
+      settings: settings,
+      session: session,
+      library: library,
+      shelf: MyShelf(database, server)..start(),
+    ),
+  );
 }
 
 /// The fonts are free (SIL OFL) as long as their licence travels with them.

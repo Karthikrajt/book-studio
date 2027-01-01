@@ -81,6 +81,7 @@ public static class KidsApi
         api.MapGet("/config", ConfigAsync);
         api.MapKidsAccounts();
         api.MapKidsLibrary();
+        api.MapKidsSync();
         api.Map("/{**rest}", () => Problem(StatusCodes.Status404NotFound, "not_found", "There is nothing here."));
     }
 
