@@ -79,6 +79,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 64 | The shop admin's orders redesigned: one clear next step, five filters, a page for each customer (fifth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/064-admin-orders`](../specs/064-admin-orders/spec.md) | S |
 | 65 | The shop's home page made shorter: small cards, four gifts, one button colour (sixth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/065-shop-home`](../specs/065-shop-home/spec.md) | S |
 | 66 | The shop's checkout: on a phone the order and its total come first (seventh page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/066-shop-checkout`](../specs/066-shop-checkout/spec.md) | S |
+| 67 | Book Studio's New book: the kind of book is chosen from picture tiles (eighth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/067-new-book-tiles`](../specs/067-new-book-tiles/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -654,6 +655,10 @@ production-readiness report.
 ### Phase 66 – The shop's checkout
 
 - The seventh page of the website redesign, chosen by the owner on 2027-01-01. Only the look of the page changes: prices, payment and the server stay as they were. Spec: `specs/066-shop-checkout`.
+
+### Phase 67 – New book with picture tiles
+
+- The eighth page of the website redesign, chosen by the owner on 2027-01-01. The same eight kinds and the same steps; only the way to choose changes. Spec: `specs/067-new-book-tiles`.
 
 ### Phases 70 to 83 – Book Studio Kids, the children's phone app (first building phase approved)
 

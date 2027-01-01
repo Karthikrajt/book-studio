@@ -1,0 +1,58 @@
+@* A small page that shows what a kind of book looks like inside. Plain shapes, no characters; the name stands beside it. *@
+@using BookStudio.Core.Books
+<svg class="kind-picture" viewBox="0 0 60 72" aria-hidden="true" focusable="false">
+    <rect class="paper" x="2" y="2" width="56" height="68" rx="5" />
+    @switch (Kind)
+    {
+        case nameof(BookType.Colouring):
+            <g class="line"><path d="M30 42v20M30 56c-8 0-11-4-12-8 7 0 11 3 12 8Zm0 0c8 0 11-4 12-8-7 0-11 3-12 8Z" />@Petals(30, 27, 1, "none")<circle cx="30" cy="27" r="5" /></g>
+            break;
+        case nameof(BookType.ColourByExample):
+            <rect x="34" y="7" width="19" height="23" rx="3" fill="#DCEBFA" />
+            <path d="M43.5 21v8" stroke="#23803A" stroke-width="2" />@Petals(43.5, 16.5, .5, "#FF9D45")<circle cx="43.5" cy="16.5" r="2.5" fill="#6B3CC4" />
+            <g class="line"><path d="M25 54v12" />@Petals(25, 42, .9, "none")<circle cx="25" cy="42" r="4.5" /></g>
+            break;
+        case nameof(BookType.HowToDraw):
+            <path d="M30 7v58M7 36h46" stroke="#C6B5E4" stroke-width="1.5" />
+            <g class="line"><circle cx="17" cy="23" r="7" /><circle cx="43" cy="23" r="7" /><path d="m37 19-1-8 6 5m7 3 1-8-6 5" /><circle cx="17" cy="53" r="7" /><path d="m11 49-1-8 6 5m7 3 1-8-6 5M15 52v1m4-1v1" /></g>
+            <circle cx="43" cy="53" r="7" fill="none" stroke="#9682B8" stroke-width="1.8" stroke-dasharray="2 2.5" />
+            break;
+        case nameof(BookType.Activity):
+            <path class="line" d="M17 12H9v46h42V12H25M17 12v14h10m-10 8v16h10V34h16V20H33v6m10 8v16h-8v8" />
+            <circle cx="21" cy="8" r="3" fill="#23803A" /><path d="m43 62 3 3 5-6" fill="none" stroke="#C8372A" stroke-width="2.5" />
+            break;
+        case BookKinds.Learning:
+            <path d="M14 38 24 11l10 27M18 29h12" fill="none" stroke="#6B3CC4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="44" cy="30" r="8" fill="#FF9D45" /><path d="M44 22c0-4 3-5 5-5" fill="none" stroke="#23803A" stroke-width="2" />
+            <path d="M8 46h44M8 62h44" stroke="#C6B5E4" stroke-width="1.5" />
+            <path d="m11 61 5-14 5 14m-8-5h6m7 5 5-14 5 14m-8-5h6m7 5 5-14 2 6" fill="none" stroke="#5B4B7C" stroke-width="1.8" stroke-dasharray="2 2" />
+            break;
+        case nameof(BookType.PictureStory):
+            <path d="M7 11a4 4 0 0 1 4-4h38a4 4 0 0 1 4 4v34H7Z" fill="#BFE0F7" /><circle cx="42" cy="17" r="5" fill="#FFC845" />
+            <path d="M7 36c10-9 20-8 27-2s13 4 19 1v10H7Z" fill="#6CBF7B" /><path d="M14 35V25l7-6 7 6v11Z" fill="#FFF" /><path d="m11 26 10-9 10 9Z" fill="#C8372A" /><path d="M19 36v-7h5v7Z" fill="#6B3CC4" />
+            <path class="words" d="M10 53h40M10 61h28" />
+            break;
+        case nameof(BookType.StoryCollection):
+            @for (var i = 0; i < 3; i++)
+            {
+                var y = 8 + i * 20;
+                <rect x="8" y="@y" width="18" height="16" rx="3" fill="@Colours[i]" /><path class="words" d="@($"M31 {y + 5}h20M31 {y + 12}h13")" />
+            }
+            <circle cx="17" cy="16" r="4" fill="#FFF" /><path d="m11 42 6-9 6 9Z" fill="#FFF" /><path d="M17 50.500l1.8 3.600 4 .6-2.900 2.8.7 4-3.600-1.900-3.600 1.900.7-4-2.900-2.8 4-.6Z" fill="#FFF" />
+            break;
+        default:
+            <g stroke="#2A1650" stroke-width="2"><rect x="7" y="7" width="46" height="25" rx="2" fill="#BFE0F7" /><rect x="7" y="36" width="21" height="29" rx="2" fill="#FFC845" /><rect x="32" y="36" width="21" height="29" rx="2" fill="#F9C3D8" /></g>
+            <path d="M16 11h28a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H30l-6 6v-6h-8a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4Z" fill="#FFF" stroke="#2A1650" stroke-width="1.5" /><path class="words" d="M18 17h24" />
+            <path d="m17.5 41 2.5 6 6-1-4 5 4 5-6-1-2.5 6-2.5-6-6 1 4-5-4-5 6 1Z" fill="#C8372A" /><circle cx="42.5" cy="51" r="6" fill="#FFF" stroke="#2A1650" stroke-width="1.5" /><path d="M40.5 50v1m4-1v1m-4 2.500c1 1.5 3 1.5 4 0" fill="none" stroke="#2A1650" stroke-width="1.5" />
+            break;
+    }
+</svg>
+
+@code {
+    private static readonly string[] Colours = ["#8250DB", "#FF9D45", "#1D7A5A"];
+
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+
+    private static MarkupString Petals(double x, double y, double size, string fill) => new(string.Concat(Enumerable.Range(0, 6).Select(i =>
+        FormattableString.Invariant($"<ellipse cx=\"{x}\" cy=\"{y - 11 * size}\" rx=\"{5 * size}\" ry=\"{6 * size}\" fill=\"{fill}\" transform=\"rotate({i * 60} {x} {y})\" />"))));
+}

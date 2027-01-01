@@ -54,19 +54,20 @@
                     <h2 id="idea-heading">Book information</h2>
                     <p>What is the book about? One line is enough.</p>
                 </div>
-                <label class="field">
-                    <span>Kind of book</span>
-                    <InputSelect @bind-Value="KindOfBook" @bind-Value:after="TypeChanged">
-                        <option value="@BookType.Colouring">Colouring book</option>
-                        <option value="@BookType.ColourByExample">Colouring with example</option>
-                        <option value="@BookType.HowToDraw">How to draw book</option>
-                        <option value="@BookType.Activity">Activity book (mazes, dot-to-dot, puzzles)</option>
-                        <option value="@LearningKind">Learning book (A–Z, numbers, first words)</option>
-                        <option value="@BookType.PictureStory">Picture story (full colour)</option>
-                        <option value="@BookType.StoryCollection">Story collection (several short stories)</option>
-                        <option value="@BookType.Comic">Comic story (panels and speech bubbles)</option>
-                    </InputSelect>
-                    <span class="field-hint">@(form.Type switch
+                <fieldset class="field bare" aria-describedby="book-kind-hint">
+                    <legend>Kind of book</legend>
+                    <div class="kinds">
+                        @foreach (var kind in BookKinds.All)
+                        {
+                            <label class="kind" @key="kind.Value">
+                                <input type="radio" name="book-kind" value="@kind.Value" checked="@(KindOfBook == kind.Value)" @onchange="() => ChooseKind(kind.Value)" />
+                                <BookKindPicture Kind="@kind.Value" />
+                                <span class="kind-name">@kind.Name<span class="kind-more">@kind.More</span></span>
+                                <Icon Name="check" Class="icon-sm" />
+                            </label>
+                        }
+                    </div>
+                    <span class="field-hint" id="book-kind-hint" role="status">@(form.Type switch
                     {
                         BookType.PictureStory => "A full-colour story with Dishu and Ruva. You read and approve the whole story before any picture is drawn.",
                         BookType.HowToDraw => $"Each page teaches one simple drawing in {HowToDraw.Steps(form.AgeRange)} numbered steps, with a \"Now you try!\" box{(HowToDraw.ForYoungChildren(form.AgeRange) ? " and dotted lines to trace" : "")}. Dishu and Ruva are on the cover.",
@@ -77,7 +78,7 @@
                         BookType.ColourByExample => "Each page has a small finished picture in colour at the top right, with a colour guide, and the same picture big below it to colour. Characters of old tales, such as Hanuman, come from the character library. For any other idea the app invents new characters; real film stars and film characters can't be sold.",
                         _ => "Black-and-white pictures for children to colour.",
                     })</span>
-                </label>
+                </fieldset>
                 <label class="field">
                     <span>@(form.Type == BookType.StoryCollection ? "What the whole book is about" : "The idea in one line") <span class="required" aria-hidden="true">*</span></span>
                     <InputTextArea @bind-Value="form.Idea" rows="2" placeholder="@(form.Type == BookType.StoryCollection ? "For example: festival days with Dishu and Ruva" : "For example: farm animals doing everyday things, for toddlers")" aria-required="true" />
@@ -88,7 +89,7 @@
                 </label>
                 @if (Learning)
                 {
-                    <fieldset class="field" aria-describedby="learning-hint">
+                    <fieldset class="field bare" aria-describedby="learning-hint">
                         <legend>What the child practises</legend>
                         <label class="checkbox">
                             <input type="checkbox" @bind="form.Letters" />
@@ -301,7 +302,7 @@
                                 <button type="button" class="list-link tab-reset" @onclick="() => Pick(s)">
                                     <span class="book-row-text">
                                         <strong>@s.Title</strong>
-                                        <span class="muted small">@s.Type · @GrownUps.Label(s.AgeRange) · @s.PageCount pages · @s.Why</span>
+                                        <span class="muted small">@BookKinds.Name(s.Type) · @GrownUps.Label(s.AgeRange) · @s.PageCount pages · @s.Why</span>
                                     </span>
                                     <span class="row-cta">Use<Icon Name="chevron-right" Class="icon-sm" /></span>
                                 </button>
@@ -385,7 +386,7 @@
                 }
                 @if (form.Type == BookType.Comic && hasHeroes && !Squad && !Anime)
                 {
-                    <fieldset class="field">
+                    <fieldset class="field bare">
                         <legend>Who is in the comic</legend>
                         <label class="checkbox">
                             <input type="radio" name="cast" checked="@(!form.OwnCast)" @onchange="() => form.OwnCast = false" />
@@ -914,13 +915,13 @@
         }
     }
 
-    /// <summary>A learning book is an activity book with a page list of its own, and has its own line in the list of kinds.</summary>
-    private const string LearningKind = "Learning";
+    /// <summary>A learning book is an activity book with a page list of its own, and has its own tile.</summary>
+    private string KindOfBook => Learning ? BookKinds.Learning : form.Type.ToString();
 
-    private string KindOfBook
+    private void ChooseKind(string kind)
     {
-        get => Learning ? LearningKind : form.Type.ToString();
-        set => (form.Learning, form.Type) = value == LearningKind ? (true, BookType.Activity) : (false, Enum.Parse<BookType>(value));
+        (form.Learning, form.Type) = kind == BookKinds.Learning ? (true, BookType.Activity) : (false, Enum.Parse<BookType>(kind));
+        TypeChanged();
     }
 
     private bool Learning => form.Learning && form.Type == BookType.Activity;
