@@ -628,3 +628,9 @@ production-readiness report.
 ### Phase 63 – The shop admin's menu and Setup page
 
 - The fourth page of the website redesign, chosen by the owner on 2027-01-01. Addresses, permissions and the server stay as they are. Spec: `specs/063-admin-setup`.
+
+### Phases 70 to 83 – Book Studio Kids, the children's phone app (planned, not approved to build)
+
+- The owner asked on 2027-01-01 for an audit and a full specification of a children's app (stories, colouring, listening, games, own pictures), with no code yet.
+  Everything is in [`kids-app/`](kids-app/README.md); its phases K0 to K13 are 70 to 83 here. The owner chose that signing in with Gmail is optional, for grown-ups.
+- Building waits for two answers: does the app join the vision, and the approval of its first building phase.
