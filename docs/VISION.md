@@ -4,9 +4,9 @@ What Book Studio is for, in the owner's own terms (given 2026-12-25, in Tamil, w
 and every pull request is checked against this page with the `vision-check` skill. Only the owner changes the vision.
 
 **In one sentence:** Book Studio makes real, sellable children's books almost by itself from a short input, the owner
-checks each one, and then it goes to the stores, and some stories to Instagram and YouTube, by itself.
+checks each one, and then it goes to the stores, and some stories to Instagram and YouTube, by itself. Families can also enjoy the finished books in a children's app on the phone.
 
-## The seven parts
+## The eight parts
 
 | # | Part | What the owner wants | Today (2026-12-25) |
 | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ checks each one, and then it goes to the stores, and some stories to Instagram a
 | V5 | A daily schedule from trends | Every day the app takes a topic that is trending that day and prepares a book from it, instead of the owner supplying each idea | Not started: ideas are typed or suggested when asked |
 | V6 | Print and colour done right | Black-and-white and colour pictures are shaped for real printing: size, sharpness, bleed, cover | Built, with print checks. Known limit: some full-page art prints below 300 DPI |
 | V7 | A reviewer that keeps us on course | Every piece of work is checked against this page | This page and the `vision-check` skill |
+| V8 | A children's app | Children read, hear and colour the finished books on a phone, play games with them and keep their own pictures. Free, with child-safe ads. Added by the owner on 2027-01-01 | Planned in [`kids-app/`](kids-app/README.md); its first building phase is approved |
 
 ## Limits the vision lives within
 
@@ -30,6 +31,7 @@ The [constitution](../.specify/memory/constitution.md) still comes first. For th
   real people.
 - **A daily schedule stays inside the spending limits and store caps.** Fewer books that sell are better than one a day
   that can't be published.
+- **The children's app shows only books past all three gates** that the owner also approved for the app. No account is needed, and nothing follows a child.
 - Sales can't be promised. A judgement about demand or profit names its evidence, or says it is a guess.
 
 ## Not decided yet
