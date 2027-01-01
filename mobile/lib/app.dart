@@ -2,6 +2,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'books/book_screen.dart';
+import 'books/books_screen.dart';
+import 'books/reader_screen.dart';
+import 'data/library.dart';
 import 'data/remote_settings.dart';
 import 'data/session.dart';
 import 'grownups/gate_screen.dart';
@@ -18,11 +22,13 @@ class KidsApp extends StatefulWidget {
     super.key,
     required this.settings,
     required this.session,
+    required this.library,
     this.locale,
   });
 
   final SettingsCubit settings;
   final SessionCubit session;
+  final Library library;
 
   final Locale? locale;
 
@@ -32,7 +38,12 @@ class KidsApp extends StatefulWidget {
 
 class _KidsAppState extends State<KidsApp> {
   final GoRouter _ways = _routes();
-  late final _life = AppLifecycleListener(onResume: widget.settings.refresh);
+  late final _life = AppLifecycleListener(
+    onResume: () {
+      widget.settings.refresh();
+      widget.library.home.refresh();
+    },
+  );
 
   @override
   void initState() {
@@ -50,6 +61,7 @@ class _KidsAppState extends State<KidsApp> {
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
+      RepositoryProvider.value(value: widget.library),
       BlocProvider.value(value: widget.settings),
       BlocProvider.value(value: widget.session),
     ],
@@ -73,6 +85,15 @@ GoRouter _routes() => GoRouter(
     GoRoute(
       path: '/grown-ups',
       builder: (context, state) => const GateScreen(),
+    ),
+    GoRoute(
+      path: '/book/:id',
+      builder: (context, state) => BookScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/read/:id',
+      builder: (context, state) =>
+          ReaderScreen(id: state.pathParameters['id']!),
     ),
     ShellRoute(
       builder: (context, state, child) => PopScope(
@@ -98,8 +119,11 @@ GoRouter _routes() => GoRouter(
         for (final part in Part.values)
           GoRoute(
             path: part.path,
-            pageBuilder: (context, state) =>
-                _page(context, PartScreen(part: part)),
+            pageBuilder: (context, state) => _page(context, switch (part) {
+              Part.stories ||
+              Part.colour => BooksScreen(key: ValueKey(part), part: part),
+              _ => PartScreen(part: part),
+            }),
           ),
       ],
     ),

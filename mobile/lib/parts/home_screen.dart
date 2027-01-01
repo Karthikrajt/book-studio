@@ -2,11 +2,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../books/shelf.dart';
+import '../data/library.dart';
 import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 
-/// The first screen. Its rows of books come with the library (K3); until then it says so.
+/// The first screen: the children, and rows of books.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -42,6 +44,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 SafeArea(
+                  bottom: false,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -84,11 +87,67 @@ class HomeScreen extends StatelessWidget {
                 child: Text(words.hello, style: text.headlineMedium),
               ),
               const SizedBox(height: 8),
-              Text(words.homeEmpty, style: text.bodyLarge),
+              const _Rows(),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The rows the server sends. A row this app has no name for isn't shown.
+class _Rows extends StatefulWidget {
+  const _Rows();
+
+  @override
+  State<_Rows> createState() => _RowsState();
+}
+
+class _RowsState extends State<_Rows> {
+  late final _home = context.read<Library>().home;
+
+  @override
+  void initState() {
+    super.initState();
+    _home.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    return BlocBuilder<Kept<List<BookRow>>, Shown<List<BookRow>>>(
+      bloc: _home,
+      builder: (context, shown) {
+        final rows = [
+          for (final row in shown.what ?? const <BookRow>[])
+            if ((switch (row.key) {
+                  'first' => words.rowFirst,
+                  'new' => words.rowNew,
+                  'stories' => words.stories,
+                  'colouring' => words.colour,
+                  _ => null,
+                })
+                case final title? when row.books.isNotEmpty)
+              ShelfRow(title: title, books: row.books),
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (shown.offline)
+              OfflineNote(
+                text: rows.isEmpty ? words.noBooksYet : words.offline,
+                onTry: () => _home.refresh(now: true),
+              )
+            else if (shown.what != null && rows.isEmpty)
+              Text(
+                words.homeEmpty,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ...rows,
+          ],
+        );
+      },
     );
   }
 }

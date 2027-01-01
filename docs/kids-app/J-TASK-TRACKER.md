@@ -1,7 +1,7 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 11 Under Review, 1 In Progress, 33 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
+The tracker is updated in the same pull request as the work. On 2027-01-01: 12 Under Review, 1 In Progress, 32 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
 D2 is answered and K2 is approved (2027-01-01); every later phase waits for its own approval. Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
@@ -22,7 +22,7 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | [K3-02](#k3-02) | Prepare: fixed copy, sizes and files | M | K3-01 | Under Review |
 | [K3-03](#k3-03) | Library addresses | M | K3-02 | Under Review |
 | [K3-04](#k3-04) | Studio: Kids app part | L | K3-02 | Under Review |
-| [K3-05](#k3-05) | Library in the app, updates, taken-down books | M | K3-03, K2-04 | Not Started |
+| [K3-05](#k3-05) | Library in the app, updates, taken-down books | M | K3-03, K2-04 | Under Review |
 | [K4-01](#k4-01) | Reader with all layouts | L | K3-05 | Not Started |
 | [K4-02](#k4-02) | Spots: studio editor and app | M | K4-01, K3-04 | Not Started |
 | [K4-03](#k4-03) | Progress, favourites and syncing of both | M | K4-01, K2-02 | Not Started |
@@ -298,7 +298,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Covers kept on the phone; new release beside the old one; a retired book is withdrawn with an alert |
 | Tests | Cut network in the middle; book retired; two phones |
 | Accepted when | CON-3, 4, 6; journey J8 |
-| State | Not Started |
+| State | Under Review |
 
 ## K4: Story books
 
