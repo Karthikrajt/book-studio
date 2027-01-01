@@ -79,7 +79,11 @@ test('the owner sets up the New Year with a live preview, and from here on the w
   const bad = strict(page);
   await signIn(page);
   await page.goto('/admin/#/setup');
+  // The menu at the side stays short: Setup's own pages are only on the page Setup, which stays marked while one is open.
+  await expect(page.locator('.side').getByRole('link', { name: 'Store details' })).toHaveCount(0);
   await page.getByRole('link', { name: /^New Year The countdown/ }).click();
+  await expect(page.locator('.side .room[aria-current]')).toHaveText('Setup');
+  await expect(page.locator('main .back')).toBeVisible();
   await expect(page.getByLabel('The New Year begins')).toHaveValue('2027-01-01T00:00');
   // The page's own starting values are the server's.
   const now = await (await page.request.get(`${API}/new-year`)).json();
@@ -354,18 +358,38 @@ test('a customer registers, orders with a code, pays, follows the parcel, review
   const badTeam = strict(team);
   await signIn(team);
   await team.goto('/admin/#/orders');
+  // Five filters, and the other states behind "More".
+  await expect(team.locator('.chips .chip')).toHaveText(['All', 'To pack', 'Packed', 'On the way', 'Returns']);
+  await team.getByLabel('More').click();
+  await team.getByRole('option', { name: 'Cancelled' }).click();
+  await expect(team.getByRole('link', { name: order })).toHaveCount(0);
+  await expect(team.locator('.chips .pill')).toHaveClass(/\bon\b/);
+  await expect(team.locator('.chips .chip[aria-pressed=true]')).toHaveCount(0);
+  await team.getByRole('button', { name: 'To pack' }).click();
+  await expect(team.locator('.chips .pill')).not.toHaveClass(/\bon\b/);
   await team.getByRole('link', { name: order }).click();
-  await team.getByRole('button', { name: 'New parcel' }).click();
+  const next = team.getByRole('region', { name: 'Next step' });
+  await expect(next.getByRole('heading', { name: 'Ready to pack' })).toBeVisible();
+  await next.getByRole('button', { name: 'New parcel' }).click();
   for (const [label, value] of [['Length (cm)', '30'], ['Width (cm)', '22'], ['Height (cm)', '2'], ['Courier', 'India Post'], ['Tracking number', 'EN123456789IN']]) await team.getByLabel(label).fill(value);
   await team.getByRole('button', { name: 'Make the parcel' }).click();
-  await team.getByRole('button', { name: 'Mark: Shipped' }).last().click();
-  await expect(team.getByRole('button', { name: 'Mark: Delivered' }).last()).toBeVisible();
+  await expect(next.getByRole('heading', { name: 'Packed for India Post' })).toBeVisible();
+  await next.getByRole('button', { name: 'It was sent' }).click();
+  await expect(next.getByRole('heading', { name: 'On its way with India Post' })).toBeVisible();
+  await expect(next).toContainText('Tracking number EN123456789IN, sent on');
+  // The rare steps are one tap away.
+  await expect(next.getByRole('button', { name: 'It couldn’t be delivered' })).toHaveCount(0);
+  await next.getByRole('button', { name: 'Something else happened' }).click();
+  await expect(next.getByRole('button', { name: 'It is coming back undelivered' })).toBeVisible();
+  await next.getByRole('button', { name: 'It couldn’t be delivered' }).click();
+  await expect(next.getByRole('heading', { name: 'India Post couldn’t deliver it' })).toBeVisible();
   await shot(team, 'admin-order');
   await page.goto('/#/account');
   await page.getByRole('link', { name: `Open order ${order}` }).click();
   await expect(page.getByText('EN123456789IN')).toBeVisible();
-  await team.getByRole('button', { name: 'Mark: Delivered' }).last().click();
+  await next.getByRole('button', { name: 'It was delivered' }).click();
   await expect(team.locator('.head .tag')).toHaveText('Delivered');
+  await expect(next).toHaveCount(0);
 
   await page.reload();
   await page.getByText(`Write a review of ${PRODUCT}`).click();
@@ -385,14 +409,14 @@ test('a customer registers, orders with a code, pays, follows the parcel, review
   await expect(page.getByText('Return: we look at it')).toBeVisible();
   await team.goto('/admin/#/orders');
   await team.getByRole('link', { name: order }).click();
-  await team.getByRole('button', { name: 'Agree' }).click();
+  await next.getByRole('button', { name: 'Agree' }).click();
   await team.getByLabel(/What shall the buyer do now/).fill('Please send it back.');
   await team.getByRole('dialog').getByRole('button', { name: 'Agree' }).click();
-  await team.getByRole('button', { name: 'The goods are back' }).click();
+  await next.getByRole('button', { name: 'The goods are back' }).click();
   await team.getByLabel(/damaged, of 1/).fill('1');
   await team.getByRole('button', { name: 'Book them in' }).click();
   await expect(team.locator('.head .tag')).toHaveText('Returned');
-  await team.getByRole('button', { name: 'Send money back' }).click();
+  await next.getByRole('button', { name: 'Send money back' }).click();
   await team.getByLabel('Why').fill('Torn pages');
   await team.getByRole('button', { name: 'Send it back' }).click();
   await expect(team.locator('.head .tag')).toHaveText('Refunded');
@@ -401,6 +425,19 @@ test('a customer registers, orders with a code, pays, follows the parcel, review
   await team.goto('/admin/#/inventory');
   await expect(team.locator('td[data-label="Free to sell"]')).toContainText('2');
   await expect(team.locator('td[data-label="Damaged"]')).toContainText('1');
+
+  // Closing an account is on the customer's own page, and asks first.
+  await team.goto('/admin/#/customers');
+  await expect(team.getByRole('button', { name: 'Close the account' })).toHaveCount(0);
+  await team.getByRole('link', { name: 'Asha Kumar' }).click();
+  await team.getByRole('button', { name: 'Close the account' }).click();
+  await team.getByRole('dialog').getByRole('button', { name: 'Close the account' }).click();
+  await expect(team.locator('.head .tag')).toHaveText('Closed');
+  await team.getByRole('button', { name: 'Open it again' }).click();
+  await team.getByRole('dialog').getByRole('button', { name: 'Open it again' }).click();
+  await expect(team.locator('.head .tag')).toHaveText('Open');
+  await team.getByRole('link', { name: 'See the orders' }).click();
+  await expect(team.getByRole('link', { name: order })).toBeVisible();
   expect(bad).toEqual([]);
   expect(badTeam).toEqual([]);
 });
@@ -460,10 +497,14 @@ for (const [size, view] of [['computer', { viewport: { width: 1280, height: 800 
     const page = await (await browser.newContext({ baseURL: 'http://localhost:4181', ...view })).newPage();
     const bad = strict(page);
     await signIn(page);
-    const pages = [...new Set(await page.locator('.side nav a').evaluateAll(links => links.map(a => a.getAttribute('href'))))];
+    const addresses = list => list.evaluateAll(links => links.map(a => a.getAttribute('href')));
+    const menu = await addresses(page.locator('.side nav a'));
+    await page.goto('/admin/#/setup');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Your shop', 'Connections and email', 'Team and sign-in', 'This device']);
+    const pages = [...new Set([...menu, ...await addresses(page.locator('.jobs a[href^="#/"]'))])];
     expect(pages.length).toBeGreaterThan(28);
     const first = async list => (await (await page.request.get(`${API}/${list}`)).json()).items.at(-1).id;
-    for (const address of [...pages, '#/setup', '#/me', `#/orders/${await first('orders')}`, `#/products/${await first('products')}`, '#/products/new', '#/places/33']) {
+    for (const address of [...pages, '#/setup', '#/me', `#/orders/${await first('orders')}`, `#/customers/${await first('customers')}`, `#/products/${await first('products')}`, '#/products/new', '#/places/33']) {
       await page.goto(`/admin/${address}`);
       await expect(page.locator('main h1')).toBeVisible();
       await expect(page.locator('main .loading')).toHaveCount(0);

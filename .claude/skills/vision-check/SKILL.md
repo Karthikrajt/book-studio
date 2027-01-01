@@ -21,10 +21,10 @@ With no input, check the work at hand: the newest `specs/NNN-*` folder and the c
 
 ## Steps
 
-1. Read `docs/VISION.md` (parts V1 to V7, and the limits) and `.specify/memory/constitution.md`. Read them each time;
+1. Read `docs/VISION.md` (parts V1 to V8, and the limits) and `.specify/memory/constitution.md`. Read them each time;
    don't work from memory, because the owner may have changed them.
 2. Read the thing being checked. For a pull request, read the diff, not only its description.
-3. **Name the part it serves** (V1 to V7) and say how, in one sentence. Repairs, security and backups count as serving the
+3. **Name the part it serves** (V1 to V8) and say how, in one sentence. Repairs, security and backups count as serving the
    part they protect. If no part fits, it is off course.
 4. **Ask the questions below.** Skip the ones that don't apply. Answer from evidence: a file, a number, a source.
    Write "unknown" when there is none.

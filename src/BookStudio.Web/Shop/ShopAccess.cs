@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using BookStudio.Core.Shop;
 using BookStudio.Infrastructure.Shop;
+using BookStudio.Web.Kids;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics;
@@ -42,7 +43,7 @@ public static class ShopAccess
         builder.Services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.OnRejected = async (c, cancellationToken) => await Problem(StatusCodes.Status429TooManyRequests, "Too many tries. Please wait a minute.").ExecuteAsync(c.HttpContext);
+            o.OnRejected = async (c, cancellationToken) => await (c.HttpContext.IsKidsApi() ? KidsApi.TooFast(c.HttpContext) : Problem(StatusCodes.Status429TooManyRequests, "Too many tries. Please wait a minute.")).ExecuteAsync(c.HttpContext);
             FixedWindowRateLimiterOptions PerMinute(int n) => new() { PermitLimit = n, Window = TimeSpan.FromMinutes(1) };
             static string Ip(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
             o.AddPolicy(StrictLimit, http => RateLimitPartition.GetFixedWindowLimiter(Ip(http), _ => PerMinute(strict)));
@@ -135,11 +136,11 @@ public static class ShopAccess
     public static IResult Problem(int status, string message, string? field = null) =>
         Results.Problem(message, statusCode: status, extensions: field is null ? null : new Dictionary<string, object?> { ["field"] = field });
 
-    /// <summary>For everything under /api: answers in JSON, never a page; no other site can make a visitor's browser
+    /// <summary>For everything under /api except the kids' app: answers in JSON, never a page; no other site can make a visitor's browser
     /// change something; and a failure shows its message only when the message was written for people.</summary>
     public static void UseShopApi(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {
-        if (!http.Request.Path.StartsWithSegments("/api"))
+        if (!http.Request.Path.StartsWithSegments("/api") || http.IsKidsApi()) // The kids' app has its own rules: it has no cookies to protect.
         {
             await next(http);
             return;

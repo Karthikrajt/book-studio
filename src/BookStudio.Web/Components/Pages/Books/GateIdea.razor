@@ -6,7 +6,7 @@
 @using BookStudio.Infrastructure.Settings
 @inherits StudioPage
 
-<PageTitle>Gate 1 · Book Studio</PageTitle>
+<PageTitle>Check the plan · Book Studio</PageTitle>
 
 @if (book is null)
 {
@@ -17,14 +17,27 @@ else
     <div class="page">
         <PageHeader BackHref="ideas" BackLabel="Ideas" Eyebrow="@EyebrowText" Title="@HeaderTitle">
             <Info>
-                <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.TypeLabel · @book.AgeLabel · @book.Language</span></div>
+                @if (!string.IsNullOrWhiteSpace(book.Subtitle))
+                {
+                    <p>@book.Subtitle</p>
+                }
+                <div class="row">
+                    @if (book.Status != BookStatus.Idea)
+                    {
+                        <StatusChip Status="book.Status" />
+                    }
+                    <span class="muted small">@book.TypeLabel · @book.AgeLabel · @book.Language</span>
+                </div>
             </Info>
             <ChildContent>
                 <JourneyStepper Book="book" Current="plan" />
             </ChildContent>
         </PageHeader>
 
-        <Notice Error="@Error" Message="@Message" />
+        @if (!changing)
+        {
+            <Notice Error="@Error" Message="@Message" />
+        }
 
         @if (book.Status != BookStatus.Idea)
         {
@@ -55,34 +68,18 @@ else
             {
                 <Notice Error="@book.StatusNote" />
             }
+            <KeyFacts Facts="Facts" Label="Cost and size" />
+            @if (estimate > bookLimit)
+            {
+                <p class="form-error">The estimate is above this book's limit. Make the book smaller, or OK the extra spend on the book page.</p>
+            }
+
             <div class="two-col two-col-wide">
                 <div class="stack">
-                    <section class="card" aria-labelledby="info-heading">
-                        <h2 id="info-heading">Book information</h2>
-                        <p>@book.Idea</p>
-                        <div class="grid">
-                            <label class="field">
-                                <span>Title</span>
-                                <input @bind="title" @bind:event="oninput" />
-                            </label>
-                            <label class="field">
-                                <span>Subtitle</span>
-                                <input @bind="subtitle" @bind:event="oninput" />
-                            </label>
-                        </div>
-                        @if (title != book.Title || subtitle != (book.Subtitle ?? ""))
-                        {
-                            <div class="row">
-                                <button type="button" class="button button-secondary" @onclick="SaveTitleAsync" disabled="@Busy">Save title</button>
-                                <span class="small muted">Not saved yet.</span>
-                            </div>
-                        }
-                    </section>
-
                     <section class="card" aria-labelledby="list-heading">
                         <div class="card-head">
                             <h2 id="list-heading">@(collection ? "The stories" : book.Type == BookType.Comic ? "The comic script" : story ? "The story" : "Page list")</h2>
-                            <span class="muted small">@(collection ? $"{version.StoryParts.Count} stories" : $"{version.Pages.Count} {(book.Type == BookType.Comic ? "comic pages" : story ? "story pages" : book.Type == BookType.Activity ? "activity pages" : "drawings")}")</span>
+                            <span class="muted small">@Count @CountWords</span>
                         </div>
                         <StoryOutlineView Outline="@(story && !collection ? version.StoryPlan?.OutlineFor(null) : null)" />
                         <StoryReportView Report="@(Checking ? null : report)" Scoring="scoring" CheckPrice="checkPrice" Busy="@(Busy || Improving || Rewriting)" Check="CheckStoryAsync" />
@@ -195,18 +192,25 @@ else
                         }
                         else if (!story && !book.KiteSquad && book.HeroPresence != HeroPresence.None && !string.IsNullOrWhiteSpace(version.Hero))
                         {
-                            <label class="field">
-                                <span>Dishu and Ruva inside the book</span>
-                                <select value="@book.HeroPresence" @onchange="SetHeroPresenceAsync" disabled="@Busy" aria-describedby="presence-hint">
-                                    @foreach (var presence in Enum.GetValues<HeroPresence>().Where(p => p != HeroPresence.None))
-                                    {
-                                        <option value="@presence">@HeroPresenceRules.Label(presence)</option>
-                                    }
-                                </select>
-                                <span class="field-hint" id="presence-hint">@HeroPresenceRules.Hint(book.HeroPresence) The cover always has them. They are on @version.Pages.Count(p => p.WithHeroes) of @version.Pages.Count pages; tap a page's tag to change it.</span>
-                            </label>
+                            <details>
+                                <summary>Dishu and Ruva: on @version.Pages.Count(p => p.WithHeroes) of @version.Pages.Count pages</summary>
+                                <label class="field">
+                                    <span>Where they are</span>
+                                    <select value="@book.HeroPresence" @onchange="SetHeroPresenceAsync" disabled="@Busy" aria-describedby="presence-hint">
+                                        @foreach (var presence in Enum.GetValues<HeroPresence>().Where(p => p != HeroPresence.None))
+                                        {
+                                            <option value="@presence">@HeroPresenceRules.Label(presence)</option>
+                                        }
+                                    </select>
+                                    <span class="field-hint" id="presence-hint">@HeroPresenceRules.Hint(book.HeroPresence) The cover always has them. Tap a page's tag below to change only that page.</span>
+                                </label>
+                            </details>
                         }
-                        <ol class="page-list">
+                        @if (FactCount > 0)
+                        {
+                            <button type="button" class="button button-soft button-small fact-switch" aria-pressed="@(showFacts ? "true" : "false")" @onclick="() => showFacts = !showFacts">@(showFacts ? "Hide" : "Show") the “Did you know?” facts (@FactCount)</button>
+                        }
+                        <ol class="page-list plan-list">
                             @foreach (var item in version.Pages.OrderBy(p => p.Number))
                             {
                                 <li class="@(item.Flagged ? "check-bad" : "")">
@@ -294,7 +298,7 @@ else
                                             <strong>@item.Name</strong><span> · </span>
                                         }
                                         <text>@item.Subject</text>
-                                        @if (!string.IsNullOrWhiteSpace(item.Fact))
+                                        @if (showFacts && !string.IsNullOrWhiteSpace(item.Fact))
                                         {
                                             <br /><small class="muted">Did you know? @item.Fact</small>
                                         }
@@ -321,12 +325,7 @@ else
 
                 <div class="stack">
                     <section class="card" aria-labelledby="cost-heading">
-                        <h2 id="cost-heading">Cost and size</h2>
-                        <div class="stat-row">
-                            <div class="stat"><span>@(collection ? "Stories" : book.Type == BookType.Comic ? "Comic pages" : story ? "Story pages" : learning ? "Pages to write on" : book.Type == BookType.Activity ? "Activity pages" : "Drawings")</span><span class="big-number">@(collection ? version.StoryParts.Count : version.Pages.Count)</span></div>
-                            <div class="stat"><span>Estimated AI cost</span><span class="big-number">@Ui.Rupees(estimate)</span></div>
-                            <div class="stat"><span>Book limit</span><span class="big-number">@Ui.Rupees(bookLimit)</span></div>
-                        </div>
+                        <h2 id="cost-heading">@(offersFiner || offersHalfPrice ? "Choose the pictures, and what you earn" : "What one copy earns")</h2>
                         @if (offersFiner)
                         {
                             <label class="checkbox">
@@ -341,12 +340,10 @@ else
                                 <span><strong>Half-price pictures</strong><br /><span class="muted small">The AI service draws the pages at half price, but it can take up to 24 hours, and redrawing a faulty page can add another day. About @Ui.Rupees(book.HalfPricePictures ? estimate : otherSpeedEstimate) at half price, @Ui.Rupees(book.HalfPricePictures ? otherSpeedEstimate : estimate) at the normal price. If the service refuses, the app draws at the normal price and tells you. You can't change this after you approve the idea.</span></span>
                             </label>
                         }
-                        @if (estimate > bookLimit)
-                        {
-                            <p class="form-error">The estimate is above this book's limit. Make the book smaller, or OK the extra spend on the book page.</p>
-                        }
-                        <h3>What one copy earns</h3>
-                        <ProfitTable Products="products" AiCostInr="estimate" />
+                        <details>
+                            <summary>@(offersFiner || offersHalfPrice ? "What one copy earns" : "Each store, and when the cost is paid back")</summary>
+                            <ProfitTable Products="products" AiCostInr="estimate" />
+                        </details>
                     </section>
 
                     @if (sample?.Image is not null || expectSample)
@@ -384,29 +381,50 @@ else
                     }
 
                     <VisualBibleCard BookId="book.Id" Version="version" Writing="@WritingBible" Changed="AfterBibleChangeAsync" />
-
-                    <section class="card" aria-labelledby="decide-heading">
-                        <h2 id="decide-heading">Not quite right?</h2>
-                        <label class="field">
-                            <span>Note (needed for a new page list)</span>
-                            <textarea @bind="note" @bind:event="oninput" rows="2" aria-describedby="note-hint" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
-                            <span class="field-hint" id="note-hint">@(string.IsNullOrWhiteSpace(note) ? "The button below switches on when you write a note here." : "Press the button once. It takes a few minutes.")</span>
-                        </label>
-                        @if (story)
-                        {
-                            <p class="small muted">@(rewrites switch { 0 => "Not rewritten yet.", 1 => "Rewritten once.", _ => $"Rewritten {rewrites} times." }) The next rewrite costs about @Ui.Rupees(rewriteCost).</p>
-                        }
-                        <div class="row">
-                            <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || Rewriting || Checking || Improving || LookingUp || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy || Rewriting ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(Rewriting ? $"Writing the new {BookActivity.PlanName(book.Type)}…" : collection ? "New story ideas with my note" : book.Type == BookType.Comic ? "New script with my note" : story ? "New story with my note" : "New page list with my note")</button>
-                            <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
-                        </div>
-                    </section>
                 </div>
             </div>
 
-            <div class="action-bar">
-                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Rewriting || Checking || Improving || LookingUp || Held || notReady.Count > 0)" aria-busy="@(Busy ? "true" : null)">@(LookingUp ? "Looking up the facts…" : notReady.Count > 0 ? $"Tick the facts first: {notReady.Count} {(notReady.Count == 1 ? "story" : "stories")} to go" : Rewriting ? $"Writing the new {BookActivity.PlanName(book.Type)}…" : Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? "Approve and start drawing" : "Waiting for the sample…")</button>
-            </div>
+            @if (changing)
+            {
+                <ChangeIt Title="What should change?" Error="@Error" Message="@Message">
+                    <label class="field">
+                        <span>Note (needed for a new page list)</span>
+                        <textarea @bind="note" @bind:event="oninput" rows="2" aria-describedby="note-hint" placeholder="for example: more Indian village scenes, fewer flowers"></textarea>
+                        <span class="field-hint" id="note-hint">@(string.IsNullOrWhiteSpace(note) ? "The button below switches on when you write a note here." : "Press the button once. It takes a few minutes.")</span>
+                    </label>
+                    @if (story)
+                    {
+                        <p class="small muted">@(rewrites switch { 0 => "Not rewritten yet.", 1 => "Rewritten once.", _ => $"Rewritten {rewrites} times." }) The next rewrite costs about @Ui.Rupees(rewriteCost).</p>
+                    }
+                    <button type="button" class="button button-secondary" @onclick="RedoAsync" disabled="@(Busy || Rewriting || Checking || Improving || LookingUp || string.IsNullOrWhiteSpace(note))" aria-busy="@(Busy || Rewriting ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(Rewriting ? $"Writing the new {BookActivity.PlanName(book.Type)}…" : collection ? "New story ideas with my note" : book.Type == BookType.Comic ? "New script with my note" : story ? "New story with my note" : "New page list with my note")</button>
+                    <hr />
+                    <h3>Title</h3>
+                    <p class="small muted">Your idea: @book.Idea</p>
+                    <div class="grid">
+                        <label class="field">
+                            <span>Title</span>
+                            <input @bind="title" @bind:event="oninput" />
+                        </label>
+                        <label class="field">
+                            <span>Subtitle</span>
+                            <input @bind="subtitle" @bind:event="oninput" />
+                        </label>
+                    </div>
+                    @if (title != book.Title || subtitle != (book.Subtitle ?? ""))
+                    {
+                        <div class="row">
+                            <button type="button" class="button button-secondary" @onclick="SaveTitleAsync" disabled="@Busy">Save title</button>
+                            <span class="small muted">Not saved yet.</span>
+                        </div>
+                    }
+                    <hr />
+                    <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
+                </ChangeIt>
+            }
+
+            <DecisionBar @bind-Changing="changing">
+                <button type="button" class="button" @onclick="ApproveAsync" disabled="@(Busy || !Ready || Rewriting || Checking || Improving || LookingUp || Held || notReady.Count > 0)" aria-busy="@(Busy ? "true" : null)">@(LookingUp ? "Looking up the facts…" : notReady.Count > 0 ? $"Tick the facts first: {notReady.Count} {(notReady.Count == 1 ? "story" : "stories")} to go" : Rewriting ? $"Writing the new {BookActivity.PlanName(book.Type)}…" : Checking ? "Checking the story…" : Improving ? "Improving the words…" : Held ? "Not safe to approve yet" : Ready ? (collection ? "Approve and start" : "Approve and draw") : "Waiting for the sample…")</button>
+            </DecisionBar>
         }
     </div>
 }
@@ -441,7 +459,21 @@ else
 
     /// <summary>The page plan is there, and the sample drawing too when one was asked for.</summary>
     private bool Ready => version is not null && (sample?.Image is not null || !expectSample);
-    private const string EyebrowText = "Gate 1 of 3 · plan the book";
+    private const string EyebrowText = "Decision 1 of 3: the plan";
+
+    /// <summary>"Change it" is open.</summary>
+    private bool changing;
+    private bool showFacts;
+
+    /// <summary>Drawing pages with a "Did you know?" fact. An activity page shows its words in the list itself.</summary>
+    private int FactCount => story ? 0 : version!.Pages.Count(p => !string.IsNullOrWhiteSpace(p.Fact) && BookStudio.Core.Activities.ActivitySpec.Parse(p.Text) is null);
+
+    private int Count => collection ? version!.StoryParts.Count : version!.Pages.Count;
+
+    private string CountWords => collection ? "stories" : book!.Type == BookType.Comic ? "comic pages" : story ? "story pages" : learning ? "pages to write on" : book.Type == BookType.Activity ? "activity pages" : "drawings";
+
+    private IReadOnlyList<KeyFact> Facts => [new(Count.ToString(), CountWords), KeyFact.Cost(estimate, bookLimit), KeyFact.Keep(products)];
+
     private string HeaderTitle => string.IsNullOrWhiteSpace(book?.Title) ? "New idea" : book.Title;
     private decimal estimate;
     private IReadOnlyList<BookStudio.Infrastructure.Planning.ProductProfit> products = [];
@@ -669,6 +701,7 @@ else
         if (await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().RedoIdeaAsync(Id, by, note!)))
         {
             note = null;
+            changing = false;
         }
 
         await AfterRetryAsync();

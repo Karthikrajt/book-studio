@@ -12,22 +12,15 @@
             <h1 id="today-heading">@Greeting()@(name is null ? "" : $", {name}")</h1>
             <p>@Ui.Day(DateTimeOffset.UtcNow)</p>
             <p>@Summary()</p>
-            <a class="button" href="ideas/new"><Icon Name="plus" />New book</a>
         </div>
         <img src="@Assets["brand/brothers.webp"]" width="540" height="760" alt="" />
     </header>
-
-    <div class="jobs three" role="group" aria-label="Your books at a glance">
-        <a class="job" data-area="ideas" href="books?show=review"><span class="tile"><Icon Name="bell" /></span><span class="job-text">Waiting for you</span><span class="big-number">@waiting.Count</span></a>
-        <a class="job" data-area="books" href="books?show=making"><span class="tile"><Icon Name="palette" /></span><span class="job-text">Being made</span><span class="big-number">@making.Count</span></a>
-        <a class="job" data-area="money" href="books?show=live"><span class="tile"><Icon Name="store" /></span><span class="job-text">Live</span><span class="big-number">@live</span></a>
-    </div>
 
     <div class="two-col two-col-wide">
         <div class="stack">
             <section class="card" aria-labelledby="waiting-heading">
                 <div class="card-head">
-                    <h2 id="waiting-heading">Needs your decision</h2>
+                    <h2 id="waiting-heading">Waiting for your decision</h2>
                     @if (waiting.Count > 0)
                     {
                         <span class="chip chip-review">@waiting.Count</span>
@@ -41,19 +34,18 @@
                 }
                 else
                 {
+                    var first = waiting.FirstOrDefault(Ui.CanDecide);
                     <ul class="list">
                         @foreach (var book in waiting)
                         {
-                            <li>
-                                <a class="book-row" href="@Ui.NextLink(book)">
-                                    <BookCover Book="book" />
-                                    <span class="book-row-text">
-                                        <strong>@Ui.BookName(book)</strong>
-                                        <span class="muted small">@ActionText(book)</span>
-                                        <span><StatusChip Status="book.Status" /></span>
-                                    </span>
-                                    <span class="row-cta">Open<Icon Name="chevron-right" Class="icon-sm" /></span>
-                                </a>
+                            var (step, action) = Ui.Decision(book);
+                            <li class="decide" @key="book.Id">
+                                <BookCover Book="book" />
+                                <div class="decide-text">
+                                    <strong>@Ui.BookName(book)</strong>
+                                    <span class="muted small">@step</span>
+                                </div>
+                                <a class="button @(book == first ? "" : "button-soft")" href="@Ui.NextLink(book)" aria-label="@($"{action}: {Ui.BookName(book)}")">@action</a>
                             </li>
                         }
                     </ul>
@@ -120,6 +112,10 @@
                             </li>
                         }
                     </ul>
+                }
+                @if (live > 0)
+                {
+                    <p class="small"><a href="books?show=live">@(live == 1 ? "See your book in the stores" : $"See your {live} books in the stores")</a></p>
                 }
             </section>
         </div>
@@ -212,14 +208,6 @@
         (0, _) => $"{making.Count} {(making.Count == 1 ? "book is" : "books are")} being made. Nothing needs you yet.",
         (1, _) => "One book is waiting for your decision.",
         _ => $"{waiting.Count} books are waiting for your decision.",
-    };
-
-    private static string ActionText(Book book) => book.Status switch
-    {
-        BookStatus.Idea => book.CurrentVersion is null ? "Preparing the page list…" : "Check the sample page and page list",
-        BookStatus.DraftReady => "Review and edit the pages",
-        BookStatus.ListingReady => "Check the cover, description and prices",
-        _ => book.StatusNote ?? "",
     };
 
     private async Task DismissAsync(Guid id)

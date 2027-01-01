@@ -61,6 +61,24 @@ public static class Ui
         _ => $"books/{book.Id}",
     };
 
+    /// <summary>True when the owner can decide now. An idea without its page list is still being prepared.</summary>
+    public static bool CanDecide(Book book) => book.Status switch
+    {
+        BookStatus.Idea => book.CurrentVersion is not null,
+        BookStatus.DraftReady or BookStatus.ListingReady => true,
+        _ => false,
+    };
+
+    /// <summary>Which of the three decisions a waiting book is at, and the words on its button.</summary>
+    public static (string Step, string Action) Decision(Book book) => book.Status switch
+    {
+        BookStatus.Idea when !CanDecide(book) => ("Preparing the page list…", "Open"),
+        BookStatus.Idea => ("Decision 1 of 3", "Check the plan"),
+        BookStatus.DraftReady => ("Decision 2 of 3", "Check the pages"),
+        BookStatus.ListingReady => ("Decision 3 of 3", "Check the listing"),
+        _ => (Status(book.Status).Label, "Open"),
+    };
+
     public static string StoreName(Store store) => store switch
     {
         Store.Kdp => "Amazon KDP",

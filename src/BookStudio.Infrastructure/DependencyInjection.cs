@@ -11,6 +11,7 @@ using BookStudio.Infrastructure.Colouring;
 using BookStudio.Infrastructure.Data;
 using BookStudio.Infrastructure.Files;
 using BookStudio.Infrastructure.Jobs;
+using BookStudio.Infrastructure.Kids;
 using BookStudio.Infrastructure.Listings;
 using BookStudio.Infrastructure.Planning;
 using BookStudio.Infrastructure.Prompts;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         // The factory also registers the context itself as a scoped service (used by Identity and jobs).
         services.AddDbContextFactory<BookStudioDbContext>(options => options.UseNpgsql(connectionString));
         services.AddDbContextFactory<ShopDbContext>(options => ShopDbContext.Configure(options, connectionString));
+        services.AddDbContextFactory<KidsDbContext>(options => KidsDbContext.Configure(options, connectionString));
         return services;
     }
 
@@ -160,6 +162,11 @@ public static class DependencyInjection
 
         // The gift shop (specs/043-online-shop).
         services.AddShop();
+        services.AddScoped<KidsSettingsStore>();
+        services.AddScoped<KidsSessions>();
+        services.AddScoped<TitleService>();
+        services.AddScoped<ReleaseBuilder>();
+        services.AddScoped<KidsJobs>();
 
         // Job queue: Hangfire with its tables in PostgreSQL (schema "hangfire").
         var connectionString = ConnectionString(configuration);

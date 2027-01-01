@@ -57,16 +57,16 @@ small { font-size: 14px; }
 .dock a { display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 14px; color: var(--muted); font-size: 14px; line-height: 1.2; text-decoration: none; }
 .dock span { display: grid; place-items: center; width: 52px; height: 32px; border-radius: 16px; }
 .dock a[aria-current] { color: var(--navy); }
-.dock a[aria-current] span { background: var(--area); color: var(--on); }
+.dock a[aria-current] span { background: var(--sun); }
 .side { display: none; }
 .rooms { position: relative; display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
 .chips { position: relative; display: flex; gap: 8px; padding: 2px 2px 6px; border: 0; overflow-x: auto; scrollbar-width: none; }
 .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 16px; flex: none; border: 2px solid var(--sky-deep); border-radius: 22px; background: #fff; color: var(--navy); line-height: 1.2; text-decoration: none; white-space: nowrap; }
-.chip:is([aria-current], [aria-pressed=true]) { border-color: var(--area); background: var(--area); color: var(--on); }
+.chip:is([aria-current], [aria-pressed=true]) { border-color: var(--sun); background: var(--sun); }
 main { display: grid; align-content: start; gap: 18px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 16px calc(var(--dock) + 40px); }
 @media (width >= 1024px) {
   .desk { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
-  .top, .dock, .rooms, main > .back { display: none; }
+  .top, .dock, .rooms { display: none; }
   .side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; height: 100vh; padding: 18px 14px; overflow: auto; background: var(--navy); color: #fff; }
   .side > * { flex: none; }
   .side > a { justify-content: center; }
@@ -176,6 +176,8 @@ dialog::backdrop { background: #14234f8c; }
 .pill { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-left: 16px; border: 2px solid var(--sky-deep); border-radius: 22px; background: #fff; font-weight: 700; }
 .pill input:not([type=checkbox]) { width: auto; min-width: 84px; max-width: 200px; field-sizing: content; min-height: 40px; padding: 4px 34px 4px 10px; border: 0; border-radius: 20px; background-color: transparent; font-weight: 600; }
 @media (width >= 768px) { .find { flex: 1 1 300px; max-width: 420px; } .tools .chips { flex: 0 1 auto; margin: 0; padding-inline: 2px; } }
+.pill.on { border-color: var(--sun); background: var(--sun); }
+.chips:has(.pill) { flex-wrap: wrap; overflow: visible; }
 .table-box { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 10px 12px; color: var(--muted); font-size: 14px; text-align: left; white-space: nowrap; }
@@ -239,6 +241,7 @@ td.main a:hover { text-decoration: underline; }
 .sign b { padding: 8px 22px; border: 4px solid #fff; border-radius: 14px; background: var(--bad); color: #fff; font: 600 22px/1.1 var(--display); box-shadow: 0 3px 0 #14234f33; rotate: -2deg; }
 .sign.open b { background: #1d6f33; }
 @media (width >= 768px) { .front { padding: 56px 34px 0; } .front img { width: 170px; } .front h1 { font-size: 38px; } }
+.group { display: grid; gap: 10px; }
 .jobs { display: grid; gap: 10px; }
 .job { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 16px 10px 12px; border-radius: var(--corner); background: #fff; color: var(--navy); font: 600 18px/1.25 var(--display); text-decoration: none; }
 .job > span:nth-child(2) { flex: 1; }
@@ -282,6 +285,15 @@ button.job { width: 100%; border: 0; text-align: left; }
 .track .done { color: var(--navy); font-weight: 700; }
 .track .done::before { background: #1d6f33; }
 .track .done i { border-color: #1d6f33; background: #1d6f33; color: #fff; }
+
+/* Where it is, and what comes next */
+.next h2 { margin-bottom: 2px; }
+.next .rare { padding-top: 14px; border-top: 2px dashed var(--line); }
+@media (width < 640px) { .next > .actions:not(.rare) > .button { flex: 1 1 100%; } }
+@media (width >= 900px) {
+  .next { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .next > :is(.rare, .error) { grid-column: 1 / -1; }
+}
 
 /* Pictures of a product */
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }

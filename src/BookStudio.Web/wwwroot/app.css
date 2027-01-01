@@ -534,6 +534,18 @@ code {
     color: var(--primary-hover);
 }
 
+.button-soft,
+.button-soft:active {
+    --face: var(--primary-tint);
+    color: var(--primary-hover);
+    box-shadow: none;
+}
+
+.button-soft:hover {
+    background: #DCCFF8;
+    color: var(--primary-hover);
+}
+
 .button-danger-solid {
     --face: var(--bad-solid);
     --edge: #8F2118;
@@ -659,6 +671,73 @@ code {
         flex: 0 1 auto;
         min-width: 180px;
     }
+}
+
+/* The three approval pages: "Change it" beside the one main button. */
+.decision-bar > .button-secondary {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.change-it {
+    align-items: flex-start;
+}
+
+.change-it > :not(.button) {
+    width: 100%;
+}
+
+.change-it h2 {
+    scroll-margin-block: 72px 200px;
+}
+
+.change-it h2:focus,
+.select-sheet:focus {
+    outline: none;
+}
+
+.select-sheet {
+    scroll-margin-block: 72px 200px;
+}
+
+/* The numbers a decision turns on (KeyFacts). */
+.card.key-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+}
+
+.key-facts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 4px;
+    padding-inline: 12px;
+}
+
+.key-facts > div:first-child {
+    padding-left: 0;
+}
+
+.key-facts > div + div {
+    border-left: 1px solid var(--border);
+}
+
+.key-facts dt {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.key-facts dd {
+    margin: 0;
+    font-size: clamp(20px, 5.6vw, 30px);
+}
+
+.key-facts .warn dt,
+.key-facts .warn dd {
+    color: var(--warn-text);
 }
 
 /* Two-step confirmation for destructive actions (ConfirmButton). */
@@ -1048,6 +1127,14 @@ details[open] > summary::after {
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    position: relative;
+}
+
+/* A finger gets 48 px, though the tag looks small. */
+.hero-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
 }
 
 .hero-toggle.on { background: var(--primary-tint); border-color: var(--primary-tint); color: var(--primary-hover); }
@@ -1218,6 +1305,29 @@ ul.updates .check-bad::before {
         grid-template-columns: 1fr 1fr;
         column-gap: var(--space-8);
     }
+}
+
+/* The pages of a plan, each with a line above it. */
+.plan-list > li + li {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-3);
+}
+
+.plan-list > li {
+    padding-bottom: var(--space-1);
+}
+
+.fact-switch {
+    align-self: flex-start;
+}
+
+.check-list + .button {
+    margin-block: var(--space-2);
+}
+
+/* Gate 3: the cover small beside its name, so the words of the listing start sooner. */
+.cover-card .sample {
+    max-width: 168px;
 }
 
 .copy-field {
@@ -2482,65 +2592,108 @@ ul.swatches .swatch {
 /* =========================================================================================================
    22. Today
    ========================================================================================================= */
-/* The front of the studio: a row of colour pencils above a drawing table, with Dishu and Ruva. */
+/* The greeting: a low drawing table with Dishu and Ruva, so the waiting books start on the first screen. */
 .front {
-    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 10px;
-    padding: 60px 20px 0;
-    overflow: hidden;
+    padding: 16px 20px 0;
     border-radius: var(--radius-lg);
-    background: linear-gradient(#D5C1F7, #F4EDFE 86%, #E9B97F 86%);
-}
-
-.front::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 50px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 144 50'%3E%3Cg id='p'%3E%3Cpath d='M1 0h22v28L12 48 1 28z' fill='%23F4D3A6'/%3E%3Cpath d='M1 0h22v28q-3.7 5-7.3 0-3.7 5-7.4 0Q4.700 33 1 28z' fill='%23E0483E'/%3E%3Cpath d='M8.300 39h7.400L12 48z' fill='%23E0483E'/%3E%3C/g%3E%3Cg transform='translate(24)'%3E%3Cpath d='M1 0h22v22L12 42 1 22z' fill='%23F4D3A6'/%3E%3Cpath d='M1 0h22v22q-3.700 5-7.300 0-3.700 5-7.400 0Q4.700 27 1 22z' fill='%23FF9D45'/%3E%3Cpath d='M8.300 33h7.400L12 42z' fill='%23FF9D45'/%3E%3C/g%3E%3Cg transform='translate(48)'%3E%3Cpath d='M1 0h22v27L12 47 1 27z' fill='%23F4D3A6'/%3E%3Cpath d='M1 0h22v27q-3.700 5-7.300 0-3.700 5-7.400 0Q4.700 32 1 27z' fill='%23FFC845'/%3E%3Cpath d='M8.300 38h7.400L12 47z' fill='%23FFC845'/%3E%3C/g%3E%3Cg transform='translate(72)'%3E%3Cpath d='M1 0h22v20L12 40 1 20z' fill='%23F4D3A6'/%3E%3Cpath d='M1 0h22v20q-3.700 5-7.300 0-3.700 5-7.400 0Q4.700 25 1 20z' fill='%2323966F'/%3E%3Cpath d='M8.300 31h7.400L12 40z' fill='%2323966F'/%3E%3C/g%3E%3Cg transform='translate(96)'%3E%3Cpath d='M1 0h22v28L12 48 1 28z' fill='%23F4D3A6'/%3E%3Cpath d='M1 0h22v28q-3.700 5-7.300 0-3.700 5-7.400 0Q4.700 33 1 28z' fill='%232F73C9'/%3E%3Cpath d='M8.300 39h7.400L12 48z' fill='%232F73C9'/%3E%3C/g%3E%3Cg transform='translate(120)'%3E%3Cpath d='M1 0h22v24L12 44 1 24z' fill='%23F4D3A6'/%3E%3Cpath d='M1 0h22v24q-3.700 5-7.300 0-3.700 5-7.400 0Q4.700 29 1 24z' fill='%237A45CF'/%3E%3Cpath d='M8.300 35h7.400L12 44z' fill='%237A45CF'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 144px 50px repeat-x;
-    filter: drop-shadow(0 3px 2px rgba(42, 22, 80, 0.2));
+    background: linear-gradient(#D5C1F7, #F4EDFE calc(100% - 20px), #E9B97F calc(100% - 20px));
 }
 
 .front-text {
     display: grid;
-    align-content: start;
+    align-content: center;
     justify-items: start;
-    gap: 6px;
-    padding-bottom: 60px;
-}
-
-.front-text .button {
-    margin-top: 8px;
+    gap: 2px;
+    padding-bottom: 34px;
 }
 
 .front h1 {
-    font-size: 28px;
+    font-size: 24px;
 }
 
 .front img {
     align-self: end;
-    width: 128px;
+    width: 82px;
     height: auto;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
 }
 
 @media (min-width: 768px) {
     .front {
-        padding: 66px 34px 0;
+        padding: 18px 26px 0;
     }
 
     .front h1 {
-        font-size: 38px;
+        font-size: 32px;
     }
 
     .front img {
-        width: 178px;
+        width: 96px;
     }
 }
 
-/* Coloured tiles that lead somewhere: the three numbers on Today, what waits on Ideas, the parts of Settings. */
+/* One waiting book: its cover, which decision it is at, and a button that says what to do. Pressing anywhere on it opens the book. */
+.decide {
+    position: relative;
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.decide .cover {
+    grid-row: 1 / 3;
+    align-self: start;
+    border-radius: 3px 8px 8px 3px;
+}
+
+.decide .cover-placeholder {
+    font-size: 0;
+}
+
+.decide-text {
+    display: grid;
+    gap: 2px;
+}
+
+.decide strong {
+    font: 600 18px/1.3 var(--font-heading);
+    overflow-wrap: anywhere;
+}
+
+.decide .button {
+    position: static;
+}
+
+.decide .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+/* The button must not become the frame of its own ::after while it is pressed, or the rest of the row would stop leading anywhere. */
+.decide .button:active {
+    translate: none;
+}
+
+.decide:hover strong {
+    color: var(--primary);
+}
+
+@media (min-width: 600px) {
+    .decide {
+        grid-template-columns: 66px minmax(0, 1fr) auto;
+    }
+
+    .decide .cover {
+        grid-row: auto;
+    }
+}
+
+/* Coloured tiles that lead somewhere: what waits on Ideas, the parts of Settings. */
 .tile {
     display: grid;
     place-items: center;
@@ -2597,10 +2750,6 @@ ul.swatches .swatch {
 @media (min-width: 768px) {
     .jobs {
         grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    }
-
-    .jobs.three {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -2856,6 +3005,11 @@ button.wizard-step:hover {
 .journey-step {
     position: relative;
     min-width: 0;
+}
+
+/* On a phone the strip opens at the step this screen shows, with the one before it in view (browsers that don't know this start at the first step). */
+.journey-step:has(+ .here) {
+    scroll-initial-target: nearest;
 }
 
 .journey-link {
@@ -3494,3 +3648,41 @@ a.journey-link:hover {
 .example-strip { display: grid; grid-template-columns: 1fr 26%; gap: 12px; align-items: center; }
 .example-words { display: grid; gap: 4px; min-width: 0; }
 .example-page img { display: block; width: 100%; aspect-ratio: auto; border: 1px solid var(--border); border-radius: 6px; background: #FFFFFF; }
+
+/* =========================================================================================================
+   Kids app: the pages of a copy side by side, each as wide as on a phone
+   ========================================================================================================= */
+.phone-strip {
+    display: flex;
+    gap: var(--space-3);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+}
+
+.phone-page {
+    flex: 0 0 min(280px, 78vw);
+    margin: 0;
+    scroll-snap-align: start;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--surface);
+}
+
+.phone-page img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    background: #fff;
+}
+
+.phone-page figcaption {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.phone-words {
+    white-space: pre-line;
+}

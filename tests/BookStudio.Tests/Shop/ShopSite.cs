@@ -33,6 +33,7 @@ public sealed class ShopSite : IAsyncLifetime
     private WebApplicationFactory<Program> app = null!;
     public FakeGateway Gateway { get; } = new();
     public PretendGoogle Google { get; } = new();
+    public int KidsReadsPerMinute { get; init; } = 100000;
 
     public async Task InitializeAsync()
     {
@@ -53,11 +54,11 @@ public sealed class ShopSite : IAsyncLifetime
             foreach (var (key, value) in new Dictionary<string, string>
             {
                 ["ConnectionStrings:Default"] = database.ConnectionString, ["Files:Root"] = Path.Combine(folder, "files"), ["Ai:Provider"] = "Fake", ["Setup:CodePath"] = Path.Combine(folder, "code.txt"), ["Shop:Path"] = Path.Combine(folder, "shop"),
-                ["Shop:StrictPerMinute"] = "100000", ["Shop:razorpay:Enabled"] = "true", ["Shop:razorpay:KeyId"] = "rzp_test_abc", ["Shop:razorpay:KeySecret"] = ShopWorld.KeySecret, ["Shop:razorpay:WebhookSecret"] = ShopWorld.WebhookSecret,
+                ["Shop:StrictPerMinute"] = "100000", ["Kids:SignInsPerMinute"] = "100000", ["Kids:ReadsPerMinute"] = KidsReadsPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture), ["Shop:razorpay:Enabled"] = "true", ["Shop:razorpay:KeyId"] = "rzp_test_abc", ["Shop:razorpay:KeySecret"] = ShopWorld.KeySecret, ["Shop:razorpay:WebhookSecret"] = ShopWorld.WebhookSecret,
                 ["Shop:google:Enabled"] = "true", ["Shop:google:ClientId"] = PretendGoogle.ClientId, ["Shop:google:ClientSecret"] = "secret", ["Shop:google:Authority"] = Google.Address,
             }) b.UseSetting(key, value);
             b.UseEnvironment("Testing");
-            b.ConfigureTestServices(s => s.AddSingleton<IPaymentGateway>(Gateway));
+            b.ConfigureTestServices(s => s.AddSingleton<IPaymentGateway>(Gateway).AddSingleton<Hangfire.IBackgroundJobClient>(new RecordingJobClient())); // No worker runs here.
         });
         await RunAsync(sp => sp.GetRequiredService<ShopSettingsStore>().SaveAsync(ShopWorld.OpenStore()));
         await RunAsync(sp => sp.GetRequiredService<ShopSettingsStore>().SaveNewYearAsync(new NewYearSettings { OnlyCountdown = false })); // Open for everybody, on every day of the year.
@@ -79,11 +80,15 @@ public sealed class ShopSite : IAsyncLifetime
 
     /// <summary>Every address of the admin's API, with a number in place of each name in it.</summary>
     public List<(string Method, string Path)> AdminAddresses() =>
+        [.. Addresses("/api/v1/admin/").Select(a => (a.Method, System.Text.RegularExpressions.Regex.Replace(a.Path, @"\{[^}]+\}", Guid.Empty.ToString())))];
+
+    /// <summary>Every address below this one, as it is written in the code.</summary>
+    public List<(string Method, string Path)> Addresses(string below) =>
         [.. from endpoint in app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             let path = "/" + endpoint.RoutePattern.RawText!.Trim('/')
-            where path.StartsWith("/api/v1/admin/", StringComparison.Ordinal)
+            where path.StartsWith(below, StringComparison.Ordinal)
             from method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? []
-            select (method, System.Text.RegularExpressions.Regex.Replace(path, @"\{[^}]+\}", Guid.Empty.ToString()))];
+            select (method, path)];
 
     /// <summary>A browser with its own cookies, that sends what the shop's own pages send.</summary>
     public HttpClient Browser(bool ownHeader = true)
@@ -169,6 +174,21 @@ public sealed class PretendGoogle : IAsyncDisposable
         return code;
     }
 
+    /// <summary>The signed statement a phone gets from Google directly.</summary>
+    public string Statement(string subject, string email, string nonce, bool verified = true, Action<Dictionary<string, object>>? spoil = null)
+    {
+        codes.Remove(Expect(subject, email, verified, nonce, "", spoil), out var asked);
+        asked.Claims["jti"] = Guid.NewGuid().ToString(); // Google never makes the same statement twice.
+        return Sign(asked.Claims);
+    }
+
+    private string Sign(Dictionary<string, object> claims)
+    {
+        using var other = RSA.Create(2048);
+        var signer = new SigningCredentials(new RsaSecurityKey(claims.Remove("forged") ? other : key) { KeyId = "k1", CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256);
+        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(JsonSerializer.Serialize(claims), signer);
+    }
+
     public async Task StartAsync()
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -181,9 +201,7 @@ public sealed class PretendGoogle : IAsyncDisposable
             var form = await request.ReadFormAsync();
             var known = codes.Remove(form["code"].ToString(), out var asked);
             if (!known || Base64UrlEncoder.Encode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(form["code_verifier"].ToString()))) != asked.Challenge) return Results.Json(new { error = "invalid_grant" }, statusCode: 400);
-            using var other = RSA.Create(2048);
-            var signer = new SigningCredentials(new RsaSecurityKey(asked.Claims.Remove("forged") ? other : key) { KeyId = "k1", CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256);
-            return Results.Json(new { access_token = "x", id_token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(JsonSerializer.Serialize(asked.Claims), signer) });
+            return Results.Json(new { access_token = "x", id_token = Sign(asked.Claims) });
         });
         await app.StartAsync();
         Address = app.Urls.First();

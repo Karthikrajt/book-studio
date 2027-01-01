@@ -1,20 +1,22 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { call, link, post } from '../api.js';
 import { STATUS as SHOWN } from '../rules.js';
+import { HAPPENED, orderNext, parcelNext } from './steps.js';
 import { Card, Do, Facts, Field, Form, Head, Icon, Input, List, Load, Open, Problem, Sure, Table, Tag, date, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
 
 const STATUS = Object.keys(SHOWN);
 const PARCEL = ['Pending', 'ShipmentCreated', 'AwbGenerated', 'PickupScheduled', 'Shipped', 'InTransit', 'OutForDelivery', 'Delivered', 'DeliveryFailed', 'ReturnRequested', 'ReturnInTransit', 'Returned', 'RtoInitiated', 'RtoDelivered', 'Cancelled'];
 
-/** What the team looks for most stands first. */
-const NAMES = { Confirmed: 'To pack', Packed: 'Packed', Shipped: 'On the way', PendingPayment: 'Not paid', ReturnRequested: 'Returns' };
-const CHOOSE = [['', 'All'], ...Object.entries(NAMES), ...options(STATUS.filter(s => !NAMES[s]))];
+/** What the team looks for most stands first; the other states are behind "More". */
+const FIRST = { Confirmed: 'To pack', Packed: 'Packed', Shipped: 'On the way', ReturnRequested: 'Returns' };
+const CHOOSE = [['', 'All'], ...Object.entries(FIRST)];
+const MORE = [['', 'Other states'], ['PendingPayment', 'Not paid'], ...options(STATUS.filter(s => !FIRST[s] && s !== 'PendingPayment'))];
 export function Orders({ query }) {
   const customer = query.get('customer');
   return (
     <>
       <Head title="Orders">{customer && <a className="button line" href="#/orders">Show all</a>}</Head>
-      <List path={`/admin/orders${customer ? `?customer=${encodeURIComponent(customer)}` : ''}`} label="Orders" search="Number, name, email or phone" query={query} filters={[['status', 'Status', CHOOSE, true]]} empty="No orders yet. The first one shows here, and in your notifications."
+      <List path={`/admin/orders${customer ? `?customer=${encodeURIComponent(customer)}` : ''}`} label="Orders" search="Number, name, email or phone" query={query} filters={[['status', 'Status', CHOOSE, MORE]]} empty="No orders yet. The first one shows here, and in your notifications."
         columns={[
           ['Order', o => <><a href={`#/orders/${o.id}`}><b>{o.number}</b></a><small>{time(o.createdAt)}</small></>], ['Buyer', o => <>{o.name}<small>{o.email}</small></>, 'bare'], ['Status', o => <Tag of={o.status} />],
           ['Pieces', o => o.pieces, 'num'], ['Total', o => <>{money(o.total)}{o.refunded > 0 && <small>{money(o.refunded)} sent back</small>}</>, 'num'], ['Goes to', o => (o.needsDelivery ? o.city : 'Download')],
@@ -24,24 +26,46 @@ export function Orders({ query }) {
 }
 
 const STEP = { send: 'Send to the courier again', awb: 'Get a tracking number', label: 'Make the label', manifest: 'Make the handover list', track: 'Ask where it is' };
-function Parcel({ p, reload }) {
-  const { may, say } = useDesk();
-  const [error, setError] = useState(null);
+/** Everything that can be done with a parcel now: [key, label, how]. how: work (a button), form (a button with a form) or sure (a button that asks first). */
+function parcelActs(p, { may, say }, reload) {
+  if (!may('shipping.edit')) return [];
   const step = (name, body) => async () => { try { await post(`/admin/shipments/${p.id}/${name}`, body); say('Done.'); } finally { reload(); } };
+  return [
+    ...p.steps.filter(s => STEP[s]).map(s => [s, STEP[s], { work: step(s, s === 'awb' ? { courierId: null } : undefined) }]),
+    p.steps.includes('pickup') && ['pickup', 'Order the pickup', { form: close => <Form fields={[['at', 'When', { type: 'moment', required: true, wide: true }]]} start={{ at: new Date(Date.now() + 864e5).toISOString() }} button="Order it" onSave={v => post(`/admin/shipments/${p.id}/pickup`, v)} onDone={() => { close(); reload(); }} /> }],
+    ...p.say.map(s => [s, HAPPENED[s], { work: step('say', { status: s }) }]),
+    p.steps.includes('cancel') && ['cancel', 'Cancel the parcel', { sure: async () => { await post(`/admin/shipments/${p.id}/cancel`); reload(); } }],
+  ].filter(Boolean);
+}
+/** One main button, and the rare ones behind "Something else happened". */
+function Acts({ acts, main, children }) {
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState(null);
+  const id = useId();
+  const draw = ([key, label, { work, form, sure, wide }], className) => (form ? <Open key={key} label={label} wide={wide} className={className}>{form}</Open> : sure ? <Sure key={key} label={label} className={className} work={sure} /> : <Do key={key} className={className} onError={setError} work={work}>{label}</Do>);
+  const first = acts.find(a => a[0] === main);
+  const others = acts.filter(a => a !== first);
+  return (
+    <>
+      <div className="actions">
+        {children}
+        {first && draw(first, main === 'track' ? 'button line' : 'button')}
+        {others.length > 0 && <button type="button" className="button line" aria-expanded={more} aria-controls={id} onClick={() => setMore(!more)}>{more ? 'Close' : 'Something else happened'}</button>}
+      </div>
+      <Problem error={error} />
+      {more && <div className="actions rare" id={id}>{others.map(a => draw(a, 'button small line'))}</div>}
+    </>
+  );
+}
+/** first: this parcel is the one in the order's next step, so its buttons stand there. */
+function Parcel({ p, reload, first }) {
+  const acts = parcelActs(p, useDesk(), reload);
   return (
     <Card title={`${p.isReturn ? 'Return parcel' : 'Parcel'}: ${p.courierName || p.providerName}`}>
       <p><Tag of={p.status} /></p>
-      {p.lastError && <p className="error">{p.lastError}</p>}
+      {!first && p.lastError && <p className="error">{p.lastError}</p>}
       <Facts rows={[['Tracking number', p.awb], ['Follow it', p.trackingUrl && <a key="t" href={p.trackingUrl} target="_blank" rel="noreferrer">At the courier</a>], ['Papers', (p.labelUrl || p.manifestUrl) && <span key="p" className="actions">{p.labelUrl && <a href={p.labelUrl} target="_blank" rel="noreferrer">Label</a>}{p.manifestUrl && <a href={p.manifestUrl} target="_blank" rel="noreferrer">Handover list</a>}</span>], ['Pickup', p.pickupAt && date(p.pickupAt)], ['Packed size', `${p.weightGrams} g, ${p.lengthCm} × ${p.widthCm} × ${p.heightCm} cm`], ['Cost', p.cost && money(p.cost)], ['From', p.warehouse]]} />
-      {may('shipping.edit') && (
-        <div className="actions">
-          {p.steps.filter(s => STEP[s]).map(s => <Do key={s} className="button small" onError={setError} work={step(s, s === 'awb' ? { courierId: null } : undefined)}>{STEP[s]}</Do>)}
-          {p.steps.includes('pickup') && <Open label="Order the pickup" className="button small">{close => <Form fields={[['at', 'When', { type: 'moment', required: true, wide: true }]]} start={{ at: new Date(Date.now() + 864e5).toISOString() }} button="Order it" onSave={v => post(`/admin/shipments/${p.id}/pickup`, v)} onDone={() => { close(); reload(); }} />}</Open>}
-          {p.say.map(s => <Do key={s} className="button small line" onError={setError} work={step('say', { status: s })}>Mark: {words(s)}</Do>)}
-          {p.steps.includes('cancel') && <Sure className="plain" label="Cancel the parcel" work={async () => { await post(`/admin/shipments/${p.id}/cancel`); reload(); }} />}
-        </div>
-      )}
-      <Problem error={error} />
+      {!first && acts.length > 0 && <Acts key={p.status} acts={acts} main={parcelNext(p)} />}
       {p.news.length > 0 && <details><summary>News from the courier</summary><ul className="log">{p.news.map((n, i) => <li key={i}><span>{n.words}{n.place && `, ${n.place}`}</span><small>{time(n.at)}</small></li>)}</ul></details>}
     </Card>
   );
@@ -99,22 +123,46 @@ function Track({ o }) {
   return at < 0 ? null : <ol className="track" aria-label="How far it is">{way.map(([name], i) => <li key={name} className={i <= at ? 'done' : undefined} aria-current={i === at ? 'step' : undefined}><i>{i <= at && <Icon name="tick" />}</i>{name}</li>)}</ol>;
 }
 
+/** Where the order is, in one line, and the step that comes next. */
+function Next({ o, step, reload, refund }) {
+  const desk = useDesk();
+  const { may } = desk;
+  const { parcel: p, main, back } = step;
+  const packing = may('shipping.edit') && o.needsDelivery && ['Confirmed', 'Processing', 'Packed'].includes(o.status);
+  const acts = [
+    ...(p ? parcelActs(p, desk, reload) : []),
+    packing && ['new', 'New parcel', { wide: true, form: close => <NewParcel o={o} back={false} close={close} reload={reload} /> }],
+    may('shipping.edit') && o.status === 'ReturnRequested' && o.returns.some(r => r.status === 'Approved') && ['fetch', 'Fetch the return', { wide: true, form: close => <NewParcel o={o} back close={close} reload={reload} /> }],
+    ...(may('orders.edit') ? o.next : []).map(s => [`to-${s}`, s === main ? HAPPENED[s] : `Mark the order: ${words(s)}`, { work: async () => { await post(`/admin/orders/${o.id}/move`, { to: s }); reload(); } }]),
+  ].filter(Boolean);
+  const sent = p?.news.findLast(n => n.status === 'Shipped');
+  const line = p && [p.awb && `Tracking number ${p.awb}`, sent && `sent on ${date(sent.at)}`].filter(Boolean).join(', ');
+  return (
+    <Card className="next" aria-label="Next step">
+      <div><h2>{step.title}</h2>{line && <p>{line}</p>}{step.text && <p className={p ? 'error' : undefined}>{step.text}</p>}</div>
+      <Acts acts={acts} main={p ? parcelNext(p) : main === 'new' ? 'new' : `to-${main}`}>
+        {main === 'return' && <ReturnDo r={back} o={o} reload={reload} />}
+        {main === 'refund' && refund('button')}
+      </Acts>
+    </Card>
+  );
+}
+
 export function Order({ id }) {
   const { may, say } = useDesk();
   return (
     <Load path={`/admin/orders/${id}`}>{(o, reload) => {
       const a = o.address;
-      const agreed = o.status === 'ReturnRequested' && o.returns.some(r => r.status === 'Approved');
+      const step = orderNext(o);
+      const refund = className => <Open label="Send money back" className={className}>{close => <Form start={{ amount: o.refundable, reason: '' }} fields={[['amount', 'Amount (₹)', { type: 'number', step: 0.01, max: o.refundable, required: true, hint: `At most ${money(o.refundable)}` }], ['reason', 'Why', { required: true, wide: true, maxLength: 400 }]]} button="Send it back" done="The refund is on its way." onSave={async v => { const r = await post(`/admin/orders/${id}/refund`, v); if (r.error) throw new Error(`Razorpay said: ${r.error}. We try again by ourselves.`); }} onDone={() => { close(); reload(); }} />}</Open>;
       return (
         <>
           <Head title={`Order ${o.number}`} back={['#/orders', 'Orders']} tag={<Tag of={o.status} />}>
-            {may('orders.edit') && o.next.map(s => <Do key={s} className="button" onError={e => e && say(e.message)} work={async () => { await post(`/admin/orders/${id}/move`, { to: s }); reload(); }}>Mark: {words(s)}</Do>)}
-            {may('shipping.edit') && o.needsDelivery && ['Confirmed', 'Processing', 'Packed'].includes(o.status) && <Open label="New parcel" wide className={o.parcels.some(p => p.status !== 'Cancelled') ? 'button line' : 'button'}>{close => <NewParcel o={o} back={false} close={close} reload={reload} />}</Open>}
-            {may('shipping.edit') && agreed && <Open label="Fetch the return" wide className="button line">{close => <NewParcel o={o} back close={close} reload={reload} />}</Open>}
-            {o.refundable > 0 && <Open label="Send money back" className="button line">{close => <Form start={{ amount: o.refundable, reason: '' }} fields={[['amount', 'Amount (₹)', { type: 'number', step: 0.01, max: o.refundable, required: true, hint: `At most ${money(o.refundable)}` }], ['reason', 'Why', { required: true, wide: true, maxLength: 400 }]]} button="Send it back" done="The refund is on its way." onSave={async v => { const r = await post(`/admin/orders/${id}/refund`, v); if (r.error) throw new Error(`Razorpay said: ${r.error}. We try again by ourselves.`); }} onDone={() => { close(); reload(); }} />}</Open>}
+            {o.refundable > 0 && step?.main !== 'refund' && refund('button line')}
             {may('orders.edit') && o.canCancel && <Sure label="Cancel" title="Cancel this order?" ask="Why? The buyer reads this." must danger yes="Cancel the order" text={o.paid - o.refunded > 0 ? `${money(o.paid - o.refunded)} goes back to the buyer.` : 'Nothing was paid.'} work={async reason => { await post(`/admin/orders/${id}/cancel`, { reason }); reload(); }} />}
           </Head>
           <Track o={o} />
+          {step && <Next key={`${o.status} ${o.parcels.map(p => p.status)}`} o={o} step={step} reload={reload} refund={refund} />}
           {o.cancelReason && <p className="warnings">Cancelled: {o.cancelReason}</p>}
           <div className="cols main-side">
             <div className="stack">
@@ -122,8 +170,8 @@ export function Order({ id }) {
                 <Table head={['Thing', 'How many', 'Price', 'Off', 'GST', 'Total']} rows={o.items.map(i => [<span key="n">{i.name}<small>{[i.variantName, i.sku, i.isDigital && 'file', i.hsnCode && `HSN ${i.hsnCode}`].filter(Boolean).join(', ')}</small></span>, i.quantity, money(i.unitPrice), i.discount ? money(i.discount) : '', i.taxRate ? `${i.taxRate}%` : '', money(i.total)])} />
                 <Facts rows={[['Things', money(o.subtotal)], o.discount > 0 && ['Discount', `−${money(o.discount)}${o.couponCode ? ` (${o.couponCode.startsWith('AUTO-') ? 'promotion' : o.couponCode})` : ''}`], ['Delivery', `${money(o.shipping)}${o.shippingOption ? `, ${words(o.shippingOption)}` : ''}`], o.tax > 0 && ['GST inside', money(o.tax)], ['Total', <b key="t">{money(o.total)}</b>], ['Paid', money(o.paid)], o.refunded > 0 && ['Sent back', money(o.refunded)]]} />
               </Card>
-              {o.returns.length > 0 && <Card title="Returns">{o.returns.map(r => <div className="stack" key={r.id}><p><Tag of={r.status} /> {date(r.createdAt)}</p><p>“{r.reason}”</p>{r.answer && <p className="hint">Our answer: {r.answer}</p>}<ReturnDo r={r} o={o} reload={reload} /></div>)}</Card>}
-              {o.parcels.map(p => <Parcel key={p.id} p={p} reload={reload} />)}
+              {o.returns.length > 0 && <Card title="Returns">{o.returns.map(r => <div className="stack" key={r.id}><p><Tag of={r.status} /> {date(r.createdAt)}</p><p>“{r.reason}”</p>{r.answer && <p className="hint">Our answer: {r.answer}</p>}{r !== step?.back && <ReturnDo r={r} o={o} reload={reload} />}</div>)}</Card>}
+              {o.parcels.map(p => <Parcel key={p.id} p={p} reload={reload} first={p === step?.parcel} />)}
               {o.payments.length > 0 && <Card title="Payments"><Table head={['When', 'Amount', 'Way', 'Status', 'Razorpay']} rows={o.payments.map(p => [time(p.createdAt), money(p.amount), p.method, <span key="s"><Tag of={p.status} />{!p.live && <small>test mode</small>}{p.error && <small className="error">{p.error}</small>}</span>, p.providerPaymentId ?? p.providerOrderId])} /></Card>}
               {o.refunds.length > 0 && <Card title="Money sent back"><Table head={['When', 'Amount', 'Why', 'Status', 'By']} rows={o.refunds.map(r => [time(r.createdAt), money(r.amount), r.reason, <span key="s"><Tag of={r.status} />{r.error && <small className="error">{r.error}</small>}</span>, r.by])} /></Card>}
             </div>

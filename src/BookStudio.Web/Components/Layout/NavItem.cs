@@ -25,7 +25,7 @@ public static class MainMenu
         {
             Pages = [new("ideas", "Waiting"), new("ideas/daily", "Daily"), new("ideas/planner", "Planner"), new("ideas/stories", "Stories"), new("ideas/characters", "Characters"), new("ideas/things", "Things")],
         },
-        new("books", "Books", "books", true, "books"),
+        new("books", "Books", "books", true, "books") { Pages = [new("books", "All books"), new("books/kids", "Kids app")] },
         new("calendar", "Calendar", "calendar", false, "calendar"),
         new("money", "Money", "money", true, "money"),
         new("settings", "Settings", "settings", false, "settings"),

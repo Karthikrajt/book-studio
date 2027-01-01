@@ -1,0 +1,113 @@
+{
+  "@@locale": "en",
+  "appName": "Book Studio Kids",
+  "home": "Home",
+  "stories": "Stories",
+  "colour": "Colour",
+  "listen": "Listen",
+  "play": "Play",
+  "mine": "Mine",
+  "myWorld": "My creative world",
+  "hello": "Hello!",
+  "homeEmpty": "The first books are on their way.",
+  "storiesEmpty": "Stories to read will be here soon.",
+  "colourEmpty": "Pictures to colour will be here soon.",
+  "listenEmpty": "Stories to hear will be here soon.",
+  "playEmpty": "Puzzles and games will be here soon.",
+  "mineEmpty": "Your first picture will hang here.",
+  "goHome": "Go home",
+  "updateNeeded": "There is a newer app. Please ask a grown-up to update it.",
+  "grownups": "For grown-ups",
+  "gateAsk": "Please solve this to go on.",
+  "gateAnswer": "Answer",
+  "gateWrong": "Not quite. Here is a new one.",
+  "goOn": "Go on",
+  "back": "Back",
+  "account": "Account",
+  "signedInAs": "Signed in as {name}",
+  "noAccount": "You don't need an account. Everything is saved on this phone only.",
+  "signIn": "Sign in",
+  "signInGoogle": "Sign in with Google",
+  "signInWhat": "We save your name and email address, and later the progress and pictures made in this app, so that you find them on another phone. You can delete all of it here at any time.",
+  "birthYear": "Your year of birth",
+  "birthYearOdd": "Please type the year with four numbers.",
+  "tooYoung": "You can use the whole app without signing in.",
+  "signOut": "Sign out",
+  "signOutAll": "Sign out on all phones",
+  "deleteAccount": "Delete the account",
+  "deleteAsk": "Everything saved online for this app will be deleted for ever. What is on this phone stays. Google will ask you once more who you are.",
+  "keepIt": "Keep it",
+  "deleteYes": "Delete",
+  "deleted": "The account is deleted.",
+  "privacy": "Privacy",
+  "privacyText": "Without an account, no name, number or picture leaves this phone. With an account we save your name, email address and what you do in the app, only to show it on your other phones. We don't sell anything about you and don't follow children.",
+  "about": "About",
+  "version": "Version {number}",
+  "licences": "Licences",
+  "troubleNetwork": "There is no connection right now. Please try again later.",
+  "troubleBlocked": "This account is blocked. Please write to us.",
+  "troublePassword": "This email address already has an account with a password at dhiruvs.in. Sign in there once and link Google, then try again.",
+  "troubleOff": "Signing in is closed at the moment. Everything works without it.",
+  "troubleRefused": "Google couldn't confirm the account. Please try again.",
+  "troubleWrongAccount": "Please choose the Google account you are signed in with.",
+  "rowFirst": "Look here first",
+  "rowNew": "New",
+  "noBooksYet": "There is no connection yet. The books come as soon as there is one.",
+  "offline": "No connection. Books you have read open all the same.",
+  "tryAgain": "Try again",
+  "read": "Read",
+  "lookAtPages": "Look at the pages",
+  "ages": "Ages {from} to {to}",
+  "howMade": "How it was made",
+  "bookGone": "This book is no longer in the app.",
+  "moreBooks": "More books",
+  "pageOf": "{page} of {pages}",
+  "pageOn": "Next page",
+  "pageBack": "Page before",
+  "close": "Close the book",
+  "pictureOfPage": "Picture on page {page}",
+  "pictureMissing": "The picture hasn't arrived yet.",
+  "theEnd": "The end",
+  "again": "Once more",
+  "@signedInAs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@version": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@ages": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "@pageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "@pictureOfPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import { byId, cleanCart, isLive, onSale, pageOf, setCatalogue } from '../src/products.js';
 import { EMPTY_GIFT, QUESTIONS, START, addressWrong, chatLink, fit, giftDetails, giftWrong, left, priceGift, shopFrom, topicOf, wrong } from '../src/rules.js';
 import { NO_COST, market, profit, recommend, unitCost, warnings } from '../src/admin/pricing.js';
+import { orderNext, parcelNext, unpacked } from '../src/admin/steps.js';
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone-390', 'the same on every screen'));
 
@@ -128,4 +129,41 @@ test('every group of questions gets a tile, also one the owner wrote', () => {
   expect(topicOf('Returns')).toMatchObject({ short: 'Returns', icon: 'headset' });
   expect(topicOf('School visits')).toMatchObject({ short: 'School visits', icon: 'chat' });
   expect(QUESTIONS.every(([group, ask, answer]) => group.length <= 60 && ask.length <= 300 && answer.length <= 3000)).toBe(true); // the server's limits
+});
+
+const parcel = (status, more = {}) => ({ status, courierName: 'India Post', steps: [], say: [], items: [{ orderItemId: 1, quantity: 2 }], ...more });
+const sale = (status, more = {}) => ({ status, needsDelivery: true, next: [], parcels: [], returns: [], refundable: 0, items: [{ id: 1, quantity: 2 }], ...more });
+
+test('a parcel’s everyday step stands first', () => {
+  const all = ['Shipped', 'OutForDelivery', 'DeliveryFailed', 'Delivered', 'RtoInitiated'];
+  expect(parcelNext(parcel('AwbGenerated', { say: all, steps: ['cancel'] }))).toBe('Shipped');
+  expect(parcelNext(parcel('Shipped', { say: all.slice(1) }))).toBe('Delivered');
+  expect(parcelNext(parcel('RtoInitiated', { say: ['Delivered', 'RtoDelivered'] }))).toBe('RtoDelivered');
+  expect(parcelNext(parcel('ReturnRequested', { isReturn: true, say: ['ReturnInTransit', 'Returned'] }))).toBe('ReturnInTransit');
+  // With a courier of its own: the label, the pickup, the list, then only asking.
+  expect(parcelNext(parcel('Pending', { steps: ['send', 'cancel'] }))).toBe('send');
+  expect(parcelNext(parcel('AwbGenerated', { steps: ['label', 'pickup', 'track'] }))).toBe('label');
+  expect(parcelNext(parcel('AwbGenerated', { steps: ['label', 'pickup', 'track'], labelUrl: 'x' }))).toBe('pickup');
+  expect(parcelNext(parcel('InTransit', { steps: ['label', 'track'] }))).toBe('track');
+  expect(parcelNext(parcel('Delivered'))).toBe(null);
+});
+
+test('an order says where it is and what comes next', () => {
+  expect(orderNext(sale('PendingPayment'))).toMatchObject({ title: 'Waiting for payment' });
+  expect(orderNext(sale('PendingPayment')).main).toBeUndefined();
+  expect(orderNext(sale('Confirmed', { next: ['Processing', 'Packed'] }))).toMatchObject({ title: 'Ready to pack', main: 'new' });
+  expect(orderNext(sale('Confirmed', { needsDelivery: false, next: ['Processing', 'Packed', 'Delivered'] })).main).toBe('Delivered');
+  const made = parcel('AwbGenerated');
+  expect(orderNext(sale('Packed', { next: ['Shipped'], parcels: [made] }))).toMatchObject({ title: 'Packed for India Post', parcel: made });
+  // Two parcels: what isn't packed yet comes before what is already on its way.
+  const half = parcel('Shipped', { items: [{ orderItemId: 1, quantity: 1 }] });
+  expect(unpacked(sale('Packed', { parcels: [half, parcel('Cancelled')] }))).toBe(1);
+  expect(orderNext(sale('Packed', { parcels: [half] }))).toMatchObject({ title: '1 piece is still to pack', main: 'new' });
+  expect(orderNext(sale('Shipped', { parcels: [parcel('Delivered'), parcel('Shipped')] })).title).toBe('On its way with India Post');
+  expect(orderNext(sale('Shipped', { next: ['Delivered'] })).main).toBe('Delivered');
+  const [asked, agreed] = [{ status: 'Requested', reason: 'Torn' }, { status: 'Approved', reason: 'Torn' }];
+  expect(orderNext(sale('ReturnRequested', { returns: [agreed, asked] }))).toMatchObject({ main: 'return', back: asked });
+  expect(orderNext(sale('ReturnRequested', { returns: [agreed] })).title).toBe('Waiting for the goods to come back');
+  expect(orderNext(sale('Returned', { refundable: 158 })).main).toBe('refund');
+  for (const done of ['Delivered', 'Cancelled', 'Refunded', 'Returned']) expect(orderNext(sale(done))).toBe(null);
 });

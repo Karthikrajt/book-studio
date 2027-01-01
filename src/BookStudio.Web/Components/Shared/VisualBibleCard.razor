@@ -35,31 +35,34 @@
                 }
             </ul>
         }
-        <dl class="bible-list">
-            <dt>Shapes</dt><dd>@Or(bible.Shapes)</dd>
-            <dt>Lines</dt><dd>@Or(bible.LineRules)</dd>
-            <dt>Backgrounds</dt><dd>@Or(bible.Backgrounds)</dd>
-            <dt>Places that come back</dt><dd>@Or(bible.World)</dd>
-            @if (bible.PageColours)
-            {
-                <dt>Framing</dt><dd>@Or(bible.Composition)</dd>
-            }
-            <dt>Use of colour</dt><dd>@Or(bible.ColourUse)</dd>
-            <dt>@LightLabel</dt><dd>@Or(bible.Lighting)</dd>
-            <dt>Characters</dt>
-            <dd>
-                @if (bible.Characters.Count == 0)
+        <details>
+            <summary>Characters and drawing rules</summary>
+            <dl class="bible-list">
+                <dt>Shapes</dt><dd>@Or(bible.Shapes)</dd>
+                <dt>Lines</dt><dd>@Or(bible.LineRules)</dd>
+                <dt>Backgrounds</dt><dd>@Or(bible.Backgrounds)</dd>
+                <dt>Places that come back</dt><dd>@Or(bible.World)</dd>
+                @if (bible.PageColours)
                 {
-                    <span class="muted">None: each page shows its own subject.</span>
+                    <dt>Framing</dt><dd>@Or(bible.Composition)</dd>
                 }
-                @foreach (var c in bible.Characters)
-                {
-                    <div>@c.Describe()</div>
-                }
-            </dd>
-            <dt>Rules</dt><dd>@Or(string.Join("; ", bible.Rules))</dd>
-            <dt>Never show</dt><dd>@Or(string.Join("; ", bible.Avoid))</dd>
-        </dl>
+                <dt>Use of colour</dt><dd>@Or(bible.ColourUse)</dd>
+                <dt>@LightLabel</dt><dd>@Or(bible.Lighting)</dd>
+                <dt>Characters</dt>
+                <dd>
+                    @if (bible.Characters.Count == 0)
+                    {
+                        <span class="muted">None: each page shows its own subject.</span>
+                    }
+                    @foreach (var c in bible.Characters)
+                    {
+                        <div>@c.Describe()</div>
+                    }
+                </dd>
+                <dt>Rules</dt><dd>@Or(string.Join("; ", bible.Rules))</dd>
+                <dt>Never show</dt><dd>@Or(string.Join("; ", bible.Avoid))</dd>
+            </dl>
+        </details>
         @foreach (var problem in Safety.Check(bible.AllText()))
         {
             <p class="form-error">@problem</p>

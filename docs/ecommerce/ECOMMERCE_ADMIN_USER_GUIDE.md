@@ -1,7 +1,8 @@
 # Online shop: guide for the owner and the team
 
 The admin portal is at **your address + `/admin`**. On a phone, the bar at the bottom has **Home, Orders,
-Products, Customers and Setup**; the buttons at the top of a page lead to its neighbours. On a computer the same menu stands at the left. Everyone
+Products, Customers and Setup**; the buttons at the top of a page lead to its neighbours. On a computer the same menu stands at the left. **Setup** opens one
+page with all settings in four groups: Your shop, Connections and email, Team and sign-in, and This device. Everyone
 sees only the pages their role allows.
 
 ## Getting in
@@ -81,10 +82,14 @@ Only write what is true: safe ages, materials and the BIS mark of toys are your 
 
 ## An order from start to end
 
+An order's page says where the order is and shows the next step as a blue button. Anything unusual, such as a parcel that couldn't be delivered, is
+behind **Something else happened**.
+
 1. **Waiting for payment**: things are kept for 30 minutes, then given back by themselves.
 2. **Confirmed**: Razorpay has the money. The customer gets an email and the invoice. A PDF order is finished here.
 3. Open the order → **New parcel**. By hand: choose the courier's name, post it, type the number. With Shiprocket or Delhivery: see prices, get the label, order the pickup.
-4. **Packed**, then **Shipped** when the parcel leaves. With a connected courier the rest follows by itself; by hand, press what happened.
+4. **Packed**, then **Shipped** when the parcel leaves. With a connected courier the rest follows by itself; by hand, press **It was sent**,
+   and later **It was delivered**.
 5. **Delivered**. The customer can write a review and ask for a return.
 
 **Cancel** gives back the stock and all the money. **Send money back** gives back a part or all. Refunds go the way the customer paid, and the shop
@@ -92,6 +97,8 @@ never gives back more than it got.
 
 **Returns**: **Agree** or **Say no** with a reason. When it is back, **The goods are back**: say how many are good (they go on the shelf) and how many
 are damaged. Then send the money back.
+
+**Customers**: press a name to see that person's page. **Close the account** is there.
 
 ## Gift packs and questions
 

@@ -1,0 +1,13 @@
+@* The bottom bar of the three approval pages: "Change it" beside the one main button. *@
+<div class="action-bar decision-bar">
+    <button type="button" class="button button-secondary" aria-expanded="@(Changing ? "true" : "false")" aria-controls="change-it" @onclick="() => ChangingChanged.InvokeAsync(!Changing)">@(Changing ? "Close" : "Change it")</button>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public bool Changing { get; set; }
+    [Parameter] public EventCallback<bool> ChangingChanged { get; set; }
+
+    /// <summary>The main button: approve, or send what was asked for.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

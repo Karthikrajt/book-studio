@@ -73,6 +73,10 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 58 | Story videos (a short upright video from a finished story book; Wan 2.2 clips as an extra) | **Planned** 2027-01-01, waits for approval | [`specs/058-story-videos`](../specs/058-story-videos/spec.md) | M |
 | 59 | Page pictures drawn free on the owner's laptop, with words and prompts from OpenAI | **Planned** 2027-01-01, waits for a trial on the laptop | [`specs/059-laptop-pictures`](../specs/059-laptop-pictures/spec.md) | M |
 | 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
+| 61 | Book Studio's Today page redesigned: waiting books first (second page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/061-today-page`](../specs/061-today-page/spec.md) | S |
+| 62 | Book Studio's three approval pages redesigned: key facts first, "Change it" beside Approve (third page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/062-approval-pages`](../specs/062-approval-pages/spec.md) | S |
+| 63 | The shop admin's menu and Setup page redesigned: a short menu, settings in four groups (fourth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/063-admin-setup`](../specs/063-admin-setup/spec.md) | S |
+| 64 | The shop admin's orders redesigned: one clear next step, five filters, a page for each customer (fifth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/064-admin-orders`](../specs/064-admin-orders/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -624,3 +628,28 @@ production-readiness report.
 
 - The owner asked on 2027-01-01 for a design audit of the whole website and a redesign one page at a time, with a yes before each page. This is the
   first page. No server or database change, no new package. Spec: `specs/060-shop-product-pages`.
+
+### Phase 61 – Book Studio's Today page
+
+- The second page of the website redesign, chosen by the owner on 2027-01-01. No change to books, gates or the database. Spec: `specs/061-today-page`.
+
+### Phase 62 – The three approval pages
+
+- The third page of the website redesign, chosen by the owner on 2027-01-01. No change to books, gates, checks or the database. Spec: `specs/062-approval-pages`.
+
+### Phase 63 – The shop admin's menu and Setup page
+
+- The fourth page of the website redesign, chosen by the owner on 2027-01-01. Addresses, permissions and the server stay as they are. Spec: `specs/063-admin-setup`.
+
+### Phase 64 – The shop admin's orders
+
+- The fifth page of the website redesign, chosen by the owner on 2027-01-01. The steps an order can take, permissions and the server stay as they are. Spec: `specs/064-admin-orders`.
+
+### Phases 70 to 83 – Book Studio Kids, the children's phone app (first building phase approved)
+
+- The owner asked on 2027-01-01 for an audit and a full specification of a children's app (stories, colouring, listening, games, own pictures), with no code yet.
+  Everything is in [`kids-app/`](kids-app/README.md); its phases K0 to K13 are 70 to 83 here. The owner chose that signing in with Gmail is optional, for grown-ups.
+- On 2027-01-01 the owner chose "Add it and start" on a decision card: the app is part V8 of the vision, and phase 72 (K2, base and sign-in) may be built.
+  It is built (pull requests 146 and the one after it) and waits for a try on a real phone. Spec: `specs/072-kids-base`. Every later phase needs its own approval.
+- Phase 73 (K3, books in the app) is in `specs/073-kids-library`, approved on 2027-01-01.
+- The same evening the owner wrote "Do all the phase. do not wait for me": phases 73 to 82 (K3 to K12) may be built and merged one after another without a new question. Accounts, payments, the law and the first store upload stay the owner's.

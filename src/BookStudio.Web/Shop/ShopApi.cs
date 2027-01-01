@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BookStudio.Core.Common;
 using BookStudio.Core.Shop;
+using BookStudio.Infrastructure.Kids;
 using BookStudio.Infrastructure.Shop;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -253,10 +254,11 @@ public static class ShopApi
             await ShopAccess.SignInAsync(http, ShopAccess.Customer, user);
             return await MeAsync(user, users);
         });
-        mine.MapPost("/delete", async (HttpContext http, UserManager<ShopUser> users) =>
+        mine.MapPost("/delete", async (HttpContext http, UserManager<ShopUser> users, KidsSessions kids, CancellationToken ct) =>
         {
             var user = await UserAsync(http, users);
             if (user.IsStaff) throw new ShopRuleException("A team member's account can only be removed in the admin portal.");
+            await kids.ForgetAsync(user.Id, ct); // The same account opens the kids' app.
             ShopAccounts.Ensure(await users.DeleteAsync(user)); // Orders stay without the account: the law asks for their papers.
             await http.SignOutAsync(ShopAccess.Customer);
             return Results.NoContent();

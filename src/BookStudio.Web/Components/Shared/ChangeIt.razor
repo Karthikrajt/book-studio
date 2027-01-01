@@ -1,0 +1,24 @@
+@* What "Change it" opens above the decision bar of an approval page: every way to change or reject, in one place.
+   The page shows it only while it is open, so its heading takes the focus and comes into view. *@
+<section class="card change-it" id="change-it" aria-labelledby="change-it-heading">
+    <h2 id="change-it-heading" tabindex="-1" @ref="heading">@Title</h2>
+    <Notice Error="@Error" Message="@Message" />
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference heading;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await heading.FocusAsync();
+        }
+    }
+}
