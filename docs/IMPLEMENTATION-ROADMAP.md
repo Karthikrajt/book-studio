@@ -72,6 +72,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 | 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
 | 61 | Book Studio's Today page redesigned: waiting books first (second page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/061-today-page`](../specs/061-today-page/spec.md) | S |
+| 62 | Book Studio's three approval pages redesigned: key facts first, "Change it" beside Approve (third page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/062-approval-pages`](../specs/062-approval-pages/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -618,3 +619,7 @@ production-readiness report.
 ### Phase 61 – Book Studio's Today page
 
 - The second page of the website redesign, chosen by the owner on 2027-01-01. No change to books, gates or the database. Spec: `specs/061-today-page`.
+
+### Phase 62 – The three approval pages
+
+- The third page of the website redesign, chosen by the owner on 2027-01-01. No change to books, gates, checks or the database. Spec: `specs/062-approval-pages`.

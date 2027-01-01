@@ -1,0 +1,15 @@
+@* The few numbers a decision turns on, side by side at the top of the three approval pages (specs/062-approval-pages). *@
+<dl class="card key-facts" aria-label="@Label">
+    @foreach (var fact in Facts)
+    {
+        <div class="@(fact.Warn ? "warn" : null)">
+            <dt>@fact.Words</dt>
+            <dd class="big-number">@fact.Number</dd>
+        </div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<KeyFact> Facts { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "Key facts";
+}

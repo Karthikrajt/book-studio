@@ -3,7 +3,7 @@
 @using BookStudio.Infrastructure.Books
 @inherits StudioPage
 
-<PageTitle>Gate 2 · Book Studio</PageTitle>
+<PageTitle>Check the pages · Book Studio</PageTitle>
 
 @if (book is null || version is null)
 {
@@ -19,17 +19,19 @@ else
     var coverPath = version.InteriorPdfPath is null ? null : BookFiles.FrontCover(book.Id, version.Number);
 
     <div class="page">
-        <PageHeader BackHref="@BookHref" BackLabel="@Ui.BookName(book)" Eyebrow="Gate 2 of 3 · draft review" Title="Check every page"
-                    Description="Tap a page to redraw it with your own prompt, upload your own drawing, change its words or lock it. Tap the cover to design it.">
-            <Info>
-                <p class="small muted">Version @version.Number · @drawn of @pages.Count drawn · @flagged flagged · @marked to redraw</p>
-            </Info>
+        <PageHeader BackHref="@BookHref" BackLabel="@Ui.BookName(book)" Eyebrow="Decision 2 of 3: the pages" Title="Check every page"
+                    Description="Tap a page to redraw it, put in your own drawing, change its words or lock it. Tap the cover to design it.">
             <ChildContent>
                 <JourneyStepper Book="book" Current="pages" />
             </ChildContent>
         </PageHeader>
 
-        <Notice Error="@Error" Message="@Message" />
+        @if (!changing)
+        {
+            <Notice Error="@Error" Message="@Message" />
+        }
+
+        <KeyFacts Facts="@([new($"{drawn} of {pages.Count}", "pages drawn", drawn < pages.Count), new(flagged.ToString(), "flagged by the checks", flagged > 0), new(Ui.Rupees(aiCost), "AI cost so far")])" />
 
         <BookActivityCard Book="book" Changed="AfterRetryAsync" />
 
@@ -75,11 +77,14 @@ else
                 <button type="button" class="button button-secondary button-small" aria-pressed="@selecting" @onclick="ToggleSelect"><Icon Name="@(selecting ? "check" : "grid")" Class="icon-sm" />@(selecting ? "Done selecting" : "Select pages")</button>
             }
         </div>
-        <div class="legend"><span class="l-flag">Flagged by the checks</span><span class="l-redo">Waiting to be redrawn</span></div>
+        @if (flagged + marked > 0)
+        {
+            <div class="legend"><span class="l-flag">Flagged by the checks</span><span class="l-redo">Waiting to be redrawn</span></div>
+        }
 
         @if (selecting && canDecide)
         {
-            <section class="card select-sheet" aria-label="Selected pages">
+            <section class="card select-sheet" aria-label="Selected pages" tabindex="-1" @ref="selectSheet">
                 <p><strong>@selected.Count selected.</strong> Tap pages to tick them.</p>
                 <div class="row">
                     <button type="button" class="button button-secondary button-small" @onclick="@(() => TickWhere(pages, p => p.Flagged))">Tick flagged</button>
@@ -191,43 +196,49 @@ else
             }
         </section>
 
-        @if (canDecide && book.Type == BookType.StoryCollection && version.StoryParts.Count > 0)
-        {
-            <details class="card">
-                <summary>Open one story again</summary>
-                <p class="small muted">The story's words wait for you again, with its pictures kept. Edit, rewrite or approve the words, then redraw or approve the pictures, and the book comes back here. The other stories stay as they are.</p>
-                <label class="field">
-                    <span>Story</span>
-                    <select @bind="reopenNumber">
-                        @foreach (var part in version.StoryParts.OrderBy(s => s.Number))
-                        {
-                            <option value="@part.Number">@part.Number. @(part.Title.Length > 0 ? part.Title : part.Concept)</option>
-                        }
-                    </select>
-                </label>
-                <label class="field"><span>What to change (optional, for your own record)</span><input @bind="reopenNote" maxlength="300" /></label>
-                <button type="button" class="button button-secondary" @onclick="ReopenAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Open story @reopenNumber again</button>
-            </details>
-        }
-
         @if (canDecide)
         {
-            <details class="card">
-                <summary>Reject the whole book</summary>
-                <label class="field"><span>Why (optional)</span><input @bind="rejectNote" /></label>
-                <ConfirmButton Label="Reject book" Question="Reject the whole book? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject the book" Disabled="@Busy" OnConfirm="RejectAsync" />
-            </details>
+            @if (changing)
+            {
+                <ChangeIt Title="What should change?" Error="@Error" Message="@Message">
+                    <p>To change one page or the cover, tap it above. To redraw or lock several pages at once, pick them together.</p>
+                    <button type="button" class="button button-secondary" @onclick="PickPages"><Icon Name="grid" Class="icon-sm" />Pick several pages</button>
+                    @if (book.Type == BookType.StoryCollection && version.StoryParts.Count > 0)
+                    {
+                        <details>
+                            <summary>Open one story again</summary>
+                            <p class="small muted">The story's words wait for you again, with its pictures kept. Edit, rewrite or approve the words, then redraw or approve the pictures, and the book comes back here. The other stories stay as they are.</p>
+                            <label class="field">
+                                <span>Story</span>
+                                <select @bind="reopenNumber">
+                                    @foreach (var part in version.StoryParts.OrderBy(s => s.Number))
+                                    {
+                                        <option value="@part.Number">@part.Number. @(part.Title.Length > 0 ? part.Title : part.Concept)</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="field"><span>What to change (optional, for your own record)</span><input @bind="reopenNote" maxlength="300" /></label>
+                            <button type="button" class="button button-secondary" @onclick="ReopenAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Open story @reopenNumber again</button>
+                        </details>
+                    }
+                    <details>
+                        <summary>Reject the whole book</summary>
+                        <label class="field"><span>Why (optional)</span><input @bind="rejectNote" /></label>
+                        <ConfirmButton Label="Reject book" Question="Reject the whole book? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject the book" Disabled="@Busy" OnConfirm="RejectAsync" />
+                    </details>
+                </ChangeIt>
+            }
 
-            <div class="action-bar">
+            <DecisionBar @bind-Changing="changing">
                 @if (marked > 0)
                 {
                     <button type="button" class="button" @onclick="SendRedosAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Redraw @marked @(marked == 1 ? "page" : "pages") now</button>
                 }
                 else
                 {
-                    <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Approve draft</button>
+                    <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Approve the pages</button>
                 }
-            </div>
+            </DecisionBar>
         }
     </div>
 }
@@ -240,6 +251,12 @@ else
     private string show = "all";
     private string? rejectNote;
     private bool selecting;
+    private bool showSheet;
+    private ElementReference selectSheet;
+
+    /// <summary>"Change it" is open.</summary>
+    private bool changing;
+    private decimal aiCost;
     private readonly HashSet<int> selected = [];
     private string? groupNote;
     private decimal pagePrice;
@@ -285,6 +302,7 @@ else
             return;
         }
 
+        aiCost = await QueryAsync(db => db.Costs.Where(c => c.BookId == Id).SumAsync(c => c.AmountInr));
         await using var scope = ScopeFactory.CreateAsyncScope();
         quality = version is null ? null : await scope.ServiceProvider.GetRequiredService<QualityReporter>().BuildAsync(version, type: book.Type, book: book);
         var references = await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Characters.CharacterReferences>().CountAsync(book);
@@ -318,6 +336,23 @@ else
     {
         selecting = !selecting;
         selected.Clear();
+    }
+
+    /// <summary>From "Change it": the page list with ticks, brought into view.</summary>
+    private void PickPages()
+    {
+        changing = false;
+        selecting = true;
+        showSheet = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (showSheet && selecting)
+        {
+            showSheet = false;
+            await selectSheet.FocusAsync();
+        }
     }
 
     private void Toggle(int number)

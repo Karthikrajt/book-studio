@@ -9,7 +9,7 @@
             <span class="chip @(warnings.Count == 0 ? "chip-live" : "chip-review")">@(warnings.Count switch { 0 => "Nothing found", 1 => "1 thing to look at", _ => $"{warnings.Count} things to look at" })</span>
         </summary>
         <ul class="check-list">
-            @foreach (var finding in Findings.OrderByDescending(f => f.Warning).ThenBy(f => f.Page))
+            @foreach (var finding in Findings.OrderByDescending(f => f.Warning).ThenBy(f => f.Page).Take(all ? int.MaxValue : First))
             {
                 <li class="@(finding.Warning ? "check-bad" : "check-ok")">
                     <strong>@finding.Name</strong>@(finding.Page is { } n ? $" · page {n}" : "")
@@ -17,10 +17,17 @@
                 </li>
             }
         </ul>
+        @if (Findings.Count > First)
+        {
+            <button type="button" class="button button-soft button-small" aria-expanded="@(all ? "true" : "false")" @onclick="() => all = !all">@(all ? $"Show the first {First}" : $"Show all {Findings.Count}")</button>
+        }
         <p class="muted small">Free checks by the app, without AI. They can be wrong, so you decide.</p>
     </details>
 }
 
 @code {
+    private const int First = 5;
+    private bool all;
+
     [Parameter, EditorRequired] public IReadOnlyList<StoryFinding> Findings { get; set; } = [];
 }

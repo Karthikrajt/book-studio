@@ -8,7 +8,7 @@
 @inject IOptions<StoreRulesOptions> Stores
 @inject BookStudio.Infrastructure.Planning.ProfitCalculator Profits
 
-<PageTitle>Gate 3 · Book Studio</PageTitle>
+<PageTitle>Check the listing · Book Studio</PageTitle>
 
 @if (book is null)
 {
@@ -18,24 +18,38 @@ else
 {
     var canDecide = book.Status == BookStatus.ListingReady;
     <div class="page">
-        <PageHeader BackHref="@BookHref" BackLabel="@book.Title" Eyebrow="Gate 3 of 3 · store listing" Title="Listing" Description="Check the cover, the words the stores show, the prices and the AI answers. Approving schedules the book in the first free publishing slot.">
+        <PageHeader BackHref="@BookHref" BackLabel="@book.Title" Eyebrow="Decision 3 of 3: the listing" Title="Check the listing" Description="Check the cover, the words the stores show, the prices and the AI answers. Approving schedules the book in the first free publishing slot.">
             <Info>
-                <div class="row"><StatusChip Status="book.Status" /><span class="muted small">@book.StatusNote</span></div>
+                <div class="row">
+                    @if (!canDecide)
+                    {
+                        <StatusChip Status="book.Status" />
+                    }
+                    <span class="muted small">@book.StatusNote</span>
+                </div>
             </Info>
             <ChildContent>
                 <JourneyStepper Book="book" Current="listing" />
             </ChildContent>
         </PageHeader>
 
-        <Notice Error="@Error" Message="@Message" />
+        @if (!changing)
+        {
+            <Notice Error="@Error" Message="@Message" />
+        }
 
         @if (book.Status == BookStatus.DraftApproved && forms.Count == 0)
         {
             <BookActivityCard Book="book" Changed="LoadAsync" />
         }
 
+        @if (forms.Count > 0)
+        {
+            <KeyFacts Facts="@([new(forms.Count.ToString(), forms.Count == 1 ? "listing to check" : "listings to check"), new(Ui.Rupees(aiCost), "AI cost so far"), KeyFact.Keep(forms.Where(f => f.Currency == "USD").Select(Profit).ToList())])" />
+        }
+
         <div class="flip">
-            <section class="card">
+            <section class="card cover-card">
                 <h2>Cover</h2>
                 @if (coverPath is not null)
                 {
@@ -89,14 +103,17 @@ else
                     <textarea @bind="form.Description" rows="10" disabled="@(!canDecide)"></textarea>
                     <span class="field-hint">@WordCount(form.Description) words (aim for 150–300)</span>
                 </label>
-                <label class="field">
-                    <span>@KeywordLabel(form.Store)</span>
-                    <textarea @bind="form.Keywords" rows="7" disabled="@(!canDecide)"></textarea>
-                </label>
-                <label class="field">
-                    <span>Categories (one per line)</span>
-                    <textarea @bind="form.Categories" rows="2" disabled="@(!canDecide)"></textarea>
-                </label>
+                <details class="quality-report">
+                    <summary><span>@(form.Store is Store.Etsy or Store.Gumroad ? "Tags" : "Keywords") and categories</span> <span class="chip chip-idle">@Lines(form.Keywords, 99).Count and @Lines(form.Categories, 99).Count</span></summary>
+                    <label class="field">
+                        <span>@KeywordLabel(form.Store)</span>
+                        <textarea @bind="form.Keywords" rows="7" disabled="@(!canDecide)"></textarea>
+                    </label>
+                    <label class="field">
+                        <span>Categories (one per line)</span>
+                        <textarea @bind="form.Categories" rows="2" disabled="@(!canDecide)"></textarea>
+                    </label>
+                </details>
                 <div class="grid">
                     <label class="field">
                         <span>Price (@form.Currency)</span>
@@ -105,36 +122,40 @@ else
                 </div>
                 @if (form.Currency == "USD")
                 {
-                    <ProfitTable Products="@([new(form.Store, form.Format, form.Price, Profits.Calculate(form.Store, form.Format, form.Price, book.Type, printedPages))])" AiCostInr="aiCost" Spent="true" />
+                    <ProfitTable Products="@([Profit(form)])" AiCostInr="aiCost" Spent="true" />
                 }
-                <h3>AI disclosure</h3>
-                <div class="grid">
-                    <label class="field"><span>Text</span><select @bind="form.Disclosure.Text" disabled="@(!canDecide)">@AiOptions()</select></label>
-                    <label class="field"><span>Images</span><select @bind="form.Disclosure.Images" disabled="@(!canDecide)">@AiOptions()</select></label>
-                    <label class="field"><span>Translation</span><select @bind="form.Disclosure.Translation" disabled="@(!canDecide)">@AiOptions()</select></label>
-                </div>
-                <label class="field"><span>AI tools used</span><input @bind="form.Disclosure.Tools" disabled="@(!canDecide)" /></label>
-                <label class="field"><span>AI statement (goes in the book and the listing)</span><textarea @bind="form.Disclosure.Statement" rows="2" disabled="@(!canDecide)"></textarea></label>
+                <details class="quality-report">
+                    <summary><span>AI disclosure</span></summary>
+                    <div class="grid">
+                        <label class="field"><span>Text</span><select @bind="form.Disclosure.Text" disabled="@(!canDecide)">@AiOptions()</select></label>
+                        <label class="field"><span>Images</span><select @bind="form.Disclosure.Images" disabled="@(!canDecide)">@AiOptions()</select></label>
+                        <label class="field"><span>Translation</span><select @bind="form.Disclosure.Translation" disabled="@(!canDecide)">@AiOptions()</select></label>
+                    </div>
+                    <label class="field"><span>AI tools used</span><input @bind="form.Disclosure.Tools" disabled="@(!canDecide)" /></label>
+                    <label class="field"><span>AI statement (goes in the book and the listing)</span><textarea @bind="form.Disclosure.Statement" rows="2" disabled="@(!canDecide)"></textarea></label>
+                </details>
+                <p class="small muted">What the store is told. Text: @AiDisclosure.Describe(form.Disclosure.Text). Images: @AiDisclosure.Describe(form.Disclosure.Images). Translation: @AiDisclosure.Describe(form.Disclosure.Translation).</p>
             </section>
         }
 
         @if (canDecide)
         {
-            <section class="card">
-                <h2>Other choices</h2>
-                <div class="row">
+            @if (changing)
+            {
+                <ChangeIt Title="What should change?" Error="@Error" Message="@Message">
+                    <p>You can type over every word, price and answer above. Save keeps your edits without approving.</p>
                     <button type="button" class="button button-secondary" @onclick="SaveAsync" disabled="@Busy">Save changes</button>
-                    <span class="small muted">Saves your edits without approving.</span>
-                </div>
-                <label class="field"><span>Note for a rewrite, or why you reject</span><textarea @bind="note" rows="2"></textarea></label>
-                <div class="row">
+                    <hr />
+                    <label class="field"><span>Note for a rewrite, or why you reject</span><textarea @bind="note" rows="2"></textarea></label>
                     <button type="button" class="button button-secondary" @onclick="RewriteAsync" disabled="@Busy"><Icon Name="refresh" Class="icon-sm" />Rewrite with note</button>
+                    <hr />
                     <ConfirmButton Label="Reject book" Question="Reject the whole book? It moves to Rejected and won't be published." ConfirmLabel="Yes, reject the book" Disabled="@Busy" OnConfirm="RejectAsync" />
-                </div>
-            </section>
-            <div class="action-bar">
+                </ChangeIt>
+            }
+
+            <DecisionBar @bind-Changing="changing">
                 <button type="button" class="button" @onclick="ApproveAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">@(GoesLive.Count > 0 ? $"Approve: {string.Join(" and ", GoesLive.Select(Ui.StoreName))} {(GoesLive.Count == 1 ? "goes" : "go")} live" : "Approve and schedule")</button>
-            </div>
+            </DecisionBar>
         }
     </div>
 }
@@ -155,6 +176,12 @@ else
         : $"Listing on {Ui.StoreName(store)} is free.";
 
     private List<ListingForm> forms = [];
+
+    /// <summary>"Change it" is open.</summary>
+    private bool changing;
+
+    private BookStudio.Infrastructure.Planning.ProductProfit Profit(ListingForm form) =>
+        new(form.Store, form.Format, form.Price, Profits.Calculate(form.Store, form.Format, form.Price, book!.Type, printedPages));
     private int? printedPages;
     private decimal aiCost;
     private string? note;
@@ -341,7 +368,7 @@ else
             Description = l.Description,
             Keywords = string.Join("\n", l.Keywords),
             Categories = string.Join("\n", l.Categories),
-            Price = l.Price,
+            Price = decimal.Round(l.Price, 2), // The database keeps four places; the owner types two.
             Currency = l.Currency,
             Disclosure = new AiDisclosure { Text = l.AiDisclosure.Text, Images = l.AiDisclosure.Images, Translation = l.AiDisclosure.Translation, Tools = l.AiDisclosure.Tools, Statement = l.AiDisclosure.Statement },
         };
