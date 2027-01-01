@@ -13,8 +13,7 @@ namespace BookStudio.Infrastructure.Shop;
 /// only read. A book gets here only after the owner's approval at all three gates.</summary>
 public sealed class BookSync(ShopDbContext db, BookStudioDbContext studio, IFileStore files, ShopImages images, ShopLog log, TimeProvider clock, ILogger<BookSync> logger)
 {
-    /// <summary>The statuses after Gate 3: approved, and not turned down or put away since.</summary>
-    public static readonly IReadOnlyList<BookStatus> Finished = [BookStatus.ListingApproved, BookStatus.Queued, BookStatus.Publishing, BookStatus.InStoreReview, BookStatus.Live];
+    public static readonly IReadOnlyList<BookStatus> Finished = BookStatusRules.Finished;
 
     /// <summary>Looks at every finished book once. One book's trouble is written on that book and doesn't stop the rest.</summary>
     public async Task SyncAsync(CancellationToken cancellationToken = default)

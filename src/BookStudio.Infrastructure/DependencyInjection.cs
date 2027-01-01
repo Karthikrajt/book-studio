@@ -164,6 +164,9 @@ public static class DependencyInjection
         services.AddShop();
         services.AddScoped<KidsSettingsStore>();
         services.AddScoped<KidsSessions>();
+        services.AddScoped<TitleService>();
+        services.AddScoped<ReleaseBuilder>();
+        services.AddScoped<KidsJobs>();
 
         // Job queue: Hangfire with its tables in PostgreSQL (schema "hangfire").
         var connectionString = ConnectionString(configuration);

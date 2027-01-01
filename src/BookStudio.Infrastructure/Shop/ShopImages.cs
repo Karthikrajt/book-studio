@@ -1,9 +1,6 @@
 using BookStudio.Core.Common;
 using BookStudio.Core.Shop;
 using BookStudio.Infrastructure.Imaging;
-using BookStudio.Infrastructure.Layout;
-using QuestPDF.Fluent;
-using QuestPDF.Infrastructure;
 
 namespace BookStudio.Infrastructure.Shop;
 
@@ -13,8 +10,6 @@ public sealed class ShopImages(IFileStore files)
 {
     public const int MaxBytes = 12 * 1024 * 1024;
     private const int MaxSide = 1200, MaxPixels = 60_000_000;
-
-    static ShopImages() => ColouringBookLayout.EnsureFonts();
 
     public static string Path(string name) => $"shop/images/{name}";
 
@@ -39,12 +34,7 @@ public sealed class ShopImages(IFileStore files)
                 throw new ShopRuleException("Use a JPG or PNG picture of at most 12 MB and at least 50 pixels.", "file");
             }
 
-            var scale = Math.Min(1, MaxSide / (float)Math.Max(width, height));
-            return Document.Create(d => d.Page(p =>
-            {
-                p.Size(MathF.Round(width * scale), MathF.Round(height * scale));
-                p.Content().Image(picture).FitUnproportionally();
-            })).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Webp, RasterDpi = 72, ImageCompressionQuality = ImageCompressionQuality.High }).Single();
+            return WebPicture.From(picture, MaxSide);
         }
         catch (Exception ex) when (ex is not ShopRuleException)
         {
