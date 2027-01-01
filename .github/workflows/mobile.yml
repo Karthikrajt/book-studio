@@ -39,6 +39,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+      - name: Look into the finished app for permissions and keys
+        run: tool/check_apk.sh build/app/outputs/flutter-apk
       - uses: actions/upload-artifact@v4
         with:
           name: kids-app

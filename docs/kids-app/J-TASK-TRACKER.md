@@ -49,9 +49,9 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K9-03](#k9-03) | Syncing in the background and hardening | M | K9-01, K8-03 | Under Review |
 | [K10-01](#k10-01) | Ad places and switch | S | K4-04 | Under Review |
 | [K10-02](#k10-02) | AdMob account and real check | S | K10-01, D4, the owner's AdMob account | Not Started |
-| [K11-01](#k11-01) | Security and privacy check | M | K5 to K10 | Not Started |
-| [K11-02](#k11-02) | Speed, access, Tamil | M | K5 to K10 | Not Started |
-| [K11-03](#k11-03) | Law and store rules | M | D7, K11-01 | Not Started |
+| [K11-01](#k11-01) | Security and privacy check | M | K5 to K10 | Under Review |
+| [K11-02](#k11-02) | Speed, access, Tamil | M | K5 to K10 | Under Review |
+| [K11-03](#k11-03) | Law and store rules | M | D7, K11-01 | Under Review |
 | [K12-01](#k12-01) | Tests with real people | M | K11, D4, Play account, 12 testers (looked for from K6 on) | Not Started |
 | [K12-02](#k12-02) | Release and watching | S | K12-01, the owner's yes | Not Started |
 | [K13-01](#k13-01) | Subscriptions | L | K12 and a decision of the owner | Not Started |
@@ -800,7 +800,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Security review of server and app, traffic read without an account, built app searched for keys |
 | Tests | SEC-1, 2; PRI-1, 2 |
 | Accepted when | No open serious finding |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k11-02"></a>
 
@@ -818,7 +818,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Cheap phone, tablet, TalkBack, double text size, owner reads all Tamil words |
 | Tests | PER-1 to 3, ACC-1, LAN-1 |
 | Accepted when | Every screen ticked |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k11-03"></a>
 
@@ -836,7 +836,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | The open questions in I go to a qualified person; the answers are built in |
 | Tests | `AccountRule` Off tried, in case Google asks for it |
 | Accepted when | D7 answered in writing |
-| State | Not Started |
+| State | Under Review |
 
 ## K12: Release
 

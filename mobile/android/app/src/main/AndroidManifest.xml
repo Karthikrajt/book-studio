@@ -17,6 +17,7 @@
     <application
         android:label="Book Studio Kids"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data

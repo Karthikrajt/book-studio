@@ -29,7 +29,9 @@ class MazeView extends StatelessWidget {
             (at.dy / cell).floor().clamp(0, play.rows - 1),
           ));
           return Center(
+            // Who can't see the maze goes with the four arrows, which have names.
             child: GestureDetector(
+              excludeFromSemantics: true,
               onTapUp: (it) => go(it.localPosition),
               onPanStart: (it) => go(it.localPosition),
               onPanUpdate: (it) => go(it.localPosition),
