@@ -1,10 +1,10 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 12 Under Review, 1 In Progress, 32 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
+The tracker is updated in the same pull request as the work. On 2027-01-01: 16 Under Review, 1 In Progress, 28 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
-D2 is answered and K2 is approved (2027-01-01); every later phase waits for its own approval. Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
+D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do all the phase. do not wait for me"). Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
 
 ## At a glance
 
@@ -23,10 +23,10 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | [K3-03](#k3-03) | Library addresses | M | K3-02 | Under Review |
 | [K3-04](#k3-04) | Studio: Kids app part | L | K3-02 | Under Review |
 | [K3-05](#k3-05) | Library in the app, updates, taken-down books | M | K3-03, K2-04 | Under Review |
-| [K4-01](#k4-01) | Reader with all layouts | L | K3-05 | Not Started |
-| [K4-02](#k4-02) | Spots: studio editor and app | M | K4-01, K3-04 | Not Started |
-| [K4-03](#k4-03) | Progress, favourites and syncing of both | M | K4-01, K2-02 | Not Started |
-| [K4-04](#k4-04) | Story home: rows, search, history, the end | M | K4-03 | Not Started |
+| [K4-01](#k4-01) | Reader with all layouts | L | K3-05 | Under Review |
+| [K4-02](#k4-02) | Spots: studio editor and app | M | K4-01, K3-04 | Under Review |
+| [K4-03](#k4-03) | Progress, favourites and syncing of both | M | K4-01, K2-02 | Under Review |
+| [K4-04](#k4-04) | Story home: rows, search, history, the end | M | K4-03 | Under Review |
 | [K5-01](#k5-01) | Voices and sounds in the studio | M | K3-04 | Not Started |
 | [K5-02](#k5-02) | AI voice | L | K5-01, D5 | Not Started |
 | [K5-03](#k5-03) | Player and lit words | L | K5-01, K4-01 | Not Started |
@@ -318,7 +318,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Eight layouts, page turning by swipe and button, calm version, text size, language, pages loaded ahead |
 | Tests | Longest Tamil page; missing picture; 60 pictures a second; TalkBack |
 | Accepted when | STO-2 to STO-5 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k4-02"></a>
 
@@ -336,7 +336,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Place by tapping the picture; speak, sound, move, find, go to; music and effects with licence come in K5-01 |
 | Tests | Spot outside the picture; 20 spots; tablet and phone; unknown kind |
 | Accepted when | STO-6 without an app update |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k4-03"></a>
 
@@ -354,7 +354,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Rules from C 11; each line has an id and counts once; joins this phone's work on sign-in |
 | Tests | Sent twice; wrong clock; two phones; removed favourite |
 | Accepted when | STO-7; journey J3 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k4-04"></a>
 
@@ -372,7 +372,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Featured, popular, new, carry on, favourites, history, "you may like" by theme and age; day sums without an id |
 | Tests | Empty rows; each row's rule; what is sent holds no id |
 | Accepted when | STO-1; end of K4 checklist |
-| State | Not Started |
+| State | Under Review |
 
 ## K5: Listening
 

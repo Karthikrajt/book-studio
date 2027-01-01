@@ -47,6 +47,7 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
         var made = new Dictionary<string, int>();
         var pages = new List<KidsPage>();
         int? story = null;
+        var extras = await db.PageExtras.AsNoTracking().Where(e => e.TitleId == titleId).ToDictionaryAsync(e => e.PageNumber, cancellationToken);
         foreach (var page in version.Pages.OrderBy(p => p.Number))
         {
             var (words, picture) = await PageAsync(book, page, cancellationToken);
@@ -61,7 +62,7 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
                 heading = Clean(version.StoryParts.FirstOrDefault(p => p.Number == story)?.Title);
             }
 
-            pages.Add(new KidsPage(pages.Count + 1, heading, words, await PictureAsync(picture, SmallPage, LargePage, made, cancellationToken)));
+            pages.Add(WithExtras(new KidsPage(pages.Count + 1, heading, words, await PictureAsync(picture, SmallPage, LargePage, made, cancellationToken)), extras.GetValueOrDefault(pages.Count + 1), version.Pages.Count));
         }
 
         if (pages.Count == 0)
@@ -85,6 +86,23 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
         };
         release.ContentHash = Hash(System.Text.Encoding.UTF8.GetBytes($"{release.Name}\n{release.Blurb}\n{release.Language}\n{release.AgeFrom}-{release.AgeTo}\n{json}"));
         await SaveAsync(release, asked, made, cancellationToken);
+    }
+
+    private static KidsPage WithExtras(KidsPage page, PageExtras? extras, int pages)
+    {
+        if (extras is null)
+        {
+            return page;
+        }
+
+        var spots = JsonSerializer.Deserialize<List<KidsSpot>>(extras.SpotsJson, ShopJson.Options)!;
+        return SpotRules.WhyNot(spots, page.Number, pages) is { } why ? throw new KidsRuleException($"Page {page.Number}: {why}")
+            : page with
+            {
+                Layout = extras.Layout == PageLayout.Normal ? null : extras.Layout.ToString(),
+                Motion = extras.Motion == PageMotion.None ? null : extras.Motion.ToString(),
+                Spots = spots.Count == 0 ? null : spots,
+            };
     }
 
     private async Task SaveAsync(Release release, DateTimeOffset asked, Dictionary<string, int> made, CancellationToken cancellationToken)

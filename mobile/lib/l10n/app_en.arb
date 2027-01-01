@@ -40,7 +40,7 @@
   "deleteYes": "Delete",
   "deleted": "The account is deleted.",
   "privacy": "Privacy",
-  "privacyText": "Without an account, no name, number or picture leaves this phone. With an account we save your name, email address and what you do in the app, only to show it on your other phones. We don't sell anything about you and don't follow children.",
+  "privacyText": "Without an account, no name, phone number or picture leaves this phone. With an account we save your name, email address and what you do in the app, only to show it on your other phones. The app also sends how often each book was opened, as plain sums that say nothing about who it was. We don't sell anything about you and don't follow children.",
   "about": "About",
   "version": "Version {number}",
   "licences": "Licences",
@@ -69,6 +69,26 @@
   "pictureMissing": "The picture hasn't arrived yet.",
   "theEnd": "The end",
   "again": "Once more",
+  "carryOn": "Carry on",
+  "carryOnReading": "Carry on reading",
+  "fromTheStart": "From the start",
+  "hearts": "My favourites",
+  "readBefore": "Read before",
+  "rowPopular": "Much loved",
+  "heartOn": "Add to my favourites",
+  "heartOff": "Take out of my favourites",
+  "search": "Search",
+  "searchHint": "Name of a book",
+  "allAges": "All ages",
+  "years": "{age} years",
+  "nothingFound": "Nothing with this.",
+  "showAll": "Show all",
+  "letters": "Letters and language",
+  "letterSize": "Size of the letters",
+  "sizeStep": "Size {step} of 4",
+  "language": "Language",
+  "found": "You found it: {thing}!",
+  "done": "Done",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -107,6 +127,27 @@
     "placeholders": {
       "page": {
         "type": "int"
+      }
+    }
+  },
+  "@years": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "@sizeStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "@found": {
+    "placeholders": {
+      "thing": {
+        "type": "String"
       }
     }
   }

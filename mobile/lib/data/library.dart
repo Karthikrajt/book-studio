@@ -21,6 +21,9 @@ enum BookKind {
 class BookCard {
   const BookCard(this.id, this.kind, this.name, this.cover);
 
+  BookCard.of(Book book)
+    : this(book.id, book.kind, book.name, book.cover.small);
+
   final String id, name, cover;
   final BookKind kind;
 
@@ -75,16 +78,63 @@ class PagePicture {
   final double shape;
 }
 
+enum SpotKind { speak, move, find, go }
+
+/// A place on a picture that answers a touch. Places and sizes are shares of the picture.
+class Spot {
+  const Spot(
+    this.x,
+    this.y,
+    this.r,
+    this.kind,
+    this.label,
+    this.say,
+    this.page,
+  );
+
+  /// Null: a kind this app is too old for.
+  static Spot? of(Json json) =>
+      switch (SpotKind.values.asNameMap()[json['kind']]) {
+        final kind? => Spot(
+          (json['x'] as num).toDouble(),
+          (json['y'] as num).toDouble(),
+          (json['r'] as num).toDouble(),
+          kind,
+          json['label'] as String,
+          json['say'] as String?,
+          json['page'] as int?,
+        ),
+        null => null,
+      };
+
+  final double x, y, r;
+  final SpotKind kind;
+  final String label;
+  final String? say;
+  final int? page;
+}
+
 class BookPage {
   BookPage.fromJson(Json json)
     : number = json['number'] as int,
       heading = json['heading'] as String?,
       text = json['text'] as String,
+      pictureOnly = json['layout'] == 'pictureonly',
+      motion = json['motion'] as String?,
+      spots = [
+        for (final spot in json['spots'] as List? ?? const [])
+          ?Spot.of(spot as Json),
+      ],
       picture = PagePicture.fromJson(json['picture'] as Json);
 
   final int number;
   final String? heading;
   final String text;
+  final bool pictureOnly;
+
+  /// How the picture moves when the page opens. A movement this app doesn't know is none.
+  final String? motion;
+  final List<Spot> spots;
   final PagePicture picture;
 }
 
@@ -100,6 +150,14 @@ class Book {
       ageFrom = json['ageFrom'] as int,
       ageTo = json['ageTo'] as int,
       ai = json['ai'] as String,
+      languages = {
+        for (final other in json['languages'] as List)
+          if (other case {
+            'language': final String language,
+            'id': final String id,
+          })
+            language: id,
+      },
       cover = PagePicture.fromJson(json['cover'] as Json),
       pages = [
         for (final page in json['pages'] as List)
@@ -111,6 +169,9 @@ class Book {
   final BookKind kind;
   final PagePicture cover;
   final List<BookPage> pages;
+
+  /// The same book in other languages.
+  final Map<String, String> languages;
 
   /// Everything the reader shows.
   Iterable<String> get pictures sync* {
@@ -185,10 +246,12 @@ class Kept<T> extends Cubit<Shown<T>> {
           return _show(Shown(what: state.what));
         }
         _tag = answer.headers.value('etag');
-        await _library._database.write(
-          _path,
-          jsonEncode({'tag': _tag, 'body': body}),
-        );
+        if (keeps) {
+          await _library._database.write(
+            _path,
+            jsonEncode({'tag': _tag, 'body': body}),
+          );
+        }
         _show(Shown(what: what));
       } else {
         _show(Shown(what: state.what));
@@ -206,6 +269,9 @@ class Kept<T> extends Cubit<Shown<T>> {
       _show(Shown(what: state.what, offline: true));
     }
   }
+
+  /// Whether the answer stays on the phone.
+  bool get keeps => true;
 
   /// Before something new takes the place of the old. False: the old one stays for now.
   Future<bool> arrived(T? old, T fresh) async => true;
@@ -227,11 +293,25 @@ class Kept<T> extends Cubit<Shown<T>> {
 
 /// One kind of books, page after page. Only the first page is kept for a day without a network.
 class BooksOfAKind extends Kept<BookList> {
-  BooksOfAKind(Library library, String kind)
-    : _kind = kind,
-      super(library, '/books?kind=$kind', BookList.fromJson);
+  BooksOfAKind(Library library, String kind, {int? age, String words = ''})
+    : _searches = words.isNotEmpty,
+      super(
+        library,
+        Uri(
+          path: '/books',
+          queryParameters: {
+            'kind': kind,
+            if (age != null) 'age': '$age',
+            if (words.isNotEmpty) 'q': words,
+          },
+        ).toString(),
+        BookList.fromJson,
+      );
 
-  final String _kind;
+  final bool _searches;
+
+  @override
+  bool get keeps => !_searches;
   bool _busy = false;
 
   Future<void> more() async {
@@ -240,7 +320,7 @@ class BooksOfAKind extends Kept<BookList> {
     _busy = true;
     try {
       final answer = await _library._server.get<String>(
-        '/books?kind=$_kind&page=${now.pages + 1}',
+        '$_path&page=${now.pages + 1}',
         options: Options(responseType: ResponseType.plain),
       );
       final next = _try(answer.data ?? '');
@@ -296,6 +376,10 @@ class Library {
   late final home = Kept(this, '/home', BookRow.list);
   late final stories = BooksOfAKind(this, 'story');
   late final colouring = BooksOfAKind(this, 'colouring');
+
+  /// Books for an age, or with these words in their name.
+  BooksOfAKind some(String kind, {int? age, String words = ''}) =>
+      BooksOfAKind(this, kind, age: age, words: words);
 
   OneBook book(String id) => OneBook(this, id);
 }

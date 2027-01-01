@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kids/books/reader_screen.dart';
 import 'package:kids/books/shelf.dart';
 import 'package:kids/data/library.dart';
+import 'package:kids/data/my_shelf.dart';
+import 'package:kids/data/session.dart';
 import 'package:kids/parts/part.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -232,6 +234,233 @@ void main() {
     await tester.tap(find.text('More books'));
     await settle(tester);
     expect(find.byType(ReaderScreen), findsNothing);
+  });
+
+  group('a story', () {
+    Future<void> open(
+      WidgetTester tester, {
+      MyShelf? shelf,
+      bool still = true,
+    }) async {
+      await openApp(
+        tester,
+        library: server.library(),
+        shelf: shelf,
+        still: still,
+      );
+      await touch(
+        tester,
+        find.widgetWithText(StandingBook, 'The Button under the Mango Tree'),
+      );
+    }
+
+    testWidgets('goes on where it stopped, and has a heart', (tester) async {
+      final database = memoryDatabase();
+      final shelf = MyShelf(database, server.server.dio);
+      await open(tester, shelf: shelf);
+      await tester.tap(find.byTooltip('Add to my favourites'));
+      await settle(tester);
+      expect(find.byTooltip('Take out of my favourites'), findsOneWidget);
+      await tester.tap(find.text('Read'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Next page'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Close the book'));
+      await settle(tester);
+      expect(find.text('Carry on reading'), findsOneWidget);
+
+      // The app was closed meanwhile.
+      final later = MyShelf(database, server.server.dio);
+      await tester.runAsync(later.start);
+      expect(later.carryOn().single.id, 'button');
+      expect(later.hearts((_) => true).single.id, 'button');
+      await tester.tap(find.text('Carry on reading'));
+      await settle(tester);
+      expect(find.text('2 of 2'), findsOneWidget);
+      await tester.tap(find.byTooltip('Next page'));
+      await settle(tester);
+      expect(shelf.carryOn(), isEmpty);
+      expect(shelf.readBefore().single.id, 'button');
+    });
+
+    testWidgets('spots speak, are found and lead on', (tester) async {
+      final pages = server.books.first['pages'] as List;
+      (pages.first as Json)['spots'] = [
+        {
+          'x': .2,
+          'y': .2,
+          'r': .1,
+          'kind': 'speak',
+          'label': 'Bear',
+          'say': 'Hello!',
+        },
+        {'x': .8, 'y': .2, 'r': .1, 'kind': 'find', 'label': 'Button'},
+        {'x': .5, 'y': .5, 'r': .1, 'kind': 'move', 'label': 'Ball'},
+        {'x': .5, 'y': .8, 'r': .1, 'kind': 'go', 'label': 'Door', 'page': 2},
+        {'x': .5, 'y': .8, 'r': .1, 'kind': 'fly', 'label': 'Later'},
+      ];
+      (pages.first as Json)['motion'] = 'float';
+      await open(tester, still: false);
+      await tester.tap(find.text('Read'));
+      await settle(tester);
+      expect(find.bySemanticsLabel('Later'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Bear'));
+      await settle(tester);
+      expect(find.text('Hello!'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Button'));
+      await settle(tester);
+      expect(find.text('You found it: Button!'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Ball'));
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Door'));
+      await settle(tester);
+      expect(find.text('2 of 2'), findsOneWidget);
+    });
+
+    testWidgets(
+      'larger letters stay, and the page is kept in another language',
+      (tester) async {
+        server.books.first['languages'] = [
+          {'id': 'tamil', 'language': 'Tamil'},
+        ];
+        server.books.add(
+          server.book('tamil', 'பொத்தான்', pages: ['ஒன்று', 'இரண்டு']),
+        );
+        final database = memoryDatabase();
+        await open(tester, shelf: MyShelf(database, server.server.dio));
+        await tester.tap(find.text('Read'));
+        await settle(tester);
+        await tester.tap(find.byTooltip('Next page'));
+        await settle(tester);
+        await tester.tap(find.byTooltip('Letters and language'));
+        await settle(tester);
+        await tester.tap(find.bySemanticsLabel('Size 4 of 4'));
+        await settle(tester);
+        expect(
+          tester.widget<Text>(find.text('They looked.')).style!.fontSize,
+          38,
+        );
+        await tester.tap(find.text('தமிழ்'));
+        await settle(tester);
+        expect(find.text('இரண்டு'), findsOneWidget);
+        final later = MyShelf(database, server.server.dio);
+        await tester.runAsync(later.start);
+        expect(later.textSize.value, 3);
+      },
+    );
+
+    testWidgets('can be looked for by age and name', (tester) async {
+      await openApp(tester, library: server.library(), still: true);
+      await tester.tap(find.byIcon(Part.stories.icon).last);
+      await settle(tester);
+      await touch(tester, find.text('9 years'));
+      expect(find.text('Nothing with this.'), findsOneWidget);
+      await tester.tap(find.text('Show all'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Search'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), ' button ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester);
+      expect(find.byType(StandingBook), findsOneWidget);
+      expect(server.asked.last, 'books?kind=story&q=button');
+    });
+  });
+
+  group('two phones', () {
+    Json? told;
+    late SessionCubit session;
+    setUp(() async {
+      final account = PretendServer()
+        ..answers = (request) {
+          if (request.path != '/sync') {
+            return (200, {'accessToken': 'a', 'refreshToken': 'r'});
+          }
+          told = request.data as Json;
+          return (
+            200,
+            {
+              'reading': [
+                {
+                  'book': 'sea',
+                  'page': 2,
+                  'furthest': 2,
+                  'finishedAt': null,
+                  'at': '2027-01-01T10:00:00.5Z',
+                },
+                {
+                  'book': 'button',
+                  'page': 1,
+                  'furthest': 2,
+                  'finishedAt': null,
+                  'at': '2020-01-01T10:00:00Z',
+                },
+                {
+                  'book': 'gone',
+                  'page': 1,
+                  'furthest': 2,
+                  'finishedAt': null,
+                  'at': '2027-01-01T10:00:00Z',
+                },
+              ],
+              'favourites': [
+                {'book': 'sea', 'on': true, 'at': '2027-01-01T10:00:00Z'},
+              ],
+              'books': server.books.map((b) => {...b, 'cover': 'c'}).toList(),
+            },
+          );
+        };
+      session = SessionCubit(
+        account.dio,
+        PretendGoogle(),
+        PretendKeyBox('{"key":"k","name":"Meena"}'),
+      );
+      await session.start();
+    });
+
+    test('hear of each other, and the later one counts', () async {
+      final shelf = MyShelf(memoryDatabase(), server.server.dio);
+      final book = Book.fromJson(server.books.first);
+      await shelf.turned(book, 2);
+      await shelf.sync(session);
+      expect((told!['reading'] as List).single['book'], 'button');
+      expect(shelf.find('button')!.page, 2);
+      expect(shelf.carryOn().map((b) => b.id), {'button', 'sea'});
+      expect(shelf.hearts((_) => true).single.id, 'sea');
+      expect(shelf.find('gone'), isNull);
+    });
+
+    test('without an account nothing is told', () async {
+      told = null;
+      final shelf = MyShelf(memoryDatabase(), server.server.dio);
+      await shelf.sync(
+        SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
+      );
+      expect(told, isNull);
+    });
+  });
+
+  test('sums go once a day and say nothing about who', () async {
+    final sent = <Object?>[];
+    final counter = PretendServer()
+      ..answers = (request) {
+        sent.add(request.data);
+        return (200, null);
+      };
+    final shelf = MyShelf(memoryDatabase(), counter.dio);
+    final book = Book.fromJson(server.books.first);
+    await shelf.opened(book);
+    await shelf.opened(book);
+    await shelf.sendSums();
+    await shelf.opened(book);
+    await shelf.sendSums();
+    expect(sent, [
+      {
+        'counts': [
+          {'measure': 'opened', 'book': 'button', 'count': 2},
+        ],
+      },
+    ]);
   });
 
   for (final language in ['en', 'ta']) {

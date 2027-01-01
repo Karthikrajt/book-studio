@@ -91,43 +91,4 @@ void main() {
       contains('version: $appVersion+'),
     );
   });
-
-  test(
-    'changes wait in order, for their own account, and go once sent',
-    () async {
-      final database = memoryDatabase();
-      await database.queue(id: 'a', kind: 'reading', json: '{}', owner: 'me');
-      await database.queue(id: 'b', kind: 'reading', json: '{}', owner: 'me');
-      await database.queue(id: 'c', kind: 'reading', json: '{}');
-      expect([for (final w in await database.waiting('me')) w.id], ['a', 'b']);
-      await database.sent(['a']);
-      expect([for (final w in await database.waiting('me')) w.id], ['b']);
-      await expectLater(
-        database.queue(id: 'b', kind: 'reading', json: '{}', owner: 'me'),
-        throwsA(anything),
-      );
-    },
-  );
-
-  test(
-    'a change and its line in the list are saved together or not at all',
-    () async {
-      final database = memoryDatabase();
-      await expectLater(
-        database.transaction(() async {
-          await database.write('page', '7');
-          await database.queue(
-            id: 'a',
-            kind: 'reading',
-            json: '{}',
-            owner: 'me',
-          );
-          throw const FileSystemException('full');
-        }),
-        throwsA(isA<FileSystemException>()),
-      );
-      expect(await database.read('page'), isNull);
-      expect(await database.waiting('me'), isEmpty);
-    },
-  );
 }

@@ -75,7 +75,11 @@ else
                                         <strong>@sheet.Heading</strong>
                                     }
                                     <p class="phone-words">@sheet.Text</p>
-                                    <p class="muted">@sheet.Number of @content.Pages.Count</p>
+                                    <p class="muted">@sheet.Number of @content.Pages.Count@(sheet.Spots is { } spots ? $", {spots.Count} {(spots.Count == 1 ? "spot" : "spots")} to touch" : "")</p>
+                                    @if (title is not null)
+                                    {
+                                        <a class="button button-secondary button-small" href="books/kids/@BookId/pages/@sheet.Number">Make it move and talk<span class="sr-only">, page @sheet.Number</span></a>
+                                    }
                                 </figcaption>
                             </figure>
                         }

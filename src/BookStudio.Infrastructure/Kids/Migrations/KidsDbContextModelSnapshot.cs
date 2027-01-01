@@ -23,6 +23,48 @@ namespace BookStudio.Infrastructure.Kids.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BookStudio.Core.Kids.DailyCount", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Measure")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("TitleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Day", "Measure", "TitleId");
+
+                    b.ToTable("DailyCounts", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.Favourite", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<Guid>("TitleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("On")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId", "TitleId");
+
+                    b.HasIndex("TitleId");
+
+                    b.ToTable("Favourites", "kids");
+                });
+
             modelBuilder.Entity("BookStudio.Core.Kids.KidsAccount", b =>
                 {
                     b.Property<string>("UserId")
@@ -214,6 +256,62 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.ToTable("Titles", "kids");
                 });
 
+            modelBuilder.Entity("BookStudio.Core.Kids.PageExtras", b =>
+                {
+                    b.Property<Guid>("TitleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Layout")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Motion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("SpotsJson")
+                        .IsRequired()
+                        .HasMaxLength(-1)
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("TitleId", "PageNumber");
+
+                    b.ToTable("PageExtras", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.ReadingProgress", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<Guid>("TitleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FurthestPage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LastPage")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "TitleId");
+
+                    b.HasIndex("TitleId");
+
+                    b.ToTable("ReadingProgress", "kids");
+                });
+
             modelBuilder.Entity("BookStudio.Core.Kids.Release", b =>
                 {
                     b.Property<Guid>("Id")
@@ -332,8 +430,47 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.ToTable("ReleaseFiles", "kids");
                 });
 
+            modelBuilder.Entity("BookStudio.Core.Kids.Favourite", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BookStudio.Core.Kids.KidsSession", b =>
                 {
+                    b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.PageExtras", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.ReadingProgress", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
                         .WithMany()
                         .HasForeignKey("UserId")

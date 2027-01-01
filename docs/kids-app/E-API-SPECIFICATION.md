@@ -53,13 +53,12 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | GET | `/me` | yes | Name, email address, preferences, phones; space used from K8 |
 | PUT | `/me/preferences` | yes | A small JSON object, at most 4,000 letters |
 | DELETE | `/me` | yes | Delete the account, with a fresh statement of Google's for the same person: `{ idToken, nonce }` |
-| GET | `/home` | no | Rows of the home screen: picked by the owner, newest, stories, colouring. A row without books is left out |
-| GET | `/books` | no | 24 at a time. Filter: `kind age language page` |
+| GET | `/home` | no | Rows of the home screen: picked by the owner, much loved, newest, stories, colouring. A row without books is left out |
+| GET | `/books` | no | 24 at a time. Filter: `kind age language q page` |
 | GET | `/books/{id}` | no | The published copy with its pages, and the same book in other languages |
 | GET | `/files/{hash}` | no | A picture, by its fingerprint. Phones keep it for ever |
 | GET | `/activities`, `/activities/{id}` | no | Filter: `kind age book category` |
-| GET | `/me/state?since=` | yes | Progress, favourites, badges, list of artwork |
-| POST | `/sync` | yes | Changes from the phone |
+| POST | `/sync` | yes | What this phone knows; answers with what is true now |
 | PUT | `/artworks/{id}` | yes | Save a version (form with `steps`, `thumb`, `meta`) |
 | GET | `/artworks/{id}/steps`, `/thumb` | yes | Own files only |
 | DELETE | `/artworks/{id}` | yes | Into the bin |
@@ -129,19 +128,26 @@ If-None-Match: "9f2c…"
 
 ```http
 POST /api/mobile/v1/sync
-{ "since": "2027-03-01T07:00:00Z",
-  "lines": [
-    { "id": "01a1…", "kind": "reading", "book": "0193…", "page": 7, "furthest": 9, "at": "2027-03-01T07:40:00Z" },
-    { "id": "01a2…", "kind": "favourite", "target": "book:0193…", "on": true, "at": "2027-03-01T07:41:00Z" },
-    { "id": "01a3…", "kind": "activity", "activity": "0198…", "stars": 3, "at": "2027-03-01T07:45:00Z" } ] }
+{ "reading": [{ "book": "0193…", "page": 7, "furthest": 9, "finishedAt": null, "at": "2027-03-01T07:40:00Z" }],
+  "favourites": [{ "book": "0193…", "on": true, "at": "2027-03-01T07:41:00Z" }] }
 
 200
-{ "done": ["01a1…", "01a2…", "01a3…"], "refused": [],
-  "changes": { "reading": [], "favourites": [], "activities": [], "badges": ["stories_5"], "artworks": [] },
-  "until": "2027-03-01T07:46:02Z" }
+{ "refused": [],
+  "reading": [{ "book": "0193…", "page": 7, "furthest": 12, "finishedAt": "…", "at": "2027-03-01T07:40:00Z" }],
+  "favourites": [{ "book": "0193…", "on": true, "at": "2027-03-01T07:41:00Z" }],
+  "books": [{ "id": "0193…", "kind": "story", "name": "Bear's Lost Button", "cover": "a1…" }] }
 ```
 
-A line that can't be used (its book is gone) is in `refused` with a reason and isn't sent again.
+The same news may come twice, or late: the later page, the larger "furthest", the first "finished" and the later heart count. `refused` holds books the server doesn't know. `books` holds the covers of those that are in the app now.
+
+### Sums of a day
+
+```http
+POST /api/mobile/v1/counts
+{ "counts": [{ "measure": "opened", "book": "0193…", "count": 3 }] }
+
+204
+```
 
 ### Save a picture
 

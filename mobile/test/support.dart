@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kids/app.dart';
 import 'package:kids/data/database.dart';
 import 'package:kids/data/library.dart';
+import 'package:kids/data/my_shelf.dart';
 import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/data/session.dart';
@@ -41,6 +43,7 @@ Future<void> openApp(
   SettingsCubit? settings,
   SessionCubit? session,
   Library? library,
+  MyShelf? shelf,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -60,6 +63,7 @@ Future<void> openApp(
           session ??
           SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
       library: library ?? PretendLibrary().library(),
+      shelf: shelf ?? MyShelf(memoryDatabase(), PretendServer().dio),
       locale: Locale(language),
     ),
   );
@@ -78,6 +82,7 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 KidsDatabase memoryDatabase() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final database = KidsDatabase(NativeDatabase.memory());
   addTearDown(database.close);
   return database;
@@ -212,6 +217,7 @@ class PretendLibrary {
     asked.add(
       '${request.uri.pathSegments.skip(3).join('/')}?${request.uri.query}',
     );
+    final query = request.uri.queryParameters;
     List<Json> cards(Iterable<Json> from) => [
       for (final book in from)
         {...book, 'cover': (book['cover'] as Json)['small']},
@@ -226,9 +232,13 @@ class PretendLibrary {
         ],
       },
       ['books'] => () {
-        final page = int.parse(request.uri.queryParameters['page'] ?? '1');
+        final page = int.parse(query['page'] ?? '1');
         final all = books
-            .where((b) => ofKind(b, request.uri.queryParameters['kind']))
+            .where((b) => ofKind(b, query['kind']))
+            .where(
+              (b) => '${b['name']}'.toLowerCase().contains(query['q'] ?? ''),
+            )
+            .where((b) => int.parse(query['age'] ?? '4') <= (b['ageTo'] as int))
             .toList();
         return {
           'books': cards(all.skip((page - 1) * 24).take(24)),
