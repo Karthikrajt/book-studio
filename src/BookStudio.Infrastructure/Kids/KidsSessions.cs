@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using BookStudio.Core.Common;
 using BookStudio.Core.Kids;
 using BookStudio.Infrastructure.Shop;
 using Microsoft.AspNetCore.DataProtection;
@@ -13,7 +14,7 @@ public sealed record KidsKeys(string AccessToken, int ExpiresIn, string RefreshT
 
 /// <summary>Keeps grown-ups signed in to the kids' app. The short key holds only the session's number and is protected with
 /// the server's own keys; every request looks the session up, so signing out and blocking count at once.</summary>
-public sealed class KidsSessions(KidsDbContext db, ShopDbContext shop, IDataProtectionProvider protection, TimeProvider clock)
+public sealed class KidsSessions(KidsDbContext db, ShopDbContext shop, IFileStore files, IDataProtectionProvider protection, TimeProvider clock)
 {
     private static readonly TimeSpan Short = TimeSpan.FromMinutes(15);
 
@@ -121,8 +122,17 @@ public sealed class KidsSessions(KidsDbContext db, ShopDbContext shop, IDataProt
         db.Sessions.Where(s => s.UserId == session.UserId && (everywhere || s.Id == session.Id) && s.EndedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndedAt, clock.GetUtcNow()).SetProperty(x => x.EndReason, "Signed out"), cancellationToken);
 
-    /// <summary>Forgets everything the kids' app keeps about an account. Its phones are signed out with it.</summary>
-    public Task ForgetAsync(string userId, CancellationToken cancellationToken) => db.Accounts.Where(a => a.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+    /// <summary>Forgets everything the kids' app keeps about an account. Its phones are signed out with it, and the
+    /// files of its pictures go too. One that can't be deleted now goes at night (<see cref="ArtworkService.CleanAsync"/>).</summary>
+    public async Task ForgetAsync(string userId, CancellationToken cancellationToken)
+    {
+        var pictures = await ArtworkService.FilesOfAsync(db, userId, cancellationToken);
+        await db.Accounts.Where(a => a.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        foreach (var path in pictures)
+        {
+            files.Delete(path);
+        }
+    }
 
     private Task<bool> MayAsync(string userId, CancellationToken cancellationToken) => shop.Users.AnyAsync(u => u.Id == userId && !u.Blocked, cancellationToken);
 

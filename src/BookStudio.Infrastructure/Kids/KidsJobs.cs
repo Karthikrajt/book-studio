@@ -8,7 +8,7 @@ namespace BookStudio.Infrastructure.Kids;
 /// doesn't hold it up. Every job can run twice without harm.</summary>
 [Queue(Queue)]
 [AutomaticRetry(Attempts = 0)]
-public sealed class KidsJobs(KidsDbContext db, ReleaseBuilder builder, TitleService titles)
+public sealed class KidsJobs(KidsDbContext db, ReleaseBuilder builder, TitleService titles, ArtworkService artworks)
 {
     public const string Queue = "kids";
 
@@ -29,6 +29,8 @@ public sealed class KidsJobs(KidsDbContext db, ReleaseBuilder builder, TitleServ
             }
         }
     }
+
+    public Task CleanArtworks(CancellationToken cancellationToken) => artworks.CleanAsync(cancellationToken);
 
     public Task WatchBooks(CancellationToken cancellationToken) => titles.WatchAsync(cancellationToken);
 }

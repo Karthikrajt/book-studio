@@ -10,6 +10,10 @@ import 'package:kids/data/session.dart';
 import 'package:kids/parts/part.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:kids/data/syncer.dart';
+import 'package:kids/draw/artwork_sync.dart';
+import 'package:kids/draw/artworks.dart';
+
 import 'support.dart';
 
 Future<void> touch(WidgetTester tester, Finder it) async {
@@ -429,7 +433,7 @@ void main() {
       await shelf.turned(book, 2);
       final games = MyGames(memoryDatabase());
       await games.won('maze', 1);
-      await shelf.sync(session, games);
+      await shelf.sync(session, games, await badgesFor(shelf, games));
       expect((told!['games'] as List).single['stars'], 1);
       expect(games.stars('maze'), 3);
       expect(games.stars('quiz'), 2);
@@ -443,10 +447,19 @@ void main() {
     test('without an account nothing is told', () async {
       told = null;
       final shelf = MyShelf(memoryDatabase(), server.server.dio);
-      await shelf.sync(
-        SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
-        MyGames(memoryDatabase()),
+      final games = MyGames(memoryDatabase());
+      final works = Artworks(
+        memoryDatabase(),
+        () async => PretendLibrary.newFolder(),
       );
+      await Syncer(
+        SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
+        shelf,
+        games,
+        await badgesFor(shelf, games),
+        works,
+        ArtworkSync(works, server.library().pictures),
+      ).now();
       expect(told, isNull);
     });
   });

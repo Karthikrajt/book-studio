@@ -195,6 +195,37 @@
   "questionOf": "Question {page} of {pages}",
   "gameOf": "Game {page} of {pages}",
   "nextGame": "Next game",
+  "thing": "{key, select, sun{Sun} moon{Moon} star{Star} rainbow{Rainbow} cloud{Cloud} flower{Flower} tree{Tree} leaf{Leaf} garden{Garden} house{House} boat{Boat} car{Car} train{Train} rocket{Rocket} fish{Fish} bird{Bird} butterfly{Butterfly} elephant{Elephant} cat{Cat} dog{Dog} lion{Lion} family{My family} friends{My friends} birthday{Birthday} festival{Festival} sea{The sea} beach{The beach} forest{Forest} meadow{Green hills} snow{Snow} night{Night} space{Space} heart{Heart} paw{Paw} flake{Snowflake} bolt{Lightning} note{Music} balloon{Balloon} brothers{The brothers} boy{Boy} girl{Girl} little{Little boy} grandma{Grandma} blank{Empty sheet} other{My drawing}}",
+  "drawNew": "Draw something new",
+  "drawOn": "What do you want to draw on?",
+  "myPictures": "My pictures",
+  "picturesAll": "All",
+  "picturesHearts": "Favourites",
+  "picturesBegun": "Not finished",
+  "picturesBin": "Bin",
+  "binEmpty": "The bin is empty.",
+  "binDays": "Pictures stay here for 30 days. Then they are gone.",
+  "noneHere": "No pictures here yet.",
+  "goOnDrawing": "Carry on drawing",
+  "giveName": "Give it a name",
+  "intoBin": "Into the bin",
+  "bringBack": "Bring it back",
+  "pictureGone": "This picture isn't here any more.",
+  "secondOf": "{name} (2)",
+  "badges": "Badges",
+  "allBadges": "All badges",
+  "badgeNew": "New",
+  "badgeWon": "{name}. You have it!",
+  "badgeLeft": "{name}. {count} to go.",
+  "toGo": "{count} to go",
+  "badgeStories": "{count, plural, =1{First story} other{{count} stories}}",
+  "badgePictures": "{count, plural, =1{First page coloured} other{{count} pages coloured}}",
+  "badgeDrawings": "{count, plural, =1{First drawing} other{{count} drawings}}",
+  "badgeGames": "{count, plural, =1{First game} other{{count} games}}",
+  "toolSticker": "Stickers",
+  "toolStamp": "Stamps",
+  "toolGround": "Paper",
+  "howLarge": "Size {count}",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -388,6 +419,79 @@
         "type": "int"
       },
       "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "@thing": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "@secondOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@badgeWon": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@badgeLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@toGo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@badgeStories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@badgePictures": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@badgeDrawings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@badgeGames": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@howLarge": {
+    "placeholders": {
+      "count": {
         "type": "int"
       }
     }

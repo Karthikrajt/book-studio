@@ -15,7 +15,9 @@ public static class SyncApi
 
     public sealed record GameLine(Guid Game, int Stars, DateTimeOffset At);
 
-    public sealed record SyncRequest(List<ReadingLine>? Reading, List<FavouriteLine>? Favourites, List<GameLine>? Games = null);
+    public sealed record BadgeLine(string Badge, DateTimeOffset At);
+
+    public sealed record SyncRequest(List<ReadingLine>? Reading, List<FavouriteLine>? Favourites, List<GameLine>? Games = null, List<BadgeLine>? Badges = null);
 
     public sealed record CountLine(string Measure, Guid Book, int Count);
 
@@ -33,8 +35,8 @@ public static class SyncApi
     /// line comes, so a phone whose answer got lost simply sends it again.</summary>
     private static async Task<IResult> SyncAsync(SyncRequest request, HttpContext http, KidsDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var (reading, favourites, games) = (request.Reading ?? [], request.Favourites ?? [], request.Games ?? []);
-        if (reading.Count + favourites.Count + games.Count > MostLines)
+        var (reading, favourites, games, badges) = (request.Reading ?? [], request.Favourites ?? [], request.Games ?? [], request.Badges ?? []);
+        if (reading.Count + favourites.Count + games.Count + badges.Count > MostLines)
         {
             return TooMuch();
         }
@@ -87,6 +89,17 @@ public static class SyncApi
             result.Merge(line.Stars, Past(line.At));
         }
 
+        var earned = await db.Achievements.Where(a => a.UserId == userId).ToDictionaryAsync(a => a.Key, cancellationToken);
+        foreach (var line in badges.Where(l => BadgeRules.IsKnown(l.Badge)))
+        {
+            if (!earned.TryGetValue(line.Badge, out var badge))
+            {
+                db.Achievements.Add(earned[line.Badge] = badge = new Achievement { UserId = userId, Key = line.Badge });
+            }
+
+            badge.Merge(Past(line.At));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -100,6 +113,7 @@ public static class SyncApi
             Favourites = hearts.Values.Select(f => new { Book = f.TitleId, f.On, At = f.ChangedAt }),
             Books = books,
             Games = results.Values.Select(r => new { Game = r.GameId, r.Stars, At = r.FirstAt }),
+            Badges = earned.Values.Select(b => new { Badge = b.Key, At = b.EarnedAt }),
         });
     }
 

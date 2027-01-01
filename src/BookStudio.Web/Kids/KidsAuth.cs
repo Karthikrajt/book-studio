@@ -108,14 +108,16 @@ public static class KidsAuth
     private static async Task<IResult> RefreshAsync(RefreshRequest request, KidsSessions sessions, CancellationToken cancellationToken) =>
         request.RefreshToken is { Length: > 0 } key && await sessions.RenewAsync(key, cancellationToken) is { } keys ? Results.Ok(Answer(keys, null)) : SignedOut();
 
-    private static async Task<IResult> MeAsync(HttpContext http, KidsDbContext db, ShopDbContext shop, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<IResult> MeAsync(HttpContext http, KidsDbContext db, ArtworkService artworks, ShopDbContext shop, TimeProvider clock, CancellationToken cancellationToken)
     {
         var (mine, now) = (http.Session(), clock.GetUtcNow());
         var user = await shop.Users.Where(u => u.Id == mine.UserId).Select(u => new { u.DisplayName, u.Email }).FirstAsync(cancellationToken);
         var account = await db.Accounts.AsNoTracking().FirstAsync(a => a.UserId == mine.UserId, cancellationToken);
         var phones = await db.Sessions.AsNoTracking().Where(s => s.UserId == mine.UserId && s.EndedAt == null).OrderByDescending(s => s.LastUsedAt).ToListAsync(cancellationToken);
+        var (pictures, bytes) = await artworks.SpaceAsync(mine.UserId, cancellationToken);
         return Results.Ok(new
         {
+            Pictures = pictures, PictureBytes = bytes,
             Name = user.DisplayName, user.Email, Preferences = JsonSerializer.Deserialize<JsonElement>(account.PreferencesJson),
             Phones = phones.Where(s => s.IsOpenAt(now)).Select(s => new { s.DeviceName, s.Platform, s.LastUsedAt, ThisOne = s.Id == mine.Id }),
         });

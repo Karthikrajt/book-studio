@@ -3,9 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
-import '../look/look.dart';
+import '../mine/work_tile.dart';
 import 'artworks.dart';
-import 'pages_screen.dart';
 
 /// Pictures the child began and hasn't called done.
 class OwnPictures extends StatelessWidget {
@@ -40,27 +39,13 @@ class OwnPictures extends StatelessWidget {
               spacing: 12,
               children: [
                 for (final work in begun)
-                  Semantics(
-                    button: true,
-                    label: work.name,
-                    excludeSemantics: true,
-                    onTap: () => _open(context, work.book!, work.page!),
-                    child: GestureDetector(
-                      onTap: () => _open(context, work.book!, work.page!),
-                      child: Container(
-                        width: 120,
-                        height: 160,
-                        decoration: BoxDecoration(
-                          color: Hue.paper,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        foregroundDecoration: BoxDecoration(
-                          border: Border.all(color: Hue.line, width: 3),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: OwnPicture(key: ValueKey(work.id), work: work),
-                      ),
+                  SizedBox(
+                    width: 120,
+                    height: 160,
+                    child: WorkTile(
+                      key: ValueKey(work.id),
+                      work: work,
+                      onTap: () => context.push('/draw/${work.id}'),
                     ),
                   ),
               ],
@@ -70,7 +55,4 @@ class OwnPictures extends StatelessWidget {
       ),
     );
   }
-
-  void _open(BuildContext context, String book, int page) =>
-      context.push('/canvas/$book/$page');
 }

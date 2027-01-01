@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
+import 'data/badges.dart';
 import 'data/database.dart';
 import 'data/library.dart';
 import 'data/my_shelf.dart';
@@ -31,6 +32,7 @@ void main() {
   );
   final artworks = Artworks(database, getApplicationSupportDirectory)..start();
   final shelf = MyShelf(database, server)..start();
+  final games = MyGames(database)..start();
   runApp(
     KidsApp(
       settings: settings,
@@ -38,7 +40,8 @@ void main() {
       library: library,
       shelf: shelf,
       artworks: artworks,
-      games: MyGames(database)..start(),
+      games: games,
+      badges: Badges(database, settings, shelf, artworks, games)..start(),
       player: ListenPlayer(
         database,
         library,

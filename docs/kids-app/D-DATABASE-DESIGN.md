@@ -161,16 +161,14 @@ Stars aren't stored as a sum: they are counted from finished things, so they can
 
 | Artworks | Type | |
 | --- | --- | --- |
-| Id | uuid | PK, made by the phone |
-| UserId | varchar(450) | IX with ChangedAt |
-| Kind | varchar(40) | `Colouring`, `Free` |
-| ReleaseId, Page | uuid?, int? | The drawing it is based on. That release's files stay as long as the artwork |
+| UserId + Id | varchar(450), uuid | PK. The phone makes the Id |
+| TitleId, Page | uuid?, int? | The page that was coloured. Without them it is a free drawing. The picture itself names its drawing by fingerprint; published copies keep their files |
 | Name | varchar(80) | Picked from a list of words, not typed, so no child's name lands here |
 | Finished | boolean | |
 | Version | int | The newest one; checked on every save |
 | Favourite, ChangedAt, DeletedAt? | | Really deleted after 30 days |
 
-`ArtworkVersions`: ArtworkId + Number PK, BasedOn int, FilePath, ThumbPath, Bytes int, Hash char(64), SavedAt, SessionId?. The newest five are kept, and always the newest finished one.
+`ArtworkVersions`: UserId + ArtworkId + Number PK, Bytes int, Hash char(64), Finished, SavedAt. Its files are in `kids/artwork`. The newest five are kept, and always the newest finished one.
 
 ## Other
 

@@ -7,22 +7,28 @@ import 'package:material_ui/material_ui.dart';
 import 'books/book_screen.dart';
 import 'books/books_screen.dart';
 import 'books/reader_screen.dart';
+import 'data/badges.dart';
 import 'data/library.dart';
 import 'data/my_shelf.dart';
 import 'data/remote_settings.dart';
 import 'data/session.dart';
+import 'data/syncer.dart';
+import 'draw/artwork_sync.dart';
 import 'draw/artworks.dart';
 import 'draw/canvas_screen.dart';
 import 'draw/pages_screen.dart';
+import 'draw/starters.dart';
 import 'grownups/gate_screen.dart';
 import 'l10n/words.dart';
 import 'listen/listen_screen.dart';
 import 'listen/listening.dart';
 import 'look/crayon_box.dart';
 import 'look/look.dart';
+import 'mine/gallery_screen.dart';
+import 'mine/mine_screen.dart';
+import 'mine/new_drawing_screen.dart';
 import 'parts/home_screen.dart';
 import 'parts/part.dart';
-import 'parts/part_screen.dart';
 import 'play/game_screen.dart';
 import 'play/my_games.dart';
 import 'play/play_screen.dart';
@@ -38,6 +44,7 @@ class KidsApp extends StatefulWidget {
     required this.player,
     required this.artworks,
     required this.games,
+    required this.badges,
     this.locale,
   });
 
@@ -48,6 +55,7 @@ class KidsApp extends StatefulWidget {
   final ListenPlayer player;
   final Artworks artworks;
   final MyGames games;
+  final Badges badges;
 
   final Locale? locale;
 
@@ -69,25 +77,28 @@ class _KidsAppState extends State<KidsApp> {
   void initState() {
     super.initState();
     _life;
-    _session = widget.session.stream
-        .map((s) => s.signedIn)
-        .distinct()
-        .listen((signedIn) => signedIn ? _tell() : null);
     _tell();
   }
 
-  late final StreamSubscription<void> _session;
+  late final _syncer = Syncer(
+    widget.session,
+    widget.shelf,
+    widget.games,
+    widget.badges,
+    widget.artworks,
+    ArtworkSync(widget.artworks, widget.library.pictures),
+  );
 
   /// The other phones of the account, and the day's sums. Neither is ever waited for.
   void _tell() {
-    unawaited(widget.shelf.sync(widget.session, widget.games));
+    unawaited(_syncer.now());
     unawaited(widget.shelf.sendSums());
   }
 
   @override
   void dispose() {
     _life.dispose();
-    _session.cancel();
+    _syncer.dispose();
     _ways.dispose();
     super.dispose();
   }
@@ -102,6 +113,7 @@ class _KidsAppState extends State<KidsApp> {
       BlocProvider.value(value: widget.player),
       BlocProvider.value(value: widget.artworks),
       BlocProvider.value(value: widget.games),
+      BlocProvider.value(value: widget.badges),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
@@ -149,6 +161,36 @@ GoRouter _routes() => GoRouter(
       ),
     ),
     GoRoute(
+      path: '/draw/:id',
+      builder: (context, state) => CanvasScreen.again(
+        key: state.pageKey,
+        work: state.pathParameters['id']!,
+      ),
+    ),
+    GoRoute(
+      path: '/new-drawing',
+      builder: (context, state) => const NewDrawingScreen(),
+    ),
+    GoRoute(
+      path: '/new-drawing/:starter',
+      builder: (context, state) => CanvasScreen.free(
+        key: state.pageKey,
+        starter:
+            Starter.values.asNameMap()[state.pathParameters['starter']] ??
+            Starter.blank,
+      ),
+    ),
+    GoRoute(
+      path: '/gallery',
+      builder: (context, state) => const GalleryScreen(),
+    ),
+    GoRoute(
+      path: '/picture/:id',
+      builder: (context, state) =>
+          PictureScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(path: '/badges', builder: (context, state) => const BadgesScreen()),
+    GoRoute(
       path: '/game/:id',
       builder: (context, state) =>
           GameScreen(key: state.pageKey, id: state.pathParameters['id']!),
@@ -190,7 +232,7 @@ GoRouter _routes() => GoRouter(
               Part.colour ||
               Part.listen => BooksScreen(key: ValueKey(part), part: part),
               Part.play => const PlayScreen(),
-              _ => PartScreen(part: part),
+              Part.mine => const MineScreen(),
             }),
           ),
       ],

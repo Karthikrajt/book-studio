@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../shared/version.dart';
+import 'badges.dart';
 import 'database.dart';
 
 /// What the owner can change without a new app (GET /config). The first start has no answer yet, so the defaults are the careful ones.
@@ -14,6 +15,7 @@ class RemoteSettings {
     this.features = const ['standard'],
     this.adPlaces = const [],
     this.phoneVoice = true,
+    this.badges = Badge.first,
   });
 
   factory RemoteSettings.fromJson(Map<String, dynamic> json) => RemoteSettings(
@@ -27,6 +29,10 @@ class RemoteSettings {
       _ => const [],
     },
     phoneVoice: json['phoneVoice'] != false,
+    badges: switch (json['badges']) {
+      final List<dynamic> badges when badges.isNotEmpty => Badge.list(badges),
+      _ => Badge.first,
+    },
   );
 
   /// Signing in is offered in Grown-ups when this is there. It is Google's public number of our website, no secret.
@@ -36,6 +42,9 @@ class RemoteSettings {
   /// The phone's own voice may read books nobody recorded.
   final bool phoneVoice;
   final List<String> features, adPlaces;
+
+  /// All badges there are, in the order of the screen.
+  final List<Badge> badges;
 
   bool get updateNeeded => isOlder(appVersion, minAppVersion);
 

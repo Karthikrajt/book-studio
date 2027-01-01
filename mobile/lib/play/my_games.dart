@@ -11,6 +11,8 @@ class MyGames extends Cubit<Map<String, GameResult>> {
 
   int stars(String game) => state[game]?.stars ?? 0;
 
+  int get allStars => state.values.fold(0, (sum, r) => sum + r.stars);
+
   Future<void> start() async {
     final all = await _database.select(_database.gameResults).get();
     if (!isClosed) emit({for (final r in all) r.id: r});

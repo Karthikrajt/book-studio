@@ -671,5 +671,6 @@ production-readiness report.
 - Phase 75 (K5, listening) is in `specs/075-kids-listening`: recording voices in the studio, music, the player, the phone's own voice. AI voices wait for the owner's choice of a service (D5).
 - Phase 76 (K6, colouring) is in `specs/076-kids-colouring`: maps of areas made in the studio, the canvas, saving on the phone.
 - Phase 77 (K7, games) is in `specs/077-kids-games`: 14 kinds, made in the studio from pages of books in the app.
+- Phase 78 (K8, my creative world) is in `specs/078-kids-world`: free drawing, gallery, badges, and the pictures of an account on all its phones.
 - Where the work stopped, and what to know before going on: `docs/kids-app/HANDOVER.md`.
 - The same evening the owner wrote "Do all the phase. do not wait for me": phases 73 to 82 (K3 to K12) may be built and merged one after another without a new question. Accounts, payments, the law and the first store upload stay the owner's.

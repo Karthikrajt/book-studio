@@ -1,6 +1,6 @@
 # E. API
 
-State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`, `GET /me`, `DELETE /me` and `PUT /me/preferences`, which are built (K2-01, K2-02, K2-05). Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTPS only.
+State: **proposed**, except `GET /config`, `/auth/*`, `GET /me`, `DELETE /me` and `PUT /me/preferences`, which are built (K2-01, K2-02, K2-05). Base: `https://dhiruvs.in/api/mobile/v1`. JSON, UTF-8, HTTPS only.
 
 ## The brief's addresses
 
@@ -40,7 +40,7 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | Reading | 600 a minute | 300 a minute |
 | Sign-in | 30 a minute | – |
 | Syncing | – | 30 a minute |
-| Saving pictures | – | 60 a minute |
+| Saving pictures | 300 a minute | – |
 
 ## Addresses
 
@@ -50,7 +50,7 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | POST | `/auth/google` | no | Swap Google's statement for a session |
 | POST | `/auth/refresh` | renewal key | New pair of keys |
 | POST | `/auth/logout` | yes | End this session; `?all=true` ends all |
-| GET | `/me` | yes | Name, email address, preferences, phones; space used from K8 |
+| GET | `/me` | yes | Name, email address, preferences, phones; pictures and space used online |
 | PUT | `/me/preferences` | yes | A small JSON object, at most 4,000 letters |
 | DELETE | `/me` | yes | Delete the account, with a fresh statement of Google's for the same person: `{ idToken, nonce }` |
 | GET | `/home` | no | Rows of the home screen: picked by the owner, much loved, newest, stories, colouring. A row without books is left out |
@@ -60,10 +60,11 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | GET | `/activities` | no | All games of today as cards: `id kind name language ageFrom ageTo books picture`. They are few, so the phone filters them itself |
 | GET | `/activities/{id}` | no | The whole game: `across level rounds picture things questions places spots games`. Each kind fills only its own. 404 when one of its books left the app |
 | POST | `/sync` | yes | What this phone knows; answers with what is true now |
-| PUT | `/artworks/{id}` | yes | Save a version (form with `steps`, `thumb`, `meta`) |
-| GET | `/artworks/{id}/steps`, `/thumb` | yes | Own files only |
-| DELETE | `/artworks/{id}` | yes | Into the bin |
-| POST | `/artworks/{id}/restore` | yes | Out of the bin |
+| GET | `/artworks` | yes | All own pictures, also those in the bin: `id book page name finished favourite version changedAt deletedAt` |
+| PUT | `/artworks/{id}` | yes | Save a version. The phone makes the id |
+| DELETE | `/artworks/{id}` | yes | Into the bin for 30 days: `?basedOn=4`. 409 when another phone changed it since. Saving it again brings it back |
+| GET | `/artworks/{id}/steps` | yes | Own files only: the picture as it was sent |
+| GET | `/artworks/{id}/thumb` | yes | Own files only: the small picture |
 | POST | `/counts` | no | Sums of a day, no id |
 | GET | `/kids-files/{hash}` (outside `/api`) | no | A published file, straight from Nginx |
 
@@ -92,7 +93,7 @@ GET /api/mobile/v1/config
 { "accountRule": "optional", "googleClientId": "1234….apps.googleusercontent.com", "minAppVersion": "1.0.0", "phoneVoice": true, "serverTime": "2027-03-01T08:00:00Z",
   "features": ["standard"], "filesUrl": "https://dhiruvs.in/kids-files/",
   "ads": { "on": true, "places": ["stories_list", "colouring_list"], "minSecondsBetween": 120 },
-  "badges": [{ "key": "stories_5", "count": "stories_finished", "at": 5 }] }
+  "badges": [{ "key": "stories_5", "count": "stories", "at": 5 }] }
 ```
 
 ### One book
@@ -153,7 +154,7 @@ POST /api/mobile/v1/counts
 
 ```http
 PUT /api/mobile/v1/artworks/01b0…
-meta: { "basedOn": 4, "kind": "colouring", "releaseId": "0199…", "page": 4, "name": "Balloon bear", "finished": false }
+{ "basedOn": 4, "book": "0193…", "page": 4, "name": "w:sun", "finished": false, "favourite": true, "steps": "H4sI… (base64)", "thumb": "iVBO… (base64)" }
 
 200 { "version": 5 }
 409 { "code": "newer_version", "current": { "version": 5, "savedAt": "…", "finished": true } }

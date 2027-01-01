@@ -8,6 +8,8 @@ import '../data/my_shelf.dart';
 import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
+import '../mine/mine_screen.dart';
+import '../play/my_games.dart';
 
 /// The first screen: the children, and rows of books.
 class HomeScreen extends StatelessWidget {
@@ -57,6 +59,9 @@ class HomeScreen extends StatelessWidget {
                           width: 64,
                           semanticLabel: words.appName,
                         ),
+                        if (context.select((MyGames g) => g.allStars)
+                            case final stars when stars > 0)
+                          StarCount(stars),
                         IconButton.filled(
                           onPressed: () => context.go('/grown-ups'),
                           tooltip: words.grownups,
