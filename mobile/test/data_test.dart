@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/shared/entitlements.dart';
 import 'package:kids/shared/version.dart';
@@ -56,6 +59,25 @@ void main() {
       await settings.start();
       expect(settings.state.minAppVersion, '9.0.0', reason: odd);
     }
+  });
+
+  test('a recording that is wanted twice at once is fetched once', () async {
+    final place = Directory.systemTemp.createTempSync('sounds');
+    addTearDown(() => place.deleteSync(recursive: true));
+    final bytes = Uint8List(200000);
+    final hash = '${sha256.convert(bytes)}';
+    final server = PretendServer()..answers = (_) => (200, bytes);
+    final box = PictureBox(server.dio, () async => place);
+
+    // The book is being kept while its first page is already read aloud.
+    final sounds = await Future.wait([
+      box.keepSounds([hash]).then((_) => box.sound(hash)),
+      box.sound(hash),
+      box.sound(hash),
+    ]);
+
+    expect(server.asked, 1);
+    expect(sounds.first.lengthSync(), bytes.length);
   });
 
   test('without ads one day, no place shows any', () {
