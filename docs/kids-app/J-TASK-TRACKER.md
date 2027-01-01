@@ -1,7 +1,7 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 7 Under Review, 1 In Progress, 37 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
+The tracker is updated in the same pull request as the work. On 2027-01-01: 11 Under Review, 1 In Progress, 33 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
 D2 is answered and K2 is approved (2027-01-01); every later phase waits for its own approval. Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
@@ -18,10 +18,10 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 | [K2-03](#k2-03) | App project, look and GitHub checks | M | K1-02, approval of K2 | Under Review |
 | [K2-04](#k2-04) | Phone storage, outbox, settings, home and states | M | K2-01, K2-03 | Under Review |
 | [K2-05](#k2-05) | Grown-ups: sign-in, sign out, delete account, privacy text | M | K2-02, K2-04 | Under Review |
-| [K3-01](#k3-01) | Titles, categories and releases | M | K2-01, D3 | Not Started |
-| [K3-02](#k3-02) | Prepare: fixed copy, sizes and files | M | K3-01 | Not Started |
-| [K3-03](#k3-03) | Library addresses | M | K3-02 | Not Started |
-| [K3-04](#k3-04) | Studio: Kids app part | L | K3-02 | Not Started |
+| [K3-01](#k3-01) | Titles, categories and releases | M | K2-01, D3 | Under Review |
+| [K3-02](#k3-02) | Prepare: fixed copy, sizes and files | M | K3-01 | Under Review |
+| [K3-03](#k3-03) | Library addresses | M | K3-02 | Under Review |
+| [K3-04](#k3-04) | Studio: Kids app part | L | K3-02 | Under Review |
 | [K3-05](#k3-05) | Library in the app, updates, taken-down books | M | K3-03, K2-04 | Not Started |
 | [K4-01](#k4-01) | Reader with all layouts | L | K3-05 | Not Started |
 | [K4-02](#k4-02) | Spots: studio editor and app | M | K4-01, K3-04 | Not Started |
@@ -226,7 +226,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | States from C 4, only books with all gates passed, trigger that protects published rows |
 | Tests | Every allowed and refused state change; a book without Gate 3; a changed published row |
 | Accepted when | CON-1, CON-2 on the server |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k3-02"></a>
 
@@ -244,7 +244,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Sizes made once; named by SHA-256; manifest and its fingerprint; cleaning unused files after 30 days |
 | Tests | Same book twice gives the same files; missing picture; space check |
 | Accepted when | A 16-page book is ready in under 2 minutes on the server |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k3-03"></a>
 
@@ -262,7 +262,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Filters, pages, `ETag`, rules of the home rows |
 | Tests | 500 books under 300 ms; draft, withdrawn, made-up: 404; no studio field in an answer |
 | Accepted when | CON-1, CON-5 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k3-04"></a>
 
@@ -280,7 +280,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Overview, Books, One book, Categories, App settings, preview, publish, plan, unpublish |
 | Tests | Steps of G at 390 and 1280 px; who and when are kept |
 | Accepted when | ADM-1 to ADM-4 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k3-05"></a>
 

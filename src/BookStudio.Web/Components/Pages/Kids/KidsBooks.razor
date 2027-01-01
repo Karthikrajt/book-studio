@@ -1,0 +1,60 @@
+@page "/books/kids"
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@inherits StudioPage
+
+<PageTitle>Kids app · Book Studio</PageTitle>
+
+<div class="page">
+    <PageHeader Eyebrow="For children's phones" Title="Kids app" Description="Books past all three approvals can go into the free kids' app. Nothing shows there until you publish it here." />
+
+    @if (shelf is null)
+    {
+        <Skeleton Kind="lines" Count="6" Label="Loading the books" />
+    }
+    else if (shelf.Count == 0)
+    {
+        <section class="card">
+            <EmptyState IconName="books" Title="No finished book yet" Text="A book appears here once you have approved its store listing.">
+                <a class="button" href="books">See your books</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        @foreach (var (title, books) in Groups(shelf))
+        {
+            <section class="stack" aria-label="@title">
+                <h2>@title</h2>
+                <div class="cover-grid">
+                    @foreach (var b in books)
+                    {
+                        <a class="book-card" href="books/kids/@b.Book.Id">
+                            <BookCover Book="b.Book" />
+                            <strong>@(b.InApp?.Name ?? b.Title?.Name ?? Ui.BookName(b.Book))</strong>
+                            <span class="muted">@b.Book.TypeLabel · @b.Book.AgeLabel@(b.InApp is null ? "" : " · in the app")</span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private List<KidsShelfBook>? shelf;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        shelf = await scope.ServiceProvider.GetRequiredService<TitleService>().ShelfAsync();
+    }
+
+    private static IEnumerable<(string, List<KidsShelfBook>)> Groups(List<KidsShelfBook> shelf) =>
+        new (string, List<KidsShelfBook>)[]
+        {
+            ("Waiting for you", [.. shelf.Where(b => b.Waiting is not null || b.Title?.Problem is not null || b.Title?.PreparingSince is not null)]),
+            ("In the app", [.. shelf.Where(b => b.InApp is not null && b.Waiting is null && b.Title?.Problem is null && b.Title?.PreparingSince is null)]),
+            ("Not in the app", [.. shelf.Where(b => b.InApp is null && b.Waiting is null && b.Title?.Problem is null && b.Title?.PreparingSince is null)]),
+        }.Where(g => g.Item2.Count > 0);
+}

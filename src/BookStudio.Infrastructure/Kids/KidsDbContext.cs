@@ -14,6 +14,9 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
     public DbSet<KidsSetting> Settings => Set<KidsSetting>();
     public DbSet<KidsAccount> Accounts => Set<KidsAccount>();
     public DbSet<KidsSession> Sessions => Set<KidsSession>();
+    public DbSet<KidsTitle> Titles => Set<KidsTitle>();
+    public DbSet<Release> Releases => Set<Release>();
+    public DbSet<ReleaseFile> ReleaseFiles => Set<ReleaseFile>();
 
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options.UseNpgsql(connectionString, o => o.MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schema));
@@ -46,6 +49,30 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
             b.HasIndex(x => x.StatementHash).IsUnique();
             b.HasIndex(x => x.UserId);
             b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<KidsTitle>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Blurb).HasMaxLength(KidsTitle.MaxBlurb);
+            b.HasIndex(x => x.BookId).IsUnique();
+            b.HasIndex(x => x.OriginalBookId);
+        });
+        // A database trigger (migration KidsReleases) lets only the state and its names and times change.
+        modelBuilder.Entity<Release>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Blurb).HasMaxLength(KidsTitle.MaxBlurb);
+            b.Property(x => x.ContentJson).HasMaxLength(-1).HasColumnType("jsonb");
+            b.HasIndex(x => new { x.TitleId, x.Number }).IsUnique();
+            b.HasIndex(x => x.TitleId).IsUnique().HasFilter("\"State\" = 'Published'").HasDatabaseName("IX_Releases_OnePublished");
+            b.HasOne<KidsTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ReleaseFile>(b =>
+        {
+            b.HasKey(x => new { x.ReleaseId, x.Hash });
+            b.Property(x => x.Hash).HasMaxLength(64);
+            b.HasIndex(x => x.Hash);
+            b.HasOne<Release>().WithMany().HasForeignKey(x => x.ReleaseId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

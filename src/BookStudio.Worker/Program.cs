@@ -1,5 +1,6 @@
 using BookStudio.Infrastructure;
 using BookStudio.Infrastructure.Jobs;
+using BookStudio.Infrastructure.Kids;
 using BookStudio.Infrastructure.Shop;
 using Hangfire;
 
@@ -16,12 +17,12 @@ builder.Services.AddHangfireServer(options =>
     options.ServerName = "bookstudio-worker";
 });
 
-// The gift shop's jobs are short and must not wait behind a book that is being drawn, so they have their own queue.
+// The gift shop's and the kids' app's jobs are short and must not wait behind a book that is being drawn, so they have their own queues.
 builder.Services.AddHangfireServer(options =>
 {
     options.WorkerCount = 1;
     options.ServerName = "shop-worker";
-    options.Queues = [ShopJobs.Queue];
+    options.Queues = [ShopJobs.Queue, KidsJobs.Queue];
 });
 
 builder.Services.AddHostedService<BookStudio.Worker.PushLoop>();
@@ -44,5 +45,6 @@ recurring.AddOrUpdate<PlannerJobs>("weekly-income-plan", j => j.PlanWeek(Cancell
 recurring.AddOrUpdate<BookJobs>("weekly-cost-summary", j => j.WeeklyCostSummary(), "30 3 * * 0"); // Sunday 9:00 AM India
 
 recurring.AddShopJobs();
+recurring.AddOrUpdate<KidsJobs>("kids-watch-books", KidsJobs.Queue, j => j.WatchBooks(CancellationToken.None), "*/5 * * * *");
 
 host.Run();

@@ -6,6 +6,9 @@ namespace BookStudio.Core.Books;
 /// </summary>
 public static class BookStatusRules
 {
+    /// <summary>The statuses after Gate 3: approved, and not turned down or put away since.</summary>
+    public static IReadOnlyList<BookStatus> Finished { get; } = [BookStatus.ListingApproved, BookStatus.Queued, BookStatus.Publishing, BookStatus.InStoreReview, BookStatus.Live];
+
     private static readonly IReadOnlyDictionary<BookStatus, BookStatus[]> Allowed =
         new Dictionary<BookStatus, BookStatus[]>
         {

@@ -58,7 +58,7 @@ public sealed class ShopSite : IAsyncLifetime
                 ["Shop:google:Enabled"] = "true", ["Shop:google:ClientId"] = PretendGoogle.ClientId, ["Shop:google:ClientSecret"] = "secret", ["Shop:google:Authority"] = Google.Address,
             }) b.UseSetting(key, value);
             b.UseEnvironment("Testing");
-            b.ConfigureTestServices(s => s.AddSingleton<IPaymentGateway>(Gateway));
+            b.ConfigureTestServices(s => s.AddSingleton<IPaymentGateway>(Gateway).AddSingleton<Hangfire.IBackgroundJobClient>(new RecordingJobClient())); // No worker runs here.
         });
         await RunAsync(sp => sp.GetRequiredService<ShopSettingsStore>().SaveAsync(ShopWorld.OpenStore()));
         await RunAsync(sp => sp.GetRequiredService<ShopSettingsStore>().SaveNewYearAsync(new NewYearSettings { OnlyCountdown = false })); // Open for everybody, on every day of the year.

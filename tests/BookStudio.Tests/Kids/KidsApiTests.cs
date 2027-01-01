@@ -56,7 +56,7 @@ public sealed class KidsApiTests(ShopSite site) : IClassFixture<ShopSite>
         var page = await File.ReadAllTextAsync(Path.Combine(Root(), "docs", "kids-app", "E-API-SPECIFICATION.md"));
         var served = site.Addresses("/api/mobile/v1/").Where(a => !a.Path.Contains("**", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(served);
-        Assert.All(served, a => Assert.Matches($@"\| {a.Method} \| [^|]*`{Regex.Escape(a.Path["/api/mobile/v1".Length..])}[`?]", page));
+        Assert.All(served, a => Assert.Matches($@"\| {a.Method} \| [^|]*`{Regex.Escape(Regex.Replace(a.Path["/api/mobile/v1".Length..], ":[a-z]+}", "}"))}[`?]", page));
     }
 
     private static string Root()

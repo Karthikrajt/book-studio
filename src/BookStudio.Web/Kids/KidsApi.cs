@@ -80,6 +80,7 @@ public static class KidsApi
         var api = app.MapGroup(Root + "/v1").AllowAnonymous().RequireRateLimiting(ReadLimit).ExcludeFromDescription();
         api.MapGet("/config", ConfigAsync);
         api.MapKidsAccounts();
+        api.MapKidsLibrary();
         api.Map("/{**rest}", () => Problem(StatusCodes.Status404NotFound, "not_found", "There is nothing here."));
     }
 

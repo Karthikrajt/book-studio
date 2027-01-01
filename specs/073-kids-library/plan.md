@@ -12,7 +12,7 @@ Design: [C](../../docs/kids-app/C-TECHNICAL-ARCHITECTURE.md) 4, [D](../../docs/k
 
 ## Database
 
-Only new tables in the schema `kids`: `Titles`, `Categories`, `TitleCategories`, `Releases`, `ReleaseFiles`. A trigger protects published releases.
+Only new tables in the schema `kids`: `Titles`, `Releases`, `ReleaseFiles`. A trigger protects published releases. Categories were planned here and wait until there are enough books to need them.
 `PageExtras` waits for K4 and `ActivityId` for K7, because nothing would use them yet. `Titles` gets `NotInKdpSelectAt`, `NotInKdpSelectBy`, the owner's tick.
 No existing table changes, so the version before still runs after it.
 

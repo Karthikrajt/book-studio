@@ -1,6 +1,6 @@
 # D. Database design
 
-State: **proposed**, except `Settings`, `Accounts` and `Sessions`, which are built. Schema `kids` in the same PostgreSQL database, with `KidsDbContext` and its own migrations in `Infrastructure/Kids/Migrations`.
+State: **proposed**, except `Settings`, `Accounts`, `Sessions`, `Titles`, `Releases` and `ReleaseFiles`, which are built (the classes in `Core/Kids` and the migrations are the exact truth). Schema `kids` in the same PostgreSQL database, with `KidsDbContext` and its own migrations in `Infrastructure/Kids/Migrations`.
 No existing table is changed.
 
 ## The brief's tables
@@ -62,6 +62,10 @@ erDiagram
 ## Content
 
 ### Titles
+
+Built with fewer columns than below: name, text, ages, "show first", the KDP Select tick and whether a copy is being made. What children see stands in the release itself, so a typed change never shows before it is published.
+`Categories` and publishing at a set time wait until there are enough books to need them.
+
 One thing in the app's library: a story, a colouring book or both. Kept until the owner deletes a title that was never published.
 
 | Column | Type | |
@@ -98,6 +102,9 @@ What the owner adds to a page for the app. The book itself stays as printed.
 | ActivityId | uuid? | FK Activities, set to empty when deleted |
 
 ### Releases
+
+Built: the states are `InReview`, `Published`, `Withdrawn` and `Replaced`. Approving and publishing are one tap, so there is no separate `Approved`. A copy nobody published is deleted when a new one is made; one that was published is kept for ever.
+
 The fixed copy. **A published row is never changed** except its state; a trigger in the database refuses anything else.
 
 | Column | Type | |

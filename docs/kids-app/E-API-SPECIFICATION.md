@@ -53,11 +53,10 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | GET | `/me` | yes | Name, email address, preferences, phones; space used from K8 |
 | PUT | `/me/preferences` | yes | A small JSON object, at most 4,000 letters |
 | DELETE | `/me` | yes | Delete the account, with a fresh statement of Google's for the same person: `{ idToken, nonce }` |
-| GET | `/home` | no | Rows of the home screen |
-| GET | `/categories` | no | |
-| GET | `/books` | no | Filter: `kind category age language voice sort` |
-| GET | `/books/{id}` | no | The newest release with pages, voices and files |
-| GET | `/books/{id}/releases/{number}` | no | An older one, while published or kept for an artwork |
+| GET | `/home` | no | Rows of the home screen: picked by the owner, newest, stories, colouring. A row without books is left out |
+| GET | `/books` | no | 24 at a time. Filter: `kind age language page` |
+| GET | `/books/{id}` | no | The published copy with its pages, and the same book in other languages |
+| GET | `/files/{hash}` | no | A picture, by its fingerprint. Phones keep it for ever |
 | GET | `/activities`, `/activities/{id}` | no | Filter: `kind age book category` |
 | GET | `/me/state?since=` | yes | Progress, favourites, badges, list of artwork |
 | POST | `/sync` | yes | Changes from the phone |
