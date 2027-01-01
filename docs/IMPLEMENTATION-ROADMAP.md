@@ -675,5 +675,6 @@ production-readiness report.
 - Phase 79 (K9, without a network) is in `specs/079-kids-offline`: books kept on the phone, room for them, trying again.
 - Phase 80 (K10, ads) is in `specs/080-kids-ads`: two places, child treatment, off until the owner turns them on, Google's test ads.
 - Phase 81 (K11, safety and quality) is in `specs/081-kids-check`: the report, privacy pages, drafts for the store's forms, and checks that run at every change.
+- Phase 82 (K12, release) is prepared in `specs/082-kids-release`: the signed build, the store's texts and the steps in `docs/kids-app/RUNNING.md`. The upload waits for the owner's accounts.
 - Where the work stopped, and what to know before going on: `docs/kids-app/HANDOVER.md`.
 - The same evening the owner wrote "Do all the phase. do not wait for me": phases 73 to 82 (K3 to K12) may be built and merged one after another without a new question. Accounts, payments, the law and the first store upload stay the owner's.
