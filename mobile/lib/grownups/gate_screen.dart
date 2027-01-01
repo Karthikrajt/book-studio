@@ -9,9 +9,12 @@ import 'grownups_page.dart';
 
 /// A small sum stands before the grown-ups' area, so that little children don't get there by chance. It is no proof of age.
 class GateScreen extends StatefulWidget {
-  const GateScreen({super.key, this.random});
+  const GateScreen({super.key, this.random, this.onOpen});
 
   final Random? random;
+
+  /// What the grown-up wants to do. Without it, their own area opens.
+  final VoidCallback? onOpen;
 
   @override
   State<GateScreen> createState() => _GateScreenState();
@@ -31,7 +34,12 @@ class _GateScreenState extends State<GateScreen> {
     super.dispose();
   }
 
-  void _check() => setState(() {
+  void _check() {
+    _look();
+    if (_open) widget.onOpen?.call();
+  }
+
+  void _look() => setState(() {
     _open = int.tryParse(_answer.text.trim()) == _a * _b;
     _wrong = !_open;
     _a = _number();
@@ -41,12 +49,13 @@ class _GateScreenState extends State<GateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_open) return const GrownupsScreen();
+    if (_open && widget.onOpen == null) return const GrownupsScreen();
     final words = Words.of(context);
     final text = Theme.of(context).textTheme;
     return GrownupsPage(
       title: words.grownups,
-      onBack: () => context.go('/'),
+      onBack: () =>
+          widget.onOpen == null ? context.go('/') : Navigator.pop(context),
       children: [
         Text(words.gateAsk, style: text.bodyLarge),
         Text('$_a × $_b', style: text.headlineMedium),
@@ -61,6 +70,16 @@ class _GateScreenState extends State<GateScreen> {
     );
   }
 }
+
+/// True when a grown-up answered the sum.
+Future<bool> askGrownup(BuildContext context) async =>
+    await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        builder: (context) =>
+            GateScreen(onOpen: () => Navigator.pop(context, true)),
+      ),
+    ) ??
+    false;
 
 class NumberField extends StatelessWidget {
   const NumberField({

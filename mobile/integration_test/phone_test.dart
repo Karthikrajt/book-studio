@@ -5,12 +5,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kids/draw/areas.dart';
+import 'package:kids/draw/painting.dart';
 import 'package:kids/listen/listening.dart';
 import 'package:kids/main.dart' as app;
 import 'package:material_ui/material_ui.dart';
@@ -48,8 +51,63 @@ Uint8List tone(int ms, int pitch) {
   return file.buffer.asUint8List();
 }
 
+/// A page to colour in its full size: a line down the middle, and the map of its two halves.
+Future<Uint8List> page(Color left, Color right, Color? line) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..drawRect(const Rect.fromLTWH(0, 0, 700, 1900), Paint()..color = left)
+    ..drawRect(const Rect.fromLTWH(700, 0, 700, 1900), Paint()..color = right);
+  if (line != null) {
+    canvas.drawRect(
+      const Rect.fromLTWH(695, 0, 10, 1900),
+      Paint()..color = line,
+    );
+  }
+  final image = await recorder.endRecording().toImage(1400, 1900);
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  return png!.buffer.asUint8List();
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('a page is filled quickly in its full size', (tester) async {
+    const white = Color(0xFFFFFFFF);
+    final areas = await Areas.read(
+      await page(const Color(0xFF000100), const Color(0xFF000200), null),
+    );
+    final lines = await page(white, white, const Color(0xFF000000));
+    final codec = await ui.instantiateImageCodec(lines);
+    final painting = Painting(
+      width: 1400,
+      height: 1900,
+      areas: areas,
+      lines: (await codec.getNextFrame()).image,
+    );
+    await painting.open();
+    final times = <int>[];
+    for (var i = 0; i < 60; i++) {
+      final clock = Stopwatch()..start();
+      await painting.fill(
+        Offset(i.isEven ? 10 : 1390, 10),
+        Color(0xFF000000 + i * 4000),
+      );
+      times.add(clock.elapsedMilliseconds);
+    }
+    times.sort();
+    debugPrint(
+      'Filling half a page: middle ${times[30]} ms, worst ${times.last} ms',
+    );
+    final clock = Stopwatch()..start();
+    final png = await painting.toPng();
+    debugPrint('The whole picture as a file: ${clock.elapsedMilliseconds} ms');
+    expect(png.length, greaterThan(1000));
+    for (var i = 0; i < 60; i++) {
+      await painting.undo();
+    }
+    expect(painting.isEmpty, isTrue);
+    painting.dispose();
+  });
 
   testWidgets('a recorded story is read aloud to its end on a real phone', (
     tester,

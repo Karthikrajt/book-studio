@@ -11,6 +11,7 @@ import 'data/pictures.dart';
 import 'data/remote_settings.dart';
 import 'data/server.dart';
 import 'data/session.dart';
+import 'draw/artworks.dart';
 import 'listen/ears.dart';
 import 'listen/listening.dart';
 
@@ -27,6 +28,7 @@ void main() {
     server,
     PictureBox(server, getApplicationSupportDirectory),
   );
+  final artworks = Artworks(database, getApplicationSupportDirectory)..start();
   final shelf = MyShelf(database, server)..start();
   runApp(
     KidsApp(
@@ -34,6 +36,7 @@ void main() {
       session: session,
       library: library,
       shelf: shelf,
+      artworks: artworks,
       player: ListenPlayer(
         database,
         library,

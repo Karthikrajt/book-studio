@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -15,6 +16,7 @@ import 'package:kids/data/my_shelf.dart';
 import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/data/session.dart';
+import 'package:kids/draw/artworks.dart';
 import 'package:kids/listen/ears.dart';
 import 'package:kids/listen/listening.dart';
 import 'package:kids/listen/teller.dart';
@@ -49,6 +51,7 @@ Future<void> openApp(
   Library? library,
   MyShelf? shelf,
   Ears? ears,
+  Artworks? artworks,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -60,6 +63,7 @@ Future<void> openApp(
     );
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final folder = PretendLibrary.newFolder();
   final books = library ?? PretendLibrary().library();
   final mine = shelf ?? MyShelf(memoryDatabase(), PretendServer().dio);
   await tester.pumpWidget(
@@ -77,6 +81,7 @@ Future<void> openApp(
         mine,
         ears ?? PretendEars(),
       ),
+      artworks: artworks ?? Artworks(memoryDatabase(), () async => folder),
       locale: Locale(language),
     ),
   );
@@ -230,12 +235,63 @@ class PretendEars implements Ears, Teller {
   Future<void> stopMusic() async => playing = null;
 }
 
+/// A picture file whose dots [color] tells, as red, green and blue.
+Uint8List png(int width, int height, int Function(int x, int y) color) {
+  final out = BytesBuilder()
+    ..add([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  void part(String name, List<int> data) {
+    final all = [...name.codeUnits, ...data];
+    var crc = 0xFFFFFFFF;
+    for (final byte in all) {
+      crc ^= byte;
+      for (var i = 0; i < 8; i++) {
+        crc = crc & 1 == 1 ? crc >> 1 ^ 0xEDB88320 : crc >> 1;
+      }
+    }
+    final number = ByteData(4)..setUint32(0, data.length);
+    out
+      ..add(number.buffer.asUint8List().toList())
+      ..add(all);
+    number.setUint32(0, crc ^ 0xFFFFFFFF);
+    out.add(number.buffer.asUint8List());
+  }
+
+  final head = ByteData(13)
+    ..setUint32(0, width)
+    ..setUint32(4, height)
+    ..setUint8(8, 8)
+    ..setUint8(9, 2);
+  part('IHDR', head.buffer.asUint8List());
+  part(
+    'IDAT',
+    zlib.encode([
+      for (var y = 0; y < height; y++) ...[
+        0,
+        for (var x = 0; x < width; x++) ...[
+          color(x, y) >> 16 & 255,
+          color(x, y) >> 8 & 255,
+          color(x, y) & 255,
+        ],
+      ],
+    ]),
+  );
+  part('IEND', const []);
+  return out.toBytes();
+}
+
+/// A page to colour, 100 by 120: a line down the middle, left of it area 1 and right of it area 2.
+final linesFile = png(100, 120, (x, _) => x == 49 || x == 50 ? 0 : 0xFFFFFF);
+final mapFile = png(100, 120, (x, _) => (x < 50 ? 1 : 2) << 8);
+
 /// A server with books. The app's own pictures stand in for the books' pages.
 class PretendLibrary {
   PretendLibrary({this.books = const []}) {
     server.answers = _answer;
     for (final name in ['brothers', 'friend-girl', 'ny-land']) {
       final bytes = File('assets/pictures/$name.webp').readAsBytesSync();
+      pictures['${sha256.convert(bytes)}'] = bytes;
+    }
+    for (final bytes in [linesFile, mapFile]) {
       pictures['${sha256.convert(bytes)}'] = bytes;
     }
   }
@@ -268,6 +324,7 @@ class PretendLibrary {
     int release = 1,
     List<Json> voices = const [],
     String? music,
+    bool canColour = false,
     List<String> pages = const ['Ruva lost a red button.', 'They looked.'],
   }) {
     Json picture(int i) => {
@@ -292,7 +349,19 @@ class PretendLibrary {
       'music': music,
       'pages': [
         for (final (i, text) in pages.indexed)
-          {'number': i + 1, 'text': text, 'picture': picture(i + 1)},
+          {
+            'number': i + 1,
+            'text': text,
+            'picture': picture(i + 1),
+            if (canColour)
+              'drawing': {
+                'lines': '${sha256.convert(linesFile)}',
+                'map': '${sha256.convert(mapFile)}',
+                'width': 100,
+                'height': 120,
+                'areas': 2,
+              },
+          },
       ],
       'bytes': 1,
     };

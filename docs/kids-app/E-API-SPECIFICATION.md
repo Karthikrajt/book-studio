@@ -120,7 +120,7 @@ Sounds come from `/files/{hash}` like pictures, also in parts (`Range`). A book 
 ### A page to colour
 
 ```json
-{ "number": 4, "layout": "colouring", "lines": "11…", "map": "12…", "width": 1400, "height": 1900, "areas": 37 }
+{ "number": 4, "drawing": { "lines": "11…", "map": "12…", "width": 1400, "height": 1900, "areas": 37 } }
 ```
 
 ### Sync

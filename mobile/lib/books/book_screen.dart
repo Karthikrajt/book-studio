@@ -20,6 +20,12 @@ mixin WithOneBook<W extends StatefulWidget> on State<W> {
   late final OneBook book = context.read<Library>().book(bookId)..refresh();
 
   @override
+  void initState() {
+    super.initState();
+    book;
+  }
+
+  @override
   void dispose() {
     book.close();
     super.dispose();
@@ -137,10 +143,13 @@ class _About extends StatelessWidget {
       ],
     );
     final page = context.select((MyShelf s) => s.find(book.id)?.page ?? 0);
-    final goesOn = page > 1 && page <= book.pages.length;
+    final goesOn = !book.canColour && page > 1 && page <= book.pages.length;
     final start = FilledButton.icon(
-      onPressed: () =>
-          context.push('/read/${book.id}${goesOn ? '?page=$page' : ''}'),
+      onPressed: () => context.push(
+        book.canColour
+            ? '/pages/${book.id}'
+            : '/read/${book.id}${goesOn ? '?page=$page' : ''}',
+      ),
       style: FilledButton.styleFrom(
         backgroundColor: part.crayon,
         foregroundColor: part.onCrayon,
@@ -148,7 +157,9 @@ class _About extends StatelessWidget {
       ),
       icon: Icon(part.icon),
       label: Text(
-        goesOn
+        book.canColour
+            ? words.colour
+            : goesOn
             ? (book.kind == BookKind.colouring
                   ? words.carryOn
                   : words.carryOnReading)

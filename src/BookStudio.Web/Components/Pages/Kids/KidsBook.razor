@@ -76,6 +76,14 @@ else
                                     }
                                     <p class="phone-words">@sheet.Text</p>
                                     <p class="muted">@sheet.Number of @content.Pages.Count@(sheet.Spots is { } spots ? $", {spots.Count} {(spots.Count == 1 ? "spot" : "spots")} to touch" : "")</p>
+                                    @if (sheet.Drawing is { } drawing)
+                                    {
+                                        <p class="muted">@drawing.Areas areas to fill</p>
+                                        @if (drawing.MayBeOpen)
+                                        {
+                                            <p class="form-info">One area covers @drawing.Largest% of the page. A line may be open somewhere, so that colour runs out. Look at the drawing, and redraw the page if it does.</p>
+                                        }
+                                    }
                                     @if (title is not null)
                                     {
                                         <a class="button button-secondary button-small" href="books/kids/@BookId/pages/@sheet.Number">Make it move and talk<span class="sr-only">, page @sheet.Number</span></a>

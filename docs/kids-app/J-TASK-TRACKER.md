@@ -1,7 +1,7 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 19 Under Review, 1 In Progress, 24 Not Started, 1 Blocked, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
+The tracker is updated in the same pull request as the work. On 2027-01-01: 22 Under Review, 1 In Progress, 20 Not Started, 2 Blocked, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
 D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do all the phase. do not wait for me"). Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
@@ -31,10 +31,10 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K5-02](#k5-02) | AI voice | L | K5-01, D5 | Blocked |
 | [K5-03](#k5-03) | Player and lit words | L | K5-01, K4-01 | Under Review |
 | [K5-04](#k5-04) | Listen library, sleep timer, carry on | S | K5-03 | Under Review |
-| [K6-01](#k6-01) | Try the canvas on a cheap phone | S | K2-03, a test phone | Not Started |
-| [K6-02](#k6-02) | Lines and area map | M | K6-01, K3-02 | Not Started |
-| [K6-03](#k6-03) | Canvas | L | K6-02 | Not Started |
-| [K6-04](#k6-04) | Saving, colouring library, picture to the gallery | M | K6-03 | Not Started |
+| [K6-01](#k6-01) | Try the canvas on a cheap phone | S | K2-03, a test phone | Blocked |
+| [K6-02](#k6-02) | Lines and area map | M | K6-01, K3-02 | Under Review |
+| [K6-03](#k6-03) | Canvas | L | K6-02 | Under Review |
+| [K6-04](#k6-04) | Saving, colouring library, picture to the gallery | M | K6-03 | Under Review |
 | [K7-01](#k7-01) | Games on the server and in the studio | L | K3-04 | Not Started |
 | [K7-02](#k7-02) | Game engine in the app | M | K7-01, K4-03 | Not Started |
 | [K7-03](#k7-03) | Pairs: pictures, words, memory | M | K7-02 | Not Started |
@@ -466,7 +466,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Fill by area map, strokes, zoom, flattening, undo; measure |
 | Tests | Fill time, memory over 30 minutes |
 | Accepted when | Under 50 ms and 250 MB; otherwise the design changes first |
-| State | Not Started |
+| State | Blocked: needs a cheap phone in the hand; the canvas is built and measured on an emulator |
 
 <a id="k6-02"></a>
 
@@ -484,7 +484,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Done in Prepare; tiny areas join a neighbour; small gaps are closed; warning in the studio when one area is most of the page |
 | Tests | Ten real pages; gaps; tiny areas |
 | Accepted when | COL-2, COL-3 on real drawings |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k6-03"></a>
 
@@ -502,7 +502,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Tools, colours, sizes, undo, redo, zoom, start again, list of steps |
 | Tests | 50 steps back and forth; second finger; speed |
 | Accepted when | COL-1 to 5, 8 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k6-04"></a>
 
@@ -520,7 +520,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | New file then swap; carry on; save after the grown-up check |
 | Tests | Killed at each step of saving; phone full |
 | Accepted when | COL-6, 7; journey J5 on one phone |
-| State | Not Started |
+| State | Under Review |
 
 ## K7: Games
 

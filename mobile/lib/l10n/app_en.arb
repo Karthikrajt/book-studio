@@ -108,6 +108,45 @@
   "hearMinutes": "After {count} minutes",
   "hearTillEnd": "At the end of the story",
   "hearLeave": "Stop listening",
+  "toolFill": "Fill",
+  "toolBrush": "Brush",
+  "toolPencil": "Pencil",
+  "toolMarker": "Marker",
+  "toolRubber": "Rubber",
+  "undo": "Undo",
+  "redo": "Do it again",
+  "startAgain": "Start again",
+  "startAgainAsk": "Take all colours off this page?",
+  "startAgainYes": "Yes, start again",
+  "pictureDone": "Done",
+  "lineSize": "Line {count}",
+  "otherColour": "Another colour",
+  "takeColour": "Take this colour",
+  "wellDone": "What a picture!",
+  "savePicture": "Save as a photo",
+  "savedPicture": "The picture is with your photos.",
+  "savePictureFailed": "It didn't work. Is there room on the phone, and may the app add photos?",
+  "goOnColouring": "Go on colouring",
+  "morePages": "More pages",
+  "choosePage": "Choose a page",
+  "colourPage": "Page {number}",
+  "pageNotHere": "This page isn't on the phone yet. Try again when there is a network.",
+  "saveTrouble": "The phone has no room left. Your last changes aren't saved.",
+  "cRed": "Red",
+  "cOrange": "Orange",
+  "cYellow": "Yellow",
+  "cLightGreen": "Light green",
+  "cGreen": "Green",
+  "cTurquoise": "Turquoise",
+  "cSky": "Light blue",
+  "cBlue": "Blue",
+  "cPurple": "Purple",
+  "cPink": "Pink",
+  "cSkin": "Peach",
+  "cBrown": "Brown",
+  "cGrey": "Grey",
+  "cBlack": "Black",
+  "startAgainNo": "No, keep it",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -181,6 +220,20 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "@lineSize": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@colourPage": {
+    "placeholders": {
+      "number": {
+        "type": "String"
       }
     }
   }

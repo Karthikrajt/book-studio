@@ -11,6 +11,9 @@ import 'data/library.dart';
 import 'data/my_shelf.dart';
 import 'data/remote_settings.dart';
 import 'data/session.dart';
+import 'draw/artworks.dart';
+import 'draw/canvas_screen.dart';
+import 'draw/pages_screen.dart';
 import 'grownups/gate_screen.dart';
 import 'l10n/words.dart';
 import 'listen/listen_screen.dart';
@@ -30,6 +33,7 @@ class KidsApp extends StatefulWidget {
     required this.library,
     required this.shelf,
     required this.player,
+    required this.artworks,
     this.locale,
   });
 
@@ -38,6 +42,7 @@ class KidsApp extends StatefulWidget {
   final Library library;
   final MyShelf shelf;
   final ListenPlayer player;
+  final Artworks artworks;
 
   final Locale? locale;
 
@@ -90,6 +95,7 @@ class _KidsAppState extends State<KidsApp> {
       BlocProvider.value(value: widget.session),
       BlocProvider.value(value: widget.shelf),
       BlocProvider.value(value: widget.player),
+      BlocProvider.value(value: widget.artworks),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
@@ -122,6 +128,18 @@ GoRouter _routes() => GoRouter(
         key: state.pageKey,
         id: state.pathParameters['id']!,
         page: int.tryParse(state.uri.queryParameters['page'] ?? '') ?? 1,
+      ),
+    ),
+    GoRoute(
+      path: '/pages/:id',
+      builder: (context, state) => PagesScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/canvas/:id/:page',
+      builder: (context, state) => CanvasScreen(
+        key: state.pageKey,
+        book: state.pathParameters['id']!,
+        page: int.tryParse(state.pathParameters['page']!) ?? 1,
       ),
     ),
     GoRoute(

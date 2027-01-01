@@ -114,6 +114,18 @@ class Spot {
   final int? page;
 }
 
+/// What it takes to colour a page: its lines, and the map of its areas.
+class Drawing {
+  Drawing.fromJson(Json json)
+    : lines = json['lines'] as String,
+      map = json['map'] as String,
+      width = json['width'] as int,
+      height = json['height'] as int;
+
+  final String lines, map;
+  final int width, height;
+}
+
 class BookPage {
   BookPage.fromJson(Json json)
     : number = json['number'] as int,
@@ -125,6 +137,10 @@ class BookPage {
         for (final spot in json['spots'] as List? ?? const [])
           ?Spot.of(spot as Json),
       ],
+      drawing = switch (json['drawing']) {
+        final Json drawing => Drawing.fromJson(drawing),
+        _ => null,
+      },
       picture = PagePicture.fromJson(json['picture'] as Json);
 
   /// What is read aloud, the same as in the studio.
@@ -138,6 +154,9 @@ class BookPage {
   /// How the picture moves when the page opens. A movement this app doesn't know is none.
   final String? motion;
   final List<Spot> spots;
+
+  /// Only on a page to colour.
+  final Drawing? drawing;
   final PagePicture picture;
 }
 
@@ -210,11 +229,19 @@ class Book {
   /// The same book in other languages.
   final Map<String, String> languages;
 
-  /// Everything the reader shows.
+  bool get canColour => pages.any((p) => p.drawing != null);
+
+  /// Everything the reader or the canvas shows.
   Iterable<String> get pictures sync* {
     yield cover.large;
     for (final page in pages) {
-      yield page.picture.large;
+      if (page.drawing case final drawing?) {
+        yield page.picture.small;
+        yield drawing.lines;
+        yield drawing.map;
+      } else {
+        yield page.picture.large;
+      }
     }
   }
 }

@@ -42,14 +42,39 @@ class Sums extends Table {
   Set<Column> get primaryKey => {measure, book};
 }
 
+/// The child's own pictures. What they look like is in files; this is the list of them.
+@DataClassName('Artwork')
+class ArtworkTable extends Table {
+  @override
+  String get tableName => 'artworks';
+
+  TextColumn get id => text()();
+
+  /// The page that was coloured. Without a book it is a free drawing.
+  TextColumn get book => text().nullable()();
+  IntColumn get page => integer().nullable()();
+  TextColumn get name => text().withDefault(const Constant(''))();
+  BoolColumn get finished => boolean().withDefault(const Constant(false))();
+  BoolColumn get heart => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get changedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  /// For an account: which version of the server this one goes on from, and whether the server has what is here.
+  IntColumn get version => integer().withDefault(const Constant(0))();
+  BoolColumn get sent => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Everything the app keeps on this phone. It opens without a network; the server only ever has a copy.
-@DriftDatabase(tables: [Saved, MyBooks, Sums])
+@DriftDatabase(tables: [Saved, MyBooks, Sums, ArtworkTable])
 class KidsDatabase extends _$KidsDatabase {
   KidsDatabase([QueryExecutor? where])
     : super(where ?? driftDatabase(name: 'kids'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -59,6 +84,7 @@ class KidsDatabase extends _$KidsDatabase {
         await m.createTable(sums);
         await customStatement('DROP TABLE IF EXISTS outbox');
       }
+      if (from < 3) await m.createTable(artworkTable);
     },
   );
 

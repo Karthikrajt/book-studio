@@ -1119,17 +1119,623 @@ class SumsCompanion extends UpdateCompanion<Sum> {
   }
 }
 
+class $ArtworkTableTable extends ArtworkTable
+    with TableInfo<$ArtworkTableTable, Artwork> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArtworkTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookMeta = const VerificationMeta('book');
+  @override
+  late final GeneratedColumn<String> book = GeneratedColumn<String>(
+    'book',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pageMeta = const VerificationMeta('page');
+  @override
+  late final GeneratedColumn<int> page = GeneratedColumn<int>(
+    'page',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _finishedMeta = const VerificationMeta(
+    'finished',
+  );
+  @override
+  late final GeneratedColumn<bool> finished = GeneratedColumn<bool>(
+    'finished',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("finished" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _heartMeta = const VerificationMeta('heart');
+  @override
+  late final GeneratedColumn<bool> heart = GeneratedColumn<bool>(
+    'heart',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("heart" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _changedAtMeta = const VerificationMeta(
+    'changedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> changedAt = GeneratedColumn<DateTime>(
+    'changed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sentMeta = const VerificationMeta('sent');
+  @override
+  late final GeneratedColumn<bool> sent = GeneratedColumn<bool>(
+    'sent',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("sent" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    book,
+    page,
+    name,
+    finished,
+    heart,
+    changedAt,
+    deletedAt,
+    version,
+    sent,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'artworks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Artwork> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('book')) {
+      context.handle(
+        _bookMeta,
+        book.isAcceptableOrUnknown(data['book']!, _bookMeta),
+      );
+    }
+    if (data.containsKey('page')) {
+      context.handle(
+        _pageMeta,
+        page.isAcceptableOrUnknown(data['page']!, _pageMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('finished')) {
+      context.handle(
+        _finishedMeta,
+        finished.isAcceptableOrUnknown(data['finished']!, _finishedMeta),
+      );
+    }
+    if (data.containsKey('heart')) {
+      context.handle(
+        _heartMeta,
+        heart.isAcceptableOrUnknown(data['heart']!, _heartMeta),
+      );
+    }
+    if (data.containsKey('changed_at')) {
+      context.handle(
+        _changedAtMeta,
+        changedAt.isAcceptableOrUnknown(data['changed_at']!, _changedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_changedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('sent')) {
+      context.handle(
+        _sentMeta,
+        sent.isAcceptableOrUnknown(data['sent']!, _sentMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Artwork map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Artwork(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      book: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book'],
+      ),
+      page: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      finished: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}finished'],
+      )!,
+      heart: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}heart'],
+      )!,
+      changedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}changed_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      sent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}sent'],
+      )!,
+    );
+  }
+
+  @override
+  $ArtworkTableTable createAlias(String alias) {
+    return $ArtworkTableTable(attachedDatabase, alias);
+  }
+}
+
+class Artwork extends DataClass implements Insertable<Artwork> {
+  final String id;
+
+  /// The page that was coloured. Without a book it is a free drawing.
+  final String? book;
+  final int? page;
+  final String name;
+  final bool finished;
+  final bool heart;
+  final DateTime changedAt;
+  final DateTime? deletedAt;
+
+  /// For an account: which version of the server this one goes on from, and whether the server has what is here.
+  final int version;
+  final bool sent;
+  const Artwork({
+    required this.id,
+    this.book,
+    this.page,
+    required this.name,
+    required this.finished,
+    required this.heart,
+    required this.changedAt,
+    this.deletedAt,
+    required this.version,
+    required this.sent,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || book != null) {
+      map['book'] = Variable<String>(book);
+    }
+    if (!nullToAbsent || page != null) {
+      map['page'] = Variable<int>(page);
+    }
+    map['name'] = Variable<String>(name);
+    map['finished'] = Variable<bool>(finished);
+    map['heart'] = Variable<bool>(heart);
+    map['changed_at'] = Variable<DateTime>(changedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    map['sent'] = Variable<bool>(sent);
+    return map;
+  }
+
+  ArtworkTableCompanion toCompanion(bool nullToAbsent) {
+    return ArtworkTableCompanion(
+      id: Value(id),
+      book: book == null && nullToAbsent ? const Value.absent() : Value(book),
+      page: page == null && nullToAbsent ? const Value.absent() : Value(page),
+      name: Value(name),
+      finished: Value(finished),
+      heart: Value(heart),
+      changedAt: Value(changedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+      sent: Value(sent),
+    );
+  }
+
+  factory Artwork.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Artwork(
+      id: serializer.fromJson<String>(json['id']),
+      book: serializer.fromJson<String?>(json['book']),
+      page: serializer.fromJson<int?>(json['page']),
+      name: serializer.fromJson<String>(json['name']),
+      finished: serializer.fromJson<bool>(json['finished']),
+      heart: serializer.fromJson<bool>(json['heart']),
+      changedAt: serializer.fromJson<DateTime>(json['changedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      sent: serializer.fromJson<bool>(json['sent']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'book': serializer.toJson<String?>(book),
+      'page': serializer.toJson<int?>(page),
+      'name': serializer.toJson<String>(name),
+      'finished': serializer.toJson<bool>(finished),
+      'heart': serializer.toJson<bool>(heart),
+      'changedAt': serializer.toJson<DateTime>(changedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+      'sent': serializer.toJson<bool>(sent),
+    };
+  }
+
+  Artwork copyWith({
+    String? id,
+    Value<String?> book = const Value.absent(),
+    Value<int?> page = const Value.absent(),
+    String? name,
+    bool? finished,
+    bool? heart,
+    DateTime? changedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    int? version,
+    bool? sent,
+  }) => Artwork(
+    id: id ?? this.id,
+    book: book.present ? book.value : this.book,
+    page: page.present ? page.value : this.page,
+    name: name ?? this.name,
+    finished: finished ?? this.finished,
+    heart: heart ?? this.heart,
+    changedAt: changedAt ?? this.changedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+    sent: sent ?? this.sent,
+  );
+  Artwork copyWithCompanion(ArtworkTableCompanion data) {
+    return Artwork(
+      id: data.id.present ? data.id.value : this.id,
+      book: data.book.present ? data.book.value : this.book,
+      page: data.page.present ? data.page.value : this.page,
+      name: data.name.present ? data.name.value : this.name,
+      finished: data.finished.present ? data.finished.value : this.finished,
+      heart: data.heart.present ? data.heart.value : this.heart,
+      changedAt: data.changedAt.present ? data.changedAt.value : this.changedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+      sent: data.sent.present ? data.sent.value : this.sent,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Artwork(')
+          ..write('id: $id, ')
+          ..write('book: $book, ')
+          ..write('page: $page, ')
+          ..write('name: $name, ')
+          ..write('finished: $finished, ')
+          ..write('heart: $heart, ')
+          ..write('changedAt: $changedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('sent: $sent')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    book,
+    page,
+    name,
+    finished,
+    heart,
+    changedAt,
+    deletedAt,
+    version,
+    sent,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Artwork &&
+          other.id == this.id &&
+          other.book == this.book &&
+          other.page == this.page &&
+          other.name == this.name &&
+          other.finished == this.finished &&
+          other.heart == this.heart &&
+          other.changedAt == this.changedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version &&
+          other.sent == this.sent);
+}
+
+class ArtworkTableCompanion extends UpdateCompanion<Artwork> {
+  final Value<String> id;
+  final Value<String?> book;
+  final Value<int?> page;
+  final Value<String> name;
+  final Value<bool> finished;
+  final Value<bool> heart;
+  final Value<DateTime> changedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> version;
+  final Value<bool> sent;
+  final Value<int> rowid;
+  const ArtworkTableCompanion({
+    this.id = const Value.absent(),
+    this.book = const Value.absent(),
+    this.page = const Value.absent(),
+    this.name = const Value.absent(),
+    this.finished = const Value.absent(),
+    this.heart = const Value.absent(),
+    this.changedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.sent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ArtworkTableCompanion.insert({
+    required String id,
+    this.book = const Value.absent(),
+    this.page = const Value.absent(),
+    this.name = const Value.absent(),
+    this.finished = const Value.absent(),
+    this.heart = const Value.absent(),
+    required DateTime changedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.sent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       changedAt = Value(changedAt);
+  static Insertable<Artwork> custom({
+    Expression<String>? id,
+    Expression<String>? book,
+    Expression<int>? page,
+    Expression<String>? name,
+    Expression<bool>? finished,
+    Expression<bool>? heart,
+    Expression<DateTime>? changedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? version,
+    Expression<bool>? sent,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (book != null) 'book': book,
+      if (page != null) 'page': page,
+      if (name != null) 'name': name,
+      if (finished != null) 'finished': finished,
+      if (heart != null) 'heart': heart,
+      if (changedAt != null) 'changed_at': changedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+      if (sent != null) 'sent': sent,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ArtworkTableCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? book,
+    Value<int?>? page,
+    Value<String>? name,
+    Value<bool>? finished,
+    Value<bool>? heart,
+    Value<DateTime>? changedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? version,
+    Value<bool>? sent,
+    Value<int>? rowid,
+  }) {
+    return ArtworkTableCompanion(
+      id: id ?? this.id,
+      book: book ?? this.book,
+      page: page ?? this.page,
+      name: name ?? this.name,
+      finished: finished ?? this.finished,
+      heart: heart ?? this.heart,
+      changedAt: changedAt ?? this.changedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+      sent: sent ?? this.sent,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (book.present) {
+      map['book'] = Variable<String>(book.value);
+    }
+    if (page.present) {
+      map['page'] = Variable<int>(page.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (finished.present) {
+      map['finished'] = Variable<bool>(finished.value);
+    }
+    if (heart.present) {
+      map['heart'] = Variable<bool>(heart.value);
+    }
+    if (changedAt.present) {
+      map['changed_at'] = Variable<DateTime>(changedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (sent.present) {
+      map['sent'] = Variable<bool>(sent.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArtworkTableCompanion(')
+          ..write('id: $id, ')
+          ..write('book: $book, ')
+          ..write('page: $page, ')
+          ..write('name: $name, ')
+          ..write('finished: $finished, ')
+          ..write('heart: $heart, ')
+          ..write('changedAt: $changedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('sent: $sent, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KidsDatabase extends GeneratedDatabase {
   _$KidsDatabase(QueryExecutor e) : super(e);
   $KidsDatabaseManager get managers => $KidsDatabaseManager(this);
   late final $SavedTable saved = $SavedTable(this);
   late final $MyBooksTable myBooks = $MyBooksTable(this);
   late final $SumsTable sums = $SumsTable(this);
+  late final $ArtworkTableTable artworkTable = $ArtworkTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [saved, myBooks, sums];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    saved,
+    myBooks,
+    sums,
+    artworkTable,
+  ];
 }
 
 typedef $$SavedTableCreateCompanionBuilder = SavedCompanion Function({
@@ -1749,6 +2355,307 @@ typedef $$SumsTableProcessedTableManager =
       Sum,
       PrefetchHooks Function()
     >;
+typedef $$ArtworkTableTableCreateCompanionBuilder =
+    ArtworkTableCompanion Function({
+      required String id,
+      Value<String?> book,
+      Value<int?> page,
+      Value<String> name,
+      Value<bool> finished,
+      Value<bool> heart,
+      required DateTime changedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> version,
+      Value<bool> sent,
+      Value<int> rowid,
+    });
+typedef $$ArtworkTableTableUpdateCompanionBuilder =
+    ArtworkTableCompanion Function({
+      Value<String> id,
+      Value<String?> book,
+      Value<int?> page,
+      Value<String> name,
+      Value<bool> finished,
+      Value<bool> heart,
+      Value<DateTime> changedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> version,
+      Value<bool> sent,
+      Value<int> rowid,
+    });
+
+class $$ArtworkTableTableFilterComposer
+    extends Composer<_$KidsDatabase, $ArtworkTableTable> {
+  $$ArtworkTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get book => $composableBuilder(
+    column: $table.book,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get heart => $composableBuilder(
+    column: $table.heart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get changedAt => $composableBuilder(
+    column: $table.changedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get sent => $composableBuilder(
+    column: $table.sent,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ArtworkTableTableOrderingComposer
+    extends Composer<_$KidsDatabase, $ArtworkTableTable> {
+  $$ArtworkTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get book => $composableBuilder(
+    column: $table.book,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get heart => $composableBuilder(
+    column: $table.heart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get changedAt => $composableBuilder(
+    column: $table.changedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get sent => $composableBuilder(
+    column: $table.sent,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ArtworkTableTableAnnotationComposer
+    extends Composer<_$KidsDatabase, $ArtworkTableTable> {
+  $$ArtworkTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get book =>
+      $composableBuilder(column: $table.book, builder: (column) => column);
+
+  GeneratedColumn<int> get page =>
+      $composableBuilder(column: $table.page, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get finished =>
+      $composableBuilder(column: $table.finished, builder: (column) => column);
+
+  GeneratedColumn<bool> get heart =>
+      $composableBuilder(column: $table.heart, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get changedAt =>
+      $composableBuilder(column: $table.changedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<bool> get sent =>
+      $composableBuilder(column: $table.sent, builder: (column) => column);
+}
+
+class $$ArtworkTableTableTableManager
+    extends
+        RootTableManager<
+          _$KidsDatabase,
+          $ArtworkTableTable,
+          Artwork,
+          $$ArtworkTableTableFilterComposer,
+          $$ArtworkTableTableOrderingComposer,
+          $$ArtworkTableTableAnnotationComposer,
+          $$ArtworkTableTableCreateCompanionBuilder,
+          $$ArtworkTableTableUpdateCompanionBuilder,
+          (
+            Artwork,
+            BaseReferences<_$KidsDatabase, $ArtworkTableTable, Artwork>,
+          ),
+          Artwork,
+          PrefetchHooks Function()
+        > {
+  $$ArtworkTableTableTableManager(_$KidsDatabase db, $ArtworkTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ArtworkTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArtworkTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArtworkTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> book = const Value.absent(),
+                Value<int?> page = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> finished = const Value.absent(),
+                Value<bool> heart = const Value.absent(),
+                Value<DateTime> changedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<bool> sent = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ArtworkTableCompanion(
+                id: id,
+                book: book,
+                page: page,
+                name: name,
+                finished: finished,
+                heart: heart,
+                changedAt: changedAt,
+                deletedAt: deletedAt,
+                version: version,
+                sent: sent,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> book = const Value.absent(),
+                Value<int?> page = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> finished = const Value.absent(),
+                Value<bool> heart = const Value.absent(),
+                required DateTime changedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<bool> sent = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ArtworkTableCompanion.insert(
+                id: id,
+                book: book,
+                page: page,
+                name: name,
+                finished: finished,
+                heart: heart,
+                changedAt: changedAt,
+                deletedAt: deletedAt,
+                version: version,
+                sent: sent,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ArtworkTableTable, Artwork>(table),
+                  BaseReferences<_$KidsDatabase, $ArtworkTableTable, Artwork>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ArtworkTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KidsDatabase,
+      $ArtworkTableTable,
+      Artwork,
+      $$ArtworkTableTableFilterComposer,
+      $$ArtworkTableTableOrderingComposer,
+      $$ArtworkTableTableAnnotationComposer,
+      $$ArtworkTableTableCreateCompanionBuilder,
+      $$ArtworkTableTableUpdateCompanionBuilder,
+      (Artwork, BaseReferences<_$KidsDatabase, $ArtworkTableTable, Artwork>),
+      Artwork,
+      PrefetchHooks Function()
+    >;
 
 class $KidsDatabaseManager {
   final _$KidsDatabase _db;
@@ -1758,4 +2665,6 @@ class $KidsDatabaseManager {
   $$MyBooksTableTableManager get myBooks =>
       $$MyBooksTableTableManager(_db, _db.myBooks);
   $$SumsTableTableManager get sums => $$SumsTableTableManager(_db, _db.sums);
+  $$ArtworkTableTableTableManager get artworkTable =>
+      $$ArtworkTableTableTableManager(_db, _db.artworkTable);
 }

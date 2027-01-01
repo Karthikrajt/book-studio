@@ -123,7 +123,7 @@ public static class LibraryApi
         var content = JsonSerializer.Deserialize<ReleaseContent>(release.ContentJson, ShopJson.Options)!;
         return Answer(http, new
         {
-            Id = id, Release = release.Number, Kind = Word(release.Kind), release.Name, release.Blurb, release.Language, release.AgeFrom, release.AgeTo, Languages = languages, content.Ai, content.Cover, Pages = content.Pages.Select(p => new { p.Number, p.Heading, p.Text, p.Picture, Layout = p.Layout?.ToLowerInvariant(), Motion = p.Motion?.ToLowerInvariant(), Spots = p.Spots?.Select(s => new { s.X, s.Y, s.R, Kind = s.Kind.ToString().ToLowerInvariant(), s.Label, s.Say, s.Page }) }), content.Bytes, content.Voices, content.Music,
+            Id = id, Release = release.Number, Kind = Word(release.Kind), release.Name, release.Blurb, release.Language, release.AgeFrom, release.AgeTo, Languages = languages, content.Ai, content.Cover, Pages = content.Pages.Select(p => new { p.Number, p.Heading, p.Text, p.Picture, Layout = p.Layout?.ToLowerInvariant(), Motion = p.Motion?.ToLowerInvariant(), Spots = p.Spots?.Select(s => new { s.X, s.Y, s.R, Kind = s.Kind.ToString().ToLowerInvariant(), s.Label, s.Say, s.Page }), Drawing = p.Drawing is { } d ? new { d.Lines, d.Map, d.Width, d.Height, d.Areas } : null }), content.Bytes, content.Voices, content.Music,
         });
     }
 

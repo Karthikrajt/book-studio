@@ -18,7 +18,7 @@ namespace BookStudio.Infrastructure.Kids;
 /// the worker, one book at a time. Book Studio's own tables and files are only read.</summary>
 public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio, IFileStore files, StoryGenerator stories, VoiceService voices, TimeProvider clock)
 {
-    private const string Picture = "image/webp";
+    private const string Picture = "image/webp", Drawing = "image/png";
     private const int SmallPage = 1080, LargePage = 1600, SmallCover = 400, LargeCover = 1080, ComicDpi = 150;
 
     public static string PathOf(string hash, string type = Picture) => $"kids/files/{hash[..2]}/{hash}.{AudioRules.Extension(type)}";
@@ -63,7 +63,7 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
                 heading = Clean(version.StoryParts.FirstOrDefault(p => p.Number == story)?.Title);
             }
 
-            pages.Add(WithExtras(new KidsPage(pages.Count + 1, heading, words, await PictureAsync(picture, SmallPage, LargePage, made, cancellationToken)), extras.GetValueOrDefault(pages.Count + 1), version.Pages.Count));
+            pages.Add(WithExtras(new KidsPage(pages.Count + 1, heading, words, await PictureAsync(picture, SmallPage, LargePage, made, cancellationToken)), extras.GetValueOrDefault(pages.Count + 1), version.Pages.Count) with { Drawing = title.Kind == TitleKind.Colouring ? await DrawingAsync(picture, made, cancellationToken) : null });
         }
 
         if (pages.Count == 0)
@@ -133,7 +133,7 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
 
     private async Task SaveAsync(Release release, DateTimeOffset asked, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
     {
-        List<string> unused = [];
+        Dictionary<string, string> unused = [];
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
             // Whoever sets the mark back to "not preparing" may save: the owner can't have asked again in between.
@@ -144,18 +144,22 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
 
             // A copy nobody published makes room for the new one.
             var old = db.Releases.Where(r => r.TitleId == release.TitleId && r.State == ReleaseState.InReview);
-            unused = await db.ReleaseFiles.Where(f => f.Type == Picture && old.Any(r => r.Id == f.ReleaseId)).Select(f => f.Hash).ToListAsync(cancellationToken);
+            unused = (await db.ReleaseFiles.Where(f => (f.Type == Picture || f.Type == Drawing) && old.Any(r => r.Id == f.ReleaseId)).Select(f => new { f.Hash, f.Type }).ToListAsync(cancellationToken)).ToDictionary(f => f.Hash, f => f.Type);
             await old.ExecuteDeleteAsync(cancellationToken);
             release.Number = (await db.Releases.Where(r => r.TitleId == release.TitleId).MaxAsync(r => (int?)r.Number, cancellationToken) ?? 0) + 1;
             db.Releases.Add(release);
             await db.SaveChangesAsync(cancellationToken);
             db.ReleaseFiles.AddRange(made.Select(m => new ReleaseFile { ReleaseId = release.Id, Hash = m.Key, Bytes = m.Value.Bytes, Type = m.Value.Type }));
             await db.SaveChangesAsync(cancellationToken);
-            unused = [.. unused.Except(await db.ReleaseFiles.Where(f => unused.Contains(f.Hash)).Select(f => f.Hash).ToListAsync(cancellationToken))];
+            var gone = unused.Keys.ToList();
+            (await db.ReleaseFiles.Where(f => gone.Contains(f.Hash)).Select(f => f.Hash).ToListAsync(cancellationToken)).ForEach(hash => unused.Remove(hash));
             await transaction.CommitAsync(cancellationToken);
         }
 
-        unused.ForEach(hash => files.Delete(PathOf(hash)));
+        foreach (var (hash, type) in unused)
+        {
+            files.Delete(PathOf(hash, type));
+        }
     }
 
     private async Task<(string Words, byte[] Picture)> PageAsync(Book book, Page page, CancellationToken cancellationToken)
@@ -180,18 +184,25 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
     {
         var (width, height) = ColourPicture.Size(picture);
         var scale = Math.Min(1, large / (float)Math.Max(width, height));
-        return new KidsPicture(await KeepAsync(WebPicture.From(picture, small)), await KeepAsync(WebPicture.From(picture, large)), (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
+        return new KidsPicture(await KeepAsync(WebPicture.From(picture, small), Picture, made, cancellationToken), await KeepAsync(WebPicture.From(picture, large), Picture, made, cancellationToken), (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
+    }
 
-        async Task<string> KeepAsync(byte[] file)
+    /// <summary>A page to colour, without losing anything: each dot of the map counts.</summary>
+    private async Task<KidsDrawing> DrawingAsync(byte[] picture, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
+    {
+        var map = AreaMap.Of(picture);
+        return new KidsDrawing(await KeepAsync(map.LinesPng(), Drawing, made, cancellationToken), await KeepAsync(map.MapPng(), Drawing, made, cancellationToken), map.Lines.Width, map.Lines.Height, map.Areas, (int)Math.Round(map.Largest * 100));
+    }
+
+    private async Task<string> KeepAsync(byte[] file, string type, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
+    {
+        var hash = Hash(file);
+        if (made.TryAdd(hash, (file.Length, type)) && !files.Exists(PathOf(hash, type)))
         {
-            var hash = Hash(file);
-            if (made.TryAdd(hash, (file.Length, Picture)) && !files.Exists(PathOf(hash)))
-            {
-                await files.SaveAsync(PathOf(hash), file, cancellationToken);
-            }
-
-            return hash;
+            await files.SaveAsync(PathOf(hash, type), file, cancellationToken);
         }
+
+        return hash;
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

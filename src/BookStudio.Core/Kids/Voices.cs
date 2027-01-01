@@ -77,6 +77,7 @@ public static class AudioRules
     public static string Extension(string type) => type switch
     {
         "image/webp" => "webp",
+        "image/png" => "png",
         "audio/webm" => "webm",
         "audio/mp4" => "m4a",
         "audio/ogg" => "ogg",

@@ -648,4 +648,5 @@ production-readiness report.
 - Phase 73 (K3, books in the app) is in `specs/073-kids-library`, approved on 2027-01-01.
 - Phase 74 (K4, story books) is in `specs/074-kids-stories`: places to touch, carrying on, hearts, search, two phones.
 - Phase 75 (K5, listening) is in `specs/075-kids-listening`: recording voices in the studio, music, the player, the phone's own voice. AI voices wait for the owner's choice of a service (D5).
+- Phase 76 (K6, colouring) is in `specs/076-kids-colouring`: maps of areas made in the studio, the canvas, saving on the phone.
 - The same evening the owner wrote "Do all the phase. do not wait for me": phases 73 to 82 (K3 to K12) may be built and merged one after another without a new question. Accounts, payments, the law and the first store upload stay the owner's.

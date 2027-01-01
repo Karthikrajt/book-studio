@@ -279,7 +279,7 @@ flowchart TD
 
 | Question in the brief | Answer |
 | --- | --- |
-| Layers | Five: background, filled areas, strokes, decorations, lines. Lines are always on top and are a file nobody writes to |
+| Layers | Paper, then colours in the order of the steps (a fill covers what was drawn in its area, the rubber rubs out both), then the lines. Lines are always on top and are a file nobody writes to |
 | Fill | No searching on the phone: the map says which area was touched. Instant, and it can't leak. Areas under 40 dots belong to their neighbour, so nothing tiny is untouchable |
 | Own drawings without a map | Free drawing has no lines; fill there paints the background |
 | Saved form | A small file of steps (JSON, zipped), not a picture. Expected 10 to 200 KB, at most 2 MB |

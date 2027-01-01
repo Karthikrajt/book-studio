@@ -8,6 +8,7 @@ import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
 import '../parts/part_screen.dart';
+import '../draw/own_pictures.dart';
 import 'book_screen.dart';
 import 'shelf.dart';
 
@@ -198,6 +199,7 @@ class _BooksScreenState extends State<BooksScreen> {
                         ),
                       ),
                     ],
+                    if (_isAll && _colours) const OwnPictures(),
                     if (_isAll && !_recorded)
                       for (final (title, some) in [
                         (
