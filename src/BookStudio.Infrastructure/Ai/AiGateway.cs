@@ -22,6 +22,8 @@ public sealed class AiGateway(
     IVisionModel visionModel,
     AppSettings settings,
     DrawingChoice drawing,
+    Google.GoogleImageClient google,
+    AiServiceCache service,
     IOptions<AiOptions> options,
     TimeProvider clock,
     ILogger<AiGateway> logger)
@@ -37,15 +39,28 @@ public sealed class AiGateway(
             () => textModel.CompleteAsync(request, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
 
     /// <summary>What the drawing model in use can do.</summary>
-    public ImageCapabilities ImageCapabilities => imageModel.Capabilities;
+    public ImageCapabilities ImageCapabilities(string? drawingService = null) => Drawer(drawingService).Capabilities;
+
+    /// <summary>Whether the owner can choose Google to draw a book.</summary>
+    public bool OffersGoogle => service.Current.OffersGoogle;
+
+    /// <summary>The second drawing model's name, for showing to the owner.</summary>
+    public string GoogleModel => google.Model;
+
+    /// <summary>Who draws. A book of Google's never goes to the other service by itself, also when the key is gone: the call
+    /// then fails and says so. Only the stand-in AI, which is free, draws every book.</summary>
+    private IImageModel Drawer(string? drawingService) =>
+        DrawingServices.IsGoogle(drawingService) && !service.Current.UsesFake ? google : imageModel;
 
     /// <summary>Whether a story book can have finer pictures.</summary>
     public bool OffersFinerPictures => options.Value.OpenAi.FinerImageModel.Length > 0;
 
     /// <summary>The request with the model and size it will really be drawn with: the picture test's choice, the finer
     /// ones for a book that has them, or as asked.</summary>
-    public ImageRequest Drawn(ImageRequest request, bool finer) =>
-        drawing.Model is null && finer && OffersFinerPictures
+    public ImageRequest Drawn(ImageRequest request, bool finer, string? drawingService = null) =>
+        DrawingServices.IsGoogle(drawingService)
+            ? finer && OffersFinerPictures ? new DrawingChoice { LongEdge = options.Value.OpenAi.FinerImageEdge }.Apply(request) : request
+        : drawing.Model is null && finer && OffersFinerPictures
             ? new DrawingChoice { Model = options.Value.OpenAi.FinerImageModel, LongEdge = options.Value.OpenAi.FinerImageEdge }.Apply(request)
             : drawing.Apply(request);
 
@@ -53,25 +68,27 @@ public sealed class AiGateway(
     public bool OffersHalfPrice => imageModel.OvernightPriceShare < 1m;
 
     /// <summary>The share of the usual price that a book's page pictures cost.</summary>
-    public decimal PageShare(Book book) => book.HalfPricePictures && Book.CanWaitForPictures(book.Type) ? imageModel.OvernightPriceShare : 1m;
+    public decimal PageShare(Book book) => book.HalfPricePictures && !DrawingServices.IsGoogle(book.DrawingService) && Book.CanWaitForPictures(book.Type) ? imageModel.OvernightPriceShare : 1m;
 
     /// <param name="mayWait">The picture can come later. In a book with half-price pictures it is then ordered, and
     /// <see cref="PictureWaitingException"/> says that it is not ready yet.</param>
     public async Task<ImageResult> ImageAsync(Guid? bookId, string purpose, ImageRequest request, CancellationToken cancellationToken = default, bool mayWait = false)
     {
-        var book = bookId is { } id ? await db.Books.Where(b => b.Id == id).Select(b => new { b.FinerPictures, b.HalfPricePictures, b.Status, b.Type }).FirstOrDefaultAsync(cancellationToken) : null;
-        var chosen = Drawn(request, book?.FinerPictures == true);
-        if (mayWait && book is { HalfPricePictures: true, Status: BookStatus.Generating or BookStatus.ChecksFailed } && Book.CanWaitForPictures(book.Type) && OffersHalfPrice && drawing.Model is null)
+        var book = bookId is { } id ? await db.Books.Where(b => b.Id == id).Select(b => new { b.FinerPictures, b.HalfPricePictures, b.DrawingService, b.Status, b.Type }).FirstOrDefaultAsync(cancellationToken) : null;
+        var drawingService = request.Service ?? book?.DrawingService;
+        var drawer = Drawer(drawingService);
+        var chosen = Drawn(request, book?.FinerPictures == true, drawingService);
+        if (mayWait && drawer == imageModel && book is { HalfPricePictures: true, Status: BookStatus.Generating or BookStatus.ChecksFailed } && Book.CanWaitForPictures(book.Type) && OffersHalfPrice && drawing.Model is null)
         {
             return await OvernightAsync(bookId!.Value, purpose, chosen, cancellationToken);
         }
 
-        return await DrawNowAsync(bookId, purpose, chosen, cancellationToken);
+        return await DrawNowAsync(drawer, bookId, purpose, chosen, cancellationToken);
     }
 
-    private Task<ImageResult> DrawNowAsync(Guid? bookId, string purpose, ImageRequest chosen, CancellationToken cancellationToken) =>
-        CallAsync(bookId, "image", imageModel.Provider, chosen.Model ?? imageModel.Model, purpose, imageModel.EstimateCostUsd(chosen),
-            () => TimedAsync(chosen, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
+    private Task<ImageResult> DrawNowAsync(IImageModel drawer, Guid? bookId, string purpose, ImageRequest chosen, CancellationToken cancellationToken) =>
+        CallAsync(bookId, "image", drawer.Provider, chosen.Model ?? drawer.Model, purpose, drawer.EstimateCostUsd(chosen),
+            () => TimedAsync(drawer, chosen, cancellationToken), r => (r.Model, r.Usage), cancellationToken);
 
     /// <summary>A picture at half price: ordered the first time, collected when it is ready. When the service won't draw
     /// it at that price, it is drawn at the normal one and the owner is told.</summary>
@@ -124,7 +141,7 @@ public sealed class AiGateway(
 
             default:
                 await RaiseAlertOnceAsync(AlertLevel.Warning, $"The AI service did not draw some pictures at half price ({order.Problem}). They are drawn at the normal price.", bookId, cancellationToken);
-                var now = await DrawNowAsync(bookId, purpose, chosen, cancellationToken);
+                var now = await DrawNowAsync(imageModel, bookId, purpose, chosen, cancellationToken);
                 order.UsedAt = clock.GetUtcNow();
                 return now;
         }
@@ -211,10 +228,10 @@ public sealed class AiGateway(
         order.Problem = problem.Length > PictureOrder.MaxProblemLength ? problem[..PictureOrder.MaxProblemLength] : problem;
     }
 
-    private async Task<ImageResult> TimedAsync(ImageRequest request, CancellationToken cancellationToken)
+    private async Task<ImageResult> TimedAsync(IImageModel drawer, ImageRequest request, CancellationToken cancellationToken)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var result = await imageModel.GenerateAsync(request, cancellationToken);
+        var result = await drawer.GenerateAsync(request, cancellationToken);
         return result with { Seconds = watch.Elapsed.TotalSeconds };
     }
 
@@ -329,6 +346,9 @@ public sealed class AiGateway(
     /// <summary>Marks a cost row for tries that got no answer in time. It holds the most they could have cost.</summary>
     public const string TimedOutMark = " (timed out, may have been charged)";
 
+    /// <summary>Ends the purpose of a call that was charged and gave no picture.</summary>
+    public const string NoPictureMark = " (no picture)";
+
     /// <summary>One paid call: check the spending guards and reserve the estimated cost in one locked step, make the
     /// call, then replace the reservation with the actual cost. A failed call (nothing charged) removes its
     /// reservation; a call that timed out keeps it. If the app or the job stops during the call, the reservation stays, so the cost is never lost.</summary>
@@ -351,6 +371,13 @@ public sealed class AiGateway(
         {
             // No answer came in time, but the provider may have finished the work and charged for it.
             SetTimedOut(cost, purpose, estimateUsd, ex.TimedOutCalls);
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        catch (AiServiceException ex) when (ex.ChargedUsd > 0)
+        {
+            // No picture, but the service charged for reading the request.
+            Settle(cost, purpose + NoPictureMark, model, new AiUsage(CostUsd: ex.ChargedUsd));
             await db.SaveChangesAsync(CancellationToken.None);
             throw;
         }
@@ -400,6 +427,9 @@ public sealed class AiGateway(
     public decimal EstimateInr(TextRequest request) => ToInr(textModel.EstimateCostUsd(request));
 
     public decimal EstimateInr(ImageRequest request) => ToInr(imageModel.EstimateCostUsd(request));
+
+    /// <summary>The most a picture could cost in US dollars, drawn by the service a book has.</summary>
+    public decimal EstimateUsd(ImageRequest request, string? drawingService) => Drawer(drawingService).EstimateCostUsd(request);
 
     public decimal EstimateInr(VisionRequest request) => ToInr(visionModel.EstimateCostUsd(request));
 

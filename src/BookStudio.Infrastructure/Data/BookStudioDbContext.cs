@@ -66,6 +66,7 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.Property(x => x.Language).HasMaxLength(40);
             b.Property(x => x.PenName).HasMaxLength(100);
             b.Property(x => x.StoryKind).HasMaxLength(40);
+            b.Property(x => x.DrawingService).HasMaxLength(BookStudio.Core.Ai.DrawingServices.MaxLength);
             b.Property(x => x.StoryConcepts).HasMaxLength(Book.MaxStoryConceptsLength);
             b.Property(x => x.FriendsLook).HasMaxLength(Friends.MaxLookLength);
             b.Property(x => x.LibraryCharacterIds).HasMaxLength(BookStudio.Core.Characters.LibraryStars.MaxIdsLength);

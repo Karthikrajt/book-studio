@@ -223,6 +223,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<string>("DrawingService")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<Guid?>("EditionOfId")
                         .HasColumnType("uuid");
 

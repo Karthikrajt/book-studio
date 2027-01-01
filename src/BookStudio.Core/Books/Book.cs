@@ -84,6 +84,10 @@ public sealed class Book
     /// idea is approved.</summary>
     public bool HalfPricePictures { get; set; }
 
+    /// <summary>Who draws this book's pictures: null for the AI service in Settings, or <see cref="Ai.DrawingServices.Google"/>.
+    /// The owner's choice, until the idea is approved.</summary>
+    public string? DrawingService { get; set; }
+
     /// <summary>Whether this kind of book can wait for its pictures. A story collection can't: the owner approves
     /// it story by story, so each story would wait a day.</summary>
     public static bool CanWaitForPictures(BookType type) => type != BookType.StoryCollection;

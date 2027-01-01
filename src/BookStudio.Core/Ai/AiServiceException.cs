@@ -20,6 +20,9 @@ public sealed class AiServiceException(string message, Exception? inner = null, 
     /// <summary>How many tries got no answer in time. The provider may have finished them and charged for them.</summary>
     public int TimedOutCalls { get; init; }
 
+    /// <summary>What the service charged, in US dollars, for a call that gave nothing usable. 0 when it charged nothing.</summary>
+    public decimal ChargedUsd { get; init; }
+
     /// <summary>The service's HTTP status, when it answered with an error.</summary>
     public int? Status { get; init; }
 

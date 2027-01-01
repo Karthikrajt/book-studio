@@ -91,6 +91,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Kids' app** (`docs/kids-app`, `specs/072-kids-base`): a children's phone app, in the making. Its server side is in the Kids folders of Core,
   Infrastructure and Web, its tables in the schema `kids` (`KidsDbContext`), its API under `/api/mobile/v1` (no cookies; the list is page E, and a test
   checks it). Nobody needs an account, and it only ever serves books past all three gates, as a fixed copy (`Release`) that the owner published on the page Kids app.
+- **Who draws** (`Book.DrawingService`, `DrawingServices`): empty for the AI service in Settings (OpenAI), or Google (Nano Banana). The owner's
+  choice until Gate 1; one book has one drawing service, and the app never changes it by itself. Words and checks stay with OpenAI.
 - **Alert** (Today) and the shop's **AdminNotice**: news for the owner. The worker also sends each one to the phones and computers that
   asked for it (**PushDevice**, `specs/049-notifications`), so new news only needs a new alert or notice.
 - **Sale** and **Cost**: imported sales, plus the AI cost of every call, linked to its book.
@@ -115,7 +117,7 @@ deploy/                        VPS setup script, systemd units, nginx config
    A third exception (the owner's wish of 2026-12-28): a **colouring book** (also with example) may show **great people of the past** from the thing
    library (`data/thing-library`), only those who died more than 60 years ago. Never on the cover, never in stories or how to draw books. The Indian
    flag, Gandhi, Nehru and Shivaji stay out (Emblems and Names Act).
-6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings, and the online shop's connections (Razorpay, Google, couriers, email), entered in its admin portal: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
+6. **Secrets** (API keys, connection strings) come from environment variables or GitHub secrets. The exceptions are the AI service key, the Google AI Studio key and the stores' keys and tokens (Etsy, Gumroad), which the owner may also enter in Settings, and the online shop's connections (Razorpay, Google, couriers, email), entered in its admin portal: they are stored encrypted with ASP.NET Core data protection and never shown again. Never commit secrets, never log them.
 7. **AI behind interfaces**: `ITextModel`, `IImageModel` and `IVisionModel` in Core, with real implementations in Infrastructure and fakes in tests. Tests never call real AI services or stores.
 8. **Prompts are versioned data** stored in the database, not string literals scattered in code. Each Asset records the prompt version that made it.
 

@@ -23,6 +23,14 @@
         {
             <p class="small muted">Drawing model: @((AiService.Current.OpenAi.ImageFacts?.Capabilities ?? BookStudio.Core.Ai.ImageCapabilities.Unknown).Describe())</p>
         }
+        @if (!view.Settings.UsesFake)
+        {
+            <p class="small muted">Google AI Studio: @(HasGoogle ? $"{view.Settings.GoogleImageModel} · key {(view.HasGoogleKey ? $"…{view.Settings.GoogleKeyHint}" : "from the server file")}" : "no key yet, so OpenAI draws every book")</p>
+        }
+        @if (view.GoogleKeyUnreadable)
+        {
+            <p class="form-error">The saved Google key can't be read on this server any more (its encryption keys changed). Enter the key again.</p>
+        }
         @if (view.KeyUnreadable)
         {
             <p class="form-error">The saved key can't be read on this server any more (its encryption keys changed). Enter the key again.</p>
@@ -99,6 +107,35 @@
                             <label class="field"><span>Picture, high quality</span><input type="number" min="0" step="0.001" @bind="form.ImageHighUsd" /></label>
                         </div>
                     </details>
+
+                    <h3 id="google-heading">Google AI Studio (Nano Banana)</h3>
+                    <p class="small muted">Optional. With a key, you choose for each book whether OpenAI or Google draws its pictures. OpenAI still writes and checks. Get the key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> and switch on billing there: Google has no free pictures for apps.</p>
+                    <label class="field">
+                        <span>Google API key</span>
+                        <input type="password" autocomplete="off" spellcheck="false" @bind="newGoogleKey" placeholder="@(view.HasGoogleKey ? $"saved: …{view.Settings.GoogleKeyHint} (leave empty to keep it)" : "paste the key")" />
+                        <span class="field-hint">Stored encrypted and never shown again, like the key above.@(view.Settings.GoogleKeySavedAt is { } googleAt ? $" Last changed {googleAt.ToLocalTime():d MMM yyyy} by {view.Settings.GoogleKeySavedBy}." : "")</span>
+                    </label>
+                    @if (view.HasGoogleKey)
+                    {
+                        <label class="checkbox">
+                            <input type="checkbox" @bind="removeGoogleKey" />
+                            <span>Delete the saved Google key</span>
+                        </label>
+                    }
+                    <label class="checkbox">
+                        <input type="checkbox" @bind="form.GoogleForNewBooks" />
+                        <span><strong>Use Google for new books</strong><br /><span class="muted small">New books start with Google. You can still change each one until you approve its idea.</span></span>
+                    </label>
+                    <details>
+                        <summary>Google's model and prices (US$)</summary>
+                        <p class="small">Copy the prices from <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google's price page</a>. The app uses them to stop before a call would go over a limit.</p>
+                        <label class="field"><span>Google drawing model</span><input @bind="form.GoogleImageModel" autocapitalize="off" spellcheck="false" /></label>
+                        <div class="grid">
+                            <label class="field"><span>Input, per million tokens</span><input type="number" min="0" step="0.01" @bind="form.GoogleInputUsdPerMillion" /></label>
+                            <label class="field"><span>Text and thinking out, per million tokens</span><input type="number" min="0" step="0.01" @bind="form.GoogleTextOutputUsdPerMillion" /></label>
+                            <label class="field"><span>Pictures out, per million tokens</span><input type="number" min="0" step="0.01" @bind="form.GoogleImageOutputUsdPerMillion" /></label>
+                        </div>
+                    </details>
                 }
 
                 <div class="row">
@@ -113,7 +150,7 @@
             @if (!view.Settings.UsesFake)
             {
                 <div class="stack" aria-live="polite">
-                    <p class="small muted">Test the saved settings with one tiny text call and one low-quality picture at the book's size (about ₹3 in all, counted in Money).</p>
+                    <p class="small muted">Test the saved settings with one tiny text call and one low-quality picture at the book's size@(HasGoogle ? ", and one picture from Google (about ₹7 in all" : " (about ₹3 in all"), counted in Money).</p>
                     <button type="button" class="button button-secondary" disabled="@(Busy || testing)" aria-busy="@(testing ? "true" : null)" @onclick="TestAsync">@(testing ? "Testing…" : "Test the AI service")</button>
                     @if (testLines is not null)
                     {
@@ -140,6 +177,9 @@
     private bool isAdmin;
     private string newKey = "";
     private bool removeKey;
+    private string newGoogleKey = "";
+    private bool removeGoogleKey;
+    private bool HasGoogle => view is { HasGoogleKey: true } or { ServerFileHasGoogleKey: true, GoogleKeyUnreadable: false };
     private bool testing;
     private bool loadingModels;
     private bool modelsLoaded;
@@ -200,14 +240,18 @@
         isAdmin = await scope.ServiceProvider.GetRequiredService<Admins>().IsAdminAsync(await UserIdAsync());
         newKey = "";
         removeKey = false;
+        newGoogleKey = "";
+        removeGoogleKey = false;
     }
 
     private async Task SaveAsync()
     {
         var (userId, by, key, remove, value) = (await UserIdAsync() ?? "", await UserNameAsync(), newKey, removeKey, form!);
+        var (googleKey, removeGoogle) = (newGoogleKey, removeGoogleKey);
         string? problem = null;
-        await ActAsync(async sp => problem = await sp.GetRequiredService<AiServiceStore>().SaveAsync(value, key, remove, userId, by));
+        await ActAsync(async sp => problem = await sp.GetRequiredService<AiServiceStore>().SaveAsync(value, key, remove, userId, by, googleKey, removeGoogle));
         newKey = "";
+        newGoogleKey = "";
         if (problem is not null)
         {
             Error = problem;

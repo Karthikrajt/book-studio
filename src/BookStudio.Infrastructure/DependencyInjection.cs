@@ -89,6 +89,8 @@ public static class DependencyInjection
         services.AddHostedService<AiServiceRefresher>();
         services.AddHttpClient<OpenAiClient>((sp, http) =>
             http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<AiOptions>>().Value.OpenAi.TimeoutSeconds));
+        services.AddHttpClient<BookStudio.Infrastructure.Ai.Google.GoogleImageClient>((sp, http) =>
+            http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<AiOptions>>().Value.OpenAi.TimeoutSeconds));
         services.AddScoped<ITextModel>(sp => UsesFake(sp) ? new FakeTextModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
         services.AddScoped<IImageModel>(sp => UsesFake(sp) ? new FakeImageModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());
         services.AddScoped<IVisionModel>(sp => UsesFake(sp) ? new FakeVisionModel(FakeCost(sp)) : sp.GetRequiredService<OpenAiClient>());

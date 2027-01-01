@@ -12,6 +12,12 @@ public sealed class AiOptions
 
     public OpenAiOptions OpenAi { get; set; } = new();
 
+    /// <summary>The second drawing service, for the books that the owner chose it for (Phase 59).</summary>
+    public Google.GoogleOptions Google { get; set; } = new();
+
+    /// <summary>Books can be drawn by Google: there is a key, and the stand-in AI is not in use.</summary>
+    public bool OffersGoogle => !UsesFake && Google.HasKey;
+
     /// <summary>A cost the fake models pretend each call has, in dollars. 0 by default; tests set it.</summary>
     public decimal FakeCostUsd { get; set; }
 

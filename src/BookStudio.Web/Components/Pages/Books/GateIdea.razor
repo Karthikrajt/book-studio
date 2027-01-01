@@ -325,12 +325,27 @@ else
 
                 <div class="stack">
                     <section class="card" aria-labelledby="cost-heading">
-                        <h2 id="cost-heading">@(offersFiner || offersHalfPrice ? "Choose the pictures, and what you earn" : "What one copy earns")</h2>
+                        <h2 id="cost-heading">@(ChoosesPictures ? "Choose the pictures, and what you earn" : "What one copy earns")</h2>
+                        @if (offersGoogle)
+                        {
+                            <fieldset class="stack" disabled="@(Busy || DrawingSample)">
+                                <legend>Who draws the pictures</legend>
+                                <label class="checkbox">
+                                    <input type="radio" name="drawer" checked="@(!Google)" @onchange="@(() => SetDrawingServiceAsync(false))" />
+                                    <span><strong>OpenAI</strong><br /><span class="muted small">About @Ui.Rupees(Google ? otherDrawerEstimate : estimate) for this book.</span></span>
+                                </label>
+                                <label class="checkbox">
+                                    <input type="radio" name="drawer" checked="@Google" @onchange="@(() => SetDrawingServiceAsync(true))" />
+                                    <span><strong>Google Nano Banana</strong><br /><span class="muted small">About @Ui.Rupees(Google ? estimate : otherDrawerEstimate) for this book.@(!Google && book.HalfPricePictures ? " Half-price pictures are then switched off." : "")</span></span>
+                                </label>
+                                <p class="small muted">One service draws the whole book, from the first page to the cover. @(sample?.Image is not null ? "If you change it, the sample page is drawn again and paid again. " : "")You can't change this after you approve the idea.</p>
+                            </fieldset>
+                        }
                         @if (offersFiner)
                         {
                             <label class="checkbox">
                                 <input type="checkbox" checked="@book.FinerPictures" @onchange="SetFinerAsync" disabled="@Busy" />
-                                <span><strong>Finer pictures</strong><br /><span class="muted small">A dearer drawing model and bigger pictures. About @Ui.Rupees(book.FinerPictures ? estimate : otherEstimate) with finer pictures, @Ui.Rupees(book.FinerPictures ? otherEstimate : estimate) with normal ones. You can't change this after you approve the idea.</span></span>
+                                <span><strong>Finer pictures</strong><br /><span class="muted small">@(Google ? "Bigger pictures." : "A dearer drawing model and bigger pictures.") About @Ui.Rupees(book.FinerPictures ? estimate : otherEstimate) with finer pictures, @Ui.Rupees(book.FinerPictures ? otherEstimate : estimate) with normal ones. You can't change this after you approve the idea.</span></span>
                             </label>
                         }
                         @if (offersHalfPrice)
@@ -341,7 +356,7 @@ else
                             </label>
                         }
                         <details>
-                            <summary>@(offersFiner || offersHalfPrice ? "What one copy earns" : "Each store, and when the cost is paid back")</summary>
+                            <summary>@(ChoosesPictures ? "What one copy earns" : "Each store, and when the cost is paid back")</summary>
                             <ProfitTable Products="products" AiCostInr="estimate" />
                         </details>
                     </section>
@@ -456,6 +471,13 @@ else
     private BookVersion? version;
     private Page? sample;
     private bool expectSample;
+    private bool offersGoogle;
+    private decimal otherDrawerEstimate;
+    private bool Google => BookStudio.Core.Ai.DrawingServices.IsGoogle(book?.DrawingService);
+    private bool ChoosesPictures => offersFiner || offersHalfPrice || offersGoogle;
+
+    /// <summary>The sample page is on its way, so the choice of who draws has to wait for it.</summary>
+    private bool DrawingSample => !Ready && !BookJourney.IsStopped(book?.StatusNote);
 
     /// <summary>The page plan is there, and the sample drawing too when one was asked for.</summary>
     private bool Ready => version is not null && (sample?.Image is not null || !expectSample);
@@ -582,12 +604,22 @@ else
             book.FinerPictures = !book.FinerPictures;
         }
 
-        offersHalfPrice = !learning && Book.CanWaitForPictures(book.Type) && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersHalfPrice;
+        offersHalfPrice = !learning && !Google && Book.CanWaitForPictures(book.Type) && scope.ServiceProvider.GetRequiredService<AiGateway>().OffersHalfPrice;
         if (offersHalfPrice)
         {
             book.HalfPricePictures = !book.HalfPricePictures;
             otherSpeedEstimate = Estimate();
             book.HalfPricePictures = !book.HalfPricePictures;
+        }
+
+        // Also shown for a book of Google's whose key is gone, so the owner can choose the other one.
+        offersGoogle = Google || scope.ServiceProvider.GetRequiredService<AiGateway>().OffersGoogle;
+        if (offersGoogle)
+        {
+            var drawnBy = book.DrawingService;
+            book.DrawingService = Google ? null : BookStudio.Core.Ai.DrawingServices.Google;
+            otherDrawerEstimate = Estimate();
+            book.DrawingService = drawnBy;
         }
 
         decimal Estimate() => estimator.EstimateInr(book, picturesPerStory, references.PerPage, references.Cover,
@@ -640,6 +672,13 @@ else
         var finer = e.Value is true;
         await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetFinerPicturesAsync(Id, finer), finer ? "Finer pictures for this book." : "Normal pictures for this book.");
         await LoadAsync();
+    }
+
+    private async Task SetDrawingServiceAsync(bool google)
+    {
+        await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().SetDrawingServiceAsync(Id, google), google ? "Google draws this book." : "OpenAI draws this book.");
+        await LoadAsync();
+        PollWhile(() => book?.Status == BookStatus.Idea && !Ready, LoadAsync);
     }
 
     private async Task SetHalfPriceAsync(ChangeEventArgs e)
