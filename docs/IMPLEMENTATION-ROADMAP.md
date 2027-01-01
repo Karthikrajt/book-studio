@@ -76,6 +76,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 63 | The shop admin's menu and Setup page redesigned: a short menu, settings in four groups (fourth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/063-admin-setup`](../specs/063-admin-setup/spec.md) | S |
 | 64 | The shop admin's orders redesigned: one clear next step, five filters, a page for each customer (fifth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/064-admin-orders`](../specs/064-admin-orders/spec.md) | S |
 | 65 | The shop's home page made shorter: small cards, four gifts, one button colour (sixth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/065-shop-home`](../specs/065-shop-home/spec.md) | S |
+| 66 | The shop's checkout: on a phone the order and its total come first (seventh page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/066-shop-checkout`](../specs/066-shop-checkout/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -638,6 +639,10 @@ production-readiness report.
 ### Phase 65 – The shop's home page
 
 - The sixth page of the website redesign, chosen by the owner on 2027-01-01 after seeing a sketch. Every part stays and can still be moved or hidden. Spec: `specs/065-shop-home`.
+
+### Phase 66 – The shop's checkout
+
+- The seventh page of the website redesign, chosen by the owner on 2027-01-01. Only the look of the page changes: prices, payment and the server stay as they were. Spec: `specs/066-shop-checkout`.
 
 ### Phases 70 to 83 – Book Studio Kids, the children's phone app (first building phase approved)
 
