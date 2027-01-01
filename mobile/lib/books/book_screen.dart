@@ -8,6 +8,7 @@ import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
+import '../play/game.dart';
 import 'shelf.dart';
 
 /// Where a book of this kind lives in the app.
@@ -188,6 +189,7 @@ class _About extends StatelessWidget {
               label: Text(words.listen),
             ),
           ),
+        _Games(of: book.id),
         if (goesOn)
           TextButton(
             onPressed: () => context.push('/read/${book.id}'),
@@ -241,6 +243,50 @@ class _About extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The games made of this book's pages.
+class _Games extends StatefulWidget {
+  const _Games({required this.of});
+
+  final String of;
+
+  @override
+  State<_Games> createState() => _GamesState();
+}
+
+class _GamesState extends State<_Games> {
+  late final _games = context.read<Library>().games;
+
+  @override
+  void initState() {
+    super.initState();
+    _games.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<Kept<List<GameCard>>, Shown<List<GameCard>>>(
+        bloc: _games,
+        builder: (context, shown) {
+          final own = [
+            for (final game in shown.what ?? const <GameCard>[])
+              if (game.books.contains(widget.of)) game,
+          ];
+          if (own.isEmpty) return const SizedBox();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: FilledButton.icon(
+              onPressed: () => context.push('/game/${own.first.id}'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(touch),
+              ),
+              icon: Icon(Part.play.icon),
+              label: Text(Words.of(context).playThis),
+            ),
+          );
+        },
+      );
 }
 
 class _Heart extends StatelessWidget {

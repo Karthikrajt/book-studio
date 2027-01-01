@@ -77,10 +77,11 @@ class RecordedTeller implements Teller {
 class PhoneTeller implements Teller {
   PhoneTeller() {
     _phone.setProgressHandler((text, from, to, _) {
+      if (_saying) return;
       _from = _began + from;
       word.value = (_from, _began + to);
     });
-    _phone.setCompletionHandler(() => _end(true));
+    _phone.setCompletionHandler(() => _saying ? null : _end(true));
     _phone.setErrorHandler((problem) {
       final waiting = _waiting;
       _waiting = null;
@@ -93,6 +94,9 @@ class PhoneTeller implements Teller {
   int _began = 0, _from = 0;
   String? _language;
   double _share = 1;
+
+  /// It says a question of a game, which has nothing to do with a story.
+  bool _saying = false;
 
   @override
   final ValueNotifier<Span?> word = ValueNotifier(null);
@@ -110,10 +114,8 @@ class PhoneTeller implements Teller {
 
   @override
   Future<bool> tell(Book book, BookPage page) async {
-    if (_language != book.language) {
-      await _phone.setLanguage(_code(book.language));
-      _language = book.language;
-    }
+    _saying = false;
+    await _speakIn(book.language);
     await _phone.setVolume(_share);
     _began = _from;
     final waiting = _waiting = Completer();
@@ -122,6 +124,30 @@ class PhoneTeller implements Teller {
       throw StateError('The phone has no voice ready');
     }
     return waiting.future;
+  }
+
+  Future<void> _speakIn(String language) async {
+    if (_language == language) return;
+    await _phone.setLanguage(_code(language));
+    _language = language;
+  }
+
+  /// Says a few words, and lets go of what it said before. Silent when the phone has no such voice.
+  Future<void> say(String text, String language) async {
+    try {
+      if (!await speaks(language)) return;
+      await hushSaying();
+      _saying = true;
+      await _speakIn(language);
+      await _phone.setVolume(1);
+      await _phone.speak(text);
+    } on Exception {
+      // The words are on the screen too.
+    }
+  }
+
+  Future<void> hushSaying() async {
+    if (_saying) await _phone.stop();
   }
 
   void _end(bool whole) {

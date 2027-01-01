@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'database.dart';
 import 'library.dart';
 import 'session.dart';
+import '../play/my_games.dart';
 
 /// What was read on this phone and which books have a heart, the last one first. It works without an account; with one, the
 /// phones tell each other. The server and the phone use the same rules, so the same news twice changes nothing.
@@ -122,7 +123,7 @@ class MyShelf extends Cubit<List<MyBook>> {
 
   /// Tells the account what happened here, and takes in what happened on its other phones. Everything goes each time: it is
   /// small, and a phone that missed an answer can't be wrong for long.
-  Future<void> sync(SessionCubit session) async {
+  Future<void> sync(SessionCubit session, MyGames games) async {
     if (!session.state.signedIn) return;
     final mine = state.take(250);
     try {
@@ -141,6 +142,7 @@ class MyShelf extends Cubit<List<MyBook>> {
                   'at': at.toUtc().toIso8601String(),
                 },
           ],
+          'games': games.lines(),
           'favourites': [
             for (final b in mine)
               if (b.heartAt case final at?)
@@ -153,6 +155,7 @@ class MyShelf extends Cubit<List<MyBook>> {
         },
       );
       await _takeIn(answer.data!);
+      await games.takeIn(answer.data!['games']);
     } on DioException {
       // Another time. What is on the phone counts here.
     } on TypeError {

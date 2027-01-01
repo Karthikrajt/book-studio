@@ -65,6 +65,28 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.ToTable("Favourites", "kids");
                 });
 
+            modelBuilder.Entity("BookStudio.Core.Kids.GameResult", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("FirstAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "GameId");
+
+                    b.HasIndex("GameId");
+
+                    b.ToTable("GameResults", "kids");
+                });
+
             modelBuilder.Entity("BookStudio.Core.Kids.KidsAccount", b =>
                 {
                     b.Property<string>("UserId")
@@ -90,6 +112,55 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("Accounts", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.KidsGame", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AgeFrom")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AgeTo")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PublishedBy")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("PublishedJson")
+                        .HasMaxLength(-1)
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("SetupJson")
+                        .IsRequired()
+                        .HasMaxLength(-1)
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Games", "kids");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Kids.KidsSession", b =>
@@ -564,6 +635,21 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.HasOne("BookStudio.Core.Kids.KidsTitle", null)
                         .WithMany()
                         .HasForeignKey("TitleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.GameResult", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsGame", null)
+                        .WithMany()
+                        .HasForeignKey("GameId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

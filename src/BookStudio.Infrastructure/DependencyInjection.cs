@@ -166,6 +166,7 @@ public static class DependencyInjection
         services.AddScoped<KidsSessions>();
         services.AddScoped<TitleService>();
         services.AddScoped<VoiceService>();
+        services.AddScoped<GameService>();
         services.AddScoped<ReleaseBuilder>();
         services.AddScoped<KidsJobs>();
 

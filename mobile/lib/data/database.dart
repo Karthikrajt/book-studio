@@ -67,14 +67,24 @@ class ArtworkTable extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// The best the child did in a game.
+class GameResults extends Table {
+  TextColumn get id => text()();
+  IntColumn get stars => integer()();
+  DateTimeColumn get firstAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Everything the app keeps on this phone. It opens without a network; the server only ever has a copy.
-@DriftDatabase(tables: [Saved, MyBooks, Sums, ArtworkTable])
+@DriftDatabase(tables: [Saved, MyBooks, Sums, ArtworkTable, GameResults])
 class KidsDatabase extends _$KidsDatabase {
   KidsDatabase([QueryExecutor? where])
     : super(where ?? driftDatabase(name: 'kids'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -85,6 +95,7 @@ class KidsDatabase extends _$KidsDatabase {
         await customStatement('DROP TABLE IF EXISTS outbox');
       }
       if (from < 3) await m.createTable(artworkTable);
+      if (from < 4) await m.createTable(gameResults);
     },
   );
 

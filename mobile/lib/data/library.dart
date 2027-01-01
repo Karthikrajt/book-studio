@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'database.dart';
 import 'pictures.dart';
+import '../play/game.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -455,6 +456,13 @@ class Library {
     String words = '',
     bool voice = false,
   }) => BooksOfAKind(this, kind, age: age, words: words, voice: voice);
+
+  late final games = Kept(
+    this,
+    '/activities',
+    (Json json) => GameCard.list(json['games']),
+  );
+  Kept<Game> game(String id) => Kept(this, '/activities/$id', Game.fromJson);
 
   OneBook book(String id) => OneBook(this, id);
 }

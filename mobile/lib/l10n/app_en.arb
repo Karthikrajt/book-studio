@@ -147,6 +147,54 @@
   "cGrey": "Grey",
   "cBlack": "Black",
   "startAgainNo": "No, keep it",
+  "playAgain": "Play again",
+  "moreGames": "More games",
+  "gameDone": "Well done!",
+  "starsWon": "{count, plural, =1{1 star} other{{count} stars}}",
+  "hint": "Help me",
+  "sayAgain": "Say it again",
+  "gameGone": "This game isn't here any more.",
+  "noGamesYet": "The games come when the phone is online.",
+  "playThis": "Play this",
+  "doJigsaw": "Put the picture together.",
+  "doPictures": "Find the same pictures.",
+  "doWords": "Which word belongs to which picture?",
+  "doMemory": "Turn two cards. Find the pairs.",
+  "doHidden": "Find the hidden things.",
+  "doMaze": "Find the way to the star.",
+  "doSort": "Put everything where it belongs.",
+  "doChallenge": "{count} games in a row!",
+  "askCount": "How many are there?",
+  "askMissing": "Which number is missing?",
+  "askLetter": "Find the letter {name}",
+  "askSmall": "Find the small {name}",
+  "askNext": "What comes after {name}?",
+  "askShape": "Find the {name}",
+  "askColor": "Find the {name} one",
+  "shapeCircle": "circle",
+  "shapeSquare": "square",
+  "shapeTriangle": "triangle",
+  "shapeStar": "star",
+  "shapeHeart": "heart",
+  "shapeDrop": "drop",
+  "colorRed": "red",
+  "colorBlue": "blue",
+  "colorGreen": "green",
+  "colorYellow": "yellow",
+  "colorOrange": "orange",
+  "colorPink": "pink",
+  "piece": "Piece {number}",
+  "place": "Place {number}",
+  "card": "Card {number}",
+  "cardOpen": "Card {number}: {name}",
+  "pictureNumber": "Picture {number}",
+  "goLeft": "Left",
+  "goRight": "Right",
+  "goUp": "Up",
+  "goDown": "Down",
+  "questionOf": "Question {page} of {pages}",
+  "gameOf": "Game {page} of {pages}",
+  "nextGame": "Next game",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -234,6 +282,113 @@
     "placeholders": {
       "number": {
         "type": "String"
+      }
+    }
+  },
+  "@starsWon": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@doChallenge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@askLetter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askSmall": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askShape": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askColor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@piece": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@place": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@card": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@cardOpen": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@pictureNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@questionOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "@gameOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
       }
     }
   }

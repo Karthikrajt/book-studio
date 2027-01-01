@@ -11,6 +11,9 @@ import '../data/pictures.dart';
 import 'listening.dart';
 import 'teller.dart';
 
+/// The app's own little sounds (assets/sounds).
+enum Ding { right, no, done }
+
 /// Everything of the phone that makes a sound or is heard by it. Tests have a silent one.
 abstract class Ears {
   Teller recorded(Voice voice);
@@ -26,6 +29,11 @@ abstract class Ears {
   Future<void> music(File sound);
   Future<void> musicVolume(double share);
   Future<void> stopMusic();
+
+  /// A question or a word of a game, in the phone's own voice.
+  Future<void> say(String text, String language);
+  Future<void> hushSaying();
+  Future<void> ding(Ding sound);
 }
 
 class RealEars implements Ears {
@@ -97,6 +105,27 @@ class RealEars implements Ears {
 
   @override
   Future<void> stopMusic() => _music.stop();
+
+  @override
+  Future<void> say(String text, String language) => _phone.say(text, language);
+
+  @override
+  Future<void> hushSaying() => _phone.hushSaying();
+
+  late final _ding = AudioPlayer(
+    handleInterruptions: false,
+    handleAudioSessionActivation: false,
+  );
+
+  @override
+  Future<void> ding(Ding sound) async {
+    try {
+      await _ding.setAsset('assets/sounds/${sound.name}.wav');
+      await _ding.play();
+    } on Exception {
+      // A game goes on without its sounds.
+    }
+  }
 }
 
 /// The buttons on the lock screen and on headphones.

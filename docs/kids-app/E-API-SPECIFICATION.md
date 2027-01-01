@@ -57,7 +57,8 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | GET | `/books` | no | 24 at a time. Filter: `kind age language q page` |
 | GET | `/books/{id}` | no | The published copy with its pages, and the same book in other languages |
 | GET | `/files/{hash}` | no | A picture, by its fingerprint. Phones keep it for ever |
-| GET | `/activities`, `/activities/{id}` | no | Filter: `kind age book category` |
+| GET | `/activities` | no | All games of today as cards: `id kind name language ageFrom ageTo books picture`. They are few, so the phone filters them itself |
+| GET | `/activities/{id}` | no | The whole game: `across level rounds picture things questions places spots games`. Each kind fills only its own. 404 when one of its books left the app |
 | POST | `/sync` | yes | What this phone knows; answers with what is true now |
 | PUT | `/artworks/{id}` | yes | Save a version (form with `steps`, `thumb`, `meta`) |
 | GET | `/artworks/{id}/steps`, `/thumb` | yes | Own files only |

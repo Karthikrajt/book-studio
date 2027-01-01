@@ -140,9 +140,9 @@ VoiceId FK + PageNumber PK, Hash, Type, Bytes, Ms, WordsHash char(64): the finge
 ### Sounds
 Music. Id, Name, Hash, Type, Bytes, Ms, **Source and Licence (must be filled in)**. A title points to its music (`Titles.MusicId`).
 
-## Activities
+## Games
 
-Id, Kind varchar(40), Name, Instructions varchar(300), InstructionsSound?, AgeFrom, AgeTo, Difficulty (1 to 3), ConfigJson jsonb, TitleId? FK, PageNumber?, CategoryId? FK, Theme?, Sort, Visible, CurrentReleaseId?, CreatedAt, UpdatedAt. IX: Visible + Kind, TitleId.
+`Games`: Id, Kind varchar(40), Name varchar(60), Language? (null: no words), AgeFrom, AgeTo, SetupJson jsonb (the draft), PublishedJson? jsonb (what children play), PublishedAt?, PublishedBy?, ChangedAt. Pictures are a book and a page inside the JSON, looked up in the copy that is in the app.
 
 ## Accounts
 
@@ -151,7 +151,7 @@ Id, Kind varchar(40), Name, Instructions varchar(300), InstructionsSound?, AgeFr
 | Accounts | UserId, CreatedAt, AdultConfirmedAt, ConsentVersion, PreferencesJson jsonb | PK UserId | Until deleted |
 | Sessions | Id, UserId, KeyHash, OldKeyHash?, Turn, TurnSeen, StatementHash, DeviceName, Platform, AppVersion, CreatedAt, LastUsedAt, EndedAt?, EndReason? | PK Id, FK UserId, UQ KeyHash, UQ StatementHash, IX OldKeyHash, IX UserId | Ends after 60 quiet days or a year; deleted 30 days after signing out, at the next sign-in |
 | ReadingProgress | UserId, TitleId, LastPage, FurthestPage, VoiceMs, FinishedAt?, ListenedAt?, OpenedAt, ChangedAt | PK UserId + TitleId, IX UserId + ChangedAt | Until deleted |
-| ActivityProgress | UserId, ActivityId, BestStars (1 to 3), TimesDone, FirstDoneAt, ChangedAt | PK UserId + ActivityId | Until deleted |
+| GameResults | UserId, GameId, Stars (1 to 3), FirstAt | PK UserId + GameId | Until deleted |
 | Favourites | UserId, Kind, TargetId varchar(64), Removed, ChangedAt | PK UserId + Kind + TargetId | Removed ones 90 days |
 | Achievements | UserId, Key varchar(60), EarnedAt | PK UserId + Key | Until deleted |
 

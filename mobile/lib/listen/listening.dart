@@ -88,6 +88,7 @@ class ListenPlayer extends Cubit<Listening> {
   final Library _library;
   final MyShelf _shelf;
   final Ears _ears;
+  Ears get ears => _ears;
 
   /// Goes up whenever something else is to be heard, so that what runs knows it is over.
   int _turn = 0;

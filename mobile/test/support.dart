@@ -20,6 +20,7 @@ import 'package:kids/draw/artworks.dart';
 import 'package:kids/listen/ears.dart';
 import 'package:kids/listen/listening.dart';
 import 'package:kids/listen/teller.dart';
+import 'package:kids/play/my_games.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Loads the app's real fonts, so that widths and heights in tests are true.
@@ -52,6 +53,7 @@ Future<void> openApp(
   MyShelf? shelf,
   Ears? ears,
   Artworks? artworks,
+  MyGames? games,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -82,6 +84,7 @@ Future<void> openApp(
         ears ?? PretendEars(),
       ),
       artworks: artworks ?? Artworks(memoryDatabase(), () async => folder),
+      games: games ?? MyGames(memoryDatabase()),
       locale: Locale(language),
     ),
   );
@@ -212,6 +215,14 @@ class PretendEars implements Ears, Teller {
   }
 
   @override
+  Future<void> say(String text, String language) async =>
+      said.add('says: $text');
+  @override
+  Future<void> ding(Ding sound) async => said.add(sound.name);
+  @override
+  Future<void> hushSaying() async {}
+
+  @override
   void forget() => said.add('from the start');
   @override
   Future<void> speed(double times) async => this.times = times;
@@ -300,6 +311,7 @@ class PretendLibrary {
   final pictures = <String, Uint8List>{};
   final asked = <String>[];
   List<Json> books;
+  List<Json> games = [];
   bool online = true;
 
   Library library({KidsDatabase? database, Directory? folder}) {
@@ -367,6 +379,34 @@ class PretendLibrary {
     };
   }
 
+  Json picture(int i) => {
+    'small': pictures.keys.elementAt(i % 3),
+    'large': pictures.keys.elementAt(i % 3),
+    'width': 1000,
+    'height': 1200,
+  };
+
+  /// A game as the server tells it. [own] is what its kind needs.
+  Json game(String id, String kind, [Json own = const {}]) => {
+    'id': id,
+    'kind': kind,
+    'name': 'The $kind game',
+    'language': 'English',
+    'ageFrom': 3,
+    'ageTo': 8,
+    'books': <String>[],
+    'across': 2,
+    'level': 1,
+    'rounds': 3,
+    'picture': null,
+    'things': <Object>[],
+    'questions': <Object>[],
+    'places': <String>[],
+    'spots': <Object>[],
+    'games': <Object>[],
+    ...own,
+  };
+
   (int, Object?) _answer(RequestOptions request) {
     if (!online) throw const SocketException('No network');
     asked.add(
@@ -405,6 +445,12 @@ class PretendLibrary {
         };
       }(),
       ['books', final id] => books.where((b) => b['id'] == id).firstOrNull,
+      ['activities'] => {
+        'games': [
+          for (final g in games) {...g, 'picture': null},
+        ],
+      },
+      ['activities', final id] => games.where((g) => g['id'] == id).firstOrNull,
       ['files', final hash] => pictures[hash],
       _ => null,
     };

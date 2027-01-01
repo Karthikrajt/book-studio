@@ -162,7 +162,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - Gate 3 listing
   - KDP upload pack
   - Books list
-  - Kids app (under Books): finished books and their state in the kids' app; the page of one book: look at every page, publish, take out; places to touch on a page; voices and music; the app's settings
+  - Kids app (under Books): finished books and their state in the kids' app; the page of one book: look at every page, publish, take out; places to touch on a page; voices and music; games and the form of one game; the app's settings
   - Book detail
   - Publishing calendar
   - Money

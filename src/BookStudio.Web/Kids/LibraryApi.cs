@@ -142,7 +142,7 @@ public static class LibraryApi
     }
 
     /// <summary>An answer with its fingerprint: a phone that has it already gets "nothing new" instead of all of it.</summary>
-    private static IResult Answer(HttpContext http, object answer)
+    internal static IResult Answer(HttpContext http, object answer)
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(answer, ShopJson.Options);
         var tag = $"\"{Convert.ToHexStringLower(SHA256.HashData(json))[..32]}\"";

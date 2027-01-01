@@ -1719,6 +1719,265 @@ class ArtworkTableCompanion extends UpdateCompanion<Artwork> {
   }
 }
 
+class $GameResultsTable extends GameResults
+    with TableInfo<$GameResultsTable, GameResult> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GameResultsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _starsMeta = const VerificationMeta('stars');
+  @override
+  late final GeneratedColumn<int> stars = GeneratedColumn<int>(
+    'stars',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _firstAtMeta = const VerificationMeta(
+    'firstAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstAt = GeneratedColumn<DateTime>(
+    'first_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, stars, firstAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'game_results';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GameResult> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('stars')) {
+      context.handle(
+        _starsMeta,
+        stars.isAcceptableOrUnknown(data['stars']!, _starsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_starsMeta);
+    }
+    if (data.containsKey('first_at')) {
+      context.handle(
+        _firstAtMeta,
+        firstAt.isAcceptableOrUnknown(data['first_at']!, _firstAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_firstAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GameResult map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GameResult(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      stars: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stars'],
+      )!,
+      firstAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_at'],
+      )!,
+    );
+  }
+
+  @override
+  $GameResultsTable createAlias(String alias) {
+    return $GameResultsTable(attachedDatabase, alias);
+  }
+}
+
+class GameResult extends DataClass implements Insertable<GameResult> {
+  final String id;
+  final int stars;
+  final DateTime firstAt;
+  const GameResult({
+    required this.id,
+    required this.stars,
+    required this.firstAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['stars'] = Variable<int>(stars);
+    map['first_at'] = Variable<DateTime>(firstAt);
+    return map;
+  }
+
+  GameResultsCompanion toCompanion(bool nullToAbsent) {
+    return GameResultsCompanion(
+      id: Value(id),
+      stars: Value(stars),
+      firstAt: Value(firstAt),
+    );
+  }
+
+  factory GameResult.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GameResult(
+      id: serializer.fromJson<String>(json['id']),
+      stars: serializer.fromJson<int>(json['stars']),
+      firstAt: serializer.fromJson<DateTime>(json['firstAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'stars': serializer.toJson<int>(stars),
+      'firstAt': serializer.toJson<DateTime>(firstAt),
+    };
+  }
+
+  GameResult copyWith({String? id, int? stars, DateTime? firstAt}) =>
+      GameResult(
+        id: id ?? this.id,
+        stars: stars ?? this.stars,
+        firstAt: firstAt ?? this.firstAt,
+      );
+  GameResult copyWithCompanion(GameResultsCompanion data) {
+    return GameResult(
+      id: data.id.present ? data.id.value : this.id,
+      stars: data.stars.present ? data.stars.value : this.stars,
+      firstAt: data.firstAt.present ? data.firstAt.value : this.firstAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GameResult(')
+          ..write('id: $id, ')
+          ..write('stars: $stars, ')
+          ..write('firstAt: $firstAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, stars, firstAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GameResult &&
+          other.id == this.id &&
+          other.stars == this.stars &&
+          other.firstAt == this.firstAt);
+}
+
+class GameResultsCompanion extends UpdateCompanion<GameResult> {
+  final Value<String> id;
+  final Value<int> stars;
+  final Value<DateTime> firstAt;
+  final Value<int> rowid;
+  const GameResultsCompanion({
+    this.id = const Value.absent(),
+    this.stars = const Value.absent(),
+    this.firstAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GameResultsCompanion.insert({
+    required String id,
+    required int stars,
+    required DateTime firstAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       stars = Value(stars),
+       firstAt = Value(firstAt);
+  static Insertable<GameResult> custom({
+    Expression<String>? id,
+    Expression<int>? stars,
+    Expression<DateTime>? firstAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (stars != null) 'stars': stars,
+      if (firstAt != null) 'first_at': firstAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GameResultsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? stars,
+    Value<DateTime>? firstAt,
+    Value<int>? rowid,
+  }) {
+    return GameResultsCompanion(
+      id: id ?? this.id,
+      stars: stars ?? this.stars,
+      firstAt: firstAt ?? this.firstAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (stars.present) {
+      map['stars'] = Variable<int>(stars.value);
+    }
+    if (firstAt.present) {
+      map['first_at'] = Variable<DateTime>(firstAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GameResultsCompanion(')
+          ..write('id: $id, ')
+          ..write('stars: $stars, ')
+          ..write('firstAt: $firstAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KidsDatabase extends GeneratedDatabase {
   _$KidsDatabase(QueryExecutor e) : super(e);
   $KidsDatabaseManager get managers => $KidsDatabaseManager(this);
@@ -1726,6 +1985,7 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
   late final $MyBooksTable myBooks = $MyBooksTable(this);
   late final $SumsTable sums = $SumsTable(this);
   late final $ArtworkTableTable artworkTable = $ArtworkTableTable(this);
+  late final $GameResultsTable gameResults = $GameResultsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1735,6 +1995,7 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
     myBooks,
     sums,
     artworkTable,
+    gameResults,
   ];
 }
 
@@ -2656,6 +2917,177 @@ typedef $$ArtworkTableTableProcessedTableManager =
       Artwork,
       PrefetchHooks Function()
     >;
+typedef $$GameResultsTableCreateCompanionBuilder =
+    GameResultsCompanion Function({
+      required String id,
+      required int stars,
+      required DateTime firstAt,
+      Value<int> rowid,
+    });
+typedef $$GameResultsTableUpdateCompanionBuilder =
+    GameResultsCompanion Function({
+      Value<String> id,
+      Value<int> stars,
+      Value<DateTime> firstAt,
+      Value<int> rowid,
+    });
+
+class $$GameResultsTableFilterComposer
+    extends Composer<_$KidsDatabase, $GameResultsTable> {
+  $$GameResultsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stars => $composableBuilder(
+    column: $table.stars,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstAt => $composableBuilder(
+    column: $table.firstAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GameResultsTableOrderingComposer
+    extends Composer<_$KidsDatabase, $GameResultsTable> {
+  $$GameResultsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stars => $composableBuilder(
+    column: $table.stars,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstAt => $composableBuilder(
+    column: $table.firstAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GameResultsTableAnnotationComposer
+    extends Composer<_$KidsDatabase, $GameResultsTable> {
+  $$GameResultsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get stars =>
+      $composableBuilder(column: $table.stars, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get firstAt =>
+      $composableBuilder(column: $table.firstAt, builder: (column) => column);
+}
+
+class $$GameResultsTableTableManager
+    extends
+        RootTableManager<
+          _$KidsDatabase,
+          $GameResultsTable,
+          GameResult,
+          $$GameResultsTableFilterComposer,
+          $$GameResultsTableOrderingComposer,
+          $$GameResultsTableAnnotationComposer,
+          $$GameResultsTableCreateCompanionBuilder,
+          $$GameResultsTableUpdateCompanionBuilder,
+          (
+            GameResult,
+            BaseReferences<_$KidsDatabase, $GameResultsTable, GameResult>,
+          ),
+          GameResult,
+          PrefetchHooks Function()
+        > {
+  $$GameResultsTableTableManager(_$KidsDatabase db, $GameResultsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GameResultsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GameResultsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GameResultsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> stars = const Value.absent(),
+                Value<DateTime> firstAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GameResultsCompanion(
+                id: id,
+                stars: stars,
+                firstAt: firstAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int stars,
+                required DateTime firstAt,
+                Value<int> rowid = const Value.absent(),
+              }) => GameResultsCompanion.insert(
+                id: id,
+                stars: stars,
+                firstAt: firstAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GameResultsTable, GameResult>(table),
+                  BaseReferences<_$KidsDatabase, $GameResultsTable, GameResult>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GameResultsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KidsDatabase,
+      $GameResultsTable,
+      GameResult,
+      $$GameResultsTableFilterComposer,
+      $$GameResultsTableOrderingComposer,
+      $$GameResultsTableAnnotationComposer,
+      $$GameResultsTableCreateCompanionBuilder,
+      $$GameResultsTableUpdateCompanionBuilder,
+      (
+        GameResult,
+        BaseReferences<_$KidsDatabase, $GameResultsTable, GameResult>,
+      ),
+      GameResult,
+      PrefetchHooks Function()
+    >;
 
 class $KidsDatabaseManager {
   final _$KidsDatabase _db;
@@ -2667,4 +3099,6 @@ class $KidsDatabaseManager {
   $$SumsTableTableManager get sums => $$SumsTableTableManager(_db, _db.sums);
   $$ArtworkTableTableTableManager get artworkTable =>
       $$ArtworkTableTableTableManager(_db, _db.artworkTable);
+  $$GameResultsTableTableManager get gameResults =>
+      $$GameResultsTableTableManager(_db, _db.gameResults);
 }

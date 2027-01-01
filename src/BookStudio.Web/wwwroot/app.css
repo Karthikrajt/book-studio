@@ -3687,6 +3687,18 @@ a.journey-link:hover {
     white-space: pre-line;
 }
 
+/* Kids app: games. Pictures of a book to choose from, and what was chosen. */
+.game-link { display: grid; gap: 2px; color: var(--text); text-decoration: none; }
+.game-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-3); }
+.game-pick button { display: grid; gap: 6px; padding: 6px; border: 2px solid var(--border); border-radius: 16px; background: #fff; color: var(--text); font: inherit; cursor: pointer; }
+.game-pick button[aria-pressed="true"] { border-color: var(--primary); background: #EFE7FC; }
+.game-pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+.game-picture { max-width: min(100%, 320px); border-radius: 16px; }
+.game-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
+.game-row .field { flex: 1 1 140px; }
+.game-row img, .game-question img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; }
+.game-question + .game-question { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+
 /* A page of the kids' app with its places to touch. */
 .spot-board {
     position: relative;

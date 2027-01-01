@@ -14,6 +14,7 @@ import 'data/session.dart';
 import 'draw/artworks.dart';
 import 'listen/ears.dart';
 import 'listen/listening.dart';
+import 'play/my_games.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +38,7 @@ void main() {
       library: library,
       shelf: shelf,
       artworks: artworks,
+      games: MyGames(database)..start(),
       player: ListenPlayer(
         database,
         library,

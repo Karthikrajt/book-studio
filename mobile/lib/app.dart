@@ -23,6 +23,9 @@ import 'look/look.dart';
 import 'parts/home_screen.dart';
 import 'parts/part.dart';
 import 'parts/part_screen.dart';
+import 'play/game_screen.dart';
+import 'play/my_games.dart';
+import 'play/play_screen.dart';
 
 /// The whole app. [locale] is only set by tests; otherwise the phone's language counts.
 class KidsApp extends StatefulWidget {
@@ -34,6 +37,7 @@ class KidsApp extends StatefulWidget {
     required this.shelf,
     required this.player,
     required this.artworks,
+    required this.games,
     this.locale,
   });
 
@@ -43,6 +47,7 @@ class KidsApp extends StatefulWidget {
   final MyShelf shelf;
   final ListenPlayer player;
   final Artworks artworks;
+  final MyGames games;
 
   final Locale? locale;
 
@@ -75,7 +80,7 @@ class _KidsAppState extends State<KidsApp> {
 
   /// The other phones of the account, and the day's sums. Neither is ever waited for.
   void _tell() {
-    unawaited(widget.shelf.sync(widget.session));
+    unawaited(widget.shelf.sync(widget.session, widget.games));
     unawaited(widget.shelf.sendSums());
   }
 
@@ -96,6 +101,7 @@ class _KidsAppState extends State<KidsApp> {
       BlocProvider.value(value: widget.shelf),
       BlocProvider.value(value: widget.player),
       BlocProvider.value(value: widget.artworks),
+      BlocProvider.value(value: widget.games),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
@@ -143,6 +149,11 @@ GoRouter _routes() => GoRouter(
       ),
     ),
     GoRoute(
+      path: '/game/:id',
+      builder: (context, state) =>
+          GameScreen(key: state.pageKey, id: state.pathParameters['id']!),
+    ),
+    GoRoute(
       path: '/hear/:id',
       builder: (context, state) => ListenScreen(
         key: state.pageKey,
@@ -178,6 +189,7 @@ GoRouter _routes() => GoRouter(
               Part.stories ||
               Part.colour ||
               Part.listen => BooksScreen(key: ValueKey(part), part: part),
+              Part.play => const PlayScreen(),
               _ => PartScreen(part: part),
             }),
           ),

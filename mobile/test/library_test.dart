@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kids/play/my_games.dart';
 import 'package:kids/books/reader_screen.dart';
 import 'package:kids/books/shelf.dart';
 import 'package:kids/data/library.dart';
@@ -406,6 +407,10 @@ void main() {
               'favourites': [
                 {'book': 'sea', 'on': true, 'at': '2027-01-01T10:00:00Z'},
               ],
+              'games': [
+                {'game': 'maze', 'stars': 3, 'at': '2026-01-01T10:00:00Z'},
+                {'game': 'quiz', 'stars': 2, 'at': '2027-01-01T10:00:00Z'},
+              ],
               'books': server.books.map((b) => {...b, 'cover': 'c'}).toList(),
             },
           );
@@ -422,7 +427,12 @@ void main() {
       final shelf = MyShelf(memoryDatabase(), server.server.dio);
       final book = Book.fromJson(server.books.first);
       await shelf.turned(book, 2);
-      await shelf.sync(session);
+      final games = MyGames(memoryDatabase());
+      await games.won('maze', 1);
+      await shelf.sync(session, games);
+      expect((told!['games'] as List).single['stars'], 1);
+      expect(games.stars('maze'), 3);
+      expect(games.stars('quiz'), 2);
       expect((told!['reading'] as List).single['book'], 'button');
       expect(shelf.find('button')!.page, 2);
       expect(shelf.carryOn().map((b) => b.id), {'button', 'sea'});
@@ -435,6 +445,7 @@ void main() {
       final shelf = MyShelf(memoryDatabase(), server.server.dio);
       await shelf.sync(
         SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
+        MyGames(memoryDatabase()),
       );
       expect(told, isNull);
     });
