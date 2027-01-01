@@ -226,6 +226,23 @@
   "toolStamp": "Stamps",
   "toolGround": "Paper",
   "howLarge": "Size {count}",
+  "keepHere": "Keep on the phone ({size})",
+  "keeping": "Coming: {percent}%",
+  "keptHere": "On the phone",
+  "keepWaits": "Waiting for a network",
+  "keepWaitsWifi": "Waiting for Wi-Fi",
+  "keepTooLarge": "Too large for the space the app may use",
+  "keepPhoneFull": "The phone has no room left",
+  "onThisPhone": "On this phone",
+  "downloads": "Books on this phone",
+  "downloadsWhat": "Downloaded books open without a network, with voices, colouring pages and games. When the space is used up, the books not opened for the longest time go first. What your child drew always stays.",
+  "spaceUsed": "{used} of {limit} used",
+  "spaceMost": "Most space for books",
+  "wifiOnly": "Download only over Wi-Fi",
+  "noDownloads": "No books yet. Open a book and touch “Keep on the phone”.",
+  "takeOff": "Take {name} off the phone",
+  "takeAllOff": "Take all books off the phone",
+  "takeAllOffAsk": "All books and sounds go from this phone. They come again when they are opened with a network. What your child drew stays.",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -493,6 +510,37 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "@keepHere": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@keeping": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "@spaceUsed": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "@takeOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   }

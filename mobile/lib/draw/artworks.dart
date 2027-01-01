@@ -147,6 +147,16 @@ class Artworks extends Cubit<List<Artwork>> {
     return null;
   }
 
+  /// The drawings below the colours of all pictures, by their fingerprints. They stay on the phone as long as the picture.
+  Future<Set<String>> drawings() async => {
+    for (final (work, _) in await all())
+      if (work.book != null)
+        if (await open(work.id) case final picture?) ...[
+          ?picture.sheet.lines,
+          ?picture.sheet.map,
+        ],
+  };
+
   /// The picture as it is sent, and its small picture. Null when a file is missing.
   Future<(Uint8List steps, Uint8List thumb)?> files(String id) async {
     try {

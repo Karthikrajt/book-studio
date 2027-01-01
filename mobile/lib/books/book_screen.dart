@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/downloads.dart';
 import '../data/library.dart';
 import '../data/my_shelf.dart';
 import '../data/remote_settings.dart';
@@ -131,6 +132,7 @@ class _About extends StatelessWidget {
         const SizedBox(height: 12),
         Text(book.blurb, style: text.bodyLarge),
         const SizedBox(height: 16),
+        _KeepHere(book: book),
         Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
@@ -241,6 +243,64 @@ class _About extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Everything of the book for a day without a network, and how far it is.
+class _KeepHere extends StatelessWidget {
+  const _KeepHere({required this.book});
+
+  final Book book;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final downloads = context.watch<Downloads>();
+    final here = downloads.find(book.id);
+    if (here == null) {
+      return FilledButton.icon(
+        onPressed: () => downloads.add(book),
+        style: FilledButton.styleFrom(
+          backgroundColor: Hue.paper,
+          foregroundColor: Hue.line,
+        ),
+        icon: const Icon(Icons.download_rounded),
+        label: Text(words.keepHere(megabytes(book.bytes))),
+      );
+    }
+    return Semantics(liveRegion: true, child: DownloadState(download: here));
+  }
+}
+
+/// In one line, how far a download is.
+class DownloadState extends StatelessWidget {
+  const DownloadState({super.key, required this.download});
+
+  final Download download;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final (icon, text) = switch (download.progress) {
+      Progress.ready => (Icons.download_done_rounded, words.keptHere),
+      Progress.running => (
+        Icons.downloading_rounded,
+        words.keeping((download.share * 100).floor()),
+      ),
+      Progress.waiting => (Icons.hourglass_empty_rounded, words.keepWaits),
+      Progress.waitsForWifi => (Icons.wifi_rounded, words.keepWaitsWifi),
+      Progress.tooLarge => (Icons.sd_card_alert_rounded, words.keepTooLarge),
+      Progress.phoneFull => (Icons.sd_card_alert_rounded, words.keepPhoneFull),
+    };
+    return Row(
+      spacing: 8,
+      children: [
+        Icon(icon, color: Hue.line),
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+        ),
+      ],
     );
   }
 }

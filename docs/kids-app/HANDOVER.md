@@ -6,7 +6,8 @@ For whoever goes on with it. The owner said on 1 January 2027: "Do all the phase
 | --- | --- |
 | K2 to K7: base, books, stories, listening, colouring, games | In `main` |
 | K8 my creative world | Built, `specs/078-kids-world` |
-| K9 to K12 | Next |
+| K9 without a network | Built, `specs/079-kids-offline` |
+| K10 to K12 | Next |
 
 ## Only the owner can do
 

@@ -6,12 +6,15 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/badges.dart';
 import 'data/database.dart';
+import 'data/downloads.dart';
 import 'data/library.dart';
 import 'data/my_shelf.dart';
+import 'data/network.dart';
 import 'data/pictures.dart';
 import 'data/remote_settings.dart';
 import 'data/server.dart';
 import 'data/session.dart';
+import 'data/space.dart';
 import 'draw/artworks.dart';
 import 'listen/ears.dart';
 import 'listen/listening.dart';
@@ -33,6 +36,13 @@ void main() {
   final artworks = Artworks(database, getApplicationSupportDirectory)..start();
   final shelf = MyShelf(database, server)..start();
   final games = MyGames(database)..start();
+  final network = RealNetwork();
+  final downloads = Downloads(
+    database,
+    library,
+    network,
+    Space(database, getApplicationSupportDirectory, artworks.drawings),
+  )..start();
   runApp(
     KidsApp(
       settings: settings,
@@ -42,6 +52,8 @@ void main() {
       artworks: artworks,
       games: games,
       badges: Badges(database, settings, shelf, artworks, games)..start(),
+      downloads: downloads,
+      network: network,
       player: ListenPlayer(
         database,
         library,

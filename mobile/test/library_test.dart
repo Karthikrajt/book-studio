@@ -452,14 +452,23 @@ void main() {
         memoryDatabase(),
         () async => PretendLibrary.newFolder(),
       );
-      await Syncer(
+      final syncer = Syncer(
         SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
         shelf,
         games,
         await badgesFor(shelf, games),
+        downloadsFor(
+          memoryDatabase(),
+          server.library(),
+          PretendLibrary.newFolder(),
+          PretendNetwork(),
+        ),
+        PretendNetwork(),
         works,
         ArtworkSync(works, server.library().pictures),
-      ).now();
+      );
+      await syncer.wake();
+      syncer.dispose();
       expect(told, isNull);
     });
   });

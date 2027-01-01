@@ -12,11 +12,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kids/app.dart';
 import 'package:kids/data/badges.dart';
 import 'package:kids/data/database.dart';
+import 'package:kids/data/downloads.dart';
 import 'package:kids/data/library.dart';
 import 'package:kids/data/my_shelf.dart';
+import 'package:kids/data/network.dart';
 import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/data/session.dart';
+import 'package:kids/data/space.dart';
 import 'package:kids/draw/artworks.dart';
 import 'package:kids/listen/ears.dart';
 import 'package:kids/listen/listening.dart';
@@ -56,6 +59,7 @@ Future<void> openApp(
   Artworks? artworks,
   MyGames? games,
   Badges? badges,
+  Downloads? downloads,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -74,6 +78,7 @@ Future<void> openApp(
   final played = games ?? MyGames(memoryDatabase());
   final rules =
       settings ?? SettingsCubit(memoryDatabase(), PretendServer().dio);
+  final network = PretendNetwork();
   await tester.pumpWidget(
     KidsApp(
       settings: rules,
@@ -90,6 +95,9 @@ Future<void> openApp(
       ),
       artworks: own,
       games: played,
+      network: network,
+      downloads:
+          downloads ?? downloadsFor(memoryDatabase(), books, folder, network),
       badges: badges ?? Badges(memoryDatabase(), rules, mine, own, played),
       locale: Locale(language),
     ),
@@ -421,7 +429,18 @@ class PretendLibrary {
     final query = request.uri.queryParameters;
     List<Json> cards(Iterable<Json> from) => [
       for (final book in from)
-        {...book, 'cover': (book['cover'] as Json)['small']},
+        {
+          for (final key in const [
+            'id',
+            'kind',
+            'name',
+            'language',
+            'ageFrom',
+            'ageTo',
+          ])
+            key: book[key],
+          'cover': (book['cover'] as Json)['small'],
+        },
     ];
     bool ofKind(Json book, String? kind) =>
         (book['kind'] == 'colouring') == (kind == 'colouring');
@@ -482,3 +501,30 @@ Future<Badges> badgesFor(
   await badges.start();
   return badges;
 }
+
+class PretendNetwork implements Network {
+  PretendNetwork([this.way = Way.wifi]);
+
+  Way way;
+  final _changes = StreamController<Way>.broadcast();
+
+  void become(Way way) => _changes.add(this.way = way);
+
+  @override
+  Future<Way> now() async => way;
+  @override
+  Stream<Way> get changes => _changes.stream;
+}
+
+Downloads downloadsFor(
+  KidsDatabase database,
+  Library library,
+  Directory folder,
+  Network network, [
+  Future<Set<String>> Function()? ofArtwork,
+]) => Downloads(
+  database,
+  library,
+  network,
+  Space(database, () async => folder, ofArtwork ?? () async => const {}),
+);

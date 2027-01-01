@@ -75,7 +75,7 @@ flowchart TD
 | Secrets | `flutter_secure_storage` | 11.2.0 | Android's protected storage |
 | Sign-in | `google_sign_in` | 7.2.0 | Google's own |
 | Sound | `just_audio` with `audio_service` | 0.10.6, 0.18.19 | Lock screen and background |
-| Background syncing | `workmanager` | 0.10.11 | |
+| Wi-Fi or mobile data | `connectivity_plus` | 7.3.2 | Downloads over Wi-Fi only; trying again when the network is back. Nothing runs while the app is closed, so `workmanager` isn't needed |
 | Ads | `google_mobile_ads` | 9.3.0 | Google's own; must be a version listed for children at release time |
 | Putting things together | `get_it` | 9.3.0 | Small; no generated code |
 | Game engine | none at first | – | Flutter's own widgets and `CustomPainter` are enough for all 14 kinds. `flame` only if a later game needs it |
@@ -353,8 +353,8 @@ sequenceDiagram
 
 "Later" is the phone's clock, corrected by the difference to the server's, and never in the future.
 
-**Downloads**: a book's list of files goes into a queue; three at a time; an interrupted file carries on where it stopped; each is checked by its fingerprint; the book
-shows as downloaded only when all are there. A new release downloads beside the old one. Limit 1 GB at first; the oldest unused book goes first. Artwork doesn't count and is never cleaned up.
+**Downloads**: a book's list of files goes into a queue; three at a time; an interrupted download goes on with the next file; each is checked by its fingerprint; the book
+shows as downloaded only when all are there. A new copy comes beside the old one. Limit 1 GB at first; the oldest unused book goes first. Artwork doesn't count and is never cleaned up.
 
 **Without an account** there is no outbox sending at all. Everything stays on the phone, and the app says so to the grown-up.
 

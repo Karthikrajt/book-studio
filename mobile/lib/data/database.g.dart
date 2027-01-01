@@ -2230,6 +2230,458 @@ class EarnedBadgesCompanion extends UpdateCompanion<EarnedBadge> {
   }
 }
 
+class $DownloadTableTable extends DownloadTable
+    with TableInfo<$DownloadTableTable, DownloadRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DownloadTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _coverMeta = const VerificationMeta('cover');
+  @override
+  late final GeneratedColumn<String> cover = GeneratedColumn<String>(
+    'cover',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _askedAtMeta = const VerificationMeta(
+    'askedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> askedAt = GeneratedColumn<DateTime>(
+    'asked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _readyAtMeta = const VerificationMeta(
+    'readyAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> readyAt = GeneratedColumn<DateTime>(
+    'ready_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    kind,
+    name,
+    cover,
+    bytes,
+    askedAt,
+    readyAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'downloads';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DownloadRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('cover')) {
+      context.handle(
+        _coverMeta,
+        cover.isAcceptableOrUnknown(data['cover']!, _coverMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_coverMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    if (data.containsKey('asked_at')) {
+      context.handle(
+        _askedAtMeta,
+        askedAt.isAcceptableOrUnknown(data['asked_at']!, _askedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_askedAtMeta);
+    }
+    if (data.containsKey('ready_at')) {
+      context.handle(
+        _readyAtMeta,
+        readyAt.isAcceptableOrUnknown(data['ready_at']!, _readyAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DownloadRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DownloadRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      cover: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cover'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      askedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}asked_at'],
+      )!,
+      readyAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ready_at'],
+      ),
+    );
+  }
+
+  @override
+  $DownloadTableTable createAlias(String alias) {
+    return $DownloadTableTable(attachedDatabase, alias);
+  }
+}
+
+class DownloadRow extends DataClass implements Insertable<DownloadRow> {
+  final String id;
+  final String kind;
+  final String name;
+  final String cover;
+  final int bytes;
+  final DateTime askedAt;
+
+  /// When it was all here the last time it was looked at. Null: something is missing.
+  final DateTime? readyAt;
+  const DownloadRow({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.cover,
+    required this.bytes,
+    required this.askedAt,
+    this.readyAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['kind'] = Variable<String>(kind);
+    map['name'] = Variable<String>(name);
+    map['cover'] = Variable<String>(cover);
+    map['bytes'] = Variable<int>(bytes);
+    map['asked_at'] = Variable<DateTime>(askedAt);
+    if (!nullToAbsent || readyAt != null) {
+      map['ready_at'] = Variable<DateTime>(readyAt);
+    }
+    return map;
+  }
+
+  DownloadTableCompanion toCompanion(bool nullToAbsent) {
+    return DownloadTableCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      name: Value(name),
+      cover: Value(cover),
+      bytes: Value(bytes),
+      askedAt: Value(askedAt),
+      readyAt: readyAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readyAt),
+    );
+  }
+
+  factory DownloadRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DownloadRow(
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      name: serializer.fromJson<String>(json['name']),
+      cover: serializer.fromJson<String>(json['cover']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      askedAt: serializer.fromJson<DateTime>(json['askedAt']),
+      readyAt: serializer.fromJson<DateTime?>(json['readyAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<String>(kind),
+      'name': serializer.toJson<String>(name),
+      'cover': serializer.toJson<String>(cover),
+      'bytes': serializer.toJson<int>(bytes),
+      'askedAt': serializer.toJson<DateTime>(askedAt),
+      'readyAt': serializer.toJson<DateTime?>(readyAt),
+    };
+  }
+
+  DownloadRow copyWith({
+    String? id,
+    String? kind,
+    String? name,
+    String? cover,
+    int? bytes,
+    DateTime? askedAt,
+    Value<DateTime?> readyAt = const Value.absent(),
+  }) => DownloadRow(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    name: name ?? this.name,
+    cover: cover ?? this.cover,
+    bytes: bytes ?? this.bytes,
+    askedAt: askedAt ?? this.askedAt,
+    readyAt: readyAt.present ? readyAt.value : this.readyAt,
+  );
+  DownloadRow copyWithCompanion(DownloadTableCompanion data) {
+    return DownloadRow(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      name: data.name.present ? data.name.value : this.name,
+      cover: data.cover.present ? data.cover.value : this.cover,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
+      readyAt: data.readyAt.present ? data.readyAt.value : this.readyAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DownloadRow(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('cover: $cover, ')
+          ..write('bytes: $bytes, ')
+          ..write('askedAt: $askedAt, ')
+          ..write('readyAt: $readyAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, kind, name, cover, bytes, askedAt, readyAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DownloadRow &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.name == this.name &&
+          other.cover == this.cover &&
+          other.bytes == this.bytes &&
+          other.askedAt == this.askedAt &&
+          other.readyAt == this.readyAt);
+}
+
+class DownloadTableCompanion extends UpdateCompanion<DownloadRow> {
+  final Value<String> id;
+  final Value<String> kind;
+  final Value<String> name;
+  final Value<String> cover;
+  final Value<int> bytes;
+  final Value<DateTime> askedAt;
+  final Value<DateTime?> readyAt;
+  final Value<int> rowid;
+  const DownloadTableCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.name = const Value.absent(),
+    this.cover = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.askedAt = const Value.absent(),
+    this.readyAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DownloadTableCompanion.insert({
+    required String id,
+    required String kind,
+    required String name,
+    required String cover,
+    required int bytes,
+    required DateTime askedAt,
+    this.readyAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       kind = Value(kind),
+       name = Value(name),
+       cover = Value(cover),
+       bytes = Value(bytes),
+       askedAt = Value(askedAt);
+  static Insertable<DownloadRow> custom({
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? name,
+    Expression<String>? cover,
+    Expression<int>? bytes,
+    Expression<DateTime>? askedAt,
+    Expression<DateTime>? readyAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (name != null) 'name': name,
+      if (cover != null) 'cover': cover,
+      if (bytes != null) 'bytes': bytes,
+      if (askedAt != null) 'asked_at': askedAt,
+      if (readyAt != null) 'ready_at': readyAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DownloadTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? kind,
+    Value<String>? name,
+    Value<String>? cover,
+    Value<int>? bytes,
+    Value<DateTime>? askedAt,
+    Value<DateTime?>? readyAt,
+    Value<int>? rowid,
+  }) {
+    return DownloadTableCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      name: name ?? this.name,
+      cover: cover ?? this.cover,
+      bytes: bytes ?? this.bytes,
+      askedAt: askedAt ?? this.askedAt,
+      readyAt: readyAt ?? this.readyAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (cover.present) {
+      map['cover'] = Variable<String>(cover.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (askedAt.present) {
+      map['asked_at'] = Variable<DateTime>(askedAt.value);
+    }
+    if (readyAt.present) {
+      map['ready_at'] = Variable<DateTime>(readyAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DownloadTableCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('cover: $cover, ')
+          ..write('bytes: $bytes, ')
+          ..write('askedAt: $askedAt, ')
+          ..write('readyAt: $readyAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KidsDatabase extends GeneratedDatabase {
   _$KidsDatabase(QueryExecutor e) : super(e);
   $KidsDatabaseManager get managers => $KidsDatabaseManager(this);
@@ -2239,6 +2691,7 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
   late final $ArtworkTableTable artworkTable = $ArtworkTableTable(this);
   late final $GameResultsTable gameResults = $GameResultsTable(this);
   late final $EarnedBadgesTable earnedBadges = $EarnedBadgesTable(this);
+  late final $DownloadTableTable downloadTable = $DownloadTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2250,6 +2703,7 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
     artworkTable,
     gameResults,
     earnedBadges,
+    downloadTable,
   ];
 }
 
@@ -3507,6 +3961,253 @@ typedef $$EarnedBadgesTableProcessedTableManager =
       EarnedBadge,
       PrefetchHooks Function()
     >;
+typedef $$DownloadTableTableCreateCompanionBuilder =
+    DownloadTableCompanion Function({
+      required String id,
+      required String kind,
+      required String name,
+      required String cover,
+      required int bytes,
+      required DateTime askedAt,
+      Value<DateTime?> readyAt,
+      Value<int> rowid,
+    });
+typedef $$DownloadTableTableUpdateCompanionBuilder =
+    DownloadTableCompanion Function({
+      Value<String> id,
+      Value<String> kind,
+      Value<String> name,
+      Value<String> cover,
+      Value<int> bytes,
+      Value<DateTime> askedAt,
+      Value<DateTime?> readyAt,
+      Value<int> rowid,
+    });
+
+class $$DownloadTableTableFilterComposer
+    extends Composer<_$KidsDatabase, $DownloadTableTable> {
+  $$DownloadTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cover => $composableBuilder(
+    column: $table.cover,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get askedAt => $composableBuilder(
+    column: $table.askedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readyAt => $composableBuilder(
+    column: $table.readyAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DownloadTableTableOrderingComposer
+    extends Composer<_$KidsDatabase, $DownloadTableTable> {
+  $$DownloadTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cover => $composableBuilder(
+    column: $table.cover,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get askedAt => $composableBuilder(
+    column: $table.askedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readyAt => $composableBuilder(
+    column: $table.readyAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DownloadTableTableAnnotationComposer
+    extends Composer<_$KidsDatabase, $DownloadTableTable> {
+  $$DownloadTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get cover =>
+      $composableBuilder(column: $table.cover, builder: (column) => column);
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get askedAt =>
+      $composableBuilder(column: $table.askedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get readyAt =>
+      $composableBuilder(column: $table.readyAt, builder: (column) => column);
+}
+
+class $$DownloadTableTableTableManager
+    extends
+        RootTableManager<
+          _$KidsDatabase,
+          $DownloadTableTable,
+          DownloadRow,
+          $$DownloadTableTableFilterComposer,
+          $$DownloadTableTableOrderingComposer,
+          $$DownloadTableTableAnnotationComposer,
+          $$DownloadTableTableCreateCompanionBuilder,
+          $$DownloadTableTableUpdateCompanionBuilder,
+          (
+            DownloadRow,
+            BaseReferences<_$KidsDatabase, $DownloadTableTable, DownloadRow>,
+          ),
+          DownloadRow,
+          PrefetchHooks Function()
+        > {
+  $$DownloadTableTableTableManager(_$KidsDatabase db, $DownloadTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DownloadTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DownloadTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DownloadTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> cover = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<DateTime> askedAt = const Value.absent(),
+                Value<DateTime?> readyAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DownloadTableCompanion(
+                id: id,
+                kind: kind,
+                name: name,
+                cover: cover,
+                bytes: bytes,
+                askedAt: askedAt,
+                readyAt: readyAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String kind,
+                required String name,
+                required String cover,
+                required int bytes,
+                required DateTime askedAt,
+                Value<DateTime?> readyAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DownloadTableCompanion.insert(
+                id: id,
+                kind: kind,
+                name: name,
+                cover: cover,
+                bytes: bytes,
+                askedAt: askedAt,
+                readyAt: readyAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DownloadTableTable, DownloadRow>(table),
+                  BaseReferences<
+                    _$KidsDatabase,
+                    $DownloadTableTable,
+                    DownloadRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DownloadTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KidsDatabase,
+      $DownloadTableTable,
+      DownloadRow,
+      $$DownloadTableTableFilterComposer,
+      $$DownloadTableTableOrderingComposer,
+      $$DownloadTableTableAnnotationComposer,
+      $$DownloadTableTableCreateCompanionBuilder,
+      $$DownloadTableTableUpdateCompanionBuilder,
+      (
+        DownloadRow,
+        BaseReferences<_$KidsDatabase, $DownloadTableTable, DownloadRow>,
+      ),
+      DownloadRow,
+      PrefetchHooks Function()
+    >;
 
 class $KidsDatabaseManager {
   final _$KidsDatabase _db;
@@ -3522,4 +4223,6 @@ class $KidsDatabaseManager {
       $$GameResultsTableTableManager(_db, _db.gameResults);
   $$EarnedBadgesTableTableManager get earnedBadges =>
       $$EarnedBadgesTableTableManager(_db, _db.earnedBadges);
+  $$DownloadTableTableTableManager get downloadTable =>
+      $$DownloadTableTableTableManager(_db, _db.downloadTable);
 }

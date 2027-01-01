@@ -7,6 +7,7 @@ import '../data/session.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../shared/version.dart';
+import 'downloads_screen.dart';
 import 'sign_in_screen.dart';
 
 /// The quiet frame of every grown-ups' screen: white, a way back, one column.
@@ -80,7 +81,7 @@ class GrownupsScreen extends StatefulWidget {
 }
 
 class _GrownupsScreenState extends State<GrownupsScreen> {
-  bool _signingIn = false;
+  bool _signingIn = false, _downloads = false;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +96,10 @@ class _GrownupsScreenState extends State<GrownupsScreen> {
         clientId: clientId,
         onBack: () => setState(() => _signingIn = false),
       );
+    }
+
+    if (_downloads) {
+      return DownloadsScreen(onBack: () => setState(() => _downloads = false));
     }
 
     final busy = session.state.busy;
@@ -129,6 +134,12 @@ class _GrownupsScreenState extends State<GrownupsScreen> {
         ],
         if (busy) const Center(child: CircularProgressIndicator()),
         if (session.state.trouble case final trouble?) TroubleText(trouble),
+        const Divider(height: 24),
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _downloads = true),
+          icon: const Icon(Icons.download_rounded),
+          label: Text(words.downloads),
+        ),
         const Divider(height: 24),
         Text(words.privacy, style: text.titleLarge),
         Text(words.privacyText, style: text.bodyMedium),

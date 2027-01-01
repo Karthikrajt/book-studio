@@ -8,8 +8,10 @@ import 'books/book_screen.dart';
 import 'books/books_screen.dart';
 import 'books/reader_screen.dart';
 import 'data/badges.dart';
+import 'data/downloads.dart';
 import 'data/library.dart';
 import 'data/my_shelf.dart';
+import 'data/network.dart';
 import 'data/remote_settings.dart';
 import 'data/session.dart';
 import 'data/syncer.dart';
@@ -45,6 +47,8 @@ class KidsApp extends StatefulWidget {
     required this.artworks,
     required this.games,
     required this.badges,
+    required this.downloads,
+    required this.network,
     this.locale,
   });
 
@@ -56,6 +60,8 @@ class KidsApp extends StatefulWidget {
   final Artworks artworks;
   final MyGames games;
   final Badges badges;
+  final Downloads downloads;
+  final Network network;
 
   final Locale? locale;
 
@@ -71,6 +77,7 @@ class _KidsAppState extends State<KidsApp> {
       widget.library.home.refresh();
       _tell();
     },
+    onHide: () => _syncer.rest(),
   );
 
   @override
@@ -85,13 +92,15 @@ class _KidsAppState extends State<KidsApp> {
     widget.shelf,
     widget.games,
     widget.badges,
+    widget.downloads,
+    widget.network,
     widget.artworks,
     ArtworkSync(widget.artworks, widget.library.pictures),
   );
 
   /// The other phones of the account, and the day's sums. Neither is ever waited for.
   void _tell() {
-    unawaited(_syncer.now());
+    unawaited(_syncer.wake());
     unawaited(widget.shelf.sendSums());
   }
 
@@ -114,6 +123,7 @@ class _KidsAppState extends State<KidsApp> {
       BlocProvider.value(value: widget.artworks),
       BlocProvider.value(value: widget.games),
       BlocProvider.value(value: widget.badges),
+      BlocProvider.value(value: widget.downloads),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
