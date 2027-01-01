@@ -9,10 +9,18 @@ import '../look/look.dart';
 
 /// A row of books that stand on a shelf. Tall and wide covers keep their own shape, as on a real one.
 class ShelfRow extends StatelessWidget {
-  const ShelfRow({super.key, required this.title, required this.books});
+  const ShelfRow({
+    super.key,
+    required this.title,
+    required this.books,
+    this.toHear = false,
+  });
 
   final String title;
   final List<BookCard> books;
+
+  /// In the part Listen: on its dark ground, and a touch begins to read aloud.
+  final bool toHear;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -22,7 +30,11 @@ class ShelfRow extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: toHear ? Hue.paper : Hue.line),
+          ),
         ),
         const SizedBox(height: 12),
         SingleChildScrollView(
@@ -33,7 +45,10 @@ class ShelfRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final book in books)
-                SizedBox(width: 152, child: StandingBook(book: book)),
+                SizedBox(
+                  width: 152,
+                  child: StandingBook(book: book, toHear: toHear),
+                ),
             ],
           ),
         ),
@@ -47,17 +62,17 @@ class StandingBook extends StatelessWidget {
   const StandingBook({
     super.key,
     required this.book,
-    this.onDark = false,
+    this.toHear = false,
     this.lines = 2,
   });
 
   final BookCard book;
-  final bool onDark;
+  final bool toHear;
   final int lines;
 
   @override
   Widget build(BuildContext context) {
-    final ink = onDark ? Hue.paper : Hue.line;
+    final ink = toHear ? Hue.paper : Hue.line;
     return Semantics(
       button: true,
       label: book.name,
@@ -97,7 +112,8 @@ class StandingBook extends StatelessWidget {
     );
   }
 
-  void _open(BuildContext context) => context.push('/book/${book.id}');
+  void _open(BuildContext context) =>
+      context.push('/${toHear ? 'hear' : 'book'}/${book.id}');
 }
 
 /// A cover that stands on the bottom of its place. Until it is there, and when it can't come, a plain book in the crayon box's yellow.

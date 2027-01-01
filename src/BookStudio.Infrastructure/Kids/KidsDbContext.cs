@@ -17,9 +17,14 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
     public DbSet<KidsTitle> Titles => Set<KidsTitle>();
     public DbSet<Release> Releases => Set<Release>();
     public DbSet<ReleaseFile> ReleaseFiles => Set<ReleaseFile>();
+    public DbSet<KidsVoice> Voices => Set<KidsVoice>();
+    public DbSet<VoiceClip> VoiceClips => Set<VoiceClip>();
+    public DbSet<KidsSound> Sounds => Set<KidsSound>();
     public DbSet<PageExtras> PageExtras => Set<PageExtras>();
     public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
     public DbSet<Favourite> Favourites => Set<Favourite>();
+    public DbSet<KidsGame> Games => Set<KidsGame>();
+    public DbSet<GameResult> GameResults => Set<GameResult>();
     public DbSet<DailyCount> DailyCounts => Set<DailyCount>();
 
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
@@ -75,8 +80,31 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
         {
             b.HasKey(x => new { x.ReleaseId, x.Hash });
             b.Property(x => x.Hash).HasMaxLength(64);
+            b.Property(x => x.Type).HasMaxLength(40).HasDefaultValue("image/webp");
             b.HasIndex(x => x.Hash);
             b.HasOne<Release>().WithMany().HasForeignKey(x => x.ReleaseId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<KidsVoice>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Name).HasMaxLength(KidsVoice.MaxName);
+            b.HasIndex(x => x.TitleId);
+            b.HasOne<KidsTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VoiceClip>(b =>
+        {
+            b.HasKey(x => new { x.VoiceId, x.PageNumber });
+            b.Property(x => x.WordsHash).HasMaxLength(64);
+            b.Property(x => x.Hash).HasMaxLength(64);
+            b.Property(x => x.Type).HasMaxLength(40);
+            b.HasIndex(x => x.Hash);
+            b.HasOne<KidsVoice>().WithMany().HasForeignKey(x => x.VoiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<KidsSound>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Hash).HasMaxLength(64);
+            b.Property(x => x.Type).HasMaxLength(40);
         });
         modelBuilder.Entity<PageExtras>(b =>
         {
@@ -97,6 +125,21 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
             b.Property(x => x.UserId).HasMaxLength(450);
             b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<KidsTitle>().WithMany().HasForeignKey(x => x.TitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<KidsGame>(b =>
+        {
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Name).HasMaxLength(GameRules.MaxName);
+            b.Property(x => x.Language).HasMaxLength(40);
+            b.Property(x => x.SetupJson).HasMaxLength(-1).HasColumnType("jsonb");
+            b.Property(x => x.PublishedJson).HasMaxLength(-1).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<GameResult>(b =>
+        {
+            b.HasKey(x => new { x.UserId, x.GameId });
+            b.Property(x => x.UserId).HasMaxLength(450);
+            b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<KidsGame>().WithMany().HasForeignKey(x => x.GameId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<DailyCount>(b =>
         {

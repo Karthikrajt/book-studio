@@ -1,7 +1,7 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 16 Under Review, 1 In Progress, 28 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
+The tracker is updated in the same pull request as the work. On 2027-01-01: 28 Under Review, 1 In Progress, 14 Not Started, 2 Blocked, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
 D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do all the phase. do not wait for me"). Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
@@ -27,20 +27,20 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K4-02](#k4-02) | Spots: studio editor and app | M | K4-01, K3-04 | Under Review |
 | [K4-03](#k4-03) | Progress, favourites and syncing of both | M | K4-01, K2-02 | Under Review |
 | [K4-04](#k4-04) | Story home: rows, search, history, the end | M | K4-03 | Under Review |
-| [K5-01](#k5-01) | Voices and sounds in the studio | M | K3-04 | Not Started |
-| [K5-02](#k5-02) | AI voice | L | K5-01, D5 | Not Started |
-| [K5-03](#k5-03) | Player and lit words | L | K5-01, K4-01 | Not Started |
-| [K5-04](#k5-04) | Listen library, sleep timer, carry on | S | K5-03 | Not Started |
-| [K6-01](#k6-01) | Try the canvas on a cheap phone | S | K2-03, a test phone | Not Started |
-| [K6-02](#k6-02) | Lines and area map | M | K6-01, K3-02 | Not Started |
-| [K6-03](#k6-03) | Canvas | L | K6-02 | Not Started |
-| [K6-04](#k6-04) | Saving, colouring library, picture to the gallery | M | K6-03 | Not Started |
-| [K7-01](#k7-01) | Games on the server and in the studio | L | K3-04 | Not Started |
-| [K7-02](#k7-02) | Game engine in the app | M | K7-01, K4-03 | Not Started |
-| [K7-03](#k7-03) | Pairs: pictures, words, memory | M | K7-02 | Not Started |
-| [K7-04](#k7-04) | Choose: quiz, counting, numbers, letters, shapes, colours | M | K7-02 | Not Started |
-| [K7-05](#k7-05) | Jigsaw and drag and drop | M | K7-02 | Not Started |
-| [K7-06](#k7-06) | Hidden things, mazes, challenges | M | K7-02 | Not Started |
+| [K5-01](#k5-01) | Voices and sounds in the studio | M | K3-04 | Under Review |
+| [K5-02](#k5-02) | AI voice | L | K5-01, D5 | Blocked |
+| [K5-03](#k5-03) | Player and lit words | L | K5-01, K4-01 | Under Review |
+| [K5-04](#k5-04) | Listen library, sleep timer, carry on | S | K5-03 | Under Review |
+| [K6-01](#k6-01) | Try the canvas on a cheap phone | S | K2-03, a test phone | Blocked |
+| [K6-02](#k6-02) | Lines and area map | M | K6-01, K3-02 | Under Review |
+| [K6-03](#k6-03) | Canvas | L | K6-02 | Under Review |
+| [K6-04](#k6-04) | Saving, colouring library, picture to the gallery | M | K6-03 | Under Review |
+| [K7-01](#k7-01) | Games on the server and in the studio | L | K3-04 | Under Review |
+| [K7-02](#k7-02) | Game engine in the app | M | K7-01, K4-03 | Under Review |
+| [K7-03](#k7-03) | Pairs: pictures, words, memory | M | K7-02 | Under Review |
+| [K7-04](#k7-04) | Choose: quiz, counting, numbers, letters, shapes, colours | M | K7-02 | Under Review |
+| [K7-05](#k7-05) | Jigsaw and drag and drop | M | K7-02 | Under Review |
+| [K7-06](#k7-06) | Hidden things, mazes, challenges | M | K7-02 | Under Review |
 | [K8-01](#k8-01) | Gallery and bin | M | K6-04 | Not Started |
 | [K8-02](#k8-02) | Free drawing, badges and stars | M | K8-01, K7-02, K4-03 | Not Started |
 | [K8-03](#k8-03) | Artwork online | L | K8-01, K2-02 | Not Started |
@@ -392,7 +392,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Upload for each page, consent, licence, marks, approval, fingerprint of the words |
 | Tests | No consent; wrong file type; words changed |
 | Accepted when | AUD-8; no voice without approval |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k5-02"></a>
 
@@ -410,7 +410,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | `IAudioModel`; sentence by sentence; limits and cost row before use; 3 redos; estimate first |
 | Tests | With the stand-in: limit reached, refusal, busy, stopped halfway; Cost row for every call |
 | Accepted when | AUD-7 |
-| State | Not Started |
+| State | Blocked: the owner chooses a voice service (D5) |
 
 <a id="k5-03"></a>
 
@@ -428,7 +428,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Clips without a gap, page follows voice, speed, two volumes, lock screen, calls |
 | Tests | Jump, call, headphones out, screen off |
 | Accepted when | AUD-1, 2, 3, 5, 6 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k5-04"></a>
 
@@ -446,7 +446,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | 10, 20, 30 minutes or end of story, fading |
 | Tests | Timer with the screen off; carry on after killing |
 | Accepted when | AUD-4; journey J4 |
-| State | Not Started |
+| State | Under Review |
 
 ## K6: Colouring
 
@@ -466,7 +466,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Fill by area map, strokes, zoom, flattening, undo; measure |
 | Tests | Fill time, memory over 30 minutes |
 | Accepted when | Under 50 ms and 250 MB; otherwise the design changes first |
-| State | Not Started |
+| State | Blocked: needs a cheap phone in the hand; the canvas is built and measured on an emulator |
 
 <a id="k6-02"></a>
 
@@ -484,7 +484,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Done in Prepare; tiny areas join a neighbour; small gaps are closed; warning in the studio when one area is most of the page |
 | Tests | Ten real pages; gaps; tiny areas |
 | Accepted when | COL-2, COL-3 on real drawings |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k6-03"></a>
 
@@ -502,7 +502,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Tools, colours, sizes, undo, redo, zoom, start again, list of steps |
 | Tests | 50 steps back and forth; second finger; speed |
 | Accepted when | COL-1 to 5, 8 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k6-04"></a>
 
@@ -520,7 +520,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | New file then swap; carry on; save after the grown-up check |
 | Tests | Killed at each step of saving; phone full |
 | Accepted when | COL-6, 7; journey J5 on one phone |
-| State | Not Started |
+| State | Under Review |
 
 ## K7: Games
 
@@ -540,7 +540,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Settings with checks for each kind; forms; fill from the library; same release states |
 | Tests | Broken settings; every kind once |
 | Accepted when | ACT-3 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k7-02"></a>
 
@@ -558,7 +558,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Load, rules, hints, stars, sounds, finish; unknown kind hidden |
 | Tests | Made-up kind; finish sent twice |
 | Accepted when | ACT-1, 4, 5 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k7-03"></a>
 
@@ -576,7 +576,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | One rule set, three looks; drawn lines or taps |
 | Tests | 2 to 10 pairs; TalkBack |
 | Accepted when | Three kinds playable |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k7-04"></a>
 
@@ -594,7 +594,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | One rule set, question read aloud |
 | Tests | Each of six kinds; Tamil letters |
 | Accepted when | Six kinds playable |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k7-05"></a>
 
@@ -612,7 +612,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Pieces cut on the phone from a page; tap way beside dragging |
 | Tests | 2 × 2 to 6 × 6; small screen |
 | Accepted when | Two kinds playable |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k7-06"></a>
 
@@ -630,7 +630,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Spots set by the owner; maze from a number; a challenge is a row of games |
 | Tests | Every maze can be solved |
 | Accepted when | ACT-2; journey J6 |
-| State | Not Started |
+| State | Under Review |
 
 ## K8: My creative world
 

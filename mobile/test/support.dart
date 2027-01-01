@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -14,6 +16,11 @@ import 'package:kids/data/my_shelf.dart';
 import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/data/session.dart';
+import 'package:kids/draw/artworks.dart';
+import 'package:kids/listen/ears.dart';
+import 'package:kids/listen/listening.dart';
+import 'package:kids/listen/teller.dart';
+import 'package:kids/play/my_games.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Loads the app's real fonts, so that widths and heights in tests are true.
@@ -44,6 +51,9 @@ Future<void> openApp(
   SessionCubit? session,
   Library? library,
   MyShelf? shelf,
+  Ears? ears,
+  Artworks? artworks,
+  MyGames? games,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -55,6 +65,9 @@ Future<void> openApp(
     );
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final folder = PretendLibrary.newFolder();
+  final books = library ?? PretendLibrary().library();
+  final mine = shelf ?? MyShelf(memoryDatabase(), PretendServer().dio);
   await tester.pumpWidget(
     KidsApp(
       settings:
@@ -62,8 +75,16 @@ Future<void> openApp(
       session:
           session ??
           SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
-      library: library ?? PretendLibrary().library(),
-      shelf: shelf ?? MyShelf(memoryDatabase(), PretendServer().dio),
+      library: books,
+      shelf: mine,
+      player: ListenPlayer(
+        memoryDatabase(),
+        books,
+        mine,
+        ears ?? PretendEars(),
+      ),
+      artworks: artworks ?? Artworks(memoryDatabase(), () async => folder),
+      games: games ?? MyGames(memoryDatabase()),
       locale: Locale(language),
     ),
   );
@@ -148,6 +169,131 @@ class PretendKeyBox implements KeyBox {
   Future<void> write(String? text) async => kept = text;
 }
 
+/// Reads nothing aloud, but remembers what it was asked. A page is over when the test says so.
+class PretendEars implements Ears, Teller {
+  PretendEars({this.languages = const {'English'}});
+
+  final Set<String> languages;
+  final said = <String>[];
+  final volumes = <double>[];
+  bool silent = true, broken = false, free = true;
+  Voice? voice;
+  double times = 1, musicShare = 0;
+  File? playing;
+  VoidCallback? hush;
+  Completer<bool>? _page;
+
+  void pageIsOver() {
+    final page = _page;
+    _page = null;
+    page?.complete(true);
+  }
+
+  @override
+  final ValueNotifier<Span?> word = ValueNotifier(null);
+
+  @override
+  Teller recorded(Voice voice) => this..voice = voice;
+  @override
+  Teller get phone => this..voice = null;
+  @override
+  Future<bool> phoneSpeaks(String language) async =>
+      languages.contains(language);
+
+  @override
+  Future<bool> tell(Book book, BookPage page) {
+    if (broken) throw const SocketException('No network');
+    said.add('${voice?.name ?? 'phone'}: ${page.words}');
+    return (_page = Completer()).future;
+  }
+
+  @override
+  Future<void> pause() async {
+    final page = _page;
+    _page = null;
+    page?.complete(false);
+  }
+
+  @override
+  Future<void> say(String text, String language) async =>
+      said.add('says: $text');
+  @override
+  Future<void> ding(Ding sound) async => said.add(sound.name);
+  @override
+  Future<void> hushSaying() async {}
+
+  @override
+  void forget() => said.add('from the start');
+  @override
+  Future<void> speed(double times) async => this.times = times;
+  @override
+  Future<void> volume(double share) async => volumes.add(share);
+
+  @override
+  Future<bool> begin(ListenPlayer player, {required VoidCallback hush}) async {
+    this.hush = hush;
+    silent = !free;
+    return free;
+  }
+
+  @override
+  Future<void> end() async => silent = true;
+  @override
+  Future<void> music(File sound) async => playing = sound;
+  @override
+  Future<void> musicVolume(double share) async => musicShare = share;
+  @override
+  Future<void> stopMusic() async => playing = null;
+}
+
+/// A picture file whose dots [color] tells, as red, green and blue.
+Uint8List png(int width, int height, int Function(int x, int y) color) {
+  final out = BytesBuilder()
+    ..add([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  void part(String name, List<int> data) {
+    final all = [...name.codeUnits, ...data];
+    var crc = 0xFFFFFFFF;
+    for (final byte in all) {
+      crc ^= byte;
+      for (var i = 0; i < 8; i++) {
+        crc = crc & 1 == 1 ? crc >> 1 ^ 0xEDB88320 : crc >> 1;
+      }
+    }
+    final number = ByteData(4)..setUint32(0, data.length);
+    out
+      ..add(number.buffer.asUint8List().toList())
+      ..add(all);
+    number.setUint32(0, crc ^ 0xFFFFFFFF);
+    out.add(number.buffer.asUint8List());
+  }
+
+  final head = ByteData(13)
+    ..setUint32(0, width)
+    ..setUint32(4, height)
+    ..setUint8(8, 8)
+    ..setUint8(9, 2);
+  part('IHDR', head.buffer.asUint8List());
+  part(
+    'IDAT',
+    zlib.encode([
+      for (var y = 0; y < height; y++) ...[
+        0,
+        for (var x = 0; x < width; x++) ...[
+          color(x, y) >> 16 & 255,
+          color(x, y) >> 8 & 255,
+          color(x, y) & 255,
+        ],
+      ],
+    ]),
+  );
+  part('IEND', const []);
+  return out.toBytes();
+}
+
+/// A page to colour, 100 by 120: a line down the middle, left of it area 1 and right of it area 2.
+final linesFile = png(100, 120, (x, _) => x == 49 || x == 50 ? 0 : 0xFFFFFF);
+final mapFile = png(100, 120, (x, _) => (x < 50 ? 1 : 2) << 8);
+
 /// A server with books. The app's own pictures stand in for the books' pages.
 class PretendLibrary {
   PretendLibrary({this.books = const []}) {
@@ -156,12 +302,16 @@ class PretendLibrary {
       final bytes = File('assets/pictures/$name.webp').readAsBytesSync();
       pictures['${sha256.convert(bytes)}'] = bytes;
     }
+    for (final bytes in [linesFile, mapFile]) {
+      pictures['${sha256.convert(bytes)}'] = bytes;
+    }
   }
 
   final server = PretendServer();
   final pictures = <String, Uint8List>{};
   final asked = <String>[];
   List<Json> books;
+  List<Json> games = [];
   bool online = true;
 
   Library library({KidsDatabase? database, Directory? folder}) {
@@ -184,6 +334,9 @@ class PretendLibrary {
     String name, {
     String kind = 'story',
     int release = 1,
+    List<Json> voices = const [],
+    String? music,
+    bool canColour = false,
     List<String> pages = const ['Ruva lost a red button.', 'They looked.'],
   }) {
     Json picture(int i) => {
@@ -204,13 +357,55 @@ class PretendLibrary {
       'languages': <Object>[],
       'ai': 'Made with the help of AI.',
       'cover': picture(0),
+      'voices': voices,
+      'music': music,
       'pages': [
         for (final (i, text) in pages.indexed)
-          {'number': i + 1, 'text': text, 'picture': picture(i + 1)},
+          {
+            'number': i + 1,
+            'text': text,
+            'picture': picture(i + 1),
+            if (canColour)
+              'drawing': {
+                'lines': '${sha256.convert(linesFile)}',
+                'map': '${sha256.convert(mapFile)}',
+                'width': 100,
+                'height': 120,
+                'areas': 2,
+              },
+          },
       ],
       'bytes': 1,
     };
   }
+
+  Json picture(int i) => {
+    'small': pictures.keys.elementAt(i % 3),
+    'large': pictures.keys.elementAt(i % 3),
+    'width': 1000,
+    'height': 1200,
+  };
+
+  /// A game as the server tells it. [own] is what its kind needs.
+  Json game(String id, String kind, [Json own = const {}]) => {
+    'id': id,
+    'kind': kind,
+    'name': 'The $kind game',
+    'language': 'English',
+    'ageFrom': 3,
+    'ageTo': 8,
+    'books': <String>[],
+    'across': 2,
+    'level': 1,
+    'rounds': 3,
+    'picture': null,
+    'things': <Object>[],
+    'questions': <Object>[],
+    'places': <String>[],
+    'spots': <Object>[],
+    'games': <Object>[],
+    ...own,
+  };
 
   (int, Object?) _answer(RequestOptions request) {
     if (!online) throw const SocketException('No network');
@@ -236,6 +431,9 @@ class PretendLibrary {
         final all = books
             .where((b) => ofKind(b, query['kind']))
             .where(
+              (b) => query['voice'] == null || (b['voices'] as List).isNotEmpty,
+            )
+            .where(
               (b) => '${b['name']}'.toLowerCase().contains(query['q'] ?? ''),
             )
             .where((b) => int.parse(query['age'] ?? '4') <= (b['ageTo'] as int))
@@ -247,6 +445,12 @@ class PretendLibrary {
         };
       }(),
       ['books', final id] => books.where((b) => b['id'] == id).firstOrNull,
+      ['activities'] => {
+        'games': [
+          for (final g in games) {...g, 'picture': null},
+        ],
+      },
+      ['activities', final id] => games.where((g) => g['id'] == id).firstOrNull,
       ['files', final hash] => pictures[hash],
       _ => null,
     };

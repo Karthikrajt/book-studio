@@ -1,0 +1,409 @@
+@page "/books/kids/games/{Id:guid}"
+@page "/books/kids/games/new/{NewKind}"
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@inherits StudioPage
+@inject NavigationManager Nav
+
+<PageTitle>@(game?.Name is { Length: > 0 } called ? called : "Game") · Kids app</PageTitle>
+
+@if (!loaded)
+{
+    <Skeleton />
+}
+else if (game is null)
+{
+    <div class="page">
+        <PageHeader BackHref="books/kids/games" BackLabel="Games" Title="Not here any more" />
+        <EmptyState IconName="books" Title="This game was deleted" />
+    </div>
+}
+else
+{
+    <div class="page">
+        <PageHeader BackHref="books/kids/games" BackLabel="Games" Eyebrow="@GameRules.Label(game.Kind)" Title="@(game.Name.Length > 0 ? game.Name : "New game")">
+            <Info>
+                <div><span class="chip @(game.PublishedJson is null ? "chip-idle" : "chip-live")">@(game.PublishedJson is null ? "Draft" : "In the app")</span></div>
+                <p class="muted">@About(game.Kind)</p>
+            </Info>
+        </PageHeader>
+        <Notice Error="@Error" Message="@Message" />
+
+        <section class="card" aria-labelledby="about">
+            <h2 id="about">The game</h2>
+            <div class="form">
+                <label class="field"><span>Name</span><input @bind="game.Name" maxlength="@GameRules.MaxName" placeholder="@GameRules.Label(game.Kind)" /></label>
+                @if (GameRules.HasWords(game.Kind))
+                {
+                    <label class="field">
+                        <span>Language</span>
+                        <select @bind="game.Language">
+                            @foreach (var language in GameRules.Languages.Where(l => game.Kind != GameKind.Letters || l != "Hindi"))
+                            {
+                                <option value="@language">@language</option>
+                            }
+                        </select>
+                    </label>
+                }
+                <div class="row">
+                    <label class="field"><span>From age</span><input type="number" min="0" max="18" inputmode="numeric" @bind="game.AgeFrom" /></label>
+                    <label class="field"><span>To age</span><input type="number" min="0" max="18" inputmode="numeric" @bind="game.AgeTo" /></label>
+                </div>
+                @if (GameRules.MakesItself(game.Kind))
+                {
+                    <label class="field">
+                        <span>How hard</span>
+                        <select @bind="level"><option value="1">Easy</option><option value="2">Middle</option><option value="3">Hard</option></select>
+                    </label>
+                    @if (game.Kind != GameKind.Maze)
+                    {
+                        <label class="field"><span>Questions</span><input type="number" min="3" max="10" inputmode="numeric" @bind="rounds" /></label>
+                    }
+                }
+                @if (game.Kind == GameKind.Jigsaw)
+                {
+                    <label class="field">
+                        <span>Pieces</span>
+                        <select @bind="across">
+                            @for (var n = 2; n <= 6; n++)
+                            {
+                                <option value="@n">@(n * n) (@n by @n)</option>
+                            }
+                        </select>
+                    </label>
+                }
+                @if (game.Kind == GameKind.Sort)
+                {
+                    <label class="field"><span>Places, one in each line</span><textarea rows="4" @bind="places" placeholder="In the sea&#10;On land"></textarea></label>
+                }
+            </div>
+        </section>
+
+        @if (GameRules.NeedsPicture(game.Kind) && PageOf(picture) is { } shown)
+        {
+            <section class="card stack" aria-labelledby="picture">
+                <h2 id="picture">The picture</h2>
+                <img class="game-picture" src="@FileOf(shown)" alt="@NameOf(shown)" />
+                @if (game.Kind == GameKind.Hidden)
+                {
+                    <p class="muted">@(GameService.HiddenIn(shown).ToList() is { Count: > 0 } hidden ? $"To find: {string.Join(", ", hidden.Select(s => s.Label))}." : "Nothing is hidden on this page yet. Mark the places on the page itself, as \"A hidden thing is found\", and publish the book again.")</p>
+                }
+            </section>
+        }
+
+        @if (GameRules.HasThings(game.Kind) && things.Count > 0)
+        {
+            <section class="card stack" aria-labelledby="things">
+                <h2 id="things">@(game.Kind == GameKind.Sort ? "Things" : "Pairs")</h2>
+                @foreach (var thing in things)
+                {
+                    <div class="game-row" @key="thing">
+                        @if (PageOf(thing.Picture) is { } page)
+                        {
+                            <img src="@FileOf(page)" alt="@NameOf(page)" />
+                        }
+                        @if (game.Kind is GameKind.Words or GameKind.Sort)
+                        {
+                            <label class="field"><span>Word</span><input @bind="thing.Word" maxlength="@GameRules.MaxWord" /></label>
+                        }
+                        @if (game.Kind == GameKind.Sort)
+                        {
+                            <label class="field">
+                                <span>Belongs to</span>
+                                <select @bind="thing.Place">
+                                    @foreach (var (place, at) in Places.Select((p, i) => (p, i)))
+                                    {
+                                        <option value="@at">@place</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        <button type="button" class="button button-secondary button-small" @onclick="() => things.Remove(thing)">Take out<span class="sr-only"> @thing.Word</span></button>
+                    </div>
+                }
+            </section>
+        }
+        @if (game.Kind == GameKind.Sort)
+        {
+            <button type="button" class="button button-secondary" @onclick="() => things.Add(new Thing())">Add a thing with words only</button>
+        }
+
+        @if (game.Kind == GameKind.Quiz)
+        {
+            <section class="card stack" aria-labelledby="questions">
+                <h2 id="questions">Questions</h2>
+                <p class="muted">The first answer is the right one. The phone mixes them.</p>
+                @foreach (var (question, at) in questions.Select((q, i) => (q, i + 1)))
+                {
+                    <div class="form game-question" role="group" aria-label="Question @at" @key="question">
+                        @if (PageOf(question.Picture) is { } page)
+                        {
+                            <img src="@FileOf(page)" alt="@NameOf(page)" />
+                        }
+                        <label class="field"><span>Question @at</span><input @bind="question.Text" maxlength="@GameRules.MaxQuestion" /></label>
+                        <label class="field"><span>Right answer</span><input @bind="question.Answers[0]" maxlength="@GameRules.MaxAnswer" /></label>
+                        @for (var n = 1; n < 4; n++)
+                        {
+                            var number = n;
+                            <label class="field"><span>Wrong answer @number@(number > 1 ? " (may stay empty)" : "")</span><input @bind="question.Answers[number]" maxlength="@GameRules.MaxAnswer" /></label>
+                        }
+                        <button type="button" class="button button-secondary button-small" @onclick="() => questions.Remove(question)">Take question @at out</button>
+                    </div>
+                }
+                @if (questions.Count < 10)
+                {
+                    <button type="button" class="button button-secondary" @onclick="() => questions.Add(new Question())">Add a question</button>
+                }
+            </section>
+        }
+
+        @if (game.Kind == GameKind.Challenge)
+        {
+            <section class="card stack" aria-labelledby="games">
+                <h2 id="games">Games in a row</h2>
+                <p class="muted">Tick 2 to 6. Children play them in the order you tick.</p>
+                @foreach (var other in others)
+                {
+                    <label class="checkbox"><input type="checkbox" checked="@chosen.Contains(other.Id)" @onchange="_ => Toggle(other.Id)" />@other.Name <span class="muted">@GameRules.Label(other.Kind)</span></label>
+                }
+                @if (others.Count < 2)
+                {
+                    <p class="form-info">Publish at least two other games first.</p>
+                }
+            </section>
+        }
+
+        @if (UsesPictures)
+        {
+            <section class="card stack" aria-labelledby="pick">
+                <h2 id="pick">@(GameRules.NeedsPicture(game.Kind) ? "Choose the picture" : game.Kind == GameKind.Quiz ? "Add a question about a picture" : "Add pictures")</h2>
+                @if (books.Count == 0)
+                {
+                    <p class="form-info">No book is in the app yet. Publish one first: games use its pages.</p>
+                }
+                else
+                {
+                    <label class="field">
+                        <span>From the book</span>
+                        <select @bind="from">
+                            @foreach (var book in books)
+                            {
+                                <option value="@book.Title">@book.Name (@book.Language)</option>
+                            }
+                        </select>
+                    </label>
+                    @if (!GameRules.NeedsPicture(game.Kind))
+                    {
+                        <button type="button" class="button button-secondary" @onclick="Fill">Fill from this book</button>
+                    }
+                    <div class="game-pick">
+                        @foreach (var page in From.Pages)
+                        {
+                            <button type="button" aria-pressed="@(Uses(page.Number) ? "true" : "false")" @onclick="() => Pick(page)">
+                                <img src="@FileOf(page)" alt="" loading="lazy" />
+                                <span>@NameOf(page)</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
+        <section class="card stack">
+            <button type="button" class="button button-wide" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="() => SaveAsync(true)">@(game.PublishedJson is null ? "Approve and put in the app" : "Approve the change")</button>
+            <button type="button" class="button button-secondary button-wide" disabled="@Busy" @onclick="() => SaveAsync(false)">Save as a draft</button>
+            @if (game.PublishedJson is not null)
+            {
+                <p class="muted">Children play what you approved last, until you approve again.</p>
+                <ConfirmButton Label="Take out of the app" Question="Children can't play this game any more. You can put it back." ConfirmLabel="Yes, take it out" OnConfirm="TakeOutAsync" />
+            }
+            @if (Id is not null)
+            {
+                <ConfirmButton Label="Delete" Question="The game and the stars won in it are gone for good." ConfirmLabel="Yes, delete it" OnConfirm="DeleteAsync" />
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private sealed class Thing
+    {
+        public string Word { get; set; } = "";
+        public GamePicture? Picture { get; init; }
+        public int Place { get; set; }
+    }
+
+    private sealed class Question
+    {
+        public string Text { get; set; } = "";
+        public GamePicture? Picture { get; init; }
+        public string[] Answers { get; init; } = ["", "", "", ""];
+    }
+
+    [Parameter] public Guid? Id { get; set; }
+    [Parameter] public string? NewKind { get; set; }
+
+    private bool loaded;
+    private KidsGame? game;
+    private List<GameBook> books = [];
+    private List<KidsGame> others = [];
+    private Guid from;
+    private GamePicture? picture;
+    private List<Thing> things = [];
+    private List<Question> questions = [];
+    private List<Guid> chosen = [];
+    private string places = "";
+    private int across = 3, level = 1, rounds = 5;
+
+    private GameBook From => books.First(b => b.Title == from);
+    private bool UsesPictures => game!.Kind != GameKind.Challenge && !GameRules.MakesItself(game.Kind);
+    private string[] Places => places.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<GameService>();
+        game = Id is { } id ? await service.FindAsync(id) : Enum.TryParse<GameKind>(NewKind, out var kind) && Enum.IsDefined(kind) ? new KidsGame { Kind = kind, Language = GameRules.HasWords(kind) ? "English" : null } : null;
+        if (game is not null)
+        {
+            if (UsesPictures)
+            {
+                books = await service.BooksAsync();
+                from = books.FirstOrDefault()?.Title ?? default;
+            }
+
+            if (game.Kind == GameKind.Challenge)
+            {
+                others = [.. (await service.AllAsync()).Where(g => g.PublishedJson is not null && g.Kind != GameKind.Challenge)];
+            }
+
+            var setup = GameService.SetupOf(game);
+            (picture, across, level, rounds, chosen, places) = (setup.Picture, setup.Across, setup.Level, setup.Rounds, [.. setup.Games], string.Join('\n', setup.Places));
+            things = [.. setup.Things.Select(t => new Thing { Word = t.Word, Picture = t.Picture, Place = t.Place })];
+            questions = [.. setup.Questions.Select(q => new Question { Text = q.Text, Picture = q.Picture, Answers = [.. q.Answers, .. Enumerable.Repeat("", 4 - q.Answers.Count)] })];
+        }
+
+        loaded = true;
+    }
+
+    private static string About(GameKind kind) => kind switch
+    {
+        GameKind.Jigsaw => "The child puts a page together again.",
+        GameKind.Pictures => "Each picture is there twice, and the child finds the pairs.",
+        GameKind.Words => "The child finds the word that belongs to each picture.",
+        GameKind.Memory => "Cards lie face down. The child turns two and finds the pairs.",
+        GameKind.Quiz => "Questions with two to four answers, with a picture if you like.",
+        GameKind.Counting => "How many are there? New each time.",
+        GameKind.Numbers => "Which number is missing in the row? New each time.",
+        GameKind.Letters => "Find the letter that is said and shown. New each time.",
+        GameKind.Shapes => "Find the circle, the star and others. New each time.",
+        GameKind.Colours => "Find the red one, the blue one and others. New each time.",
+        GameKind.Hidden => "The child looks for the things you marked on a page.",
+        GameKind.Maze => "One way leads to the star. New each time.",
+        GameKind.Sort => "The child puts each thing where it belongs.",
+        _ => "A few games one after the other, with one well done at the end.",
+    };
+
+    private string FileOf(KidsPage page) => Ui.FileUrl(ReleaseBuilder.PathOf(page.Picture.Small));
+    private static string NameOf(KidsPage page) => page.Heading is { Length: > 0 } heading ? heading : $"Page {page.Number}";
+    private KidsPage? PageOf(GamePicture? at) => at is null ? null : books.FirstOrDefault(b => b.Title == at.Title)?.Pages.FirstOrDefault(p => p.Number == at.Page);
+    private static string WordOf(KidsPage page) => page.Heading is { Length: > 0 and <= GameRules.MaxWord } heading ? heading : "";
+
+    private bool Uses(int page)
+    {
+        var at = new GamePicture(from, page);
+        return picture == at || things.Any(t => t.Picture == at) || questions.Any(q => q.Picture == at);
+    }
+
+    private void Pick(KidsPage page)
+    {
+        var at = new GamePicture(from, page.Number);
+        if (GameRules.NeedsPicture(game!.Kind))
+        {
+            picture = at;
+        }
+        else if (game.Kind == GameKind.Quiz)
+        {
+            questions.Add(Ask(page));
+        }
+        else if (things.RemoveAll(t => t.Picture == at) == 0)
+        {
+            things.Add(new Thing { Word = WordOf(page), Picture = at });
+        }
+    }
+
+    /// <summary>A first version the owner can change: six pictures, or five questions with the names of other pages as wrong answers.</summary>
+    private void Fill()
+    {
+        var pages = From.Pages.DistinctBy(p => p.Picture.Small);
+        if (game!.Kind == GameKind.Quiz)
+        {
+            questions = [.. pages.Where(p => WordOf(p).Length > 0).DistinctBy(WordOf).Take(5).Select(Ask)];
+            Error = questions.Count < 2 ? "The pages of this book have no names to ask for. Write the questions yourself." : null;
+        }
+        else
+        {
+            things = [.. pages.Take(6).Select(p => new Thing { Word = WordOf(p), Picture = new GamePicture(from, p.Number) })];
+        }
+    }
+
+    private Question Ask(KidsPage page)
+    {
+        var right = WordOf(page);
+        var wrong = From.Pages.Select(WordOf).Where(w => w.Length > 0 && w != right).Distinct().OrderBy(_ => Random.Shared.Next()).Take(2).ToList();
+        return new Question
+        {
+            Picture = new GamePicture(from, page.Number), Answers = [right, .. wrong, .. Enumerable.Repeat("", 3 - wrong.Count)],
+            Text = right.Length == 0 ? "" : game!.Language switch { "Tamil" => "இது என்ன?", "Hindi" => "यह क्या है?", _ => "What is this?" },
+        };
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!chosen.Remove(id))
+        {
+            chosen.Add(id);
+        }
+    }
+
+    private async Task SaveAsync(bool publish)
+    {
+        var setup = new GameSetup(across, level, rounds)
+        {
+            Picture = picture, Places = Places, Games = chosen,
+            Things = [.. things.Select(t => new GameThing(t.Word, t.Picture, t.Place))],
+            Questions = [.. questions.Select(q => new GameQuestion(q.Text, q.Answers, q.Picture))],
+        };
+        var by = await UserNameAsync();
+        var id = game!.Id;
+        if (await ActAsync(async sp =>
+        {
+            var service = sp.GetRequiredService<GameService>();
+            await service.SaveAsync(game, setup);
+            if (publish)
+            {
+                await service.PublishAsync(id, by);
+            }
+
+            game = await service.FindAsync(id);
+        }, publish ? "It is in the app." : "Saved. Children don't see it yet.") && Id is null)
+        {
+            Nav.NavigateTo($"books/kids/games/{id}", replace: true);
+        }
+    }
+
+    private Task TakeOutAsync() => ActAsync(async sp =>
+    {
+        var service = sp.GetRequiredService<GameService>();
+        await service.TakeOutAsync(game!.Id);
+        game = await service.FindAsync(game.Id);
+    }, "It is out of the app.");
+
+    private async Task DeleteAsync()
+    {
+        if (await ActAsync(sp => sp.GetRequiredService<GameService>().DeleteAsync(game!.Id)))
+        {
+            Nav.NavigateTo("books/kids/games");
+        }
+    }
+}

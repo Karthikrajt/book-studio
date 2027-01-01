@@ -57,7 +57,8 @@ State: **proposed**, except `GET /config` (without `badges` until K8), `/auth/*`
 | GET | `/books` | no | 24 at a time. Filter: `kind age language q page` |
 | GET | `/books/{id}` | no | The published copy with its pages, and the same book in other languages |
 | GET | `/files/{hash}` | no | A picture, by its fingerprint. Phones keep it for ever |
-| GET | `/activities`, `/activities/{id}` | no | Filter: `kind age book category` |
+| GET | `/activities` | no | All games of today as cards: `id kind name language ageFrom ageTo books picture`. They are few, so the phone filters them itself |
+| GET | `/activities/{id}` | no | The whole game: `across level rounds picture things questions places spots games`. Each kind fills only its own. 404 when one of its books left the app |
 | POST | `/sync` | yes | What this phone knows; answers with what is true now |
 | PUT | `/artworks/{id}` | yes | Save a version (form with `steps`, `thumb`, `meta`) |
 | GET | `/artworks/{id}/steps`, `/thumb` | yes | Own files only |
@@ -88,7 +89,7 @@ The phone never sends an email address. Wrong statement: 401 `signed_out`. An ad
 GET /api/mobile/v1/config
 
 200
-{ "accountRule": "optional", "googleClientId": "1234….apps.googleusercontent.com", "minAppVersion": "1.0.0", "serverTime": "2027-03-01T08:00:00Z",
+{ "accountRule": "optional", "googleClientId": "1234….apps.googleusercontent.com", "minAppVersion": "1.0.0", "phoneVoice": true, "serverTime": "2027-03-01T08:00:00Z",
   "features": ["standard"], "filesUrl": "https://dhiruvs.in/kids-files/",
   "ads": { "on": true, "places": ["stories_list", "colouring_list"], "minSecondsBetween": 120 },
   "badges": [{ "key": "stories_5", "count": "stories_finished", "at": 5 }] }
@@ -111,17 +112,16 @@ If-None-Match: "9f2c…"
       "spots": [{ "x": 0.72, "y": 0.55, "r": 0.09, "kind": "speak", "label": "Bear", "say": "Hello!", "sound": "e5…" }],
       "colouring": { "book": "0196…", "page": 4 }, "activity": null }
   ],
-  "voices": [{ "id": "0197…", "name": "Grandpa", "language": "English", "ai": false,
-    "pages": [{ "number": 1, "clips": [{ "file": "f6…", "ms": 2310, "from": 0, "to": 26 }] }] }],
-  "files": [{ "hash": "a1…", "type": "image/webp", "bytes": 24110 }], "totalBytes": 6120334 }
+  "voices": [{ "id": "0197…", "name": "Grandpa", "ai": false, "clips": [{ "page": 1, "file": "f6…", "ms": 2310 }] }],
+  "music": "a7…", "bytes": 6120334 }
 ```
 
-`from` and `to` are places in the page's text, so the sentence can be lit up.
+Sounds come from `/files/{hash}` like pictures, also in parts (`Range`). A book without `voices` can be read by the phone's own voice when `phoneVoice` in `/config` is true.
 
 ### A page to colour
 
 ```json
-{ "number": 4, "layout": "colouring", "lines": "11…", "map": "12…", "width": 1400, "height": 1900, "areas": 37 }
+{ "number": 4, "drawing": { "lines": "11…", "map": "12…", "width": 1400, "height": 1900, "areas": 37 } }
 ```
 
 ### Sync

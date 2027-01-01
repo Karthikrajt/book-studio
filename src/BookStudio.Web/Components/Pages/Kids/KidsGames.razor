@@ -1,0 +1,80 @@
+@page "/books/kids/games"
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@inherits StudioPage
+
+<PageTitle>Games · Kids app</PageTitle>
+
+<div class="page">
+    <PageHeader BackHref="books/kids" BackLabel="Kids app" Title="Games" Description="Games use pages of books that are in the app, or make themselves up. They cost nothing. Children play only what you publish." />
+    <Notice Error="@Error" Message="@Message" />
+    @if (games is null)
+    {
+        <Skeleton Kind="lines" Count="5" Label="Loading the games" />
+    }
+    else
+    {
+        @foreach (var (title, group) in Groups(games))
+        {
+            <section class="stack" aria-label="@title">
+                <h2>@title</h2>
+                @foreach (var game in group)
+                {
+                    <a class="card game-link" href="books/kids/games/@game.Id" @key="game.Id">
+                            <strong>@game.Name</strong>
+                            <span class="muted">@GameRules.Label(game.Kind) · ages @game.AgeFrom to @game.AgeTo@(game.Language is null ? "" : $" · {game.Language}")</span>
+                            @if (game.PublishedJson is not null && !playable.Contains(game.Id))
+                            {
+                                <span class="form-info">Children can't see it: a book or game it uses left the app.</span>
+                            }
+                    </a>
+                }
+            </section>
+        }
+        @if (missing > 0)
+        {
+            <section class="card stack" aria-labelledby="ready">
+                <h2 id="ready">Ready-made games</h2>
+                <p class="muted">Counting, numbers, letters, shapes, colours and mazes. They need no pictures and are new each time. They come as drafts.</p>
+                <button type="button" class="button @(games.Count > 0 ? "button-secondary" : "")" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="AddReadyAsync">Add @missing ready-made @(missing == 1 ? "game" : "games")</button>
+            </section>
+        }
+        <section class="stack" aria-labelledby="new">
+            <h2 id="new">Make a new game</h2>
+            <div class="row">
+                @foreach (var kind in Enum.GetValues<GameKind>())
+                {
+                    <a class="button button-secondary" href="books/kids/games/new/@kind">@GameRules.Label(kind)</a>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private List<KidsGame>? games;
+    private HashSet<Guid> playable = [];
+    private int missing;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<GameService>();
+        playable = [.. (await service.PlayableAsync()).Select(g => g.Game.Id)];
+        games = await service.AllAsync();
+        missing = GameRules.Ready().Count(r => games.All(g => g.Name != r.Name));
+    }
+
+    private async Task AddReadyAsync()
+    {
+        if (await ActAsync(sp => sp.GetRequiredService<GameService>().AddReadyAsync(), "They are here as drafts. Open one to publish it."))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private static IEnumerable<(string, List<KidsGame>)> Groups(List<KidsGame> games) =>
+        new (string, List<KidsGame>)[] { ("In the app", [.. games.Where(g => g.PublishedJson is not null)]), ("Drafts", [.. games.Where(g => g.PublishedJson is null)]) }.Where(g => g.Item2.Count > 0);
+}

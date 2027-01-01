@@ -81,6 +81,7 @@ public static class KidsApi
         api.MapGet("/config", ConfigAsync);
         api.MapKidsAccounts();
         api.MapKidsLibrary();
+        api.MapKidsGames();
         api.MapKidsSync();
         api.Map("/{**rest}", () => Problem(StatusCodes.Status404NotFound, "not_found", "There is nothing here."));
     }
@@ -103,6 +104,7 @@ public static class KidsApi
             GoogleClientId = settings.AccountRule == AccountRule.Off ? null : await google.ClientIdAsync(cancellationToken),
             settings.MinAppVersion,
             ServerTime = clock.GetUtcNow(),
+            settings.PhoneVoice,
             Features = new[] { "standard" },
             Ads = new { On = settings.AdPlacesNow.Count > 0, Places = settings.AdPlacesNow, MinSecondsBetween = settings.SecondsBetweenAds },
         });

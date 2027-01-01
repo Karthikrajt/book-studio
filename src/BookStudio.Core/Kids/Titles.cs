@@ -59,6 +59,9 @@ public sealed class KidsTitle
     public DateTimeOffset? NotInKdpSelectAt { get; set; }
     public string? NotInKdpSelectBy { get; set; }
 
+    /// <summary>Plays quietly below a voice. Null: none.</summary>
+    public Guid? MusicId { get; set; }
+
     public DateTimeOffset AddedAt { get; set; }
     public string AddedBy { get; set; } = "";
 }
@@ -82,6 +85,9 @@ public sealed class Release
     /// <summary>The fingerprint of the small cover.</summary>
     public string Cover { get; set; } = "";
 
+    /// <summary>Somebody reads this copy aloud.</summary>
+    public bool HasVoice { get; set; }
+
     /// <summary>Everything a phone needs to show the book (<see cref="ReleaseContent"/>).</summary>
     public string ContentJson { get; set; } = "{}";
     public string ContentHash { get; set; } = "";
@@ -104,18 +110,31 @@ public sealed class ReleaseFile
     public Guid ReleaseId { get; set; }
     public string Hash { get; set; } = "";
     public int Bytes { get; set; }
+    public string Type { get; set; } = "image/webp";
+}
+
+/// <summary>What a phone needs to colour a page.</summary>
+/// <param name="Lines">The black lines on white, as the fingerprint of a picture.</param>
+/// <param name="Map">A picture of the same size that says which area each dot belongs to.</param>
+/// <param name="Areas">How many areas there are to fill.</param>
+/// <param name="Largest">The share of the page the largest one covers, in percent.</param>
+public sealed record KidsDrawing(string Lines, string Map, int Width, int Height, int Areas, int Largest)
+{
+    /// <summary>More than the space around a drawing usually has: perhaps its lines are open somewhere.</summary>
+    public bool MayBeOpen => Largest > 75;
 }
 
 /// <summary>A picture in two sizes, as fingerprints, with the shape of the large one.</summary>
 public sealed record KidsPicture(string Small, string Large, int Width, int Height);
 
+/// <param name="Drawing">Only for a page to colour.</param>
 /// <param name="Heading">The name of the story that starts here, or of the picture to colour.</param>
 /// <param name="Layout">Null for the normal one, as <paramref name="Motion"/> and <paramref name="Spots"/> are when there is nothing.</param>
-public sealed record KidsPage(int Number, string? Heading, string Text, KidsPicture Picture, string? Layout = null, string? Motion = null, IReadOnlyList<KidsSpot>? Spots = null);
+public sealed record KidsPage(int Number, string? Heading, string Text, KidsPicture Picture, string? Layout = null, string? Motion = null, IReadOnlyList<KidsSpot>? Spots = null, KidsDrawing? Drawing = null);
 
 /// <summary>The inside of a copy, as the phone gets it.</summary>
 /// <param name="Ai">How AI was used, in a sentence for parents.</param>
-public sealed record ReleaseContent(string Ai, KidsPicture Cover, IReadOnlyList<KidsPage> Pages, long Bytes);
+public sealed record ReleaseContent(string Ai, KidsPicture Cover, IReadOnlyList<KidsPage> Pages, long Bytes, IReadOnlyList<KidsNarration>? Voices = null, string? Music = null);
 
 /// <summary>Something the owner asked for that can't be done, in words for the owner.</summary>
 public sealed class KidsRuleException(string message) : InvalidOperationException(message);

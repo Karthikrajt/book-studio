@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/library.dart';
 import '../data/my_shelf.dart';
+import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
+import '../play/game.dart';
 import 'shelf.dart';
 
 /// Where a book of this kind lives in the app.
@@ -17,6 +19,12 @@ Part partOf(BookKind? kind) =>
 mixin WithOneBook<W extends StatefulWidget> on State<W> {
   String get bookId;
   late final OneBook book = context.read<Library>().book(bookId)..refresh();
+
+  @override
+  void initState() {
+    super.initState();
+    book;
+  }
 
   @override
   void dispose() {
@@ -136,10 +144,13 @@ class _About extends StatelessWidget {
       ],
     );
     final page = context.select((MyShelf s) => s.find(book.id)?.page ?? 0);
-    final goesOn = page > 1 && page <= book.pages.length;
+    final goesOn = !book.canColour && page > 1 && page <= book.pages.length;
     final start = FilledButton.icon(
-      onPressed: () =>
-          context.push('/read/${book.id}${goesOn ? '?page=$page' : ''}'),
+      onPressed: () => context.push(
+        book.canColour
+            ? '/pages/${book.id}'
+            : '/read/${book.id}${goesOn ? '?page=$page' : ''}',
+      ),
       style: FilledButton.styleFrom(
         backgroundColor: part.crayon,
         foregroundColor: part.onCrayon,
@@ -147,7 +158,9 @@ class _About extends StatelessWidget {
       ),
       icon: Icon(part.icon),
       label: Text(
-        goesOn
+        book.canColour
+            ? words.colour
+            : goesOn
             ? (book.kind == BookKind.colouring
                   ? words.carryOn
                   : words.carryOnReading)
@@ -160,6 +173,23 @@ class _About extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         start,
+        if (book.hasWords &&
+            (book.voices.isNotEmpty ||
+                context.select((SettingsCubit s) => s.state.phoneVoice)))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: FilledButton.icon(
+              onPressed: () => context.push('/hear/${book.id}'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Part.listen.crayon,
+                foregroundColor: Part.listen.onCrayon,
+                minimumSize: const Size.fromHeight(touch),
+              ),
+              icon: Icon(Part.listen.icon),
+              label: Text(words.listen),
+            ),
+          ),
+        _Games(of: book.id),
         if (goesOn)
           TextButton(
             onPressed: () => context.push('/read/${book.id}'),
@@ -213,6 +243,50 @@ class _About extends StatelessWidget {
             ),
     );
   }
+}
+
+/// The games made of this book's pages.
+class _Games extends StatefulWidget {
+  const _Games({required this.of});
+
+  final String of;
+
+  @override
+  State<_Games> createState() => _GamesState();
+}
+
+class _GamesState extends State<_Games> {
+  late final _games = context.read<Library>().games;
+
+  @override
+  void initState() {
+    super.initState();
+    _games.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<Kept<List<GameCard>>, Shown<List<GameCard>>>(
+        bloc: _games,
+        builder: (context, shown) {
+          final own = [
+            for (final game in shown.what ?? const <GameCard>[])
+              if (game.books.contains(widget.of)) game,
+          ];
+          if (own.isEmpty) return const SizedBox();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: FilledButton.icon(
+              onPressed: () => context.push('/game/${own.first.id}'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(touch),
+              ),
+              icon: Icon(Part.play.icon),
+              label: Text(Words.of(context).playThis),
+            ),
+          );
+        },
+      );
 }
 
 class _Heart extends StatelessWidget {

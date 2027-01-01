@@ -13,7 +13,9 @@ public static class SyncApi
 
     public sealed record FavouriteLine(Guid Book, bool On, DateTimeOffset At);
 
-    public sealed record SyncRequest(List<ReadingLine>? Reading, List<FavouriteLine>? Favourites);
+    public sealed record GameLine(Guid Game, int Stars, DateTimeOffset At);
+
+    public sealed record SyncRequest(List<ReadingLine>? Reading, List<FavouriteLine>? Favourites, List<GameLine>? Games = null);
 
     public sealed record CountLine(string Measure, Guid Book, int Count);
 
@@ -31,8 +33,8 @@ public static class SyncApi
     /// line comes, so a phone whose answer got lost simply sends it again.</summary>
     private static async Task<IResult> SyncAsync(SyncRequest request, HttpContext http, KidsDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var (reading, favourites) = (request.Reading ?? [], request.Favourites ?? []);
-        if (reading.Count + favourites.Count > MostLines)
+        var (reading, favourites, games) = (request.Reading ?? [], request.Favourites ?? [], request.Games ?? []);
+        if (reading.Count + favourites.Count + games.Count > MostLines)
         {
             return TooMuch();
         }
@@ -72,6 +74,19 @@ public static class SyncApi
             heart.Merge(line.On, Past(line.At));
         }
 
+        var played = games.Select(g => g.Game).Distinct().ToList();
+        var playable = (await db.Games.Where(g => played.Contains(g.Id)).Select(g => g.Id).ToListAsync(cancellationToken)).ToHashSet();
+        var results = await db.GameResults.Where(r => r.UserId == userId).ToDictionaryAsync(r => r.GameId, cancellationToken);
+        foreach (var line in games.Where(l => playable.Contains(l.Game)))
+        {
+            if (!results.TryGetValue(line.Game, out var result))
+            {
+                db.GameResults.Add(results[line.Game] = result = new GameResult { UserId = userId, GameId = line.Game });
+            }
+
+            result.Merge(line.Stars, Past(line.At));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -84,6 +99,7 @@ public static class SyncApi
             Reading = read.Values.Select(p => new { Book = p.TitleId, Page = p.LastPage, Furthest = p.FurthestPage, p.FinishedAt, At = p.ChangedAt }),
             Favourites = hearts.Values.Select(f => new { Book = f.TitleId, f.On, At = f.ChangedAt }),
             Books = books,
+            Games = results.Values.Select(r => new { Game = r.GameId, r.Stars, At = r.FirstAt }),
         });
     }
 

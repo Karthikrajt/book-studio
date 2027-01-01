@@ -11,6 +11,10 @@ import 'data/pictures.dart';
 import 'data/remote_settings.dart';
 import 'data/server.dart';
 import 'data/session.dart';
+import 'draw/artworks.dart';
+import 'listen/ears.dart';
+import 'listen/listening.dart';
+import 'play/my_games.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,12 +29,22 @@ void main() {
     server,
     PictureBox(server, getApplicationSupportDirectory),
   );
+  final artworks = Artworks(database, getApplicationSupportDirectory)..start();
+  final shelf = MyShelf(database, server)..start();
   runApp(
     KidsApp(
       settings: settings,
       session: session,
       library: library,
-      shelf: MyShelf(database, server)..start(),
+      shelf: shelf,
+      artworks: artworks,
+      games: MyGames(database)..start(),
+      player: ListenPlayer(
+        database,
+        library,
+        shelf,
+        RealEars(library.pictures),
+      ),
     ),
   );
 }

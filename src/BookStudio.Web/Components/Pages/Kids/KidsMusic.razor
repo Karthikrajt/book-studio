@@ -1,0 +1,68 @@
+@page "/books/kids/music"
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@inherits StudioPage
+@inject IJSRuntime JS
+
+<PageTitle>Music · Kids app</PageTitle>
+
+<div class="page">
+    <PageHeader BackHref="books/kids" BackLabel="Kids app" Title="Music" Description="Quiet music for below a voice. Use only music you may use in an app that earns money." />
+    <Notice Error="@Error" Message="@Message" />
+    @if (sounds is null)
+    {
+        <Skeleton Kind="lines" Count="3" Label="Loading the music" />
+    }
+    else
+    {
+        @foreach (var sound in sounds)
+        {
+            <section class="card stack" @key="sound.Id">
+                <strong>@sound.Name</strong>
+                <audio controls preload="none" src="@Ui.FileUrl(ReleaseBuilder.PathOf(sound.Hash, sound.Type))"></audio>
+                <p class="muted">From @sound.Source. Licence: @sound.Licence.</p>
+                <ConfirmButton Label="Delete" Question="Books that use it have no music in their next copy." ConfirmLabel="Yes, delete it" OnConfirm="() => DeleteAsync(sound.Id)" />
+            </section>
+        }
+        <section class="card" aria-labelledby="add">
+            <h2 id="add">Add music</h2>
+            <div class="form">
+                <label class="field"><span>Name</span><input @bind="name" maxlength="100" /></label>
+                <label class="field"><span>Where it comes from</span><input @bind="source" maxlength="300" placeholder="Made by me, or the page's address" /></label>
+                <label class="field"><span>Licence</span><input @bind="licence" maxlength="300" placeholder="CC0, or what you bought" /></label>
+                <label class="field"><span>Sound file (MP3, M4A, OGG, WebM)</span><input type="file" accept="audio/*" @ref="file" /></label>
+                <button type="button" class="button" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="AddAsync">Add it</button>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private List<KidsSound>? sounds;
+    private string name = "", source = "", licence = "";
+    private ElementReference file;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        sounds = await scope.ServiceProvider.GetRequiredService<VoiceService>().SoundsAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(async sp => await sp.GetRequiredService<VoiceService>().AddSoundAsync(name, source, licence, await JS.TakeAsync(await JS.InvokeAsync<int>("bookStudio.sound.file", file)), by), "The music is there. Choose it on a book's page \"Voices and music\"."))
+        {
+            (name, source, licence) = ("", "", "");
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        await ActAsync(sp => sp.GetRequiredService<VoiceService>().DeleteSoundAsync(id));
+        await LoadAsync();
+    }
+}

@@ -11,13 +11,21 @@ import 'data/library.dart';
 import 'data/my_shelf.dart';
 import 'data/remote_settings.dart';
 import 'data/session.dart';
+import 'draw/artworks.dart';
+import 'draw/canvas_screen.dart';
+import 'draw/pages_screen.dart';
 import 'grownups/gate_screen.dart';
 import 'l10n/words.dart';
+import 'listen/listen_screen.dart';
+import 'listen/listening.dart';
 import 'look/crayon_box.dart';
 import 'look/look.dart';
 import 'parts/home_screen.dart';
 import 'parts/part.dart';
 import 'parts/part_screen.dart';
+import 'play/game_screen.dart';
+import 'play/my_games.dart';
+import 'play/play_screen.dart';
 
 /// The whole app. [locale] is only set by tests; otherwise the phone's language counts.
 class KidsApp extends StatefulWidget {
@@ -27,6 +35,9 @@ class KidsApp extends StatefulWidget {
     required this.session,
     required this.library,
     required this.shelf,
+    required this.player,
+    required this.artworks,
+    required this.games,
     this.locale,
   });
 
@@ -34,6 +45,9 @@ class KidsApp extends StatefulWidget {
   final SessionCubit session;
   final Library library;
   final MyShelf shelf;
+  final ListenPlayer player;
+  final Artworks artworks;
+  final MyGames games;
 
   final Locale? locale;
 
@@ -66,7 +80,7 @@ class _KidsAppState extends State<KidsApp> {
 
   /// The other phones of the account, and the day's sums. Neither is ever waited for.
   void _tell() {
-    unawaited(widget.shelf.sync(widget.session));
+    unawaited(widget.shelf.sync(widget.session, widget.games));
     unawaited(widget.shelf.sendSums());
   }
 
@@ -85,6 +99,9 @@ class _KidsAppState extends State<KidsApp> {
       BlocProvider.value(value: widget.settings),
       BlocProvider.value(value: widget.session),
       BlocProvider.value(value: widget.shelf),
+      BlocProvider.value(value: widget.player),
+      BlocProvider.value(value: widget.artworks),
+      BlocProvider.value(value: widget.games),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
@@ -119,6 +136,31 @@ GoRouter _routes() => GoRouter(
         page: int.tryParse(state.uri.queryParameters['page'] ?? '') ?? 1,
       ),
     ),
+    GoRoute(
+      path: '/pages/:id',
+      builder: (context, state) => PagesScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/canvas/:id/:page',
+      builder: (context, state) => CanvasScreen(
+        key: state.pageKey,
+        book: state.pathParameters['id']!,
+        page: int.tryParse(state.pathParameters['page']!) ?? 1,
+      ),
+    ),
+    GoRoute(
+      path: '/game/:id',
+      builder: (context, state) =>
+          GameScreen(key: state.pageKey, id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/hear/:id',
+      builder: (context, state) => ListenScreen(
+        key: state.pageKey,
+        id: state.pathParameters['id']!,
+        page: int.tryParse(state.uri.queryParameters['page'] ?? ''),
+      ),
+    ),
     ShellRoute(
       builder: (context, state, child) => PopScope(
         // The phone's back key leads home first, and only from there out of the app.
@@ -145,7 +187,9 @@ GoRouter _routes() => GoRouter(
             path: part.path,
             pageBuilder: (context, state) => _page(context, switch (part) {
               Part.stories ||
-              Part.colour => BooksScreen(key: ValueKey(part), part: part),
+              Part.colour ||
+              Part.listen => BooksScreen(key: ValueKey(part), part: part),
+              Part.play => const PlayScreen(),
               _ => PartScreen(part: part),
             }),
           ),

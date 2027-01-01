@@ -1,0 +1,208 @@
+@page "/books/kids/{BookId:guid}/voices"
+@page "/books/kids/{BookId:guid}/voices/{VoiceId:guid}"
+@using System.Text.Json
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@using BookStudio.Infrastructure.Shop
+@inherits StudioPage
+@inject IJSRuntime JS
+
+<PageTitle>Voices · Kids app</PageTitle>
+
+@if (!loaded)
+{
+    <Skeleton />
+}
+else if (title is null || pages.Count == 0)
+{
+    <div class="page">
+        <PageHeader BackHref="@($"books/kids/{BookId}")" BackLabel="The book" Title="Voices" />
+        <EmptyState IconName="books" Title="Prepare a copy of the book first" />
+    </div>
+}
+else if (Chosen is { } state)
+{
+    var sheet = pages[at];
+    var clip = state.Clips.GetValueOrDefault(sheet.Number);
+    <div class="page">
+        <PageHeader BackHref="@($"books/kids/{BookId}/voices")" BackLabel="All voices" Eyebrow="@title.Name" Title="@($"{state.Voice.Name} reads page {sheet.Number}")" Description="@Progress(state)" />
+        <Notice Error="@Error" Message="@Message" />
+        <section class="card stack">
+            <img class="voice-picture" src="@Ui.FileUrl(ReleaseBuilder.PathOf(sheet.Picture.Small))" alt="Page @sheet.Number" />
+            <p class="voice-words">@AudioRules.Words(sheet)</p>
+            @if (state.Old.Contains(sheet.Number))
+            {
+                <p class="form-info">The words of this page have changed since it was read. Please read it again.</p>
+            }
+            @if (recording)
+            {
+                <button type="button" class="button button-wide" disabled="@Busy" @onclick="StopAsync">Stop, that was it</button>
+                <p class="muted" role="status">Recording. Read the words above.</p>
+            }
+            else
+            {
+                @if (clip is not null)
+                {
+                    <audio controls preload="none" src="@Ui.FileUrl(ReleaseBuilder.PathOf(clip.Hash, clip.Type))" @key="clip.Hash"></audio>
+                }
+                <button type="button" class="button button-wide @(clip is null ? "" : "button-secondary")" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="StartAsync">@(clip is null ? "Record this page" : "Record it again")</button>
+                <label class="field"><span>Or choose a sound file (MP3, M4A, OGG, WebM)</span><input type="file" accept="audio/*" @ref="file" @onchange="FileAsync" /></label>
+                <div class="row">
+                    <button type="button" class="button button-secondary" disabled="@(at == 0)" @onclick="() => Go(at - 1)">Page before</button>
+                    <button type="button" class="button @(clip is null ? "button-secondary" : "")" disabled="@(at == pages.Count - 1)" @onclick="() => Go(at + 1)">Next page</button>
+                </div>
+            }
+        </section>
+        <ConfirmButton Label="Delete this voice" Question="All pages this voice has read are deleted. A copy that is in the app keeps them." ConfirmLabel="Yes, delete it" OnConfirm="DeleteAsync" />
+    </div>
+}
+else
+{
+    <div class="page">
+        <PageHeader BackHref="@($"books/kids/{BookId}")" BackLabel="The book" Eyebrow="@title.Name" Title="Voices and music" Description="Somebody reads each page aloud. Children hear it after you prepare and publish a new copy." />
+        <Notice Error="@Error" Message="@Message" />
+        @foreach (var v in voices)
+        {
+            <a class="card card-link" href="books/kids/@BookId/voices/@v.Voice.Id">
+                <strong>@v.Voice.Name</strong>
+                <span class="chip @(v.IsWhole ? "chip-live" : "chip-review")">@(v.IsWhole ? "Every page is read" : "Not whole yet")</span>
+                <p class="muted">@Progress(v)</p>
+            </a>
+        }
+        <section class="card" aria-labelledby="new">
+            <h2 id="new">A new voice</h2>
+            <div class="form">
+                <label class="field"><span>Who reads</span><input @bind="name" maxlength="@KidsVoice.MaxName" placeholder="Grandpa" /></label>
+                <p class="muted">Children read this name. A family name isn't needed.</p>
+                <label class="checkbox"><input type="checkbox" @bind="agrees" />This person agrees to be heard in the app</label>
+                <button type="button" class="button" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="AddAsync">Start reading</button>
+            </div>
+        </section>
+        <section class="card" aria-labelledby="music">
+            <h2 id="music">Music below the voice</h2>
+            <div class="form">
+                <label class="field">
+                    <span>Music</span>
+                    <select value="@title.MusicId" @onchange="MusicAsync">
+                        <option value="">None</option>
+                        @foreach (var sound in sounds)
+                        {
+                            <option value="@sound.Id">@sound.Name</option>
+                        }
+                    </select>
+                </label>
+                <a href="books/kids/music">Add music</a>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid BookId { get; set; }
+    [Parameter] public Guid? VoiceId { get; set; }
+
+    private bool loaded, recording, agrees;
+    private KidsTitle? title;
+    private IReadOnlyList<KidsPage> pages = [];
+    private List<VoiceState> voices = [];
+    private List<KidsSound> sounds = [];
+    private string name = "";
+    private int at;
+    private Guid? shown;
+    private ElementReference file;
+
+    private VoiceState? Chosen => voices.FirstOrDefault(v => v.Voice.Id == VoiceId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+        if (Chosen is { } state && shown != VoiceId)
+        {
+            // Begin where there is something left to read.
+            at = Math.Max(0, pages.ToList().FindIndex(p => state.Missing.Contains(p.Number) || state.Old.Contains(p.Number)));
+        }
+
+        shown = VoiceId;
+    }
+
+    private async Task LoadAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var shelf = await scope.ServiceProvider.GetRequiredService<TitleService>().FindAsync(BookId);
+        title = shelf?.Title;
+        if (title is not null && (shelf!.Waiting ?? shelf.InApp ?? shelf.TakenOut) is { } copy)
+        {
+            pages = JsonSerializer.Deserialize<ReleaseContent>(copy.ContentJson, ShopJson.Options)!.Pages;
+            var service = scope.ServiceProvider.GetRequiredService<VoiceService>();
+            (voices, sounds) = (await service.VoicesAsync(title.Id, pages), await service.SoundsAsync());
+        }
+
+        loaded = true;
+    }
+
+    private static string Progress(VoiceState v) =>
+        v.IsWhole ? $"All {v.Clips.Count} pages are read."
+        : string.Join(" ", new[] { v.Missing.Count > 0 ? $"Still to read: page {string.Join(", ", v.Missing)}." : "", v.Old.Count > 0 ? $"The words changed: page {string.Join(", ", v.Old)}." : "" }).Trim();
+
+    private void Go(int page) => (at, Error, Message) = (page, null, null);
+
+    private async Task AddAsync()
+    {
+        var by = await UserNameAsync();
+        KidsVoice? voice = null;
+        if (await ActAsync(async sp => voice = await sp.GetRequiredService<VoiceService>().AddVoiceAsync(title!.Id, name, agrees, by)))
+        {
+            (name, agrees) = ("", false);
+            Navigation.NavigateTo($"books/kids/{BookId}/voices/{voice!.Id}");
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        (Error, Message) = (null, null);
+        switch (await JS.InvokeAsync<string>("bookStudio.sound.start", TimeSpan.FromMinutes(2)))
+        {
+            case "on": recording = true; break;
+            case "no": Error = "The browser has no leave to use the microphone. Allow it in the browser's settings for this page, then try again."; break;
+            default: Error = "This browser can't record. Choose a sound file instead."; break;
+        }
+    }
+
+    private async Task StopAsync()
+    {
+        recording = false;
+        await KeepAsync(await JS.InvokeAsync<int>("bookStudio.sound.stop"));
+    }
+
+    private async Task FileAsync(ChangeEventArgs e)
+    {
+        if (await JS.InvokeAsync<int>("bookStudio.sound.file", file) is var ms)
+        {
+            await KeepAsync(ms);
+        }
+    }
+
+    private async Task KeepAsync(int ms)
+    {
+        var sheet = pages[at];
+        if (await ActAsync(async sp => await sp.GetRequiredService<VoiceService>().SaveClipAsync(VoiceId!.Value, sheet.Number, AudioRules.Words(sheet), await JS.TakeAsync(ms)), $"Page {sheet.Number} is kept. Listen to it, or go on."))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task MusicAsync(ChangeEventArgs e)
+    {
+        var sound = Guid.TryParse(e.Value?.ToString(), out var id) ? id : (Guid?)null;
+        await ActAsync(sp => sp.GetRequiredService<VoiceService>().SetMusicAsync(title!.Id, sound), "Saved. It comes with the next copy.");
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (await ActAsync(sp => sp.GetRequiredService<VoiceService>().DeleteVoiceAsync(VoiceId!.Value)))
+        {
+            Navigation.NavigateTo($"books/kids/{BookId}/voices");
+        }
+    }
+}

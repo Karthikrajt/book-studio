@@ -14,7 +14,7 @@ public static class LibraryApi
     private const int PageSize = 24, RowSize = 10;
 
     /// <summary>What a list shows of a book.</summary>
-    internal sealed record Card(Guid Id, string Kind, string Name, string Language, int AgeFrom, int AgeTo, string Cover);
+    internal sealed record Card(Guid Id, string Kind, string Name, string Language, int AgeFrom, int AgeTo, string Cover, bool Voice);
 
     public static void MapKidsLibrary(this IEndpointRouteBuilder api)
     {
@@ -28,8 +28,8 @@ public static class LibraryApi
     internal static IQueryable<Release> InApp(KidsDbContext db) => db.Releases.AsNoTracking().Where(r => r.State == ReleaseState.Published);
 
     internal static async Task<List<Card>> CardsAsync(IQueryable<Release> releases, CancellationToken cancellationToken) =>
-        [.. (await releases.Select(r => new { r.TitleId, r.Kind, r.Name, r.Language, r.AgeFrom, r.AgeTo, r.Cover }).ToListAsync(cancellationToken))
-            .Select(r => new Card(r.TitleId, Word(r.Kind), r.Name, r.Language, r.AgeFrom, r.AgeTo, r.Cover))];
+        [.. (await releases.Select(r => new { r.TitleId, r.Kind, r.Name, r.Language, r.AgeFrom, r.AgeTo, r.Cover, r.HasVoice }).ToListAsync(cancellationToken))
+            .Select(r => new Card(r.TitleId, Word(r.Kind), r.Name, r.Language, r.AgeFrom, r.AgeTo, r.Cover, r.HasVoice))];
 
     private static string Word(TitleKind kind) => kind.ToString().ToLowerInvariant();
 
@@ -68,7 +68,7 @@ public static class LibraryApi
         return Answer(http, new { Rows = full });
     }
 
-    private static async Task<IResult> BooksAsync(string? kind, int? age, string? language, string? q, int? page, HttpContext http, KidsDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> BooksAsync(string? kind, int? age, string? language, string? q, bool? voice, int? page, HttpContext http, KidsDbContext db, CancellationToken cancellationToken)
     {
         var books = InApp(db);
         if (!string.IsNullOrEmpty(kind))
@@ -91,6 +91,11 @@ public static class LibraryApi
         if (!string.IsNullOrEmpty(language))
         {
             books = books.Where(r => r.Language == language);
+        }
+
+        if (voice == true)
+        {
+            books = books.Where(r => r.HasVoice);
         }
 
         if (!string.IsNullOrWhiteSpace(q))
@@ -118,26 +123,26 @@ public static class LibraryApi
         var content = JsonSerializer.Deserialize<ReleaseContent>(release.ContentJson, ShopJson.Options)!;
         return Answer(http, new
         {
-            Id = id, Release = release.Number, Kind = Word(release.Kind), release.Name, release.Blurb, release.Language, release.AgeFrom, release.AgeTo, Languages = languages, content.Ai, content.Cover, Pages = content.Pages.Select(p => new { p.Number, p.Heading, p.Text, p.Picture, Layout = p.Layout?.ToLowerInvariant(), Motion = p.Motion?.ToLowerInvariant(), Spots = p.Spots?.Select(s => new { s.X, s.Y, s.R, Kind = s.Kind.ToString().ToLowerInvariant(), s.Label, s.Say, s.Page }) }), content.Bytes,
+            Id = id, Release = release.Number, Kind = Word(release.Kind), release.Name, release.Blurb, release.Language, release.AgeFrom, release.AgeTo, Languages = languages, content.Ai, content.Cover, Pages = content.Pages.Select(p => new { p.Number, p.Heading, p.Text, p.Picture, Layout = p.Layout?.ToLowerInvariant(), Motion = p.Motion?.ToLowerInvariant(), Spots = p.Spots?.Select(s => new { s.X, s.Y, s.R, Kind = s.Kind.ToString().ToLowerInvariant(), s.Label, s.Say, s.Page }), Drawing = p.Drawing is { } d ? new { d.Lines, d.Map, d.Width, d.Height, d.Areas } : null }), content.Bytes, content.Voices, content.Music,
         });
     }
 
-    /// <summary>A picture of a book that is in the app. A phone in the middle of the copy before may finish it, unless that copy was taken out.</summary>
+    /// <summary>A picture or sound of a book that is in the app. A phone in the middle of the copy before may finish it, unless that copy was taken out.</summary>
     private static async Task<IResult> FileAsync(string hash, HttpContext http, KidsDbContext db, IFileStore files, CancellationToken cancellationToken)
     {
-        if (!ReleaseBuilder.IsHash(hash)
-            || !await db.ReleaseFiles.AnyAsync(f => f.Hash == hash && db.Releases.Any(r => r.Id == f.ReleaseId && (r.State == ReleaseState.Published || (r.State == ReleaseState.Replaced && r.PublishedAt != null && r.WithdrawnAt == null))), cancellationToken)
-            || !files.Exists(ReleaseBuilder.PathOf(hash)))
+        var type = !ReleaseBuilder.IsHash(hash) ? null : await db.ReleaseFiles.Where(f => f.Hash == hash && db.Releases.Any(r => r.Id == f.ReleaseId && (r.State == ReleaseState.Published || (r.State == ReleaseState.Replaced && r.PublishedAt != null && r.WithdrawnAt == null))))
+            .Select(f => f.Type).FirstOrDefaultAsync(cancellationToken);
+        if (type is null || !files.Exists(ReleaseBuilder.PathOf(hash, type)))
         {
-            return KidsApi.Problem(StatusCodes.Status404NotFound, "gone", "This picture isn't in the app any more.");
+            return KidsApi.Problem(StatusCodes.Status404NotFound, "gone", "This file isn't in the app any more.");
         }
 
         http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-        return Results.File(files.FullPath(ReleaseBuilder.PathOf(hash)), "image/webp");
+        return Results.File(files.FullPath(ReleaseBuilder.PathOf(hash, type)), type, enableRangeProcessing: true);
     }
 
     /// <summary>An answer with its fingerprint: a phone that has it already gets "nothing new" instead of all of it.</summary>
-    private static IResult Answer(HttpContext http, object answer)
+    internal static IResult Answer(HttpContext http, object answer)
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(answer, ShopJson.Options);
         var tag = $"\"{Convert.ToHexStringLower(SHA256.HashData(json))[..32]}\"";

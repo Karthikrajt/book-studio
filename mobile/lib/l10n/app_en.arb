@@ -89,6 +89,112 @@
   "language": "Language",
   "found": "You found it: {thing}!",
   "done": "Done",
+  "hearPlay": "Play",
+  "hearPause": "Pause",
+  "hearStuck": "This page isn't on the phone yet. Try again when there is a network.",
+  "hearNoVoice": "This phone has no voice for this language. You can read the book instead.",
+  "hearEnd": "The end. Sleep well, or hear it once more.",
+  "hearSettings": "Voice and sound",
+  "hearVoice": "Who reads",
+  "hearPhone": "The phone",
+  "hearAi": "{name} (computer voice)",
+  "hearSpeed": "How fast",
+  "hearSlow": "Slow",
+  "hearNormal": "Normal",
+  "hearFast": "Fast",
+  "hearVoiceVolume": "Voice",
+  "hearMusicVolume": "Music",
+  "hearSleep": "Stop by itself",
+  "hearMinutes": "After {count} minutes",
+  "hearTillEnd": "At the end of the story",
+  "hearLeave": "Stop listening",
+  "toolFill": "Fill",
+  "toolBrush": "Brush",
+  "toolPencil": "Pencil",
+  "toolMarker": "Marker",
+  "toolRubber": "Rubber",
+  "undo": "Undo",
+  "redo": "Do it again",
+  "startAgain": "Start again",
+  "startAgainAsk": "Take all colours off this page?",
+  "startAgainYes": "Yes, start again",
+  "pictureDone": "Done",
+  "lineSize": "Line {count}",
+  "otherColour": "Another colour",
+  "takeColour": "Take this colour",
+  "wellDone": "What a picture!",
+  "savePicture": "Save as a photo",
+  "savedPicture": "The picture is with your photos.",
+  "savePictureFailed": "It didn't work. Is there room on the phone, and may the app add photos?",
+  "goOnColouring": "Go on colouring",
+  "morePages": "More pages",
+  "choosePage": "Choose a page",
+  "colourPage": "Page {number}",
+  "pageNotHere": "This page isn't on the phone yet. Try again when there is a network.",
+  "saveTrouble": "The phone has no room left. Your last changes aren't saved.",
+  "cRed": "Red",
+  "cOrange": "Orange",
+  "cYellow": "Yellow",
+  "cLightGreen": "Light green",
+  "cGreen": "Green",
+  "cTurquoise": "Turquoise",
+  "cSky": "Light blue",
+  "cBlue": "Blue",
+  "cPurple": "Purple",
+  "cPink": "Pink",
+  "cSkin": "Peach",
+  "cBrown": "Brown",
+  "cGrey": "Grey",
+  "cBlack": "Black",
+  "startAgainNo": "No, keep it",
+  "playAgain": "Play again",
+  "moreGames": "More games",
+  "gameDone": "Well done!",
+  "starsWon": "{count, plural, =1{1 star} other{{count} stars}}",
+  "hint": "Help me",
+  "sayAgain": "Say it again",
+  "gameGone": "This game isn't here any more.",
+  "noGamesYet": "The games come when the phone is online.",
+  "playThis": "Play this",
+  "doJigsaw": "Put the picture together.",
+  "doPictures": "Find the same pictures.",
+  "doWords": "Which word belongs to which picture?",
+  "doMemory": "Turn two cards. Find the pairs.",
+  "doHidden": "Find the hidden things.",
+  "doMaze": "Find the way to the star.",
+  "doSort": "Put everything where it belongs.",
+  "doChallenge": "{count} games in a row!",
+  "askCount": "How many are there?",
+  "askMissing": "Which number is missing?",
+  "askLetter": "Find the letter {name}",
+  "askSmall": "Find the small {name}",
+  "askNext": "What comes after {name}?",
+  "askShape": "Find the {name}",
+  "askColor": "Find the {name} one",
+  "shapeCircle": "circle",
+  "shapeSquare": "square",
+  "shapeTriangle": "triangle",
+  "shapeStar": "star",
+  "shapeHeart": "heart",
+  "shapeDrop": "drop",
+  "colorRed": "red",
+  "colorBlue": "blue",
+  "colorGreen": "green",
+  "colorYellow": "yellow",
+  "colorOrange": "orange",
+  "colorPink": "pink",
+  "piece": "Piece {number}",
+  "place": "Place {number}",
+  "card": "Card {number}",
+  "cardOpen": "Card {number}: {name}",
+  "pictureNumber": "Picture {number}",
+  "goLeft": "Left",
+  "goRight": "Right",
+  "goUp": "Up",
+  "goDown": "Down",
+  "questionOf": "Question {page} of {pages}",
+  "gameOf": "Game {page} of {pages}",
+  "nextGame": "Next game",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -148,6 +254,141 @@
     "placeholders": {
       "thing": {
         "type": "String"
+      }
+    }
+  },
+  "@hearAi": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@hearMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@lineSize": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@colourPage": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@starsWon": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@doChallenge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@askLetter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askSmall": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askShape": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@askColor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@piece": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@place": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@card": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@cardOpen": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@pictureNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "@questionOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "@gameOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
       }
     }
   }

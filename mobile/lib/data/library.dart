@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'database.dart';
 import 'pictures.dart';
+import '../play/game.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -114,6 +115,18 @@ class Spot {
   final int? page;
 }
 
+/// What it takes to colour a page: its lines, and the map of its areas.
+class Drawing {
+  Drawing.fromJson(Json json)
+    : lines = json['lines'] as String,
+      map = json['map'] as String,
+      width = json['width'] as int,
+      height = json['height'] as int;
+
+  final String lines, map;
+  final int width, height;
+}
+
 class BookPage {
   BookPage.fromJson(Json json)
     : number = json['number'] as int,
@@ -125,7 +138,14 @@ class BookPage {
         for (final spot in json['spots'] as List? ?? const [])
           ?Spot.of(spot as Json),
       ],
+      drawing = switch (json['drawing']) {
+        final Json drawing => Drawing.fromJson(drawing),
+        _ => null,
+      },
       picture = PagePicture.fromJson(json['picture'] as Json);
+
+  /// What is read aloud, the same as in the studio.
+  late final words = '${heading ?? ''}\n$text'.trim();
 
   final int number;
   final String? heading;
@@ -135,7 +155,27 @@ class BookPage {
   /// How the picture moves when the page opens. A movement this app doesn't know is none.
   final String? motion;
   final List<Spot> spots;
+
+  /// Only on a page to colour.
+  final Drawing? drawing;
   final PagePicture picture;
+}
+
+/// Somebody who reads a book aloud: a sound for each page with words.
+class Voice {
+  Voice.fromJson(Json json)
+    : id = json['id'] as String,
+      name = json['name'] as String,
+      ai = json['ai'] == true,
+      clips = {
+        for (final clip in json['clips'] as List)
+          if (clip case {'page': final int page, 'file': final String file})
+            page: file,
+      };
+
+  final String id, name;
+  final bool ai;
+  final Map<int, String> clips;
 }
 
 /// One fixed copy of a book, as the owner published it.
@@ -159,6 +199,11 @@ class Book {
             language: id,
       },
       cover = PagePicture.fromJson(json['cover'] as Json),
+      voices = [
+        for (final voice in json['voices'] as List? ?? const [])
+          Voice.fromJson(voice as Json),
+      ],
+      music = json['music'] as String?,
       pages = [
         for (final page in json['pages'] as List)
           BookPage.fromJson(page as Json),
@@ -169,15 +214,35 @@ class Book {
   final BookKind kind;
   final PagePicture cover;
   final List<BookPage> pages;
+  final List<Voice> voices;
+
+  /// A sound that plays quietly below the voice.
+  final String? music;
+
+  bool get hasWords =>
+      kind != BookKind.colouring && pages.any((p) => p.words.isNotEmpty);
+
+  Iterable<String> get sounds => [
+    for (final voice in voices) ...voice.clips.values,
+    ?music,
+  ];
 
   /// The same book in other languages.
   final Map<String, String> languages;
 
-  /// Everything the reader shows.
+  bool get canColour => pages.any((p) => p.drawing != null);
+
+  /// Everything the reader or the canvas shows.
   Iterable<String> get pictures sync* {
     yield cover.large;
     for (final page in pages) {
-      yield page.picture.large;
+      if (page.drawing case final drawing?) {
+        yield page.picture.small;
+        yield drawing.lines;
+        yield drawing.map;
+      } else {
+        yield page.picture.large;
+      }
     }
   }
 }
@@ -293,20 +358,26 @@ class Kept<T> extends Cubit<Shown<T>> {
 
 /// One kind of books, page after page. Only the first page is kept for a day without a network.
 class BooksOfAKind extends Kept<BookList> {
-  BooksOfAKind(Library library, String kind, {int? age, String words = ''})
-    : _searches = words.isNotEmpty,
-      super(
-        library,
-        Uri(
-          path: '/books',
-          queryParameters: {
-            'kind': kind,
-            if (age != null) 'age': '$age',
-            if (words.isNotEmpty) 'q': words,
-          },
-        ).toString(),
-        BookList.fromJson,
-      );
+  BooksOfAKind(
+    Library library,
+    String kind, {
+    int? age,
+    String words = '',
+    bool voice = false,
+  }) : _searches = words.isNotEmpty,
+       super(
+         library,
+         Uri(
+           path: '/books',
+           queryParameters: {
+             'kind': kind,
+             if (voice) 'voice': 'true',
+             if (age != null) 'age': '$age',
+             if (words.isNotEmpty) 'q': words,
+           },
+         ).toString(),
+         BookList.fromJson,
+       );
 
   final bool _searches;
 
@@ -375,11 +446,23 @@ class Library {
 
   late final home = Kept(this, '/home', BookRow.list);
   late final stories = BooksOfAKind(this, 'story');
+  late final recorded = BooksOfAKind(this, 'story', voice: true);
   late final colouring = BooksOfAKind(this, 'colouring');
 
   /// Books for an age, or with these words in their name.
-  BooksOfAKind some(String kind, {int? age, String words = ''}) =>
-      BooksOfAKind(this, kind, age: age, words: words);
+  BooksOfAKind some(
+    String kind, {
+    int? age,
+    String words = '',
+    bool voice = false,
+  }) => BooksOfAKind(this, kind, age: age, words: words, voice: voice);
+
+  late final games = Kept(
+    this,
+    '/activities',
+    (Json json) => GameCard.list(json['games']),
+  );
+  Kept<Game> game(String id) => Kept(this, '/activities/$id', Game.fromJson);
 
   OneBook book(String id) => OneBook(this, id);
 }

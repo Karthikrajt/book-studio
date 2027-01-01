@@ -16,11 +16,12 @@ namespace BookStudio.Infrastructure.Kids;
 
 /// <summary>Makes the fixed copy of a book for the kids' app: its words, and its pictures in sizes for phones. It runs in
 /// the worker, one book at a time. Book Studio's own tables and files are only read.</summary>
-public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio, IFileStore files, StoryGenerator stories, TimeProvider clock)
+public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio, IFileStore files, StoryGenerator stories, VoiceService voices, TimeProvider clock)
 {
+    private const string Picture = "image/webp", Drawing = "image/png";
     private const int SmallPage = 1080, LargePage = 1600, SmallCover = 400, LargeCover = 1080, ComicDpi = 150;
 
-    public static string PathOf(string hash) => $"kids/files/{hash[..2]}/{hash}.webp";
+    public static string PathOf(string hash, string type = Picture) => $"kids/files/{hash[..2]}/{hash}.{AudioRules.Extension(type)}";
 
     public static bool IsHash(string text) => text.Length == 64 && text.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f');
 
@@ -44,7 +45,7 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
         }
 
         var version = book!.CurrentVersion!;
-        var made = new Dictionary<string, int>();
+        var made = new Dictionary<string, (int Bytes, string Type)>();
         var pages = new List<KidsPage>();
         int? story = null;
         var extras = await db.PageExtras.AsNoTracking().Where(e => e.TitleId == titleId).ToDictionaryAsync(e => e.PageNumber, cancellationToken);
@@ -62,7 +63,7 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
                 heading = Clean(version.StoryParts.FirstOrDefault(p => p.Number == story)?.Title);
             }
 
-            pages.Add(WithExtras(new KidsPage(pages.Count + 1, heading, words, await PictureAsync(picture, SmallPage, LargePage, made, cancellationToken)), extras.GetValueOrDefault(pages.Count + 1), version.Pages.Count));
+            pages.Add(WithExtras(new KidsPage(pages.Count + 1, heading, words, await PictureAsync(picture, SmallPage, LargePage, made, cancellationToken)), extras.GetValueOrDefault(pages.Count + 1), version.Pages.Count) with { Drawing = title.Kind == TitleKind.Colouring ? await DrawingAsync(picture, made, cancellationToken) : null });
         }
 
         if (pages.Count == 0)
@@ -78,11 +79,12 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
 
         var cover = await PictureAsync(await files.ReadAsync(front, cancellationToken), SmallCover, LargeCover, made, cancellationToken);
         var ai = Clean(book.Listings.Select(l => l.AiDisclosure.Statement).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s))) ?? "Made with the help of AI and checked by a person.";
-        var json = JsonSerializer.Serialize(new ReleaseContent(ai, cover, pages, made.Values.Sum(b => (long)b)), ShopJson.Options);
+        var (read, music) = await SoundAsync(title, pages, made, cancellationToken);
+        var json = JsonSerializer.Serialize(new ReleaseContent(ai, cover, pages, made.Values.Sum(f => (long)f.Bytes), read.Count == 0 ? null : read, music), ShopJson.Options);
         var release = new Release
         {
             TitleId = title.Id, BookVersionNumber = version.Number, Kind = title.Kind, Name = title.Name, Blurb = title.Blurb, Language = book.Language, AgeFrom = title.AgeFrom, AgeTo = title.AgeTo,
-            Cover = cover.Small, ContentJson = json, PreparedAt = clock.GetUtcNow(), PreparedBy = by,
+            HasVoice = read.Count > 0, Cover = cover.Small, ContentJson = json, PreparedAt = clock.GetUtcNow(), PreparedBy = by,
         };
         release.ContentHash = Hash(System.Text.Encoding.UTF8.GetBytes($"{release.Name}\n{release.Blurb}\n{release.Language}\n{release.AgeFrom}-{release.AgeTo}\n{json}"));
         await SaveAsync(release, asked, made, cancellationToken);
@@ -105,9 +107,33 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
             };
     }
 
-    private async Task SaveAsync(Release release, DateTimeOffset asked, Dictionary<string, int> made, CancellationToken cancellationToken)
+    /// <summary>The voices that read every page as it is now, and the music.</summary>
+    private async Task<(List<KidsNarration> Voices, string? Music)> SoundAsync(KidsTitle title, List<KidsPage> pages, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
     {
-        List<string> unused = [];
+        var read = new List<KidsNarration>();
+        foreach (var state in (await voices.VoicesAsync(title.Id, pages, cancellationToken)).Where(v => v.IsWhole && v.Clips.Count > 0))
+        {
+            var clips = state.Clips.Values.Where(c => c.PageNumber <= pages.Count && AudioRules.Words(pages[c.PageNumber - 1]).Length > 0).OrderBy(c => c.PageNumber).ToList();
+            foreach (var clip in clips)
+            {
+                made[clip.Hash] = (clip.Bytes, clip.Type);
+            }
+
+            read.Add(new KidsNarration(state.Voice.Id, state.Voice.Name, state.Voice.Ai, [.. clips.Select(c => new KidsClip(c.PageNumber, c.Hash, c.Ms))]));
+        }
+
+        if (read.Count == 0 || await db.Sounds.AsNoTracking().FirstOrDefaultAsync(s => s.Id == title.MusicId, cancellationToken) is not { } sound)
+        {
+            return (read, null);
+        }
+
+        made[sound.Hash] = (sound.Bytes, sound.Type);
+        return (read, sound.Hash);
+    }
+
+    private async Task SaveAsync(Release release, DateTimeOffset asked, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string> unused = [];
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
             // Whoever sets the mark back to "not preparing" may save: the owner can't have asked again in between.
@@ -118,18 +144,22 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
 
             // A copy nobody published makes room for the new one.
             var old = db.Releases.Where(r => r.TitleId == release.TitleId && r.State == ReleaseState.InReview);
-            unused = await db.ReleaseFiles.Where(f => old.Any(r => r.Id == f.ReleaseId)).Select(f => f.Hash).ToListAsync(cancellationToken);
+            unused = (await db.ReleaseFiles.Where(f => (f.Type == Picture || f.Type == Drawing) && old.Any(r => r.Id == f.ReleaseId)).Select(f => new { f.Hash, f.Type }).ToListAsync(cancellationToken)).ToDictionary(f => f.Hash, f => f.Type);
             await old.ExecuteDeleteAsync(cancellationToken);
             release.Number = (await db.Releases.Where(r => r.TitleId == release.TitleId).MaxAsync(r => (int?)r.Number, cancellationToken) ?? 0) + 1;
             db.Releases.Add(release);
             await db.SaveChangesAsync(cancellationToken);
-            db.ReleaseFiles.AddRange(made.Select(m => new ReleaseFile { ReleaseId = release.Id, Hash = m.Key, Bytes = m.Value }));
+            db.ReleaseFiles.AddRange(made.Select(m => new ReleaseFile { ReleaseId = release.Id, Hash = m.Key, Bytes = m.Value.Bytes, Type = m.Value.Type }));
             await db.SaveChangesAsync(cancellationToken);
-            unused = [.. unused.Except(await db.ReleaseFiles.Where(f => unused.Contains(f.Hash)).Select(f => f.Hash).ToListAsync(cancellationToken))];
+            var gone = unused.Keys.ToList();
+            (await db.ReleaseFiles.Where(f => gone.Contains(f.Hash)).Select(f => f.Hash).ToListAsync(cancellationToken)).ForEach(hash => unused.Remove(hash));
             await transaction.CommitAsync(cancellationToken);
         }
 
-        unused.ForEach(hash => files.Delete(PathOf(hash)));
+        foreach (var (hash, type) in unused)
+        {
+            files.Delete(PathOf(hash, type));
+        }
     }
 
     private async Task<(string Words, byte[] Picture)> PageAsync(Book book, Page page, CancellationToken cancellationToken)
@@ -150,22 +180,29 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
         return ((BookTypes.IsStory(book.Type) ? page.Text : page.Fact ?? "").Trim(), await files.ReadAsync(image.FilePath, cancellationToken));
     }
 
-    private async Task<KidsPicture> PictureAsync(byte[] picture, int small, int large, Dictionary<string, int> made, CancellationToken cancellationToken)
+    private async Task<KidsPicture> PictureAsync(byte[] picture, int small, int large, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
     {
         var (width, height) = ColourPicture.Size(picture);
         var scale = Math.Min(1, large / (float)Math.Max(width, height));
-        return new KidsPicture(await KeepAsync(WebPicture.From(picture, small)), await KeepAsync(WebPicture.From(picture, large)), (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
+        return new KidsPicture(await KeepAsync(WebPicture.From(picture, small), Picture, made, cancellationToken), await KeepAsync(WebPicture.From(picture, large), Picture, made, cancellationToken), (int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
+    }
 
-        async Task<string> KeepAsync(byte[] file)
+    /// <summary>A page to colour, without losing anything: each dot of the map counts.</summary>
+    private async Task<KidsDrawing> DrawingAsync(byte[] picture, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
+    {
+        var map = AreaMap.Of(picture);
+        return new KidsDrawing(await KeepAsync(map.LinesPng(), Drawing, made, cancellationToken), await KeepAsync(map.MapPng(), Drawing, made, cancellationToken), map.Lines.Width, map.Lines.Height, map.Areas, (int)Math.Round(map.Largest * 100));
+    }
+
+    private async Task<string> KeepAsync(byte[] file, string type, Dictionary<string, (int Bytes, string Type)> made, CancellationToken cancellationToken)
+    {
+        var hash = Hash(file);
+        if (made.TryAdd(hash, (file.Length, type)) && !files.Exists(PathOf(hash, type)))
         {
-            var hash = Hash(file);
-            if (made.TryAdd(hash, file.Length) && !files.Exists(PathOf(hash)))
-            {
-                await files.SaveAsync(PathOf(hash), file, cancellationToken);
-            }
-
-            return hash;
+            await files.SaveAsync(PathOf(hash, type), file, cancellationToken);
         }
+
+        return hash;
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

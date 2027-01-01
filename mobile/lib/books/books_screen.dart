@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/library.dart';
 import '../data/my_shelf.dart';
+import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
 import '../parts/part_screen.dart';
+import '../draw/own_pictures.dart';
 import 'book_screen.dart';
 import 'shelf.dart';
 
@@ -30,7 +32,16 @@ class _BooksScreenState extends State<BooksScreen> {
   bool _searching = false;
 
   bool get _colours => widget.part == Part.colour;
-  BooksOfAKind get _all => _colours ? _library.colouring : _library.stories;
+  bool get _toHear => widget.part == Part.listen;
+
+  /// Without the phone's own voice only recorded stories can be heard.
+  late final _recorded =
+      _toHear && !context.read<SettingsCubit>().state.phoneVoice;
+  BooksOfAKind get _all => _colours
+      ? _library.colouring
+      : _recorded
+      ? _library.recorded
+      : _library.stories;
   bool get _isAll => _age == null && _words.isEmpty;
 
   @override
@@ -56,6 +67,7 @@ class _BooksScreenState extends State<BooksScreen> {
               _colours ? 'colouring' : 'story',
               age: age,
               words: words,
+              voice: _recorded,
             );
     });
     _books.refresh();
@@ -77,7 +89,7 @@ class _BooksScreenState extends State<BooksScreen> {
         final width = MediaQuery.sizeOf(context).width;
         final beside = (width / 190).floor().clamp(2, 6);
         final rows = (books.length / beside).ceil();
-        final before = _isAll
+        final before = _isAll && !_toHear
             ? shelf.readBefore().where((b) => mine(b.kind)).take(10).toList()
             : const <BookCard>[];
         final safe = MediaQuery.paddingOf(context);
@@ -98,7 +110,9 @@ class _BooksScreenState extends State<BooksScreen> {
                             header: true,
                             child: Text(
                               part.title(words),
-                              style: text.headlineMedium,
+                              style: text.headlineMedium?.copyWith(
+                                color: part.onGround,
+                              ),
                             ),
                           ),
                         ),
@@ -165,7 +179,10 @@ class _BooksScreenState extends State<BooksScreen> {
                         onTry: () => _books.refresh(now: true),
                       ),
                     if (none) ...[
-                      Text(words.nothingFound, style: text.bodyLarge),
+                      Text(
+                        words.nothingFound,
+                        style: text.bodyLarge?.copyWith(color: part.onGround),
+                      ),
                       const SizedBox(height: 12),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
@@ -182,7 +199,8 @@ class _BooksScreenState extends State<BooksScreen> {
                         ),
                       ),
                     ],
-                    if (_isAll)
+                    if (_isAll && _colours) const OwnPictures(),
+                    if (_isAll && !_recorded)
                       for (final (title, some) in [
                         (
                           words.carryOn,
@@ -191,8 +209,13 @@ class _BooksScreenState extends State<BooksScreen> {
                         (words.hearts, shelf.hearts(mine)),
                       ])
                         if (some.isNotEmpty)
-                          ShelfRow(title: title, books: some.take(10).toList()),
+                          ShelfRow(
+                            title: title,
+                            books: some.take(10).toList(),
+                            toHear: _toHear,
+                          ),
                     if (_isAll &&
+                        !_recorded &&
                         (shelf.hearts(mine).isNotEmpty ||
                             shelf.carryOn().any((b) => mine(b.kind))))
                       const SizedBox(height: 24),
@@ -218,7 +241,11 @@ class _BooksScreenState extends State<BooksScreen> {
                           )
                             Expanded(
                               child: i < books.length
-                                  ? StandingBook(book: books[i], lines: 3)
+                                  ? StandingBook(
+                                      book: books[i],
+                                      lines: 3,
+                                      toHear: _toHear,
+                                    )
                                   : const SizedBox(),
                             ),
                         ],

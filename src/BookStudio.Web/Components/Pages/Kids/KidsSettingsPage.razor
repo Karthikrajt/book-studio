@@ -1,0 +1,56 @@
+@page "/books/kids/settings"
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@inherits StudioPage
+
+<PageTitle>Settings · Kids app</PageTitle>
+
+<div class="page">
+    <PageHeader BackHref="books/kids" BackLabel="Kids app" Title="App settings" Description="Every phone asks for these when the app starts. No new app is needed." />
+    <Notice Error="@Error" Message="@Message" />
+    @if (settings is null)
+    {
+        <Skeleton Kind="lines" Count="4" Label="Loading the settings" />
+    }
+    else
+    {
+        <section class="card">
+            <div class="form">
+                <label class="checkbox"><input type="checkbox" @bind="settings.PhoneVoice" />The phone's own voice may read stories nobody has recorded</label>
+                <p class="muted">It is free and works without a network. How it sounds depends on the phone.</p>
+                <label class="field">
+                    <span>Signing in with Google, for grown-ups</span>
+                    <select @bind="settings.AccountRule">
+                        <option value="@AccountRule.Optional">Offered, nobody has to</option>
+                        <option value="@AccountRule.Off">Not offered</option>
+                    </select>
+                </label>
+                <label class="field"><span>Oldest app that may be used</span><input @bind="settings.MinAppVersion" placeholder="Empty: every one" inputmode="decimal" /></label>
+                <button type="button" class="button" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="SaveAsync">Save</button>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private KidsSettings? settings;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        settings = await scope.ServiceProvider.GetRequiredService<KidsSettingsStore>().GetAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        settings!.MinAppVersion = settings.MinAppVersion?.Trim() ?? "";
+        if (settings.MinAppVersion.Length > 0 && !Version.TryParse(settings.MinAppVersion, out _))
+        {
+            Error = "Write the version as numbers, such as 1.2.0, or leave it empty.";
+            return;
+        }
+
+        var by = await UserNameAsync();
+        await ActAsync(sp => sp.GetRequiredService<KidsSettingsStore>().SaveAsync(settings, by), "Saved. Phones ask for it at the next start, or within an hour.");
+    }
+}
