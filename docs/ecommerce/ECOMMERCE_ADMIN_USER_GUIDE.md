@@ -1,7 +1,8 @@
 # Online shop: guide for the owner and the team
 
 The admin portal is at **your address + `/admin`**. On a phone, the bar at the bottom has **Home, Orders,
-Products, Customers and Setup**; the buttons at the top of a page lead to its neighbours. On a computer the same menu stands at the left. Everyone
+Products, Customers and Setup**; the buttons at the top of a page lead to its neighbours. On a computer the same menu stands at the left. **Setup** opens one
+page with all settings in four groups: Your shop, Connections and email, Team and sign-in, and This device. Everyone
 sees only the pages their role allows.
 
 ## Getting in
