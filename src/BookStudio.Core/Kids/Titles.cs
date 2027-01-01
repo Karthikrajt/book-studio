@@ -117,7 +117,7 @@ public sealed record KidsPage(int Number, string? Heading, string Text, KidsPict
 public sealed record ReleaseContent(string Ai, KidsPicture Cover, IReadOnlyList<KidsPage> Pages, long Bytes);
 
 /// <summary>Something the owner asked for that can't be done, in words for the owner.</summary>
-public sealed class KidsRuleException(string message) : Exception(message);
+public sealed class KidsRuleException(string message) : InvalidOperationException(message);
 
 /// <summary>Which books may go into the kids' app, and how a copy moves. These rules come after the three gates and replace none.</summary>
 public static partial class ReleaseRules

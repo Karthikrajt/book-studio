@@ -59,15 +59,21 @@ public sealed partial class TitleService(KidsDbContext db, BookStudioDbContext s
         }
 
         var book = await AllowedAsync(bookId, cancellationToken);
-        var ages = ReleaseRules.Ages(book.AgeRange)!.Value;
-        var title = new KidsTitle
-        {
-            BookId = book.Id, OriginalBookId = book.EditionOfId ?? book.Id, Kind = ReleaseRules.KindOf(book.Type)!.Value, Name = Short(book.Title, KidsTitle.MaxName), Blurb = BlurbOf(book),
-            AgeFrom = ages.From, AgeTo = ages.To, AddedAt = clock.GetUtcNow(), AddedBy = by,
-        };
+        var title = Draft(book);
+        (title.AddedAt, title.AddedBy) = (clock.GetUtcNow(), by);
         db.Titles.Add(title);
         await db.SaveChangesAsync(cancellationToken);
         return title;
+    }
+
+    /// <summary>What the app would say about this book, filled in from the book. Nothing is saved.</summary>
+    public static KidsTitle Draft(Book book)
+    {
+        var (from, to) = ReleaseRules.Ages(book.AgeRange)!.Value;
+        return new KidsTitle
+        {
+            BookId = book.Id, OriginalBookId = book.EditionOfId ?? book.Id, Kind = ReleaseRules.KindOf(book.Type)!.Value, Name = Short(book.Title, KidsTitle.MaxName), Blurb = BlurbOf(book), AgeFrom = from, AgeTo = to,
+        };
     }
 
     /// <summary>Saves the details and has a new copy made. What is in the app stays as it is until the owner publishes the new copy.</summary>

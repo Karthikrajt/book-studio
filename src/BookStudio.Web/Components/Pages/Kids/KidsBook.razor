@@ -1,0 +1,198 @@
+@page "/books/kids/{BookId:guid}"
+@using System.Text.Json
+@using BookStudio.Core.Kids
+@using BookStudio.Infrastructure.Kids
+@using BookStudio.Infrastructure.Shop
+@inherits StudioPage
+
+<PageTitle>@(shelf?.Title?.Name ?? shelf?.Book.Title ?? "Book") · Kids app</PageTitle>
+
+@if (!loaded)
+{
+    <Skeleton />
+}
+else if (shelf is null)
+{
+    <div class="page">
+        <PageHeader BackHref="books/kids" BackLabel="Kids app" Title="Not here any more" />
+        <EmptyState IconName="books" Title="This book isn't in Book Studio" />
+    </div>
+}
+else
+{
+    var title = shelf.Title;
+    <div class="page">
+        <PageHeader BackHref="books/kids" BackLabel="Kids app" Eyebrow="@shelf.Book.TypeLabel" Title="@(title?.Name ?? shelf.Book.Title)">
+            <Info>
+                @if (shelf.InApp is { } live)
+                {
+                    <span class="chip chip-live">In the app</span>
+                    <p class="muted">Since @Ui.When(live.PublishedAt!.Value), published by @live.PublishedBy.</p>
+                }
+                else if (shelf.TakenOut is { } taken)
+                {
+                    <span class="chip chip-idle">Taken out</span>
+                    <p class="muted">@Ui.When(taken.WithdrawnAt!.Value): @taken.WithdrawnWhy</p>
+                }
+                else
+                {
+                    <span class="chip chip-idle">Not in the app</span>
+                }
+            </Info>
+        </PageHeader>
+
+        <Notice Error="@(Error ?? title?.Problem)" Message="@Message" />
+
+        @if (shelf.WhyNot is { } why)
+        {
+            <p class="form-info">@why</p>
+        }
+        else if (title is { PreparingSince: not null })
+        {
+            <section class="card" aria-busy="true">
+                <h2>Preparing the copy for phones</h2>
+                <p class="muted" role="status">This takes a minute or two. You can leave this page.</p>
+            </section>
+        }
+        else
+        {
+            @if (Look is { } look && content is not null)
+            {
+                <section class="card stack" aria-labelledby="look">
+                    <h2 id="look">@(shelf.Waiting is not null ? "Look at every page" : shelf.InApp is not null ? "This is what children see" : "The copy that was in the app")</h2>
+                    <div class="phone-strip" tabindex="0" role="group" aria-label="The book on a phone">
+                        <figure class="phone-page">
+                            <img src="@FileOf(content.Cover.Small)" alt="Cover" />
+                            <figcaption><strong>@look.Name</strong><p>@look.Blurb</p><p class="muted">Ages @look.AgeFrom to @look.AgeTo · @look.Language</p><p class="muted">@content.Ai</p></figcaption>
+                        </figure>
+                        @foreach (var sheet in content.Pages)
+                        {
+                            <figure class="phone-page">
+                                <img src="@FileOf(sheet.Picture.Small)" alt="Page @sheet.Number" loading="lazy" />
+                                <figcaption>
+                                    @if (sheet.Heading is not null)
+                                    {
+                                        <strong>@sheet.Heading</strong>
+                                    }
+                                    <p class="phone-words">@sheet.Text</p>
+                                    <p class="muted">@sheet.Number of @content.Pages.Count</p>
+                                </figcaption>
+                            </figure>
+                        }
+                    </div>
+                    @if (look.BookVersionNumber != shelf.Book.CurrentVersion?.Number)
+                    {
+                        <p class="form-info">The book has changed in Book Studio since this copy was made. Prepare a new copy to bring the change into the app.</p>
+                    }
+                    @if (look.State != ReleaseState.Published)
+                    {
+                        <label class="checkbox"><input type="checkbox" @bind="notInKdpSelect" />This book is not in KDP Select</label>
+                        <p class="muted">While a Kindle eBook is in KDP Select, Amazon allows its digital form nowhere else. You can see it on your KDP Bookshelf.</p>
+                        <button type="button" class="button button-wide" disabled="@(Busy || !notInKdpSelect)" aria-busy="@(Busy ? "true" : null)" @onclick="PublishAsync">@(look.State == ReleaseState.Withdrawn ? "Put it back in the app" : shelf.InApp is null ? "Approve and put in the app" : "Approve and replace the old copy")</button>
+                    }
+                    else
+                    {
+                        <label class="checkbox"><input type="checkbox" checked="@title!.Featured" @onchange="FeatureAsync" />Show it first on the home screen</label>
+                    }
+                </section>
+            }
+
+            <section class="card" aria-labelledby="details">
+                <h2 id="details">@(Look is null ? "Details for the app" : "Change something")</h2>
+                <div class="form">
+                    <label class="field"><span>Name</span><input @bind="name" maxlength="@KidsTitle.MaxName" /></label>
+                    <label class="field"><span>About the book, for parents</span><textarea @bind="blurb" rows="4" maxlength="@KidsTitle.MaxBlurb"></textarea></label>
+                    <div class="row">
+                        <label class="field"><span>From age</span><input type="number" min="0" max="18" inputmode="numeric" @bind="ageFrom" /></label>
+                        <label class="field"><span>To age</span><input type="number" min="0" max="18" inputmode="numeric" @bind="ageTo" /></label>
+                    </div>
+                    <p class="muted">Words and pictures come from the version you approved. Preparing a copy doesn't change what is in the app.</p>
+                    <button type="button" class="button @(Look is null ? "" : "button-secondary")" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="PrepareAsync">@(Look is null ? "Prepare the copy" : "Prepare a new copy")</button>
+                </div>
+            </section>
+        }
+
+        @if (shelf.InApp is not null)
+        {
+            <ConfirmButton Label="Take out of the app" Question="Children can't open this book any more, as soon as their phone asks again. You can put it back." ConfirmLabel="Yes, take it out" OnConfirm="TakeOutAsync" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid BookId { get; set; }
+
+    private bool loaded, notInKdpSelect, typed;
+    private KidsShelfBook? shelf;
+    private ReleaseContent? content;
+    private string name = "", blurb = "";
+    private int ageFrom, ageTo;
+
+    /// <summary>The copy to look at: the new one, or else the one children see, or the one taken out last.</summary>
+    private Release? Look => shelf?.Waiting ?? shelf?.InApp ?? shelf?.TakenOut;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using (var scope = ScopeFactory.CreateAsyncScope())
+        {
+            shelf = await scope.ServiceProvider.GetRequiredService<TitleService>().FindAsync(BookId);
+        }
+
+        content = Look is { } look ? JsonSerializer.Deserialize<ReleaseContent>(look.ContentJson, ShopJson.Options) : null;
+        if (shelf is not null && !typed)
+        {
+            var draft = shelf.Title ?? (shelf.WhyNot is null ? TitleService.Draft(shelf.Book) : null);
+            if (draft is not null)
+            {
+                (name, blurb, ageFrom, ageTo, typed) = (draft.Name, draft.Blurb, draft.AgeFrom, draft.AgeTo, true);
+            }
+        }
+
+        loaded = true;
+        PollWhile(() => shelf?.Title?.PreparingSince is not null, LoadAsync, 3);
+    }
+
+    private async Task PrepareAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(async sp =>
+        {
+            var titles = sp.GetRequiredService<TitleService>();
+            await titles.PrepareAsync((await titles.AddAsync(BookId, by)).Id, name, blurb, ageFrom, ageTo, by);
+        }))
+        {
+            notInKdpSelect = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task PublishAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<TitleService>().PublishAsync(Look!.Id, notInKdpSelect, by), "The book is in the app."))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task TakeOutAsync()
+    {
+        var by = await UserNameAsync();
+        if (await ActAsync(sp => sp.GetRequiredService<TitleService>().TakeOutAsync(shelf!.Title!.Id, $"Taken out by {by}", by), "The book is out of the app."))
+        {
+            notInKdpSelect = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task FeatureAsync(ChangeEventArgs e)
+    {
+        var on = e.Value is true;
+        await ActAsync(sp => sp.GetRequiredService<TitleService>().FeatureAsync(shelf!.Title!.Id, on), on ? "It is shown first now." : "It is in its normal place now.");
+        await LoadAsync();
+    }
+
+    private static string FileOf(string hash) => Ui.FileUrl(ReleaseBuilder.PathOf(hash));
+}

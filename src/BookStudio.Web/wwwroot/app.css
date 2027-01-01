@@ -3648,3 +3648,41 @@ a.journey-link:hover {
 .example-strip { display: grid; grid-template-columns: 1fr 26%; gap: 12px; align-items: center; }
 .example-words { display: grid; gap: 4px; min-width: 0; }
 .example-page img { display: block; width: 100%; aspect-ratio: auto; border: 1px solid var(--border); border-radius: 6px; background: #FFFFFF; }
+
+/* =========================================================================================================
+   Kids app: the pages of a copy side by side, each as wide as on a phone
+   ========================================================================================================= */
+.phone-strip {
+    display: flex;
+    gap: var(--space-3);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+}
+
+.phone-page {
+    flex: 0 0 min(280px, 78vw);
+    margin: 0;
+    scroll-snap-align: start;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--surface);
+}
+
+.phone-page img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    background: #fff;
+}
+
+.phone-page figcaption {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.phone-words {
+    white-space: pre-line;
+}
