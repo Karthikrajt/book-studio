@@ -208,6 +208,8 @@ D2 is answered and K2 is approved (2027-01-01); every later phase waits for its 
 
 ## K3: Content and studio
 
+The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-library/plan.md). Where it differs from the lines below, it wins.
+
 <a id="k3-01"></a>
 
 ### K3-01 Titles, categories and releases
