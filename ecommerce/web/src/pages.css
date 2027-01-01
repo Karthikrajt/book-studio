@@ -6,6 +6,9 @@
 .page h2::after { display: none; }
 .page-head { display: grid; justify-items: start; gap: 8px; margin-bottom: 24px; }
 .ways { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+/* The small way back of the lists and the products */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: -14px 0 4px; color: var(--soft); font-weight: 600; }
+.crumbs a { display: inline-flex; align-items: center; min-height: 48px; text-underline-offset: 4px; }
 .page-end { margin-top: 40px; }
 .page-head > p { max-width: 38em; color: var(--soft); }
 .page a:not(.button) { color: inherit; }
@@ -55,23 +58,34 @@
 .page details:not(.questions *) > summary { min-height: 48px; padding: 12px 0; font-weight: 800; cursor: pointer; }
 
 /* Lists of products */
-.filters { display: grid; gap: 6px; margin-bottom: 12px; }
-.filters .search { display: grid; gap: 6px; max-width: 520px; }
-.filters details > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end; gap: 14px; padding: 6px 0 12px; }
-.filters summary b { margin-left: 8px; padding: 2px 9px; border-radius: 10px; background: var(--sun); }
-.found { margin-bottom: 14px; color: var(--soft); font-weight: 700; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 16px; }
+.filters { display: grid; gap: 14px; margin-bottom: 10px; }
+.filters .search { position: relative; max-width: 620px; }
+.filters .search .icon { position: absolute; left: 15px; top: 13px; color: var(--soft); pointer-events: none; }
+.page .filters .search input { padding-left: 50px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 48px; padding: 6px 15px; border: 0; border-radius: 15px; background: #fff; box-shadow: inset 0 0 0 2px #c3dae8; font: 600 var(--m)/1.1 var(--display); transition: background-color 0.15s; }
+.chip:hover { background: #eef6fb; }
+.chip[aria-pressed=true] { background: var(--sun); box-shadow: inset 0 0 0 2px #d99a12; }
+.chip.more { display: inline-flex; align-items: center; gap: 8px; color: var(--soft); }
+.chip.more::after { content: ''; width: 9px; height: 9px; margin: -5px 2px 0 2px; border: solid; border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
+.chip.more[aria-expanded=true]::after { margin-top: 5px; rotate: 225deg; }
+.chip.more b { padding: 3px 8px; border-radius: 9px; background: var(--sun); color: var(--navy); }
+.off { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.more-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end; gap: 14px; padding: 16px; border-radius: var(--corner); background: #fff; box-shadow: var(--shadow); }
+.more-filters[hidden] { display: none; }
+.found { display: flex; align-items: center; gap: 4px 18px; min-height: 48px; margin-bottom: 6px; color: var(--soft); font-weight: 700; }
+.found .plain { color: var(--navy); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
 .tile { display: grid; grid-template-rows: 1fr auto auto auto; gap: 8px; padding: 10px 10px 16px; border-radius: 24px; background: #fff; box-shadow: 0 5px 0 #14234f1f; }
 .tile a:not(.button) { display: grid; align-content: start; gap: 10px; text-decoration: none; }
 .tile strong { font: 600 var(--m)/1.25 var(--display); }
-.tile-picture { display: grid; place-items: end center; height: 168px; padding: 12px; border-radius: 16px; background: linear-gradient(#eaf5fb, #cbe4f2); }
+.tile-picture { display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; height: 190px; padding: 12px; border-radius: 16px; background: linear-gradient(#eaf5fb, #cbe4f2); }
 .tile.books .tile-picture, .look-picture.books { background: linear-gradient(#fdf3df, #f7e2bd); }
 .tile.gifts .tile-picture, .look-picture.gifts { background: linear-gradient(#fdeeed, #f6d5d0); }
-.tile-picture img { max-height: 144px; width: auto; }
+.tile-picture img { width: 100%; height: 100%; object-fit: contain; }
 .tile .kind { flex-wrap: wrap; gap: 4px 10px; }
 .tile .buy > .button, .tile .buy > .amount { width: 100%; min-width: 0; }
-.tile .button { --face: var(--kind); --edge: var(--kind-edge); padding-inline: 8px; }
-.tile .button.line { --face: #fff; --edge: #b9c6dd; }
+.tile .button { padding-inline: 8px; }
 .build-card { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; padding: 16px 20px 0; border-radius: 26px; background: var(--navy); color: #fff !important; text-decoration: none; }
 .build-card img { width: 92px; align-self: end; }
 .build-card span { display: grid; justify-items: start; gap: 8px; padding-bottom: 20px; line-height: 1.35; }
@@ -89,6 +103,13 @@
 .product-side { display: grid; align-content: start; gap: 16px; }
 .product-side .page-head { margin: 0; }
 .big b { font-size: 34px; }
+.product-side .pick > div { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; }
+.product-side .pick label > span { padding-inline: 10px; }
+.product-side > .button { justify-self: start; }
+.ready { display: grid; gap: 6px; }
+.ready li { display: flex; gap: 10px; line-height: 1.35; font-weight: 700; }
+.ready .icon { width: 22px; height: 22px; color: var(--toys); }
+.buy-bar { display: grid; justify-items: start; gap: 14px; }
 .buy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .buy-row .stepper { box-shadow: inset 0 0 0 2px #c3dae8; }
 .facts { display: grid; }
@@ -207,7 +228,37 @@
   .steps-bar span { display: none; }
   .steps-bar [aria-current] span { display: block; }
 }
-@media (min-width: 600px) { .panel { padding: 28px; } .tiles { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 22px; } }
+@media (max-width: 599px) {
+  /* Where the kinds have buttons, the ages wait under "More filters", so that the products start on the first screen. */
+  .chips[data-kinds] [data-id=age] { display: none; }
+  .chip { padding-inline: 12px; }
+}
+@media (max-width: 389px) { .chips { gap: 7px; } .chip { padding-inline: 9px; } }
+@media (min-width: 600px) { .panel { padding: 28px; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 22px; } .tile-picture { height: 230px; } }
+@media (min-width: 1024px) { .tiles { grid-template-columns: repeat(4, 1fr); } .tile-picture { height: 250px; } }
+/* One column: the price and the button stay at the bottom of the screen, with the WhatsApp button, the note and the end of the page above them. */
+@media (max-width: 859px) {
+  .product-page .look-picture { grid-template-rows: minmax(0, 1fr); min-height: 0; height: clamp(230px, 36vh, 400px); padding: 14px; }
+  .page .product-page .look-picture img { height: 100%; max-height: none; object-fit: contain; }
+  .product-page { gap: 18px; }
+  .product-side .pick label > span { padding-inline: 8px; }
+  .product-side .pick b { font-size: var(--s); }
+  .buy-bar { position: fixed; z-index: 14; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px max(15px, env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -1px 0 #14234f1f, 0 -8px 24px #14234f1f; }
+  .buy-bar .price { flex: none; display: grid; font-size: var(--s); }
+  .buy-bar .price b { font-size: 26px; line-height: 1.05; }
+  .buy-bar > .button, .buy-row, .buy-bar .buy { flex: 1; max-width: 440px; }
+  .buy-bar .buy { flex-wrap: nowrap; gap: 10px; }
+  .buy-bar .buy > .button, .buy-bar .amount { flex: 1; min-width: 0; padding-inline: 10px; }
+  .buy-bar .amount:has(button) { padding-inline: 0; }
+  .buy-bar .stepper { flex: none; }
+  .buy-bar .stepper button { width: 44px; }
+  .buy-bar .stepper b { min-width: 1.5em; }
+  html:has(.buy-bar) { scroll-padding-bottom: 96px; }
+  body:has(.buy-bar) { --bar: calc(70px + max(15px, env(safe-area-inset-bottom))); }
+  body:has(.buy-bar) :is(.chat, .note) { bottom: calc(var(--bar) + 4px); }
+  body:has(.buy-bar) footer { padding-bottom: calc(var(--bar) + 76px); }
+}
+@media (max-width: 479px) { .buy-bar .stepper + .button .icon { display: none; } }
 @media (min-width: 860px) {
   .page { padding-top: 34px; }
   .builder { grid-template-columns: 1.45fr 1fr; gap: 28px; }

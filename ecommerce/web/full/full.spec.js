@@ -420,6 +420,11 @@ test('a guest buys the PDF on a phone and downloads it', async ({ browser }) => 
   await page.getByRole('radio', { name: /PDF to print/ }).check();
   await page.locator('.product-page').getByRole('button', { name: /add/i }).first().click();
   await expect.poll(async () => { const [a, b] = [await chat.boundingBox(), await page.locator('.note').boundingBox()]; return a.y + a.height <= b.y; }).toBe(true);
+  // The price and the button stand at the bottom of the screen, and both of these stay above them.
+  const bar = await page.locator('.buy-bar').boundingBox();
+  expect(bar.y + bar.height).toBeCloseTo(844, 0);
+  await expect.poll(async () => { const note = await page.locator('.note').boundingBox(); return note.y + note.height; }).toBeLessThanOrEqual(bar.y); // it slides up
+  await expect.poll(async () => { const [a, b] = [await chat.boundingBox(), await page.locator('.note').boundingBox()]; return a.y + a.height <= b.y; }).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-chat-note.png` });
   await page.goto('/');
   await expect(chat).toBeVisible();
