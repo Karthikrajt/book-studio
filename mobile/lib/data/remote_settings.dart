@@ -14,6 +14,7 @@ class RemoteSettings {
     this.minAppVersion = '',
     this.features = const ['standard'],
     this.adPlaces = const [],
+    this.adsApart = const Duration(seconds: 120),
     this.phoneVoice = true,
     this.badges = Badge.first,
   });
@@ -27,6 +28,10 @@ class RemoteSettings {
     adPlaces: switch (json['ads']) {
       {'on': true, 'places': final List<dynamic> places} => _texts(places)!,
       _ => const [],
+    },
+    adsApart: switch (json['ads']) {
+      {'minSecondsBetween': final int seconds} => Duration(seconds: seconds),
+      _ => const Duration(seconds: 120),
     },
     phoneVoice: json['phoneVoice'] != false,
     badges: switch (json['badges']) {
@@ -42,6 +47,9 @@ class RemoteSettings {
   /// The phone's own voice may read books nobody recorded.
   final bool phoneVoice;
   final List<String> features, adPlaces;
+
+  /// The least time between two ads, in all places together.
+  final Duration adsApart;
 
   /// All badges there are, in the order of the screen.
   final List<Badge> badges;

@@ -27,6 +27,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The app's public number at AdMob. Google's own number for trying out, until the owner has an account.
+        manifestPlaceholders["adsApp"] = System.getenv("ADMOB_APP_ID")?.ifBlank { null } ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
     buildTypes {

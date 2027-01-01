@@ -26,6 +26,17 @@
                     </select>
                 </label>
                 <label class="field"><span>Oldest app that may be used</span><input @bind="settings.MinAppVersion" placeholder="Empty: every one" inputmode="decimal" /></label>
+                <fieldset class="field">
+                    <legend>Ads</legend>
+                    <label class="checkbox"><input type="checkbox" @bind="settings.AdsOn" />Show ads in the app</label>
+                    @foreach (var (place, name) in Places)
+                    {
+                        <label class="checkbox"><input type="checkbox" checked="@settings.AdsIn.Contains(place)" disabled="@(!settings.AdsOn)" @onchange="e => Choose(place, e.Value is true)" />@name</label>
+                    }
+                    <label class="field"><span>Least time between two ads, in seconds</span><input type="number" min="60" max="3600" disabled="@(!settings.AdsOn)" @bind="settings.SecondsBetweenAds" /></label>
+                    <label class="field"><span>Your publisher number at AdMob</span><input @bind="settings.AdPublisher" placeholder="pub-1234567890123456" autocomplete="off" /></label>
+                    <p class="muted">Only ads for children, rated G, and never inside a story, a picture, a game or a child's own pages. Until the app is built with your AdMob numbers it shows Google's test ads, which earn nothing.</p>
+                </fieldset>
                 <button type="button" class="button" disabled="@Busy" aria-busy="@(Busy ? "true" : null)" @onclick="SaveAsync">Save</button>
             </div>
         </section>
@@ -33,7 +44,18 @@
 </div>
 
 @code {
+    private static readonly (string, string)[] Places = [("stories_list", "Below the list of stories"), ("colouring_list", "Below the list of colouring books")];
+
     private KidsSettings? settings;
+
+    private void Choose(string place, bool on)
+    {
+        settings!.AdsIn.Remove(place);
+        if (on)
+        {
+            settings.AdsIn.Add(place);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -47,6 +69,19 @@
         if (settings.MinAppVersion.Length > 0 && !Version.TryParse(settings.MinAppVersion, out _))
         {
             Error = "Write the version as numbers, such as 1.2.0, or leave it empty.";
+            return;
+        }
+
+        if (settings.AdsOn && settings.SecondsBetweenAds is (< 60 or > 3600))
+        {
+            Error = "Write 60 to 3600 seconds between two ads.";
+            return;
+        }
+
+        settings.AdPublisher = settings.AdPublisher?.Trim() ?? "";
+        if (settings.AdPublisher.Length > 0 && !KidsSettings.IsPublisher(settings.AdPublisher))
+        {
+            Error = "The publisher number is pub- and 16 digits. AdMob shows it under Settings.";
             return;
         }
 

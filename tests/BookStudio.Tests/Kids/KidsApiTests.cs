@@ -67,6 +67,19 @@ public sealed class KidsApiTests(ShopSite site) : IClassFixture<ShopSite>
     }
 
     [Fact]
+    public async Task Advertisers_read_who_may_sell_places_only_when_the_owner_gave_a_number()
+    {
+        var anyone = site.Browser(ownHeader: false);
+        await SaveAsync(new KidsSettings { AdPublisher = "pub-12\nother.com, 1, DIRECT" });
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync("/app-ads.txt")).StatusCode);
+        await SaveAsync(new KidsSettings { AdPublisher = "pub-1234567890123456" });
+        var answer = await anyone.GetAsync("/app-ads.txt");
+        Assert.Equal("text/plain", answer.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n", await answer.Content.ReadAsStringAsync());
+        await SaveAsync(new KidsSettings());
+    }
+
+    [Fact]
     public void Ads_stay_off_until_the_owner_turns_them_on()
     {
         Assert.Empty(new KidsSettings { AdsIn = ["stories_list"] }.AdPlacesNow);

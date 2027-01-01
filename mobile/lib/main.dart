@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'ads/ads.dart';
+import 'ads/google_ads.dart';
 import 'app.dart';
 import 'data/badges.dart';
 import 'data/database.dart';
@@ -54,6 +56,7 @@ void main() {
       badges: Badges(database, settings, shelf, artworks, games)..start(),
       downloads: downloads,
       network: network,
+      ads: Ads(GoogleAds()),
       player: ListenPlayer(
         database,
         library,

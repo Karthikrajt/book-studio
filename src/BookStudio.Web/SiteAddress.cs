@@ -11,8 +11,9 @@ public static class SiteAddress
 {
     public const string Studio = "/studio";
 
-    /// <summary>The checks of the deploy script and the uptime monitor stay at the main address.</summary>
-    private static readonly PathString[] Checks = ["/health", "/version"];
+    /// <summary>The checks of the deploy script and the uptime monitor stay at the main address, and so does the page that
+    /// advertisers read for the kids' app (<see cref="Kids.KidsApi"/>).</summary>
+    private static readonly PathString[] Checks = ["/health", "/version", "/app-ads.txt"];
 
     /// <summary>The API of the shop and its admin portal (<see cref="Shop.ShopApi"/>). The app answers it, not the shop's files.</summary>
     private static readonly PathString Api = "/api";

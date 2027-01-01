@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ads/ads.dart';
 import 'books/book_screen.dart';
 import 'books/books_screen.dart';
 import 'books/reader_screen.dart';
@@ -49,6 +50,7 @@ class KidsApp extends StatefulWidget {
     required this.badges,
     required this.downloads,
     required this.network,
+    required this.ads,
     this.locale,
   });
 
@@ -62,6 +64,7 @@ class KidsApp extends StatefulWidget {
   final Badges badges;
   final Downloads downloads;
   final Network network;
+  final Ads ads;
 
   final Locale? locale;
 
@@ -116,6 +119,7 @@ class _KidsAppState extends State<KidsApp> {
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
       RepositoryProvider.value(value: widget.library),
+      RepositoryProvider.value(value: widget.ads),
       BlocProvider.value(value: widget.settings),
       BlocProvider.value(value: widget.session),
       BlocProvider.value(value: widget.shelf),

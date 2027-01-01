@@ -79,6 +79,11 @@ public static class KidsApi
 
     public static void MapKidsApi(this WebApplication app)
     {
+        // Advertisers look at the address given in the store for who may sell places in the app.
+        app.MapGet("/app-ads.txt", async (KidsSettingsStore store, CancellationToken cancellationToken) =>
+            (await store.GetAsync(cancellationToken)).AppAds is { } text ? Results.Text(text) : Results.NotFound())
+            .AllowAnonymous().RequireRateLimiting(ReadLimit).ExcludeFromDescription();
+
         var api = app.MapGroup(Root + "/v1").AllowAnonymous().RequireRateLimiting(ReadLimit).ExcludeFromDescription();
         api.MapGet("/config", ConfigAsync);
         api.MapKidsAccounts();
