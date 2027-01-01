@@ -40,7 +40,7 @@ Four words are used the same way everywhere:
 | --- | --- | --- | --- | --- |
 | D1 | Must a child sign in with Gmail to open the app? | Optional, for grown-ups. Google's rules don't allow it to be required ([why](AUDIT.md#the-one-conflict-that-can-stop-the-app)) | Phase 2 | **Decided 2027-01-01: optional, for grown-ups** |
 | D2 | Does the app join the vision (`docs/VISION.md`) as a new part V8? | Yes, or decide which of V3 and V5 waits for it | Phase 2 | **Decided 2027-01-01: yes**, as V8 |
-| D3 | Which books are free in the app, when the same books are sold on Amazon and Etsy? | A book the owner picks, one by one; start with 10 stories and 10 colouring books | Phase 3 | **Open** |
+| D3 | Which books are free in the app, when the same books are sold on Amazon and Etsy? | A book the owner picks, one by one; start with a few that don't sell, none in KDP Select ([why](../../specs/073-kids-library/spec.md#which-books-to-give-away-decision-d3)) | Phase 3 | **Open** |
 | D4 | The name and the permanent app id | "Book Studio Kids", `in.dhiruvs.kids`. The id can never change after the first upload | First store upload | **Open** |
 | D5 | A voice service for AI narration (a new paid service) | Google Cloud Text-to-Speech, because it lists Tamil and OpenAI closes its simple speech models on 6 January 2027 | Phase 5 | **Open** |
 | D6 | Where artwork and media are kept once there are many users | The server first, a storage service before a public launch | Phase 9 | **Open** |
