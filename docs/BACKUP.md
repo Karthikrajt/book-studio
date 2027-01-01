@@ -14,6 +14,8 @@ Every Sunday at 3:00 AM India time (Saturday 21:30 UTC) the worker also zips the
 (`/var/bookstudio/files`: drawings, PDFs, logo) and the data-protection keys (`/var/bookstudio/keys`: without
 them the AI key saved in Settings can't be read after a restore) into
 `/var/bookstudio/backups/bookstudio-files-YYYYMMDD-HHMM.zip`. The newest 2 are kept (`Backup__KeepFiles`).
+The pictures children keep in an account of the kids' app go into their own file beside it, `bookstudio-artwork-YYYYMMDD-HHMM.zip`
+(unzip it over the other one). Only 2 are kept, so a deleted account is gone from all copies after two weeks. Delete copies of it elsewhere within 30 days.
 If it fails, a warning shows on the Today screen. Start one now with `weekly-files-backup` in **Recurring jobs**.
 
 ## Copy the backups off the server

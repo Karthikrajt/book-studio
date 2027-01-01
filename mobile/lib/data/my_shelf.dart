@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'badges.dart';
 import 'database.dart';
 import 'library.dart';
 import 'session.dart';
@@ -122,9 +123,8 @@ class MyShelf extends Cubit<List<MyBook>> {
   }
 
   /// Tells the account what happened here, and takes in what happened on its other phones. Everything goes each time: it is
-  /// small, and a phone that missed an answer can't be wrong for long.
-  Future<void> sync(SessionCubit session, MyGames games) async {
-    if (!session.state.signedIn) return;
+  /// small, and a phone that missed an answer can't be wrong for long. Throws when there is no network.
+  Future<void> sync(SessionCubit session, MyGames games, Badges badges) async {
     final mine = state.take(250);
     try {
       final answer = await session.call<Json>(
@@ -143,6 +143,7 @@ class MyShelf extends Cubit<List<MyBook>> {
                 },
           ],
           'games': games.lines(),
+          'badges': badges.lines(),
           'favourites': [
             for (final b in mine)
               if (b.heartAt case final at?)
@@ -156,8 +157,7 @@ class MyShelf extends Cubit<List<MyBook>> {
       );
       await _takeIn(answer.data!);
       await games.takeIn(answer.data!['games']);
-    } on DioException {
-      // Another time. What is on the phone counts here.
+      await badges.takeIn(answer.data!['badges']);
     } on TypeError {
       // An answer of another shape.
     }

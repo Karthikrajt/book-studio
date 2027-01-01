@@ -2,20 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/words.dart';
 import '../look/look.dart';
+import 'art.dart';
 import 'steps.dart';
 
-/// The five tools. Filling has no brush.
+/// Five tools for a page of a book, and two more for a free drawing. Only those that draw a line have a brush.
 enum Tool {
   fill(null, Icons.format_color_fill_rounded),
   brush(Brush.brush, Icons.brush_rounded),
   pencil(Brush.pencil, Icons.edit_rounded),
   marker(Brush.marker, Icons.border_color_rounded),
-  rubber(Brush.rubber, Icons.auto_fix_normal_rounded);
+  rubber(Brush.rubber, Icons.auto_fix_normal_rounded),
+  sticker(null, Icons.emoji_emotions_rounded),
+  stamp(null, Icons.approval_rounded);
 
   const Tool(this.draws, this.icon);
 
   final Brush? draws;
   final IconData icon;
+
+  bool get onlyFree => this == sticker || this == stamp;
 
   String label(Words words) => switch (this) {
     fill => words.toolFill,
@@ -23,11 +28,16 @@ enum Tool {
     pencil => words.toolPencil,
     marker => words.toolMarker,
     rubber => words.toolRubber,
+    sticker => words.toolSticker,
+    stamp => words.toolStamp,
   };
 }
 
 /// The widths of a line, in dots of the page (1400 from left to right).
 const lineSizes = [12.0, 24.0, 44.0, 76.0, 120.0];
+
+/// The longer side of a sticker or a stamp, in the same dots.
+const artSizes = [160.0, 260.0, 400.0, 560.0, 760.0];
 
 /// The ready colours, each with its name for children who hear the screen.
 List<(Color, String)> readyColors(Words words) => [
@@ -171,4 +181,106 @@ Future<Color?> mixColor(BuildContext context, Color now) {
       },
     ),
   );
+}
+
+/// Something to put on the paper, and how large. Returns what was taken; [onSize] is told at once.
+Future<T?> chooseArt<T>(
+  BuildContext context, {
+  required String title,
+  required List<(T, String, CustomPainter)> all,
+  int? size,
+  ValueChanged<int>? onSize,
+  double shape = 1,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Hue.paper,
+  builder: (context) => StatefulBuilder(
+    builder: (context, change) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          spacing: 12,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
+            if (size != null)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < artSizes.length; i++)
+                    Take(
+                      name: Words.of(context).howLarge(i + 1),
+                      held: i == size,
+                      onTap: () {
+                        change(() => size = i);
+                        onSize?.call(i);
+                      },
+                      child: Icon(
+                        Icons.star_rounded,
+                        color: Hue.line,
+                        size: 12 + i * 6,
+                      ),
+                    ),
+                ],
+              ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (what, name, painter) in all)
+                  Semantics(
+                    button: true,
+                    label: name,
+                    excludeSemantics: true,
+                    onTap: () => Navigator.pop(context, what),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.pop(context, what),
+                      child: CustomPaint(
+                        size: Size(80, 80 / shape),
+                        painter: painter,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+/// Draws one sticker, stamp or ground in the space it gets.
+class ArtPainter extends CustomPainter {
+  const ArtPainter(this.art, {this.color = Hue.line});
+
+  final Enum art;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (middle, side) = (size.center(Offset.zero), size.shortestSide);
+    switch (art) {
+      case final Sticker art:
+        art.paint(canvas, middle, side);
+      case final Stamp art:
+        art.paint(canvas, middle, side, color);
+      case final Ground art:
+        canvas.clipRRect(
+          RRect.fromRectAndRadius(
+            Offset.zero & size,
+            const Radius.circular(10),
+          ),
+        );
+        art.paint(canvas, size);
+    }
+  }
+
+  @override
+  bool shouldRepaint(ArtPainter old) => old.art != art || old.color != color;
 }

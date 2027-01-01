@@ -28,6 +28,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(sentence.value), findsOneWidget);
     }
+    await tester.tap(find.bySemanticsLabel('Play').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Go home'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);

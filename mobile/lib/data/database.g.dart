@@ -1978,6 +1978,258 @@ class GameResultsCompanion extends UpdateCompanion<GameResult> {
   }
 }
 
+class $EarnedBadgesTable extends EarnedBadges
+    with TableInfo<$EarnedBadgesTable, EarnedBadge> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EarnedBadgesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seenMeta = const VerificationMeta('seen');
+  @override
+  late final GeneratedColumn<bool> seen = GeneratedColumn<bool>(
+    'seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("seen" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, at, seen];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'earned_badges';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EarnedBadge> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('seen')) {
+      context.handle(
+        _seenMeta,
+        seen.isAcceptableOrUnknown(data['seen']!, _seenMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EarnedBadge map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EarnedBadge(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+      seen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}seen'],
+      )!,
+    );
+  }
+
+  @override
+  $EarnedBadgesTable createAlias(String alias) {
+    return $EarnedBadgesTable(attachedDatabase, alias);
+  }
+}
+
+class EarnedBadge extends DataClass implements Insertable<EarnedBadge> {
+  final String id;
+  final DateTime at;
+
+  /// The child has been on the screen that shows it.
+  final bool seen;
+  const EarnedBadge({required this.id, required this.at, required this.seen});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['at'] = Variable<DateTime>(at);
+    map['seen'] = Variable<bool>(seen);
+    return map;
+  }
+
+  EarnedBadgesCompanion toCompanion(bool nullToAbsent) {
+    return EarnedBadgesCompanion(
+      id: Value(id),
+      at: Value(at),
+      seen: Value(seen),
+    );
+  }
+
+  factory EarnedBadge.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EarnedBadge(
+      id: serializer.fromJson<String>(json['id']),
+      at: serializer.fromJson<DateTime>(json['at']),
+      seen: serializer.fromJson<bool>(json['seen']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'at': serializer.toJson<DateTime>(at),
+      'seen': serializer.toJson<bool>(seen),
+    };
+  }
+
+  EarnedBadge copyWith({String? id, DateTime? at, bool? seen}) => EarnedBadge(
+    id: id ?? this.id,
+    at: at ?? this.at,
+    seen: seen ?? this.seen,
+  );
+  EarnedBadge copyWithCompanion(EarnedBadgesCompanion data) {
+    return EarnedBadge(
+      id: data.id.present ? data.id.value : this.id,
+      at: data.at.present ? data.at.value : this.at,
+      seen: data.seen.present ? data.seen.value : this.seen,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EarnedBadge(')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('seen: $seen')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, at, seen);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EarnedBadge &&
+          other.id == this.id &&
+          other.at == this.at &&
+          other.seen == this.seen);
+}
+
+class EarnedBadgesCompanion extends UpdateCompanion<EarnedBadge> {
+  final Value<String> id;
+  final Value<DateTime> at;
+  final Value<bool> seen;
+  final Value<int> rowid;
+  const EarnedBadgesCompanion({
+    this.id = const Value.absent(),
+    this.at = const Value.absent(),
+    this.seen = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EarnedBadgesCompanion.insert({
+    required String id,
+    required DateTime at,
+    this.seen = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       at = Value(at);
+  static Insertable<EarnedBadge> custom({
+    Expression<String>? id,
+    Expression<DateTime>? at,
+    Expression<bool>? seen,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (at != null) 'at': at,
+      if (seen != null) 'seen': seen,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EarnedBadgesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? at,
+    Value<bool>? seen,
+    Value<int>? rowid,
+  }) {
+    return EarnedBadgesCompanion(
+      id: id ?? this.id,
+      at: at ?? this.at,
+      seen: seen ?? this.seen,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (seen.present) {
+      map['seen'] = Variable<bool>(seen.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EarnedBadgesCompanion(')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('seen: $seen, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KidsDatabase extends GeneratedDatabase {
   _$KidsDatabase(QueryExecutor e) : super(e);
   $KidsDatabaseManager get managers => $KidsDatabaseManager(this);
@@ -1986,6 +2238,7 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
   late final $SumsTable sums = $SumsTable(this);
   late final $ArtworkTableTable artworkTable = $ArtworkTableTable(this);
   late final $GameResultsTable gameResults = $GameResultsTable(this);
+  late final $EarnedBadgesTable earnedBadges = $EarnedBadgesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1996,6 +2249,7 @@ abstract class _$KidsDatabase extends GeneratedDatabase {
     sums,
     artworkTable,
     gameResults,
+    earnedBadges,
   ];
 }
 
@@ -3088,6 +3342,171 @@ typedef $$GameResultsTableProcessedTableManager =
       GameResult,
       PrefetchHooks Function()
     >;
+typedef $$EarnedBadgesTableCreateCompanionBuilder =
+    EarnedBadgesCompanion Function({
+      required String id,
+      required DateTime at,
+      Value<bool> seen,
+      Value<int> rowid,
+    });
+typedef $$EarnedBadgesTableUpdateCompanionBuilder =
+    EarnedBadgesCompanion Function({
+      Value<String> id,
+      Value<DateTime> at,
+      Value<bool> seen,
+      Value<int> rowid,
+    });
+
+class $$EarnedBadgesTableFilterComposer
+    extends Composer<_$KidsDatabase, $EarnedBadgesTable> {
+  $$EarnedBadgesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EarnedBadgesTableOrderingComposer
+    extends Composer<_$KidsDatabase, $EarnedBadgesTable> {
+  $$EarnedBadgesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EarnedBadgesTableAnnotationComposer
+    extends Composer<_$KidsDatabase, $EarnedBadgesTable> {
+  $$EarnedBadgesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<bool> get seen =>
+      $composableBuilder(column: $table.seen, builder: (column) => column);
+}
+
+class $$EarnedBadgesTableTableManager
+    extends
+        RootTableManager<
+          _$KidsDatabase,
+          $EarnedBadgesTable,
+          EarnedBadge,
+          $$EarnedBadgesTableFilterComposer,
+          $$EarnedBadgesTableOrderingComposer,
+          $$EarnedBadgesTableAnnotationComposer,
+          $$EarnedBadgesTableCreateCompanionBuilder,
+          $$EarnedBadgesTableUpdateCompanionBuilder,
+          (
+            EarnedBadge,
+            BaseReferences<_$KidsDatabase, $EarnedBadgesTable, EarnedBadge>,
+          ),
+          EarnedBadge,
+          PrefetchHooks Function()
+        > {
+  $$EarnedBadgesTableTableManager(_$KidsDatabase db, $EarnedBadgesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EarnedBadgesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EarnedBadgesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EarnedBadgesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<DateTime> at = const Value.absent(),
+            Value<bool> seen = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => EarnedBadgesCompanion(id: id, at: at, seen: seen, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String id,
+                required DateTime at,
+                Value<bool> seen = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EarnedBadgesCompanion.insert(
+                id: id,
+                at: at,
+                seen: seen,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EarnedBadgesTable, EarnedBadge>(table),
+                  BaseReferences<
+                    _$KidsDatabase,
+                    $EarnedBadgesTable,
+                    EarnedBadge
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EarnedBadgesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KidsDatabase,
+      $EarnedBadgesTable,
+      EarnedBadge,
+      $$EarnedBadgesTableFilterComposer,
+      $$EarnedBadgesTableOrderingComposer,
+      $$EarnedBadgesTableAnnotationComposer,
+      $$EarnedBadgesTableCreateCompanionBuilder,
+      $$EarnedBadgesTableUpdateCompanionBuilder,
+      (
+        EarnedBadge,
+        BaseReferences<_$KidsDatabase, $EarnedBadgesTable, EarnedBadge>,
+      ),
+      EarnedBadge,
+      PrefetchHooks Function()
+    >;
 
 class $KidsDatabaseManager {
   final _$KidsDatabase _db;
@@ -3101,4 +3520,6 @@ class $KidsDatabaseManager {
       $$ArtworkTableTableTableManager(_db, _db.artworkTable);
   $$GameResultsTableTableManager get gameResults =>
       $$GameResultsTableTableManager(_db, _db.gameResults);
+  $$EarnedBadgesTableTableManager get earnedBadges =>
+      $$EarnedBadgesTableTableManager(_db, _db.earnedBadges);
 }

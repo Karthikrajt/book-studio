@@ -46,5 +46,6 @@ recurring.AddOrUpdate<BookJobs>("weekly-cost-summary", j => j.WeeklyCostSummary(
 
 recurring.AddShopJobs();
 recurring.AddOrUpdate<KidsJobs>("kids-watch-books", KidsJobs.Queue, j => j.WatchBooks(CancellationToken.None), "*/5 * * * *");
+recurring.AddOrUpdate<KidsJobs>("kids-clean-artworks", KidsJobs.Queue, j => j.CleanArtworks(CancellationToken.None), "15 21 * * *"); // 2:45 AM India
 
 host.Run();

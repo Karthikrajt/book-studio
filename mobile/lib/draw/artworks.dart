@@ -75,7 +75,39 @@ class Artworks extends Cubit<List<Artwork>> {
   final KidsDatabase _database;
   final Future<Directory> Function() _folder;
 
-  Future<void> start() => _show();
+  /// How long a picture lies in the bin.
+  static const inBin = Duration(days: 30);
+
+  /// What was thrown away, the last one first.
+  List<Artwork> bin = const [];
+
+  /// Pictures that are open right now. Nothing from another phone is put in their place.
+  final held = <String>{};
+
+  /// How often each picture was changed since the app started, so that a change during sending isn't taken for sent.
+  final _touched = <String, int>{};
+
+  Future<void> start() async {
+    final long = DateTime.now().subtract(inBin);
+    final old =
+        await (_database.select(_database.artworkTable)..where(
+              // What the account doesn't know yet has to wait for the network.
+              (a) =>
+                  a.deletedAt.isSmallerThanValue(long) &
+                  (a.sent.equals(true) | a.version.equals(0)),
+            ))
+            .get();
+    for (final a in old) {
+      await (_database.delete(
+        _database.artworkTable,
+      )..where((row) => row.id.equals(a.id))).go();
+      for (final ending in const ['steps', 'before', 'png']) {
+        final file = await _file(a.id, ending);
+        if (await file.exists()) await file.delete();
+      }
+    }
+    await _show();
+  }
 
   Artwork? find(String id) => state.where((a) => a.id == id).firstOrNull;
 
@@ -115,6 +147,18 @@ class Artworks extends Cubit<List<Artwork>> {
     return null;
   }
 
+  /// The picture as it is sent, and its small picture. Null when a file is missing.
+  Future<(Uint8List steps, Uint8List thumb)?> files(String id) async {
+    try {
+      return (
+        await (await _file(id, 'steps')).readAsBytes(),
+        await (await thumb(id)).readAsBytes(),
+      );
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   /// Everything is written completely before it takes the place of the old. Killed at any moment, one whole picture is there.
   Future<void> save(
     String id,
@@ -125,19 +169,7 @@ class Artworks extends Cubit<List<Artwork>> {
     required String name,
     bool? finished,
   }) async {
-    final file = await _file(id, 'steps');
-    await file.parent.create(recursive: true);
-    final half = File('${file.path}.part');
-    await half.writeAsBytes(picture.toBytes(), flush: true);
-    if (await file.exists()) {
-      await file.rename((await _file(id, 'before')).path);
-    }
-    await half.rename(file.path);
-    final small = await this.thumb(id);
-    final halfSmall = File('${small.path}.part');
-    await halfSmall.writeAsBytes(thumb, flush: true);
-    await halfSmall.rename(small.path);
-    await FileImage(small).evict(); // The screens show the new one.
+    await _writeFiles(id, picture.toBytes(), thumb);
     await _write(
       id,
       ArtworkTableCompanion(
@@ -151,17 +183,79 @@ class Artworks extends Cubit<List<Artwork>> {
     );
   }
 
+  Future<void> _writeFiles(String id, List<int> steps, List<int> thumb) async {
+    final file = await _file(id, 'steps');
+    await file.parent.create(recursive: true);
+    final half = File('${file.path}.part');
+    await half.writeAsBytes(steps, flush: true);
+    if (await file.exists()) {
+      await file.rename((await _file(id, 'before')).path);
+    }
+    await half.rename(file.path);
+    final small = await this.thumb(id);
+    final halfSmall = File('${small.path}.part');
+    await halfSmall.writeAsBytes(thumb, flush: true);
+    await halfSmall.rename(small.path);
+    await FileImage(small).evict(); // The screens show the new one.
+  }
+
+  Future<void> rename(String id, String name) =>
+      _change(id, ArtworkTableCompanion(name: Value(name)));
+
+  Future<void> setHeart(String id, bool on) =>
+      _change(id, ArtworkTableCompanion(heart: Value(on)));
+
   /// Into the bin, or out of it.
-  Future<void> throwAway(String id, {bool away = true}) => _write(
+  Future<void> throwAway(String id, {bool away = true}) => _change(
     id,
+    ArtworkTableCompanion(deletedAt: Value(away ? DateTime.now() : null)),
+  );
+
+  Future<void> _change(String id, ArtworkTableCompanion what) => _write(
+    id,
+    what.copyWith(changedAt: Value(DateTime.now()), sent: const Value(false)),
+  );
+
+  /// Everything on this phone, the bin too, and how often each was touched.
+  Future<List<(Artwork, int)>> all() async => [
+    for (final a in await _database.select(_database.artworkTable).get())
+      (a, touched(a.id)),
+  ];
+
+  int touched(String id) => _touched[id] ?? 0;
+
+  /// The account has this picture now as [version]. Changed while it was sent: it goes again the next time.
+  Future<void> sent(Artwork work, int touched, int version) => _put(
+    work.id,
     ArtworkTableCompanion(
-      deletedAt: Value(away ? DateTime.now() : null),
-      changedAt: Value(DateTime.now()),
-      sent: const Value(false),
+      changedAt: Value(find(work.id)?.changedAt ?? work.changedAt),
+      version: Value(version),
+      sent: Value(this.touched(work.id) == touched),
     ),
   );
 
-  Future<void> _write(String id, ArtworkTableCompanion what) async {
+  /// A picture, or what became of it, from another phone of the account. False: the child is at it right now.
+  Future<bool> takeIn(
+    Artwork theirs,
+    (List<int> steps, List<int> thumb)? files,
+    int touched,
+  ) async {
+    bool mayNot() =>
+        held.contains(theirs.id) || this.touched(theirs.id) != touched;
+    if (mayNot()) return false;
+    if (files case final files?) {
+      await _writeFiles(theirs.id, files.$1, files.$2);
+    }
+    await _put(theirs.id, theirs.toCompanion(false));
+    return true;
+  }
+
+  Future<void> _write(String id, ArtworkTableCompanion what) {
+    _touched[id] = touched(id) + 1;
+    return _put(id, what);
+  }
+
+  Future<void> _put(String id, ArtworkTableCompanion what) async {
     final row = what.copyWith(id: Value(id));
     await _database
         .into(_database.artworkTable)
@@ -170,11 +264,11 @@ class Artworks extends Cubit<List<Artwork>> {
   }
 
   Future<void> _show() async {
-    final all =
-        await (_database.select(_database.artworkTable)
-              ..where((a) => a.deletedAt.isNull())
-              ..orderBy([(a) => OrderingTerm.desc(a.changedAt)]))
-            .get();
-    if (!isClosed) emit(all);
+    final all = await (_database.select(
+      _database.artworkTable,
+    )..orderBy([(a) => OrderingTerm.desc(a.changedAt)])).get();
+    if (isClosed) return;
+    bin = [...all.where((a) => a.deletedAt != null)];
+    emit([...all.where((a) => a.deletedAt == null)]);
   }
 }

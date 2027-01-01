@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using BookStudio.Core.Common;
 using BookStudio.Infrastructure.Data;
+using BookStudio.Infrastructure.Kids;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -23,15 +24,31 @@ public sealed class FilesBackup(
             ? Path.Combine(Path.GetTempPath(), "bookstudio-backups")
             : options.Value.Folder;
         Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, $"bookstudio-files-{clock.GetUtcNow():yyyyMMdd-HHmm}.zip");
+        var artworks = Path.Combine(configuration["Files:Root"] ?? "", ArtworkService.Folder.Replace('/', Path.DirectorySeparatorChar));
+        var file = await WriteAsync(folder, "bookstudio-files", async zip =>
+        {
+            await AddFolderAsync(zip, configuration["Files:Root"], "files", artworks, cancellationToken);
+            await AddFolderAsync(zip, configuration["DataProtection:KeysPath"], "keys", without: null, cancellationToken);
+        }, cancellationToken);
+        // Children's pictures have a copy of their own: they grow on their own, and a deleted account must be gone from the copies within weeks.
+        if (!string.IsNullOrWhiteSpace(configuration["Files:Root"]) && Directory.Exists(artworks))
+        {
+            await WriteAsync(folder, "bookstudio-artwork", zip => AddFolderAsync(zip, artworks, "files/" + ArtworkService.Folder, without: null, cancellationToken), cancellationToken);
+        }
+
+        return file;
+    }
+
+    private async Task<string> WriteAsync(string folder, string name, Func<ZipArchive, Task> fill, CancellationToken cancellationToken)
+    {
+        var file = Path.Combine(folder, $"{name}-{clock.GetUtcNow():yyyyMMdd-HHmm}.zip");
         var temp = file + ".tmp";
         try
         {
             await using (var stream = File.Create(temp))
             await using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
             {
-                await AddFolderAsync(zip, configuration["Files:Root"], "files", cancellationToken);
-                await AddFolderAsync(zip, configuration["DataProtection:KeysPath"], "keys", cancellationToken);
+                await fill(zip);
             }
 
             File.Move(temp, file, overwrite: true);
@@ -44,7 +61,7 @@ public sealed class FilesBackup(
             throw;
         }
 
-        foreach (var old in Directory.GetFiles(folder, "bookstudio-files-*.zip").Order().Reverse().Skip(Math.Max(1, options.Value.KeepFiles)))
+        foreach (var old in Directory.GetFiles(folder, $"{name}-*.zip").Order().Reverse().Skip(Math.Max(1, options.Value.KeepFiles)))
         {
             File.Delete(old);
         }
@@ -53,14 +70,14 @@ public sealed class FilesBackup(
         return file;
     }
 
-    private static async Task AddFolderAsync(ZipArchive zip, string? root, string prefix, CancellationToken cancellationToken)
+    private static async Task AddFolderAsync(ZipArchive zip, string? root, string prefix, string? without, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
         {
             return;
         }
 
-        foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(p => !p.EndsWith(".tmp", StringComparison.Ordinal)))
+        foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(p => !p.EndsWith(".tmp", StringComparison.Ordinal) && (without is null || !p.StartsWith(without + Path.DirectorySeparatorChar, StringComparison.Ordinal))))
         {
             var name = prefix + "/" + Path.GetRelativePath(root, path).Replace('\\', '/');
             var entry = zip.CreateEntry(name, path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? CompressionLevel.NoCompression : CompressionLevel.Optimal);

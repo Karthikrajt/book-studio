@@ -20,7 +20,7 @@ class Painting extends ChangeNotifier {
 
   final int width, height;
 
-  /// Null on an empty sheet: there a fill colours everything.
+  /// Null on an empty sheet: there a fill colours the paper, below everything that is drawn.
   final Areas? areas;
 
   /// The drawing, black on white. It is laid over the picture and never changes.
@@ -28,7 +28,7 @@ class Painting extends ChangeNotifier {
 
   final List<Step> _steps;
   int _now;
-  StrokeStep? live;
+  MarkStep? live;
 
   /// The picture as it was after some steps, so that not every step is drawn each time.
   List<(int after, ui.Image image)> _shots = [];
@@ -67,20 +67,20 @@ class Painting extends ChangeNotifier {
   Future<void> redo() =>
       _do(() async => canRedo ? await _settle(_now + 1) : null);
 
-  void begin(StrokeStep stroke) {
-    live = stroke;
+  void begin(MarkStep mark) {
+    live = mark;
     notifyListeners();
   }
 
   void move(Offset to) {
-    live?.add(to);
+    live?.move(to);
     notifyListeners();
   }
 
   Future<void> end() async {
-    final stroke = live;
-    if (stroke == null) return;
-    await add(stroke);
+    final mark = live;
+    if (mark == null) return;
+    await add(mark);
   }
 
   /// A second finger landed: what the first one began was not meant as a line.
@@ -142,6 +142,7 @@ class Painting extends ChangeNotifier {
   Future<void> _shapes(int from, int to) async {
     for (final step in _steps.sublist(from, to)) {
       if (step is FillStep) await areas?.shape(areas!.at(step.x, step.y));
+      if (step is StickerStep) await step.sticker.load();
     }
   }
 
@@ -154,19 +155,34 @@ class Painting extends ChangeNotifier {
       switch (step) {
         case FillStep(:final x, :final y, :final color):
           final areas = this.areas;
-          if (areas == null) {
-            canvas.drawColor(color, BlendMode.src);
-          } else if (areas.ready(areas.at(x, y)) case final shape?) {
+          if (areas?.ready(areas.at(x, y)) case final shape?) {
             canvas.drawImage(
               shape.image,
               shape.place,
               Paint()..colorFilter = ColorFilter.mode(color, BlendMode.srcIn),
             );
           }
-        case StrokeStep():
+        case MarkStep():
           step.paint(canvas);
-        case ClearStep():
+        case GroundStep() || ClearStep():
           break;
+      }
+    }
+  }
+
+  /// The paper of an empty sheet: white until the child chooses a colour or a picture for it.
+  void _paper(Canvas canvas) {
+    canvas.drawColor(const Color(0xFFFFFFFF), BlendMode.src);
+    if (areas != null) return;
+    for (final step in steps.reversed) {
+      switch (step) {
+        case FillStep(:final color):
+          return canvas.drawColor(color, BlendMode.src);
+        case GroundStep(:final ground):
+          return ground.paint(canvas, _all.size);
+        case ClearStep():
+          return;
+        case MarkStep():
       }
     }
   }
@@ -184,10 +200,10 @@ class Painting extends ChangeNotifier {
   void paintWhole(Canvas canvas) {
     canvas
       ..saveLayer(_all, Paint())
-      ..clipRect(_all)
-      // The rubber takes away colour and never the paper, which is why the colours have their own layer.
-      ..drawColor(const Color(0xFFFFFFFF), BlendMode.src)
-      ..saveLayer(_all, Paint());
+      ..clipRect(_all);
+    _paper(canvas);
+    // The rubber takes away colour and never the paper, which is why the colours have their own layer.
+    canvas.saveLayer(_all, Paint());
     _paint(canvas, _now, _shots);
     live?.paint(canvas);
     canvas.restore();

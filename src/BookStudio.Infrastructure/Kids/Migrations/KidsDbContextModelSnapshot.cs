@@ -23,6 +23,97 @@ namespace BookStudio.Infrastructure.Kids.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BookStudio.Core.Kids.Achievement", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("EarnedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("Achievements", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.Artwork", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Favourite")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Finished")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("Page")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("TitleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Id");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.ToTable("Artworks", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.ArtworkVersion", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<Guid>("ArtworkId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Bytes")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Finished")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "ArtworkId", "Number");
+
+                    b.ToTable("ArtworkVersions", "kids");
+                });
+
             modelBuilder.Entity("BookStudio.Core.Kids.DailyCount", b =>
                 {
                     b.Property<DateOnly>("Day")
@@ -628,6 +719,33 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.HasIndex("Hash");
 
                     b.ToTable("VoiceClips", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.Achievement", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.Artwork", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.ArtworkVersion", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.Artwork", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ArtworkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BookStudio.Core.Kids.Favourite", b =>

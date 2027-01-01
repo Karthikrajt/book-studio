@@ -10,15 +10,18 @@ import 'package:material_ui/material_ui.dart';
 import '../books/book_screen.dart';
 import '../books/shelf.dart';
 import '../data/library.dart';
+import '../mine/names.dart';
 import '../data/my_shelf.dart';
 import '../grownups/gate_screen.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
 import 'areas.dart';
+import 'art.dart';
 import 'artworks.dart';
 import 'painting.dart';
 import 'paper.dart';
+import 'starters.dart';
 import 'steps.dart';
 import 'tools.dart';
 
@@ -27,31 +30,62 @@ typedef SavePhoto = Future<void> Function(Uint8List png, String name);
 Future<void> saveToPhotos(Uint8List png, String name) =>
     Gal.putImageBytes(png, name: name);
 
-const _part = Part.colour;
-
-/// Colouring a page of a book: the sheet, five tools, colours. It saves by itself.
+/// Colouring a page of a book, or drawing on a free sheet: the paper, the tools, colours. It saves by itself.
 class CanvasScreen extends StatefulWidget {
   const CanvasScreen({
     super.key,
-    required this.book,
-    required this.page,
+    required String this.book,
+    required int this.page,
     this.savePhoto = saveToPhotos,
-  });
+  }) : work = null,
+       starter = null;
 
-  final String book;
+  /// Goes on with this picture, whatever it was made on.
+  const CanvasScreen.again({
+    super.key,
+    required String this.work,
+    this.savePhoto = saveToPhotos,
+  }) : book = null,
+       page = null,
+       starter = null;
+
+  /// A new free drawing.
+  const CanvasScreen.free({
+    super.key,
+    required Starter this.starter,
+    this.savePhoto = saveToPhotos,
+  }) : book = null,
+       page = null,
+       work = null;
+
+  final String? book, work;
 
   /// Counted from 1.
-  final int page;
+  final int? page;
+  final Starter? starter;
   final SavePhoto savePhoto;
 
   @override
   State<CanvasScreen> createState() => _CanvasScreenState();
 }
 
-class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
+class _CanvasScreenState extends State<CanvasScreen> {
   late final _works = context.read<Artworks>();
-  late final _before = _works.of(widget.book, widget.page);
+  late final _before = switch (widget) {
+    CanvasScreen(:final work?) => _works.find(work),
+    CanvasScreen(:final book?, :final page?) => _works.of(book, page),
+    _ => null,
+  };
   late final String _id = _before?.id ?? Artworks.newId();
+  late final _bookId = widget.book ?? _before?.book;
+  late final _page = widget.page ?? _before?.page;
+  late final OneBook? _book = switch (_bookId) {
+    final id? => context.read<Library>().book(id)..refresh(),
+    null => null,
+  };
+
+  /// Colours from a book, or a free drawing from the child's own world.
+  late final _part = _bookId == null ? Part.mine : Part.colour;
   late final _life = AppLifecycleListener(onHide: _save);
 
   Painting? _painting;
@@ -66,14 +100,16 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
   Color _color = const Color(0xFFE23B3B);
   int _size = 2;
   bool _sizes = false;
-
-  @override
-  String get bookId => widget.book;
+  Sticker _sticker = Sticker.brothers;
+  Stamp _stamp = Stamp.star;
+  int _artSize = 2;
 
   @override
   void initState() {
     super.initState();
     _life;
+    _book;
+    _works.held.add(_id);
     _open();
   }
 
@@ -88,11 +124,14 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
       final kept = _before == null ? null : await _works.open(_id);
       var sheet = kept?.sheet;
       _name = _before?.name ?? '';
+      var steps = kept?.steps;
+      if (widget.starter case final starter?) {
+        sheet = starterSheet;
+        steps = starter.steps;
+      }
       if (sheet == null) {
-        final what = book.state.what ?? await _bookComes();
-        final page = what?.pages
-            .where((p) => p.number == widget.page)
-            .firstOrNull;
+        final what = _book?.state.what ?? await _bookComes();
+        final page = what?.pages.where((p) => p.number == _page).firstOrNull;
         if (page?.drawing case final drawing?) {
           sheet = Sheet(
             width: drawing.width,
@@ -104,17 +143,20 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
         }
       }
       if (sheet != null) {
-        final (lines, map) = await (
-          pictures.read(sheet.lines!),
-          pictures.read(sheet.map!),
-        ).wait;
-        final codec = await ui.instantiateImageCodec(lines);
+        ui.Image? drawing;
+        Areas? areas;
+        if (sheet case Sheet(lines: final lines?, map: final map?)) {
+          final files = await (pictures.read(lines), pictures.read(map)).wait;
+          final codec = await ui.instantiateImageCodec(files.$1);
+          drawing = (await codec.getNextFrame()).image;
+          areas = await Areas.read(files.$2);
+        }
         painting = Painting(
           width: sheet.width,
           height: sheet.height,
-          lines: (await codec.getNextFrame()).image,
-          areas: await Areas.read(map),
-          steps: kept?.steps ?? const [],
+          lines: drawing,
+          areas: areas,
+          steps: steps ?? const [],
         );
         await painting.open();
         _sheet = sheet;
@@ -133,8 +175,8 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
   }
 
   Future<Book?> _bookComes() async {
-    await book.refresh();
-    return book.state.what;
+    await _book?.refresh();
+    return _book?.state.what;
   }
 
   void _changed() {
@@ -159,8 +201,8 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
         _id,
         KeptPicture(sheet, painting.steps),
         thumb: thumb,
-        book: widget.book,
-        page: widget.page,
+        book: _bookId,
+        page: _page,
         name: _name,
         finished: finished,
       );
@@ -177,15 +219,24 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
     _soon?.cancel();
     final painting = _painting;
     // What was done last is saved before the picture is let go.
-    unawaited(_save().whenComplete(() => painting?.dispose()));
+    unawaited(
+      _save().whenComplete(() {
+        _works.held.remove(_id);
+        painting?.dispose();
+      }),
+    );
+    _book?.close();
     super.dispose();
   }
 
   Future<void> _ready() async {
+    if (_before == null && _saved == 0 && !_painting!.canUndo) {
+      return leave(context, _part); // Nothing was made.
+    }
     await _save(finished: true);
     if (!mounted) return;
     setState(() => _done = true);
-    if (book.state.what case final what?) {
+    if (_book?.state.what case final what?) {
       unawaited(context.read<MyShelf>().opened(what));
     }
   }
@@ -211,7 +262,9 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
           ),
           _ when _done => _WellDone(
             painting: painting,
-            name: _name,
+            part: _part,
+            name: nameOf(words, _name),
+            onName: _bookId == null ? _rename : null,
             savePhoto: widget.savePhoto,
             trouble: _trouble,
             onGoOn: () => setState(() => _done = false),
@@ -225,6 +278,13 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
         },
       ),
     );
+  }
+
+  Future<void> _rename() async {
+    final name = await chooseName(context);
+    if (name == null || !mounted) return;
+    setState(() => _name = name);
+    await _works.rename(_id, name);
   }
 
   Widget _back(Words words) => RoundButton(
@@ -289,7 +349,25 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
       Expanded(
         child: Paper(
           painting: painting,
-          hold: Hold(brush: _tool.draws, color: _color, size: lineSizes[_size]),
+          hold: Hold(
+            brush: _tool.draws,
+            color: _color,
+            size: lineSizes[_size],
+            put: switch (_tool) {
+              Tool.sticker => (at) => StickerStep(
+                _sticker,
+                artSizes[_artSize],
+                at,
+              ),
+              Tool.stamp => (at) => StampStep(
+                _stamp,
+                _color,
+                artSizes[_artSize],
+                at,
+              ),
+              _ => null,
+            },
+          ),
         ),
       ),
       if (_trouble)
@@ -308,7 +386,7 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
   );
 
   /// A second touch on the tool that is held shows its five widths.
-  List<Widget> _tools(Words words) => [
+  List<Widget> _tools(Words words, Painting painting) => [
     if (_sizes && _tool.draws != null) ...[
       for (final (i, size) in lineSizes.indexed)
         Take(
@@ -323,19 +401,67 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
             backgroundColor: _tool == Tool.rubber ? Hue.line : _color,
           ),
         ),
-    ] else
+    ] else ...[
       for (final tool in Tool.values)
+        if (_bookId == null || !tool.onlyFree)
+          Take(
+            name: tool.label(words),
+            held: tool == _tool,
+            color: tool == _tool ? _part.crayon : Hue.paper,
+            onTap: () {
+              setState(() {
+                _sizes = tool == _tool && tool.draws != null;
+                _tool = tool;
+              });
+              if (tool.onlyFree) _choose(words, tool);
+            },
+            child: Icon(
+              tool.icon,
+              color: tool == _tool ? _part.onCrayon : Hue.line,
+              size: 26,
+            ),
+          ),
+      if (_bookId == null)
         Take(
-          name: tool.label(words),
-          held: tool == _tool,
-          color: tool == _tool ? _part.crayon : Hue.paper,
-          onTap: () => setState(() {
-            _sizes = tool == _tool && tool.draws != null;
-            _tool = tool;
-          }),
-          child: Icon(tool.icon, color: Hue.line, size: 26),
+          name: words.toolGround,
+          held: false,
+          onTap: () async {
+            final ground = await chooseArt<Ground>(
+              context,
+              title: words.toolGround,
+              shape: .8,
+              all: [
+                for (final art in Ground.values)
+                  (art, words.thing(art.name), ArtPainter(art)),
+              ],
+            );
+            if (ground != null) await painting.add(GroundStep(ground));
+          },
+          child: const Icon(Icons.landscape_rounded, color: Hue.line, size: 26),
         ),
+    ],
   ];
+
+  Future<void> _choose(Words words, Tool tool) async {
+    await Future.wait([for (final art in Sticker.values) art.load()]);
+    if (!mounted) return;
+    final art = await chooseArt<Enum>(
+      context,
+      title: tool.label(words),
+      size: _artSize,
+      onSize: (size) => _artSize = size,
+      all: [
+        for (final Enum art
+            in tool == Tool.sticker ? Sticker.values : Stamp.values)
+          (art, words.thing(art.name), ArtPainter(art, color: _color)),
+      ],
+    );
+    if (!mounted) return;
+    setState(() {
+      if (art is Sticker) _sticker = art;
+      if (art is Stamp) _stamp = art;
+    });
+  }
 
   List<Widget> _colors(Words words) {
     final ready = readyColors(words);
@@ -364,8 +490,8 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
   void _take(Color color) => setState(() {
     _color = color;
     _sizes = false;
-    // A new colour is wanted on the paper, not rubbed out.
-    if (_tool == Tool.rubber) _tool = Tool.brush;
+    // A new colour is wanted on the paper, and neither the rubber nor a sticker has one.
+    if (_tool == Tool.rubber || _tool == Tool.sticker) _tool = Tool.brush;
   });
 
   Widget _tall(Words words, Painting painting) => Column(
@@ -384,9 +510,17 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
         ),
       ),
       const SizedBox(height: 8),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: _tools(words),
+      LayoutBuilder(
+        builder: (context, space) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: space.maxWidth),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: _tools(words, painting),
+            ),
+          ),
+        ),
       ),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -412,7 +546,7 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
                 const SizedBox(height: 8),
                 Expanded(
                   child: SingleChildScrollView(
-                    child: Column(children: _tools(words)),
+                    child: Column(children: _tools(words, painting)),
                   ),
                 ),
               ],
@@ -473,7 +607,9 @@ class _CanvasScreenState extends State<CanvasScreen> with WithOneBook {
 class _WellDone extends StatefulWidget {
   const _WellDone({
     required this.painting,
+    required this.part,
     required this.name,
+    required this.onName,
     required this.savePhoto,
     required this.trouble,
     required this.onGoOn,
@@ -481,7 +617,11 @@ class _WellDone extends StatefulWidget {
   });
 
   final Painting painting;
+  final Part part;
   final String name;
+
+  /// Only a free drawing gets its name from the child.
+  final VoidCallback? onName;
   final SavePhoto savePhoto;
 
   /// The phone had no room for it.
@@ -557,12 +697,24 @@ class _WellDoneState extends State<_WellDone> {
         FilledButton.icon(
           onPressed: widget.onMore,
           style: FilledButton.styleFrom(
-            backgroundColor: _part.crayon,
-            foregroundColor: _part.onCrayon,
+            backgroundColor: widget.part.crayon,
+            foregroundColor: widget.part.onCrayon,
           ),
           icon: const Icon(Icons.grid_view_rounded),
-          label: Text(words.morePages),
+          label: Text(
+            widget.part == Part.mine ? words.myPictures : words.morePages,
+          ),
         ),
+        if (widget.onName case final onName?)
+          FilledButton.icon(
+            onPressed: onName,
+            style: FilledButton.styleFrom(
+              backgroundColor: Hue.paper,
+              foregroundColor: Hue.line,
+            ),
+            icon: const Icon(Icons.label_rounded),
+            label: Text(words.giveName),
+          ),
         FilledButton.icon(
           onPressed: widget.onGoOn,
           style: FilledButton.styleFrom(
@@ -570,7 +722,9 @@ class _WellDoneState extends State<_WellDone> {
             foregroundColor: Hue.line,
           ),
           icon: const Icon(Icons.brush_rounded),
-          label: Text(words.goOnColouring),
+          label: Text(
+            widget.part == Part.mine ? words.goOnDrawing : words.goOnColouring,
+          ),
         ),
         if (_worked != true)
           FilledButton.icon(

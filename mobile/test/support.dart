@@ -10,6 +10,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kids/app.dart';
+import 'package:kids/data/badges.dart';
 import 'package:kids/data/database.dart';
 import 'package:kids/data/library.dart';
 import 'package:kids/data/my_shelf.dart';
@@ -54,6 +55,7 @@ Future<void> openApp(
   Ears? ears,
   Artworks? artworks,
   MyGames? games,
+  Badges? badges,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -68,10 +70,13 @@ Future<void> openApp(
   final folder = PretendLibrary.newFolder();
   final books = library ?? PretendLibrary().library();
   final mine = shelf ?? MyShelf(memoryDatabase(), PretendServer().dio);
+  final own = artworks ?? Artworks(memoryDatabase(), () async => folder);
+  final played = games ?? MyGames(memoryDatabase());
+  final rules =
+      settings ?? SettingsCubit(memoryDatabase(), PretendServer().dio);
   await tester.pumpWidget(
     KidsApp(
-      settings:
-          settings ?? SettingsCubit(memoryDatabase(), PretendServer().dio),
+      settings: rules,
       session:
           session ??
           SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
@@ -83,8 +88,9 @@ Future<void> openApp(
         mine,
         ears ?? PretendEars(),
       ),
-      artworks: artworks ?? Artworks(memoryDatabase(), () async => folder),
-      games: games ?? MyGames(memoryDatabase()),
+      artworks: own,
+      games: played,
+      badges: badges ?? Badges(memoryDatabase(), rules, mine, own, played),
       locale: Locale(language),
     ),
   );
@@ -458,4 +464,21 @@ class PretendLibrary {
     final tag = '"${sha256.convert(utf8.encode(jsonEncode(body)))}"';
     return request.headers['If-None-Match'] == tag ? (304, null) : (200, body);
   }
+}
+
+/// The badges of a phone with this shelf and these games.
+Future<Badges> badgesFor(
+  MyShelf shelf,
+  MyGames games, [
+  Artworks? works,
+]) async {
+  final badges = Badges(
+    memoryDatabase(),
+    SettingsCubit(memoryDatabase(), PretendServer().dio),
+    shelf,
+    works ?? Artworks(memoryDatabase(), () async => PretendLibrary.newFolder()),
+    games,
+  );
+  await badges.start();
+  return badges;
 }

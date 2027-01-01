@@ -166,29 +166,35 @@ class SessionCubit extends Cubit<Session> {
     String method,
     String path, {
     Object? data,
+    ResponseType? type,
   }) async {
     if (_access == null) await _renew();
     try {
-      return await _send(method, path, data);
+      return await _send(method, path, data, type);
     } on DioException catch (problem) {
       if (problem.response?.statusCode != 401) rethrow;
       if (_code(problem) == 'expired' && await _renew()) {
-        return _send(method, path, data);
+        return _send(method, path, data, type);
       }
       await _forget();
       rethrow;
     }
   }
 
-  Future<Response<T>> _send<T>(String method, String path, Object? data) =>
-      _server.request<T>(
-        path,
-        data: data,
-        options: Options(
-          method: method,
-          headers: {if (_access != null) 'Authorization': 'Bearer $_access'},
-        ),
-      );
+  Future<Response<T>> _send<T>(
+    String method,
+    String path,
+    Object? data,
+    ResponseType? type,
+  ) => _server.request<T>(
+    path,
+    data: data,
+    options: Options(
+      method: method,
+      responseType: type,
+      headers: {if (_access != null) 'Authorization': 'Bearer $_access'},
+    ),
+  );
 
   /// One at a time: a renewal key works once, so two requests must not both use it.
   Future<bool> _renew() =>

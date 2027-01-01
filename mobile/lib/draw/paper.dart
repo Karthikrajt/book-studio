@@ -9,10 +9,22 @@ import 'steps.dart';
 
 /// What the finger does.
 class Hold {
-  const Hold({required this.brush, required this.color, required this.size});
+  const Hold({
+    required this.brush,
+    required this.color,
+    required this.size,
+    this.put,
+  });
 
-  /// Null: it fills.
+  /// A line begins at this place with the brush, or something is put there. Null: it fills.
+  MarkStep? begin(Offset at) =>
+      put?.call(at) ??
+      (brush == null ? null : StrokeStep(brush!, color, size, [at]));
+
   final Brush? brush;
+
+  /// A sticker or a stamp for this place.
+  final MarkStep Function(Offset at)? put;
   final Color color;
   final double size;
 }
@@ -63,13 +75,10 @@ class _PaperState extends State<Paper> {
     }
     if (_moving) return;
     final at = _onPage(event.localPosition);
-    final brush = widget.hold.brush;
-    if (brush == null) {
-      _touchedAt = event.localPosition;
+    if (widget.hold.begin(at) case final mark?) {
+      _painting.begin(mark);
     } else {
-      _painting.begin(
-        StrokeStep(brush, widget.hold.color, widget.hold.size, [at]),
-      );
+      _touchedAt = event.localPosition;
     }
   }
 

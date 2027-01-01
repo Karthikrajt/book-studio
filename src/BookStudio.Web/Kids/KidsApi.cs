@@ -13,16 +13,18 @@ namespace BookStudio.Web.Kids;
 public static class KidsApi
 {
     public const string Root = "/api/mobile";
-    public const string ReadLimit = "kids-read", SignInLimit = "kids-sign-in";
+    public const string ReadLimit = "kids-read", SignInLimit = "kids-sign-in", SaveLimit = "kids-save";
 
     public static void AddKidsApi(this WebApplicationBuilder builder)
     {
         // Many families share one internet address on India's phone networks, so this is high.
         var perMinute = builder.Configuration.GetValue("Kids:ReadsPerMinute", 600);
+        var saves = builder.Configuration.GetValue("Kids:SavesPerMinute", 300);
         var signIns = builder.Configuration.GetValue("Kids:SignInsPerMinute", 30);
         builder.Services.Configure<RateLimiterOptions>(o =>
         {
             o.AddPolicy(ReadLimit, http => PerAddress(http, perMinute));
+            o.AddPolicy(SaveLimit, http => PerAddress(http, saves));
             o.AddPolicy(SignInLimit, http => PerAddress(http, signIns));
         });
     }
@@ -83,6 +85,7 @@ public static class KidsApi
         api.MapKidsLibrary();
         api.MapKidsGames();
         api.MapKidsSync();
+        api.MapKidsArtworks();
         api.Map("/{**rest}", () => Problem(StatusCodes.Status404NotFound, "not_found", "There is nothing here."));
     }
 
@@ -106,6 +109,7 @@ public static class KidsApi
             ServerTime = clock.GetUtcNow(),
             settings.PhoneVoice,
             Features = new[] { "standard" },
+            Badges = BadgeRules.All,
             Ads = new { On = settings.AdPlacesNow.Count > 0, Places = settings.AdPlacesNow, MinSecondsBetween = settings.SecondsBetweenAds },
         });
     }

@@ -35,7 +35,7 @@ public sealed class KidsApiTests(ShopSite site) : IClassFixture<ShopSite>
         Assert.Equal("stories_list", Assert.Single(then.GetProperty("ads").GetProperty("places").EnumerateArray()).GetString()); // Never inside a story.
 
         // Nothing but what the app needs: no name of who changed it, no other setting.
-        Assert.Equal(["accountRule", "ads", "features", "googleClientId", "minAppVersion", "phoneVoice", "serverTime"], then.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["accountRule", "ads", "badges", "features", "googleClientId", "minAppVersion", "phoneVoice", "serverTime"], then.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]

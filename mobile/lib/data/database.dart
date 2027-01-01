@@ -77,14 +77,29 @@ class GameResults extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// A badge the child earned. It is never taken away.
+@DataClassName('EarnedBadge')
+class EarnedBadges extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get at => dateTime()();
+
+  /// The child has been on the screen that shows it.
+  BoolColumn get seen => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Everything the app keeps on this phone. It opens without a network; the server only ever has a copy.
-@DriftDatabase(tables: [Saved, MyBooks, Sums, ArtworkTable, GameResults])
+@DriftDatabase(
+  tables: [Saved, MyBooks, Sums, ArtworkTable, GameResults, EarnedBadges],
+)
 class KidsDatabase extends _$KidsDatabase {
   KidsDatabase([QueryExecutor? where])
     : super(where ?? driftDatabase(name: 'kids'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +111,7 @@ class KidsDatabase extends _$KidsDatabase {
       }
       if (from < 3) await m.createTable(artworkTable);
       if (from < 4) await m.createTable(gameResults);
+      if (from < 5) await m.createTable(earnedBadges);
     },
   );
 

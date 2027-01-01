@@ -41,9 +41,9 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K7-04](#k7-04) | Choose: quiz, counting, numbers, letters, shapes, colours | M | K7-02 | Under Review |
 | [K7-05](#k7-05) | Jigsaw and drag and drop | M | K7-02 | Under Review |
 | [K7-06](#k7-06) | Hidden things, mazes, challenges | M | K7-02 | Under Review |
-| [K8-01](#k8-01) | Gallery and bin | M | K6-04 | Not Started |
-| [K8-02](#k8-02) | Free drawing, badges and stars | M | K8-01, K7-02, K4-03 | Not Started |
-| [K8-03](#k8-03) | Artwork online | L | K8-01, K2-02 | Not Started |
+| [K8-01](#k8-01) | Gallery and bin | M | K6-04 | Under Review |
+| [K8-02](#k8-02) | Free drawing, badges and stars | M | K8-01, K7-02, K4-03 | Under Review |
+| [K8-03](#k8-03) | Artwork online | L | K8-01, K2-02 | Under Review |
 | [K9-01](#k9-01) | Downloads | M | K8-02, D6 | Not Started |
 | [K9-02](#k9-02) | Space | S | K9-01 | Not Started |
 | [K9-03](#k9-03) | Syncing in the background and hardening | M | K9-01, K8-03 | Not Started |
@@ -642,7 +642,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | --- | --- |
 | Priority | Must |
 | Existing files affected | None |
-| New files | `mobile/lib/features/gallery/` |
+| New files | `mobile/lib/mine/` |
 | Database | On the phone only |
 | API | None |
 | Needs | K6-04 |
@@ -650,7 +650,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Carry on, names from a list, favourite, bin for 30 days, save as picture |
 | Tests | 200 pictures; bring back |
 | Accepted when | WOR-1 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k8-02"></a>
 
@@ -660,7 +660,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | --- | --- |
 | Priority | Must |
 | Existing files affected | None |
-| New files | `mobile/lib/features/draw/`, `Core/Kids/BadgeRules.cs` |
+| New files | `mobile/lib/draw/`, `Core/Kids/Badges.cs` |
 | Database | `Achievements` |
 | API | `/sync` (badges) |
 | Needs | K8-01, K7-02, K4-03 |
@@ -668,7 +668,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Grounds, stickers, stamps, templates from our own pictures; badges from the settings list |
 | Tests | Each badge once; offline; two phones |
 | Accepted when | WOR-2, 3 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k8-03"></a>
 
@@ -686,7 +686,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Version check, both kept, 200 pictures and 200 MB, private files, own copy |
 | Tests | The hard cases in I; someone else's picture; harmful file |
 | Accepted when | WOR-4, AUTH-10; journey J5 on two phones |
-| State | Not Started |
+| State | Under Review |
 
 ## K9: Offline and sync
 

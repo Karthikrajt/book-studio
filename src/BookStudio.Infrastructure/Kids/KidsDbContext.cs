@@ -25,6 +25,9 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
     public DbSet<Favourite> Favourites => Set<Favourite>();
     public DbSet<KidsGame> Games => Set<KidsGame>();
     public DbSet<GameResult> GameResults => Set<GameResult>();
+    public DbSet<Achievement> Achievements => Set<Achievement>();
+    public DbSet<Artwork> Artworks => Set<Artwork>();
+    public DbSet<ArtworkVersion> ArtworkVersions => Set<ArtworkVersion>();
     public DbSet<DailyCount> DailyCounts => Set<DailyCount>();
 
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
@@ -140,6 +143,29 @@ public sealed class KidsDbContext(DbContextOptions<KidsDbContext> options) : DbC
             b.Property(x => x.UserId).HasMaxLength(450);
             b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<KidsGame>().WithMany().HasForeignKey(x => x.GameId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Achievement>(b =>
+        {
+            b.HasKey(x => new { x.UserId, x.Key });
+            b.Property(x => x.UserId).HasMaxLength(450);
+            b.Property(x => x.Key).HasMaxLength(60);
+            b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Artwork>(b =>
+        {
+            // The phone makes the number, so two accounts may hold the same one: a phone that signed in to both.
+            b.HasKey(x => new { x.UserId, x.Id });
+            b.Property(x => x.UserId).HasMaxLength(450);
+            b.Property(x => x.Name).HasMaxLength(ArtworkRules.MaxName);
+            b.HasIndex(x => x.DeletedAt);
+            b.HasOne<KidsAccount>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ArtworkVersion>(b =>
+        {
+            b.HasKey(x => new { x.UserId, x.ArtworkId, x.Number });
+            b.Property(x => x.UserId).HasMaxLength(450);
+            b.Property(x => x.Hash).HasMaxLength(64);
+            b.HasOne<Artwork>().WithMany().HasForeignKey(x => new { x.UserId, x.ArtworkId }).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<DailyCount>(b =>
         {
