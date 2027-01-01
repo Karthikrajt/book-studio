@@ -3,7 +3,7 @@
 *Read. Listen. Colour. Play. Imagine.*
 
 The plan for the children's phone app that shows Book Studio's finished books. Asked for by the owner on 2027-01-01.
-**Nothing is built yet.** These pages are Phase 0 (audit) and Phase 1 (specification) of the owner's brief.
+These pages are Phase 0 (audit) and Phase 1 (specification) of the owner's brief. The first building phase, K2, was approved on 2027-01-01 (`specs/072-kids-base`); each later one needs its own yes.
 
 ![First look: home, a story, colouring, listening, a puzzle and My creative world](first-look.png)
 
@@ -39,7 +39,7 @@ Four words are used the same way everywhere:
 | # | Question | Recommended | Needed before | State |
 | --- | --- | --- | --- | --- |
 | D1 | Must a child sign in with Gmail to open the app? | Optional, for grown-ups. Google's rules don't allow it to be required ([why](AUDIT.md#the-one-conflict-that-can-stop-the-app)) | Phase 2 | **Decided 2027-01-01: optional, for grown-ups** |
-| D2 | Does the app join the vision (`docs/VISION.md`) as a new part V8? | Yes, or decide which of V3 and V5 waits for it | Phase 2 | **Open** |
+| D2 | Does the app join the vision (`docs/VISION.md`) as a new part V8? | Yes, or decide which of V3 and V5 waits for it | Phase 2 | **Decided 2027-01-01: yes**, as V8 |
 | D3 | Which books are free in the app, when the same books are sold on Amazon and Etsy? | A book the owner picks, one by one; start with 10 stories and 10 colouring books | Phase 3 | **Open** |
 | D4 | The name and the permanent app id | "Book Studio Kids", `in.dhiruvs.kids`. The id can never change after the first upload | First store upload | **Open** |
 | D5 | A voice service for AI narration (a new paid service) | Google Cloud Text-to-Speech, because it lists Tamil and OpenAI closes its simple speech models on 6 January 2027 | Phase 5 | **Open** |
@@ -49,13 +49,12 @@ Four words are used the same way everywhere:
 ## Vision check
 
 ```text
-Vision check: OFF COURSE until the owner adds the app to the vision
-Serves: no part of V1 to V7 by name. Closest is V4 (bring books to buyers online), because the app shows the brand to families
+Vision check: ON COURSE since the owner added the app to the vision (2027-01-01)
+Serves: V8, the children's app
 Helps: finished books get a second use, and the brand gets a place on the phone
 Watch: no income is proven (children's ads fill less, and no profile-based ads are allowed); it is the largest piece of work so far;
-       it comes before V3 (videos) and V5 (daily trends, 1 of 3 parts built); books given away here are also sold elsewhere
-Do next: the owner answers D2. Until then only documents are written
+       V3 (videos) and the rest of V5 (daily trends) wait; books given away here are also sold elsewhere
+Do next: build K2, then ask again before K3
 ```
 
-The owner asked for the app in full knowledge that it is new work (the brief of 2027-01-01). Writing the plan follows that wish. Building waits for
-D2 and an approval of Phase 2, as the constitution asks for every phase.
+Before that answer the verdict was OFF COURSE: the app stood in no part of the vision.
