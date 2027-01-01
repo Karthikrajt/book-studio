@@ -70,6 +70,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 55 | Kids learning books (trace A–Z, numbers 1–20 and first words; letters drawn by the app) | **Built** 2026-12-31 | [`specs/055-learning-books`](../specs/055-learning-books/spec.md) | M |
 | 56 | Puzzle books (word search, 9 × 9 sudoku, mazes; large print for adults or ages 8 to 12) | **Approved** 2026-12-31, for the owner's second account | [`specs/056-puzzle-books`](../specs/056-puzzle-books/spec.md) | M |
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
+| 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -607,3 +608,8 @@ production-readiness report.
 - The owner asked on 2026-12-31 to plan the other book types too, for two accounts working at the same time. Phase 56 was approved the
   same day (decision card: "Yes, side by side"); Phase 57 is not approved. Who does what,
   and the shared first step: [`NEW-BOOK-TYPES.md`](NEW-BOOK-TYPES.md).
+
+### Phase 60 – The shop's gift lists and product page
+
+- The owner asked on 2027-01-01 for a design audit of the whole website and a redesign one page at a time, with a yes before each page. This is the
+  first page. No server or database change, no new package. Spec: `specs/060-shop-product-pages`.
