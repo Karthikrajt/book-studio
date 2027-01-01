@@ -5,7 +5,7 @@ folder=${1:?folder with the .apk files}
 aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
 
 # Nothing of the camera, microphone, place, contacts, photos or the advertising number. A new one needs a reason here.
-allowed='INTERNET ACCESS_NETWORK_STATE WAKE_LOCK FOREGROUND_SERVICE FOREGROUND_SERVICE_MEDIA_PLAYBACK RECEIVE_BOOT_COMPLETED WRITE_EXTERNAL_STORAGE DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+allowed='INTERNET ACCESS_NETWORK_STATE WAKE_LOCK FOREGROUND_SERVICE FOREGROUND_SERVICE_MEDIA_PLAYBACK WRITE_EXTERNAL_STORAGE DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 # Keys of Google, OpenAI, Razorpay and GitHub, and connections to a database.
 keys='AIza[0-9A-Za-z_-]{35}|GOCSPX-[0-9A-Za-z_-]{20}|\bsk-(proj-)?[0-9A-Za-z]{32}|rzp_(live|test)_[0-9A-Za-z]{10}|gh[pousr]_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{40}|postgres(ql)?://|Host=[^;]{3,60};'
 

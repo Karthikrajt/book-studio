@@ -29,6 +29,7 @@ No serious finding is open. This was a check by Claude with tests, not by an out
 1. The privacy page didn't say that pictures, stars and badges are saved with an account, nor what Google gets from an ad. It does now, and there is a Tamil one.
 2. The maze was one large nameless button for a screen reader. Now the four arrows speak for it.
 3. The app now refuses connections without encryption by its own setting too.
+4. A package had added permissions for fingerprint and face, which the app never uses. They are taken out.
 
 ## Known and accepted
 
