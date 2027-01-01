@@ -9,7 +9,7 @@ public class TodayTests
     private static readonly BookStatus[] Path =
     [
         BookStatus.IdeaApproved, BookStatus.Generating, BookStatus.DraftReady, BookStatus.DraftApproved, BookStatus.ListingReady,
-        BookStatus.ListingApproved, BookStatus.Queued, BookStatus.Publishing, BookStatus.InStoreReview, BookStatus.Live,
+        BookStatus.ListingApproved,
     ];
 
     private static Book At(BookStatus status, bool planned = true)
@@ -52,8 +52,8 @@ public class TodayTests
 
     [Theory]
     [InlineData(BookStatus.Generating)]
-    [InlineData(BookStatus.Queued)]
-    [InlineData(BookStatus.Live)]
+    [InlineData(BookStatus.DraftApproved)]
+    [InlineData(BookStatus.ListingApproved)]
     [InlineData(BookStatus.Rejected)]
     public void Other_books_need_no_decision(BookStatus status) => Assert.False(Ui.CanDecide(At(status)));
 }
