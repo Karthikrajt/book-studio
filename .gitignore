@@ -485,3 +485,6 @@ App_Data/
 
 # Graphify code map (built locally by .claude/skills/graphify)
 graphify-out/
+
+# Scratch folder of .claude/skills/design-taste-frontend
+.taste-skill/

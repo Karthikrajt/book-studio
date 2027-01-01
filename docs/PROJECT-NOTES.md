@@ -134,3 +134,11 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
   `HumanEdit`, checked for children's safety) and the book goes on, or tries the same words once more.
 - A refused redraw keeps the earlier picture and isn't counted. A refused cover leaves page 1 on the cover until Gate 2.
 - A refused story chart, sticker sheet or Gate 1 sample still stops the book, with a note that says it is about the words.
+
+## 1 January 2027: design skills for Claude
+
+- The owner asked for five design skills: Frontend Design (here since PR 101), UI UX Pro Max, Taste Skill, Impeccable and
+  Unslop. They are in `.claude/skills/`, each with a `SOURCE.md` that says where it came from and what was left out.
+- They only guide Claude. `CLAUDE.md` and `docs/DESIGN-SYSTEM.md` win over them, so the colours, fonts and logo stay.
+- Impeccable came without its program, which is downloaded ready-built and contacts its maker's website. Taste Skill came as
+  its small package, without 120 MB of photos and a script that ran each time Claude stopped.
