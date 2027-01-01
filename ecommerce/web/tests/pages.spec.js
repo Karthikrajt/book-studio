@@ -89,6 +89,61 @@ test('F. a sample can’t be ordered, and the checkout says so', async ({ page }
   await expect(page.getByRole('button', { name: /pay/i })).toHaveCount(0);
 });
 
+test('M. the price and the button of a product are on the first screen, and nothing covers them', async ({ page }) => {
+  for (const id of ['book', 'teddy', 'potli']) {
+    await open(page, `product/${id}`);
+    const bar = page.locator('.buy-bar');
+    await expect(bar.locator('.price b')).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByRole('button', { name: /Add to cart/ })).toBeInViewport({ ratio: 1 });
+    await bar.getByRole('button', { name: /Add to cart/ }).click();
+    await expect(bar.getByRole('button', { name: /^Remove/ })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.note')).toHaveAttribute('data-on', 'true');
+    const inside = await bar.evaluate(e => [...e.querySelectorAll('button, b, p')].every(x => { const [a, b] = [x.getBoundingClientRect(), e.getBoundingClientRect()]; return a.left >= b.left && a.right <= b.right + 1; }));
+    expect(inside, id).toBe(true);
+    if (page.viewportSize().width < 860) await expect.poll(async () => { const [n, b] = [await page.locator('.note').boundingBox(), await bar.boundingBox()]; return n.y + n.height <= b.y; }).toBe(true);
+    await bar.getByRole('button', { name: /^Remove/ }).click();
+    await expect(bar.getByRole('button', { name: /Add to cart/ })).toBeFocused();
+  }
+  // The end of the page is not hidden behind the bar.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  if (page.viewportSize().width < 860) expect(await page.evaluate(() => document.querySelector('.rights').getBoundingClientRect().bottom <= document.querySelector('.buy-bar').getBoundingClientRect().top)).toBe(true);
+});
+
+test('N. a real product: few left, sold out, and the WhatsApp button, all clear of the price and the button', async ({ page }) => {
+  const form = (id, name, price, available, isDigital = false) => ({ id, name, price, available, isDigital });
+  const product = { id: 'p1', slug: 'picnic', kind: 'books', name: 'Picnic colouring book', shortDescription: 'A day out.', description: 'We pack a basket.', contents: ['One book'], ageRange: '4-8', images: [], rating: 0, reviews: 0, variants: [form('v1', 'PDF to print', 60, 1, true), form('v2', 'Printed, A5', 1120, 2), form('v3', 'Printed, A4', 149, 0)] };
+  const shop = { open: true, hasProducts: true, categories: [], states: [], policies: {}, questions: [], homeSections: [], hiddenSections: [], giftCharges: {}, deliveryCharge: 50, freeDeliveryFrom: 499, whatsApp: '919876543210' };
+  await page.route('**/api/v1/**', r => {
+    const path = new URL(r.request().url()).pathname.replace(/.*\/api\/v1/, '');
+    return path === '/shop' ? r.fulfill({ json: shop }) : path === '/products' ? r.fulfill({ json: { items: [product], total: 1 } }) : path === '/products/picnic' ? r.fulfill({ json: { ...product, reviews: [] } }) : r.fulfill({ status: 404, json: {} });
+  });
+  await open(page, 'product/picnic');
+  const bar = page.locator('.buy-bar');
+  const ready = page.locator('.ready');
+  const phone = page.viewportSize().width < 860;
+  const clear = async () => {
+    if (!phone) return;
+    const [chat, at] = [await page.getByRole('link', { name: 'Write to us on WhatsApp' }).boundingBox(), await bar.boundingBox()];
+    expect(chat.y + chat.height).toBeLessThanOrEqual(at.y);
+  };
+  await expect(ready).toContainText('Nothing is sent by post');
+  await page.getByRole('radio', { name: /Printed, A5/ }).check();
+  await expect(ready).toContainText('Only 2 left');
+  await expect(ready).toContainText('Delivery ₹50 for the whole order, free from ₹499');
+  await expect(bar.locator('.price')).toContainText('₹1,120');
+  await bar.getByRole('button', { name: 'One more' }).click();
+  await expect(bar.getByRole('button', { name: 'One more' })).toBeDisabled();
+  await clear();
+  await bar.getByRole('button', { name: /Add to cart/ }).click();
+  await expect(bar).toContainText('2 in cart');
+  expect(await bar.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.getByRole('radio', { name: /Printed, A4/ }).check();
+  await expect(ready).toContainText('Out of stock');
+  await expect(bar.getByRole('link', { name: 'Tell me when it is back' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Request this product' })).toBeVisible();
+  await expect(bar.getByRole('button')).toHaveCount(0);
+});
+
 test('H. search and filters find products, and an empty search offers a request', async ({ page }) => {
   const sent = await enquiries(page);
   await open(page, 'search');
@@ -96,10 +151,26 @@ test('H. search and filters find products, and an empty search offers a request'
   await page.getByLabel('Search', { exact: true }).last().fill('pongal');
   await expect(page.locator('.tile')).toHaveCount(1);
   await page.getByLabel('Search', { exact: true }).last().fill('');
-  await page.getByText('Filters and order').click();
+  // The everyday filters are buttons: pressed once they are on, pressed again they are off.
+  const filters = page.getByRole('group', { name: 'Filters' });
+  await expect(filters.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  await filters.getByRole('button', { name: 'Return gifts' }).click();
+  await expect(page.locator('.tile')).toHaveCount(3);
+  await filters.getByRole('button', { name: 'All' }).click();
+  await filters.getByRole('button', { name: 'Up to ₹100' }).click();
+  await expect(page.locator('.tile')).toHaveCount(4);
+  await filters.getByRole('button', { name: 'Up to ₹100' }).click();
+  await expect(page.locator('.tile')).toHaveCount(7);
+  await expect(page.getByLabel('Price', { exact: true })).toBeHidden();
+  await filters.getByRole('button', { name: 'More filters' }).click();
+  for (const name of ['Theme', 'Size', 'Language', 'Age', 'Price', 'Stock', 'Order']) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
+  await page.getByLabel('Order', { exact: true }).selectOption('low');
+  await expect(page.locator('.tile strong').first()).toHaveText('Small potli bag');
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page.locator('.tile strong').first()).toHaveText('Kaanum Pongal colouring book');
   await page.getByLabel('Price', { exact: true }).selectOption('60');
   await expect(page.locator('.tile')).toHaveCount(2);
-  await page.getByLabel('Kind', { exact: true }).selectOption('toys');
+  await filters.getByRole('button', { name: 'Add-ons' }).click();
   await expect(page.getByText('Nothing fits yet')).toBeVisible();
   await page.getByRole('link', { name: 'Ask for something else' }).click();
   await page.getByLabel('What are you looking for?').fill('A kite');
@@ -156,12 +227,12 @@ test('K. every page leads back to the top of the home page', async ({ page }) =>
   };
   for (const path of PAGES) {
     await open(page, path);
-    await expect(page.locator('.ways').getByRole('link', { name: 'Home' })).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Way back' }).getByRole('link', { name: 'Home' })).toBeInViewport();
   }
   await open(page, 'product/teddy');
-  await page.locator('.ways').getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('navigation', { name: 'Way back' }).getByRole('link', { name: 'Home' }).click();
   await home();
-  await open(page, 'toys');
+  await open(page, 'track');
   await page.getByRole('link', { name: 'Back to the home page' }).click();
   await home();
   await open(page, 'help');

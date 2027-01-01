@@ -27,6 +27,16 @@ The owner: "We are going 2 lauch at year only... Only count will their.. only fo
    The admin portal, its sign-in, order links and the payment and courier companies' messages never close. It replaces points 2 and 3 until then.
 10. The words are about the New Year only, not about gifts or the shop (asked for on 2026-12-29).
 
+## The film (asked for on 2027-01-01)
+
+The owner asked for a New Year video with all our characters, chose "Add a play button" for this page, and asked for Tamil music and "Happy New Year".
+
+11. Under the wish on the closed shop's page is "Watch our New Year video". It opens a 35-second film over the page: the tall one on an upright screen,
+    the wide one on the others. Nothing of it loads before someone presses the button, so the page stays light. Closing it stops the sound.
+12. The film says 2027, so another year on the admin page hides the button. The page before midnight and the open shop don't have it.
+13. The characters are the owner's own pictures, moved by code and not redrawn. The music is our own, made by code. The voices are from the open model
+    Kokoro (Apache 2.0). No paid AI. The films are `ecommerce/web/public/film/`; what made them is in the project's files, `new-year/video/source/`.
+
 ## What we found first
 
 - **Characters:** Dishu, Ruva, Prithvik, Prithviksha and the little boy are in the shop already. Grandpa and Grandma are the owner's own pictures in
@@ -64,3 +74,5 @@ gate. The owner asked for it.
 
 The closed shop (2026-12-29): DRIFTING for the same reason. It protects the shop where books are sold (V4) from being seen half ready.
 Watch: nobody can buy until the owner takes the tick out.
+
+The film (2027-01-01): DRIFTING for the same reason. It costs nothing to run, was asked for by the owner, and skips no gate: it shows no book.

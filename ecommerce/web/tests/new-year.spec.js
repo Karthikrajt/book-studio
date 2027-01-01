@@ -135,7 +135,7 @@ test('before the shop opens there is only the countdown, and at midnight only th
   await page.goto('/soon.html#/books');
   await expect(page.locator('.ny-clock')).toHaveAttribute('data-last', 'true');
   await page.waitForTimeout(300);
-  const inside = page.locator('#root a, #root button, footer, nav, .cards, .skip');
+  const inside = page.locator('#root a, #root button:not(.ny-play, .ny-film *), footer, nav, .cards, .skip');
   await expect(inside).toHaveCount(0); // no way into the shop
   await expect(page.locator('.ny-news')).toBeInViewport({ ratio: 1 });
   const { width, height } = page.viewportSize();
@@ -155,6 +155,37 @@ test('before the shop opens there is only the countdown, and at midnight only th
   await expect(scene(page)).toHaveAttribute('data-stage', 'celebration');
   await expect(page.locator('.ny-welcome')).toBeVisible();
   await expect(inside).toHaveCount(0);
+});
+
+test('the New Year film plays when someone asks for it, and nothing of it loads before', async ({ page }) => {
+  const films = [];
+  page.on('request', q => { if (q.url().endsWith('.mp4')) films.push(q.url()); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let year = 2027;
+  await page.route('**/api/v1/shop', r => r.fulfill({ json: { ...answer(MIDNIGHT + HOUR, { year }), onlyCountdown: true } }));
+  await page.goto('/soon-celebration.html', { waitUntil: 'networkidle' });
+  const play = page.getByRole('button', { name: 'Watch our New Year video' });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  const { width, height } = page.viewportSize();
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight + 1])).toEqual([true, true]);
+  const b = await play.boundingBox();
+  for (const f of await page.locator('.ny-friend').evaluateAll(all => all.map(e => e.getBoundingClientRect().toJSON()))) expect(Math.min(f.right, b.x + b.width) - Math.max(f.left, b.x) > 2 && Math.min(f.bottom, b.y + b.height) - Math.max(f.top, b.y) > 2, `${width}`).toBe(false);
+  const { violations } = await new AxeBuilder({ page }).include('.new-year').analyze();
+  expect(violations.map(v => v.id)).toEqual([]);
+  expect(films).toEqual([]);
+  await play.click();
+  const film = page.locator('.ny-film video');
+  await expect(film).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => films.length).toBeGreaterThan(0);
+  expect(films[0]).toContain(height > width ? '-tall.mp4' : '-wide.mp4');
+  expect((await page.request.get(films[0])).headers()['content-type']).toBe('video/mp4');
+  await page.getByRole('button', { name: 'Close the video' }).click();
+  await expect(film).toHaveCount(0); // it stops, sound and all
+  await expect(play).toBeFocused();
+  year = 2028; // the film says 2027
+  await page.reload();
+  await expect(page.locator('.ny-welcome')).toBeVisible();
+  await expect(play).toHaveCount(0);
 });
 
 test('when the shop\'s colours change, the New Year changes with them at once', async ({ page }) => {

@@ -146,6 +146,14 @@
 @media (prefers-reduced-motion: reduce) { .flap .falls, .ny-motes { display: none; } }
 /* The three cards don't lie over the storybook, where the children stand. */
 @media (min-width: 980px) { .new-year ~ .cards { margin-top: 26px; } }
+/* The film: the button under the wish, and the film over the whole screen */
+.ny-play { animation: ny-fade 0.7s calc(var(--wait, 0.12s) * 3.8) backwards; }
+.ny-play .icon { fill: currentColor; }
+.ny-film { position: fixed; inset: 0; width: fit-content; max-height: none; margin: auto; overflow: visible; border-radius: 20px; background: var(--night); }
+.ny-film video { display: block; width: auto; height: auto; max-width: min(100vw, 1280px); max-height: 100dvh; border-radius: inherit; }
+[data-film=tall] video { aspect-ratio: 9 / 16; height: min(100dvh, 177.7vw); }
+[data-film=wide] video { aspect-ratio: 16 / 9; width: min(100vw, 177.7dvh, 1280px); }
+.ny-film .close { position: absolute; z-index: 1; top: 12px; right: 12px; }
 /* The shop isn't open yet (only): the scene fills the screen under the logo. */
 .only-logo { justify-content: center; }
 .only-logo .brand { margin: 0; }

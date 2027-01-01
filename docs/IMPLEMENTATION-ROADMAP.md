@@ -72,6 +72,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 | 58 | Story videos (a short upright video from a finished story book; Wan 2.2 clips as an extra) | **Planned** 2027-01-01, waits for approval | [`specs/058-story-videos`](../specs/058-story-videos/spec.md) | M |
 | 59 | Page pictures drawn free on the owner's laptop, with words and prompts from OpenAI | **Planned** 2027-01-01, waits for a trial on the laptop | [`specs/059-laptop-pictures`](../specs/059-laptop-pictures/spec.md) | M |
+| 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -618,3 +619,8 @@ production-readiness report.
 
 - The owner asked on 2027-01-01 to use free, open-source AI as much as possible for books: words and prompts from OpenAI, the rest on the laptop. A trial of
   6 pictures comes before any code. Spec: `specs/059-laptop-pictures`.
+
+### Phase 60 – The shop's gift lists and product page
+
+- The owner asked on 2027-01-01 for a design audit of the whole website and a redesign one page at a time, with a yes before each page. This is the
+  first page. No server or database change, no new package. Spec: `specs/060-shop-product-pages`.
