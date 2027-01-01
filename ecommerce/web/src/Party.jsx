@@ -57,7 +57,7 @@ export default function Party({ buying }) {
             ))}
           </div>
           <div className="exact">
-            <span>Exact number</span>
+            <span>Or exactly</span>
             <div className="stepper" role="group" aria-label="Exact number of children">
               <button type="button" aria-label="One child fewer" disabled={children <= 1} onClick={() => change(children - 1)}><Icon name="minus" /></button>
               <b>{children}</b>
