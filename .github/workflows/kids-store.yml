@@ -1,0 +1,74 @@
+name: Kids app for the Play Store
+
+# Builds the kids' app signed with the owner's upload key. It only runs when the owner starts it on main (Actions, this
+# workflow, Run workflow) and uploads nothing to a store: the owner takes the file to the Play Console
+# (docs/kids-app/RUNNING.md). A pull request never comes near the key.
+on:
+  workflow_dispatch:
+    inputs:
+      test_ads:
+        description: Build with Google's test ads (for the first tests)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER: 3.50.4
+  FLUTTER_SHA256: 42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Is everything there?
+        env:
+          KEY: ${{ secrets.KIDS_UPLOAD_KEY }}
+          PASSWORD: ${{ secrets.KIDS_UPLOAD_PASSWORD }}
+          TEST_ADS: ${{ inputs.test_ads }}
+          NUMBERS: ${{ vars.ADMOB_APP_ID && vars.AD_STORIES && vars.AD_COLOURING }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$PASSWORD" ] || { echo "::error::The secrets KIDS_UPLOAD_KEY and KIDS_UPLOAD_PASSWORD are missing (docs/kids-app/RUNNING.md)."; exit 1; }
+          [ "$TEST_ADS" = true ] || [ -n "$NUMBERS" ] || { echo "::error::The AdMob numbers are missing: ADMOB_APP_ID, AD_STORIES and AD_COLOURING."; exit 1; }
+      - name: Flutter, straight from Google and checked
+        run: |
+          curl -sSfo "$RUNNER_TEMP/flutter.tar.xz" "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$FLUTTER-stable.tar.xz"
+          echo "$FLUTTER_SHA256  $RUNNER_TEMP/flutter.tar.xz" | sha256sum -c
+          tar xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build and sign
+        env:
+          KEY: ${{ secrets.KIDS_UPLOAD_KEY }}
+          KIDS_UPLOAD_PASSWORD: ${{ secrets.KIDS_UPLOAD_PASSWORD }}
+          KIDS_UPLOAD_KEY_FILE: ${{ runner.temp }}/upload.p12
+          ADMOB_APP_ID: ${{ !inputs.test_ads && vars.ADMOB_APP_ID || '' }}
+          STORIES: ${{ !inputs.test_ads && vars.AD_STORIES || '' }}
+          COLOURING: ${{ !inputs.test_ads && vars.AD_COLOURING || '' }}
+        run: |
+          trap 'rm -f "$KIDS_UPLOAD_KEY_FILE"' EXIT
+          echo "$KEY" | base64 -d > "$KIDS_UPLOAD_KEY_FILE"
+          ads=()
+          if [ -n "$ADMOB_APP_ID" ]; then ads=(--dart-define="AD_STORIES=$STORIES" --dart-define="AD_COLOURING=$COLOURING"); fi
+          # The store takes each number only once, and only a higher one.
+          flutter build appbundle --release --build-number "$((1000 + GITHUB_RUN_NUMBER))" "${ads[@]}"
+          jarsigner -verify build/app/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/signed.txt"
+          grep -q "jar verified" "$RUNNER_TEMP/signed.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kids-app-store
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30

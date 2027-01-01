@@ -53,6 +53,8 @@ jobs:
               problem="The readiness check didn't answer."
             elif [ "$ready" != "ok" ]; then
               problem="The site is up but reports: $ready."
+            elif ! curl --silent --fail --max-time 20 "$url/api/mobile/v1/config" 2>/dev/null | grep -q '"accountRule"'; then
+              problem="The site is up, but the kids' app gets no answer."
             fi
             [ -z "$problem" ] && break
             [ "$attempt" -lt 3 ] && sleep 60

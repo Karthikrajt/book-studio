@@ -31,10 +31,21 @@ android {
         manifestPlaceholders["adsApp"] = System.getenv("ADMOB_APP_ID")?.ifBlank { null } ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
+    // The owner's upload key comes from GitHub's secrets, only in the build for the store (kids-store.yml).
+    val uploadKey = System.getenv("KIDS_UPLOAD_KEY_FILE")?.ifBlank { null }
+    if (uploadKey != null) {
+        signingConfigs.create("store") {
+            storeFile = file(uploadKey)
+            storePassword = System.getenv("KIDS_UPLOAD_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("KIDS_UPLOAD_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // For trying out only. The store's key comes with the release phase (K12), from GitHub's secrets.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the upload key the app is for trying out only; the store refuses it.
+            signingConfig = signingConfigs.getByName(if (uploadKey != null) "store" else "debug")
         }
     }
 }
