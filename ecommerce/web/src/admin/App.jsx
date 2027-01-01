@@ -8,7 +8,7 @@ import { Books, Categories, Product, Products, Taxes } from './Goods.jsx';
 import { Moves, Purchase, Purchases, Stock, Suppliers, Warehouses } from './Stock.jsx';
 import { Invoices, Order, Orders, Payments, Refunds, Returns, Shipments } from './Sales.jsx';
 import { Places, Towns } from './Places.jsx';
-import { Customers, Enquiries, Reviews, Roles, Team } from './People.jsx';
+import { Customer, Customers, Enquiries, Reviews, Roles, Team } from './People.jsx';
 import { Codes, Connections, Content, Delivery, Emails, Health, Log, SignInRules, Store, Templates } from './Setup.jsx';
 import NewYear from './NewYear.jsx';
 
@@ -46,7 +46,7 @@ const ROOMS = [
 /** Only for a shop that also buys from others: a tick in Store details. */
 const BUYING = ['suppliers', 'purchases'];
 /** Pages behind a page. */
-const DEEP = { orders: [Order, 'orders.view'], products: [Product, 'catalog.edit'], purchases: [Purchase, 'purchasing.edit'], places: [Towns, 'settings.edit'] };
+const DEEP = { orders: [Order, 'orders.view'], products: [Product, 'catalog.edit'], purchases: [Purchase, 'purchasing.edit'], customers: [Customer, 'customers.view'], places: [Towns, 'settings.edit'] };
 const GOOGLE = {
   expired: 'That took too long. Please try again.', cancelled: 'You didn’t finish signing in with Google.', failed: 'Google’s answer couldn’t be checked. Please try again.', blocked: 'This account is closed.',
   'not-allowed': 'This Google account isn’t on the team. Ask a Super Admin to invite you.', unverified: 'Google hasn’t confirmed this email address yet.', used: 'This Google account belongs to another account here.', link: 'Sign in with your password first.',
