@@ -83,7 +83,27 @@ export function Checkout({ shop, cart, setCart, leave, me }) {
   return (
     <>
       <Head title="Checkout">{me ? <>Signed in as <b>{me.email}</b>.</> : <>No account needed. <a href="#/login?to=checkout">Sign in</a> to use your saved addresses.</>}</Head>
-      <div className="builder">
+      <div className="builder checkout">
+        <aside className="panel sum-up" aria-label="Your order">
+          <h2>Your order</h2>
+          <ul className="mini-lines">{quote.lines.map(l => (
+            <li key={l.variantId}><span>{l.quantity} × {byId(l.variantId)?.name ?? l.name}{l.problem && <b className="error"> {l.problem}</b>}</span><b>{rupees(l.unitPrice * l.quantity)}</b></li>
+          ))}</ul>
+          {quote.problems.length > 0 && <div role="alert">{quote.problems.map(p => <p className="error" key={p}>{p}</p>)}</div>}
+          <details>
+            <summary>I have a discount code</summary>
+            <form className="code" onSubmit={e => { e.preventDefault(); change({ coupon: typed.trim() }); }}>
+              <Field label="Discount code" value={typed} autoCapitalize="characters" maxLength="30" onChange={e => setTyped(e.target.value)} error={more.coupon && !quote.coupon ? quote.couponMessage : undefined} />
+              <button className="button small line" disabled={!typed.trim()}>Use</button>
+            </form>
+          </details>
+          {quote.coupon && <p className="told">{quote.coupon} is used. <button className="plain" onClick={() => { setTyped(''); change({ coupon: '' }); }}>Take it off</button></p>}
+          <p className="row"><span>Things</span><b>{rupees(quote.subtotal)}</b></p>
+          {quote.discount > 0 && <p className="row"><span>{quote.promotion ?? 'Discount'}</span><b>−{rupees(quote.discount)}</b></p>}
+          <p className="row"><span>Delivery</span><b>{!quote.needsDelivery ? 'None' : !quote.deliveryOption ? 'Not known yet' : quote.shipping ? rupees(quote.shipping) : 'Free'}</b></p>
+          <p className="row all" role="status"><span>Total</span><b>{rupees(quote.total)}</b></p>
+          {quote.tax > 0 && <p className="hint">With {rupees(quote.tax)} GST inside.</p>}
+        </aside>
         <form className="panel" ref={form} noValidate onSubmit={send} onChange={() => { key.current = null; }}>
           <h2>{quote.needsDelivery ? 'Where shall we send it?' : 'Who is it for?'}</h2>
           {!me && <Field label="Email" type="email" autoComplete="email" value={email} error={mistakes.email} hint={quote.needsDelivery ? 'We send the order and its news there.' : 'We send the link to your files there.'} onChange={e => setEmail(e.target.value)} />}
@@ -100,26 +120,11 @@ export function Checkout({ shop, cart, setCart, leave, me }) {
           <Tick checked={more.ok} aria-invalid={mistakes.ok ? true : undefined} onChange={e => setMore({ ...more, ok: e.target.checked })}>I have read the {policy('terms')} and the {policy('returns')}.</Tick>
           {mistakes.ok && <p className="error" role="alert">{mistakes.ok}</p>}
           <Problem error={refused} />
+          {quote.problems.map(p => <p className="error again" key={p}>{p}</p>)}
+          <p className="row again"><span>Total{quote.deliveryOption && ', with delivery'}</span><b>{rupees(quote.total)}</b></p>
           <button className="button" disabled={busy || quote.problems.length > 0} aria-busy={busy}>{quote.total > 0 ? `Pay ${rupees(quote.total)}` : 'Order for free'}</button>
           {quote.total > 0 && <p className="hint">You pay in Razorpay’s own window, by UPI, card or net banking. We never see those details.</p>}
         </form>
-        <aside className="panel sum-up" aria-label="Your order">
-          <h2>Your order</h2>
-          <ul className="mini-lines">{quote.lines.map(l => (
-            <li key={l.variantId}><span>{l.quantity} × {byId(l.variantId)?.name ?? l.name}{l.problem && <b className="error"> {l.problem}</b>}</span><b>{rupees(l.unitPrice * l.quantity)}</b></li>
-          ))}</ul>
-          {quote.problems.length > 0 && <div role="alert">{quote.problems.map(p => <p className="error" key={p}>{p}</p>)}</div>}
-          <form className="code" onSubmit={e => { e.preventDefault(); change({ coupon: typed.trim() }); }}>
-            <Field label="Discount code" value={typed} autoCapitalize="characters" maxLength="30" onChange={e => setTyped(e.target.value)} error={more.coupon && !quote.coupon ? quote.couponMessage : undefined} />
-            <button className="button small line" disabled={!typed.trim()}>Use</button>
-          </form>
-          {quote.coupon && <p className="told">{quote.coupon} is used. <button className="plain" onClick={() => { setTyped(''); change({ coupon: '' }); }}>Take it off</button></p>}
-          <p className="row"><span>Things</span><b>{rupees(quote.subtotal)}</b></p>
-          {quote.discount > 0 && <p className="row"><span>{quote.promotion ?? 'Discount'}</span><b>−{rupees(quote.discount)}</b></p>}
-          <p className="row"><span>Delivery</span><b>{!quote.needsDelivery ? 'None' : !quote.deliveryOption ? 'Not known yet' : quote.shipping ? rupees(quote.shipping) : 'Free'}</b></p>
-          <p className="row all" role="status"><span>Total</span><b>{rupees(quote.total)}</b></p>
-          {quote.tax > 0 && <p className="hint">With {rupees(quote.tax)} GST inside.</p>}
-        </aside>
       </div>
     </>
   );

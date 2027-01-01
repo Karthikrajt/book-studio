@@ -335,6 +335,7 @@ test('a customer registers, orders with a code, pays, follows the parcel, review
   await page.getByLabel('State').selectOption({ label: 'Tamil Nadu' });
   const total = page.locator('.sum-up .all b');
   await expect(total).toHaveText('₹170');
+  await page.getByText('I have a discount code').click();
   await page.getByLabel('Discount code').fill('picnic10');
   await page.getByRole('button', { name: 'Use', exact: true }).click();
   await expect(total).toHaveText('₹158');
@@ -468,6 +469,19 @@ test('a guest buys the PDF on a phone and downloads it', async ({ browser }) => 
   await expect(chat).toBeVisible();
   if (process.env.SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOTS}/phone-chat-home.png` }); await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOTS}/phone-chat-end.png` }); }
   await page.goto('/#/checkout');
+  // What stops an order is said beside Pay too, because the list at the top is out of sight there.
+  const no = 'Sorry, we don\'t deliver to this PIN code yet.';
+  await page.route('**/checkout/quote', async r => { const was = await r.fetch(); await r.fulfill({ response: was, json: { ...await was.json(), problems: [no] } }); });
+  await page.reload();
+  await expect(page.locator('form .again').first()).toHaveText(no);
+  await expect(page.getByRole('button', { name: 'Pay ₹60' })).toBeDisabled();
+  await page.unroute('**/checkout/quote');
+  await page.reload();
+  // On a phone the order and its total come before the questions and Pay.
+  await expect(page.locator('.sum-up .all')).toBeInViewport({ ratio: 1 });
+  const top = async l => (await l.boundingBox()).y;
+  expect(await top(page.locator('.sum-up'))).toBeLessThan(await top(page.getByLabel('Email')));
+  await expect(page.locator('.checkout .again')).toHaveText('Total₹60');
   await page.getByLabel('Email').fill('guest@buyer.test');
   await page.getByLabel('Your name').fill('Ravi');
   await page.getByLabel('State').selectOption({ label: 'Kerala' });

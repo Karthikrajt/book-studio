@@ -258,11 +258,15 @@
   body:has(.buy-bar) :is(.chat, .note) { bottom: calc(var(--bar) + 4px); }
   body:has(.buy-bar) footer { padding-bottom: calc(var(--bar) + 76px); }
 }
+@media (max-width: 479px) { .checkout form > .button:not(.small) { justify-self: stretch; } }
 @media (max-width: 479px) { .buy-bar .stepper + .button .icon { display: none; } }
 @media (min-width: 860px) {
   .page { padding-top: 34px; }
   .builder { grid-template-columns: 1.45fr 1fr; gap: 28px; }
   .sum-up { position: sticky; top: 100px; }
+  /* On a phone the order comes first; beside the address it stands on the right, where its total stays in sight. */
+  .checkout > .sum-up { order: 1; }
+  .checkout .again { display: none; }
   .product-page { grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: start; }
   .product-pictures { position: sticky; top: 104px; }
   .product-page .look-picture { min-height: 480px; }
