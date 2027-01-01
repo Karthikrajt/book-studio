@@ -4,8 +4,6 @@ import { isCalm } from './calm.js';
 import { KINDS, format, onSale, picture, rupees } from './products.js';
 import { left } from './rules.js';
 
-// The sign above each shelf.
-const SIGNS = { books: 'Books to read and colour', toys: 'Little add-ons to play with', gifts: 'Gifts for every guest' };
 const ICONS = { books: 'download', toys: 'toy', gifts: 'gift' };
 
 export const Format = ({ product }) => <span className={`format ${product.kind}`}><Icon name={ICONS[product.kind]} />{format(product)}</span>;
@@ -22,7 +20,7 @@ const rest = e => { e.currentTarget.style.removeProperty('--x'); e.currentTarget
 function Product({ product: p, onLook, buying }) {
   const most = left(buying.shop, p.id);
   return (
-    <li className="product">
+    <li className={`product ${p.kind}`}>
       <div className="stage">
         {p.sample && <span className="sample">Sample</span>}
         <button className="stand" aria-label={`Look at ${p.name}`} onClick={() => onLook(p.id)} onPointerMove={tilt} onPointerLeave={rest}>
@@ -31,8 +29,7 @@ function Product({ product: p, onLook, buying }) {
         <p className="price"><b>{rupees(p.price)}</b>{p.each && ' a child'}</p>
       </div>
       <div className="product-words">
-        <h4>{p.name}</h4>
-        <p className="about">{p.about}</p>
+        <h3>{p.name}</h3>
         {most === 0 && !buying.cart[p.id]
           ? <a className="button small line" href={`#/request/back/${p.id}`}>Tell me when it is back</a>
           : <Buy product={p} most={most} {...buying} picture={box => box.closest('.product').querySelector('img')} />}
@@ -41,23 +38,25 @@ function Product({ product: p, onLook, buying }) {
   );
 }
 
-/** The products, on one shelf for each kind. without: the product that has its own part of the home page, so nothing shows twice. */
+/** How many stand on the home page. The pages of each kind show them all. */
+const FEW = 4;
+/** One of each kind in turn, so the shelf shows a bit of everything. */
+function few(all) {
+  const kinds = Object.keys(KINDS).map(kind => all.filter(p => p.kind === kind));
+  return Array.from({ length: all.length }, (_, i) => kinds.map(k => k[i])).flat().filter(Boolean).slice(0, FEW);
+}
+
+/** A few products. without: the product that has its own part of the home page, so nothing shows twice; when it is the only one, it stands here too. */
 export default function Shelf({ without, onLook, buying }) {
-  const all = onSale().filter(p => p.id !== without);
-  const kinds = Object.keys(KINDS).filter(kind => all.some(p => p.kind === kind));
+  const all = onSale();
+  const others = all.filter(p => p.id !== without);
   return (
     <section className="shelf" id="shop" aria-labelledby="shop-title">
       <h2 id="shop-title" tabIndex={-1}>Pick your little gifts</h2>
-      <div className="racks">
-        {kinds.map(kind => (
-          <div className={`rack ${kind}`} key={kind}>
-            <h3><Icon name={ICONS[kind]} />{SIGNS[kind]}</h3>
-            <ul className="products">
-              {all.filter(p => p.kind === kind).map(p => <Product key={p.id} product={p} onLook={onLook} buying={buying} />)}
-            </ul>
-          </div>
-        ))}
-      </div>
+      <ul className="products">
+        {few(others.length ? others : all).map(p => <Product key={p.id} product={p} onLook={onLook} buying={buying} />)}
+      </ul>
+      <a className="button line see-all" href="#/search">{all.length > FEW ? `See all ${all.length} gifts` : 'See all gifts'}<Icon name="next" /></a>
     </section>
   );
 }

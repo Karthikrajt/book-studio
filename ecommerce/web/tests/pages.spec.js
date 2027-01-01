@@ -215,6 +215,7 @@ test('K. the back button, a sheet and the parts of the home page work together',
   await expect(page.locator('.hero h1')).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
   await open(page, 'help');
+  if (page.viewportSize().width < 860) await page.locator('footer').getByRole('button', { name: 'Shop' }).click();
   await page.getByRole('link', { name: 'Party gift finder' }).click();
   await expect(page.locator('#party h2')).toBeInViewport({ timeout: 10_000 });
 });

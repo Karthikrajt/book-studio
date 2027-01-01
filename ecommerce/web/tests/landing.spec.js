@@ -96,8 +96,9 @@ test('B. the menu, a card and an old link each open the page of that kind', asyn
 
 test('B. nothing on the home page is shown twice', async ({ page }) => {
   await page.goto('/');
-  // The book has its own part, so the shelf shows the other products, each once.
-  await expect(products(page).locator('h4')).toHaveText(['toys', 'gifts'].flatMap(kind => PRODUCTS.filter(p => p.kind === kind).map(p => p.name)));
+  // The book has its own part, so the shelf shows four of the others, the kinds in turn.
+  const [toys, gifts] = ['toys', 'gifts'].map(kind => PRODUCTS.filter(p => p.kind === kind).map(p => p.name));
+  await expect(products(page).locator('h3')).toHaveText([toys[0], gifts[0], toys[1], gifts[1]]);
   await expect(page.getByRole('button', { name: `Add to cart: ${byId('book').name}` })).toHaveCount(1);
   const headings = await page.locator('main h2').allTextContents();
   expect(new Set(headings).size).toBe(headings.length);
@@ -109,12 +110,34 @@ test('B. the hero and the footer lead to their parts of the page', async ({ page
   // Each link is pressed once the page has come to rest, as a person would, and the part must rest right under the header.
   const gap = part => page.evaluate(id => Math.round(document.querySelector(id).getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom), part);
   for (const [name, part] of [['Discover our books', '#book'], ['Explore gifts', '#shop'], ['Party gift finder', '#party']]) {
+    if (name === 'Party gift finder' && phone(page)) await page.locator('footer').getByRole('button', { name: 'Shop' }).click();
     await page.getByRole('link', { name }).click();
     await expect.poll(async () => { const at = await gap(part); return at >= 0 && at <= 20; }, { timeout: 10_000 }).toBe(true);
     await atRest(page);
     expect(await gap(part)).toBeGreaterThanOrEqual(0);
     expect(await gap(part)).toBeLessThanOrEqual(20);
   }
+});
+
+test('B. the shelf leads to every product, and "Add to cart" has one colour', async ({ page }) => {
+  await page.goto('/');
+  const colours = await page.locator('main .buy .button').evaluateAll(all => [...new Set(all.map(e => getComputedStyle(e).backgroundColor))]);
+  expect(colours).toHaveLength(1);
+  await page.getByRole('link', { name: `See all ${PRODUCTS.filter(p => !p.of).length} gifts` }).click();
+  await expect(page.locator('.tile')).toHaveCount(PRODUCTS.filter(p => !p.of).length);
+});
+
+test('B. the lists at the end of the page open with a tap on a phone, and are open on a computer', async ({ page }) => {
+  await page.goto('/');
+  const refunds = page.locator('footer').getByRole('link', { name: 'Refunds' });
+  const open = page.locator('footer').getByRole('button', { name: /^Policies/ });
+  if (await open.isVisible()) {
+    await expect(refunds).toBeHidden();
+    await open.click();
+    await expect(open).toHaveAttribute('aria-expanded', 'true');
+  } else expect(phone(page)).toBe(false);
+  await refunds.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Refunds');
 });
 
 test('B. nothing on the page is a placeholder', async ({ page }) => {
@@ -135,15 +158,14 @@ test('B. cards of one kind have the same size', async ({ page }) => {
   await page.goto('/');
   const sizes = sel => page.locator(sel).evaluateAll(all => new Set(all.map(e => `${Math.round(e.offsetWidth / 2)} x ${Math.round(e.offsetHeight / 2)}`)).size);
   expect(await sizes('.card')).toBe(1);
-  expect(await sizes('.product:first-child .stand')).toBe(1);
-  expect(await sizes('.product:not(:first-child) .stand')).toBe(1);
-  expect(await sizes('.product:not(:first-child) .button')).toBe(1);
+  expect(await sizes('.product .stand')).toBe(1);
+  expect(await sizes('.product .button')).toBe(1);
 });
 
 test('B. the children never cover a button, a heading or a product name', async ({ page }) => {
   await page.goto('/');
   const covered = () => page.evaluate(() => {
-    const words = [...document.querySelectorAll('.shelf :is(.button, h2, h3, h4), .party :is(h2, p, label)')];
+    const words = [...document.querySelectorAll('.shelf :is(.button, h2, h3), .party :is(h2, p, label)')];
     return [...document.querySelectorAll('.party-head img')].flatMap(img => {
       const a = img.getBoundingClientRect();
       return words.filter(e => {
@@ -187,7 +209,7 @@ test('B. the page works with the keyboard alone', async ({ page }) => {
       return `${e.name || e.getAttribute('aria-label') || e.textContent.trim()}${getComputedStyle(ring).outlineStyle === 'none' ? ' WITHOUT A RING' : ''}`;
     }));
   }
-  for (const name of ['Cart, 0 items', 'Explore gifts', 'Discover our books', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Front', 'Back', 'age', 'children', 'budget', 'gift', 'Or build your own gift pack', 'Add 20 to cart', 'Privacy policy']) expect(names).toContain(name);
+  for (const name of ['Cart, 0 items', 'Explore gifts', 'Discover our books', 'Look at Brown teddy', 'Add to cart: Brown teddy', 'Turn it round', 'age', 'children', 'budget', 'gift', 'Or build your own gift pack', 'Add 20 to cart', phone(page) ? 'Policies (drafts)' : 'Privacy policy']) expect(names).toContain(name);
   expect(names.filter(n => n.includes('WITHOUT A RING'))).toEqual([]);
 });
 
@@ -278,12 +300,12 @@ test('C. a product in the cart says how many, and can be changed and removed rig
 
 test('C. the cart groups the products by kind', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Small potli bag', 'Brown teddy', byId('book').name, 'Little wooden train']) await press(page.getByRole('button', { name: `Add to cart: ${name}` }));
+  for (const name of ['Silk potli gift bags', 'Brown teddy', byId('book').name, 'Wooden stacking rings']) await press(page.getByRole('button', { name: `Add to cart: ${name}` }));
   await cartButton(page).click();
   const cart = page.getByRole('dialog');
   await expect(cart.locator('h3')).toHaveText(['Books', 'Add-ons', 'Return gifts']);
-  await expect(cart.getByRole('region', { name: 'Add-ons' }).locator('strong')).toHaveText(['Brown teddy', 'Little wooden train']);
-  await cart.getByRole('button', { name: 'Remove Small potli bag' }).click();
+  await expect(cart.getByRole('region', { name: 'Add-ons' }).locator('strong')).toHaveText(['Brown teddy', 'Wooden stacking rings']);
+  await cart.getByRole('button', { name: 'Remove Silk potli gift bags' }).click();
   await expect(cart.locator('h3')).toHaveText(['Books', 'Add-ons']);
 });
 
@@ -304,10 +326,10 @@ test('C. a PDF book goes into the cart once, and says that nothing is posted', a
 
 test('C. a product opens with what you get, and closes with Escape, the cross and the back button', async ({ page }) => {
   await page.goto('/');
-  const look = page.getByRole('button', { name: 'Look at Little wooden train' });
+  const look = page.getByRole('button', { name: 'Look at Wooden stacking rings' });
   const sheet = page.getByRole('dialog');
   await look.click();
-  await expect(sheet).toContainText('One engine and two wagons');
+  await expect(sheet).toContainText('One stand and five rings');
   expect(await cutWords(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
@@ -332,6 +354,7 @@ test('C. a product opens with what you get, and closes with Escape, the cross an
 
 test('C. every help button opens its own text', async ({ page }) => {
   await page.goto('/');
+  if (phone(page)) await page.locator('footer').getByRole('button', { name: 'Help' }).click();
   for (const name of Object.values(FACTS).map(f => f.title)) {
     await page.getByRole('navigation', { name: 'Help' }).getByRole('button', { name }).click();
     await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(name);
@@ -348,6 +371,7 @@ test('D. no accessibility problems are found, on the page, in the details and in
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
   };
+  if (phone(page)) for (const list of await page.locator('.foot-open').all()) await list.click();
   await check();
   await page.getByRole('button', { name: 'Look at Brown teddy' }).click();
   await check();
@@ -410,9 +434,9 @@ test('E. the book turns to its back and front, and by dragging', async ({ page }
   const book = page.locator('.turning');
   await page.locator('.book-stage').scrollIntoViewIfNeeded();
   await expect(book).toHaveAttribute('data-side', 'front');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Turn it round' }).click();
   await expect(book).toHaveAttribute('data-side', 'back');
-  await page.getByRole('button', { name: 'Front', exact: true }).click();
+  await page.getByRole('button', { name: 'Turn it round' }).click();
   await expect(book).toHaveAttribute('data-side', 'front');
   await page.locator('.book-stage').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const box = await page.locator('.book-stage').boundingBox();
@@ -434,7 +458,7 @@ test('F. the shop front, its words and the products show before the script arriv
   await page.route(/assets\/.*\.js/, r => r.abort());
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(products(page)).toHaveCount(PRODUCTS.length - 1);
+  await expect(products(page)).toHaveCount(4);
 });
 
 test('F. a visitor who scrolls before the script arrives stays where they are', async ({ page }) => {
@@ -475,7 +499,7 @@ test('G. with reduced motion nothing moves and everything still works', async ({
   const one = await page.screenshot();
   await page.waitForTimeout(800);
   expect((await page.screenshot()).equals(one)).toBe(true);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Turn it round' }).click();
   await expect(page.locator('.turning')).toHaveAttribute('data-side', 'back');
 });
 

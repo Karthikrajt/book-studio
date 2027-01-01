@@ -13,7 +13,7 @@ export default function Cards() {
               <span className="card-words">
                 <Icon name={k.icon} />
                 <strong>{k.name}</strong>
-                <span>{k.text}{Number.isFinite(from(kind)) && <> <b>From {rupees(from(kind))}.</b></>}</span>
+                <span><i>{k.text}</i>{Number.isFinite(from(kind)) && <> <b>From {rupees(from(kind))}.</b></>}</span>
                 <em>{k.see}<Icon name="next" /></em>
               </span>
             </a>

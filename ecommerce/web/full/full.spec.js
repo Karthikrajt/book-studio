@@ -159,7 +159,8 @@ test('visitors see only the New Year page and the team the shop, until the owner
   expect((await put({ onlyCountdown: true })).ok()).toBe(true); // the New Year has come, and the shop stays closed
   await visitor.goto('/');
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText(before.heading);
-  await expect(visitor.locator('#root a, #root button, footer')).toHaveCount(0);
+  // A celebration of 2027 has the New Year film, and nothing else to press.
+  await expect(visitor.locator('#root a, #root button:not(.ny-play, .ny-film *), footer')).toHaveCount(0);
   await page.reload();
   await page.getByLabel('Keep the shop closed: visitors see only this page').uncheck();
   await saved(page, save(page));
