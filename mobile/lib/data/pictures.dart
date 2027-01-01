@@ -40,7 +40,12 @@ class PictureBox {
   /// Where the sound is on the phone, after fetching it if it must.
   Future<File> sound(String hash) async {
     final file = await _file(hash, 'sounds', '');
-    if (!await file.exists()) await _fetch(hash, file);
+    if (!await file.exists()) {
+      // The book is being kept while its first page is already asked for: both wait for the same one.
+      await (_coming[file.path] ??= _fetch(hash, file).whenComplete(() {
+        _coming.remove(file.path);
+      }));
+    }
     return file;
   }
 
