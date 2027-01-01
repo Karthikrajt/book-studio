@@ -28,6 +28,16 @@ public sealed class LibraryStarsTests
         Assert.Equal(expected, LibraryStars.PageShares(characters, pages).GroupBy(i => i).OrderBy(g => g.Key).Select(g => g.Count()));
 
     [Fact]
+    public void Puss_in_Boots_reaches_the_drawing_model_with_his_own_look()
+    {
+        var puss = LibraryStars.Cast([ClassicCharacterFile.Load().All.Single(c => c.Name == "Puss in Boots")], Safety)[0].Describe();
+
+        Assert.Contains("smoke-grey cat with a white chest", puss);
+        Assert.Contains("his head bare", puss);
+        Assert.Contains("sky-blue waistcoat", puss);
+    }
+
+    [Fact]
     public void A_page_shows_the_character_whose_whole_name_it_has()
     {
         BibleCharacter[] cast = [new() { Name = "Crow" }, new() { Name = "Crow King" }, new() { Name = "The Fox of the Grapes" }];

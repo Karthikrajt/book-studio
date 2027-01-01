@@ -39,6 +39,29 @@ public sealed class ClassicCharactersTests
         Assert.DoesNotContain(Library.All, c => c.Name.Contains(name, StringComparison.OrdinalIgnoreCase) || c.OtherNames.Any(o => o.Contains(name, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>The cover check refused a Puss in Boots drawn from the library's own words, because they described the film's cat.</summary>
+    [Theory]
+    [InlineData("Puss in Boots", "ginger", "orange", "green eyes", "feather")]
+    [InlineData("Beauty", "brown hair", "yellow", "gold", "blue dress")]
+    [InlineData("The Beast", "mane", "horn", "blue eyes")]
+    [InlineData("The Uninvited Fairy", "violet", "purple", "black", "staff")]
+    [InlineData("Rapunzel", "golden", "blonde", "green eyes", "lilac", "purple")]
+    [InlineData("The Sea Witch", "purple", "white hair")]
+    [InlineData("The Snow Queen", "ice-white hair", "blonde", "sparkling")]
+    [InlineData("Masha of the Bear", "pink", "headscarf")]
+    [InlineData("Aladdin", "vest", "red cap", "fez")]
+    [InlineData("Alice", "long hair", "blonde", "blue dress")]
+    [InlineData("Dorothy Gale", "braid", "plait", "ruby")]
+    [InlineData("Merlin", "blue", "stars", "white beard")]
+    [InlineData("The Cuca", "yellow hair", "blonde")]
+    public void A_character_with_a_famous_film_does_not_have_the_films_look(string name, params string[] filmLook)
+    {
+        var character = Assert.Single(Library.All, c => c.Name == name);
+        var words = $"{character.Look} {character.Clothing} {string.Join(' ', character.Accessories)}";
+
+        Assert.DoesNotContain(filmLook, w => words.Contains(w, StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void Search_finds_a_character_by_another_name_without_accents()
     {

@@ -32,6 +32,12 @@ target. Add new lines at the end of the last part, so that IDs never move: books
 Only the first two are ready to use. These are research notes, not legal advice. A film's or studio's design is never free, whatever the
 age of the tale. A modern translation or retelling has its own copyright, so stories are always written new.
 
+## Characters with a famous film
+
+The drawing AI knows the film version, so the words here must lead away from it. Describe a look that is true to the tale and
+differs from the film in hair or fur, clothes and colours together, and leave out a prop that only the film made famous. Puss in
+Boots was once a ginger, green-eyed cat with a feathered hat here, and the cover check rightly refused the picture.
+
 ## What was not done
 
 - No character was compared with the original book, page by page. The words were written from knowledge of the source and then checked
