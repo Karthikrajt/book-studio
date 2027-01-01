@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,9 @@ import 'package:kids/data/my_shelf.dart';
 import 'package:kids/data/pictures.dart';
 import 'package:kids/data/remote_settings.dart';
 import 'package:kids/data/session.dart';
+import 'package:kids/listen/ears.dart';
+import 'package:kids/listen/listening.dart';
+import 'package:kids/listen/teller.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Loads the app's real fonts, so that widths and heights in tests are true.
@@ -44,6 +48,7 @@ Future<void> openApp(
   SessionCubit? session,
   Library? library,
   MyShelf? shelf,
+  Ears? ears,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -55,6 +60,8 @@ Future<void> openApp(
     );
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final books = library ?? PretendLibrary().library();
+  final mine = shelf ?? MyShelf(memoryDatabase(), PretendServer().dio);
   await tester.pumpWidget(
     KidsApp(
       settings:
@@ -62,8 +69,14 @@ Future<void> openApp(
       session:
           session ??
           SessionCubit(PretendServer().dio, PretendGoogle(), PretendKeyBox()),
-      library: library ?? PretendLibrary().library(),
-      shelf: shelf ?? MyShelf(memoryDatabase(), PretendServer().dio),
+      library: books,
+      shelf: mine,
+      player: ListenPlayer(
+        memoryDatabase(),
+        books,
+        mine,
+        ears ?? PretendEars(),
+      ),
       locale: Locale(language),
     ),
   );
@@ -148,6 +161,75 @@ class PretendKeyBox implements KeyBox {
   Future<void> write(String? text) async => kept = text;
 }
 
+/// Reads nothing aloud, but remembers what it was asked. A page is over when the test says so.
+class PretendEars implements Ears, Teller {
+  PretendEars({this.languages = const {'English'}});
+
+  final Set<String> languages;
+  final said = <String>[];
+  final volumes = <double>[];
+  bool silent = true, broken = false, free = true;
+  Voice? voice;
+  double times = 1, musicShare = 0;
+  File? playing;
+  VoidCallback? hush;
+  Completer<bool>? _page;
+
+  void pageIsOver() {
+    final page = _page;
+    _page = null;
+    page?.complete(true);
+  }
+
+  @override
+  final ValueNotifier<Span?> word = ValueNotifier(null);
+
+  @override
+  Teller recorded(Voice voice) => this..voice = voice;
+  @override
+  Teller get phone => this..voice = null;
+  @override
+  Future<bool> phoneSpeaks(String language) async =>
+      languages.contains(language);
+
+  @override
+  Future<bool> tell(Book book, BookPage page) {
+    if (broken) throw const SocketException('No network');
+    said.add('${voice?.name ?? 'phone'}: ${page.words}');
+    return (_page = Completer()).future;
+  }
+
+  @override
+  Future<void> pause() async {
+    final page = _page;
+    _page = null;
+    page?.complete(false);
+  }
+
+  @override
+  void forget() => said.add('from the start');
+  @override
+  Future<void> speed(double times) async => this.times = times;
+  @override
+  Future<void> volume(double share) async => volumes.add(share);
+
+  @override
+  Future<bool> begin(ListenPlayer player, {required VoidCallback hush}) async {
+    this.hush = hush;
+    silent = !free;
+    return free;
+  }
+
+  @override
+  Future<void> end() async => silent = true;
+  @override
+  Future<void> music(File sound) async => playing = sound;
+  @override
+  Future<void> musicVolume(double share) async => musicShare = share;
+  @override
+  Future<void> stopMusic() async => playing = null;
+}
+
 /// A server with books. The app's own pictures stand in for the books' pages.
 class PretendLibrary {
   PretendLibrary({this.books = const []}) {
@@ -184,6 +266,8 @@ class PretendLibrary {
     String name, {
     String kind = 'story',
     int release = 1,
+    List<Json> voices = const [],
+    String? music,
     List<String> pages = const ['Ruva lost a red button.', 'They looked.'],
   }) {
     Json picture(int i) => {
@@ -204,6 +288,8 @@ class PretendLibrary {
       'languages': <Object>[],
       'ai': 'Made with the help of AI.',
       'cover': picture(0),
+      'voices': voices,
+      'music': music,
       'pages': [
         for (final (i, text) in pages.indexed)
           {'number': i + 1, 'text': text, 'picture': picture(i + 1)},
@@ -235,6 +321,9 @@ class PretendLibrary {
         final page = int.parse(query['page'] ?? '1');
         final all = books
             .where((b) => ofKind(b, query['kind']))
+            .where(
+              (b) => query['voice'] == null || (b['voices'] as List).isNotEmpty,
+            )
             .where(
               (b) => '${b['name']}'.toLowerCase().contains(query['q'] ?? ''),
             )

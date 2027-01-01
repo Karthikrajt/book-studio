@@ -189,6 +189,55 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.ToTable("Settings", "kids");
                 });
 
+            modelBuilder.Entity("BookStudio.Core.Kids.KidsSound", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AddedBy")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Bytes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Licence")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Ms")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Sounds", "kids");
+                });
+
             modelBuilder.Entity("BookStudio.Core.Kids.KidsTitle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -224,6 +273,9 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<Guid?>("MusicId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -254,6 +306,37 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.HasIndex("OriginalBookId");
 
                     b.ToTable("Titles", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.KidsVoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ai")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("ConsentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ConsentBy")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("TitleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TitleId");
+
+                    b.ToTable("Voices", "kids");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Kids.PageExtras", b =>
@@ -346,6 +429,9 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<bool>("HasVoice")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -423,11 +509,54 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.Property<int>("Bytes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("image/webp");
+
                     b.HasKey("ReleaseId", "Hash");
 
                     b.HasIndex("Hash");
 
                     b.ToTable("ReleaseFiles", "kids");
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.VoiceClip", b =>
+                {
+                    b.Property<Guid>("VoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Bytes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Ms")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("WordsHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("VoiceId", "PageNumber");
+
+                    b.HasIndex("Hash");
+
+                    b.ToTable("VoiceClips", "kids");
                 });
 
             modelBuilder.Entity("BookStudio.Core.Kids.Favourite", b =>
@@ -450,6 +579,15 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.HasOne("BookStudio.Core.Kids.KidsAccount", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.KidsVoice", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsTitle", null)
+                        .WithMany()
+                        .HasForeignKey("TitleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -492,6 +630,15 @@ namespace BookStudio.Infrastructure.Kids.Migrations
                     b.HasOne("BookStudio.Core.Kids.Release", null)
                         .WithMany()
                         .HasForeignKey("ReleaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStudio.Core.Kids.VoiceClip", b =>
+                {
+                    b.HasOne("BookStudio.Core.Kids.KidsVoice", null)
+                        .WithMany()
+                        .HasForeignKey("VoiceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

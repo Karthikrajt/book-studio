@@ -13,6 +13,8 @@ import 'data/remote_settings.dart';
 import 'data/session.dart';
 import 'grownups/gate_screen.dart';
 import 'l10n/words.dart';
+import 'listen/listen_screen.dart';
+import 'listen/listening.dart';
 import 'look/crayon_box.dart';
 import 'look/look.dart';
 import 'parts/home_screen.dart';
@@ -27,6 +29,7 @@ class KidsApp extends StatefulWidget {
     required this.session,
     required this.library,
     required this.shelf,
+    required this.player,
     this.locale,
   });
 
@@ -34,6 +37,7 @@ class KidsApp extends StatefulWidget {
   final SessionCubit session;
   final Library library;
   final MyShelf shelf;
+  final ListenPlayer player;
 
   final Locale? locale;
 
@@ -85,6 +89,7 @@ class _KidsAppState extends State<KidsApp> {
       BlocProvider.value(value: widget.settings),
       BlocProvider.value(value: widget.session),
       BlocProvider.value(value: widget.shelf),
+      BlocProvider.value(value: widget.player),
     ],
     child: MaterialApp.router(
       onGenerateTitle: (context) => Words.of(context).appName,
@@ -119,6 +124,14 @@ GoRouter _routes() => GoRouter(
         page: int.tryParse(state.uri.queryParameters['page'] ?? '') ?? 1,
       ),
     ),
+    GoRoute(
+      path: '/hear/:id',
+      builder: (context, state) => ListenScreen(
+        key: state.pageKey,
+        id: state.pathParameters['id']!,
+        page: int.tryParse(state.uri.queryParameters['page'] ?? ''),
+      ),
+    ),
     ShellRoute(
       builder: (context, state, child) => PopScope(
         // The phone's back key leads home first, and only from there out of the app.
@@ -145,7 +158,8 @@ GoRouter _routes() => GoRouter(
             path: part.path,
             pageBuilder: (context, state) => _page(context, switch (part) {
               Part.stories ||
-              Part.colour => BooksScreen(key: ValueKey(part), part: part),
+              Part.colour ||
+              Part.listen => BooksScreen(key: ValueKey(part), part: part),
               _ => PartScreen(part: part),
             }),
           ),

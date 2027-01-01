@@ -59,6 +59,9 @@ public sealed class KidsTitle
     public DateTimeOffset? NotInKdpSelectAt { get; set; }
     public string? NotInKdpSelectBy { get; set; }
 
+    /// <summary>Plays quietly below a voice. Null: none.</summary>
+    public Guid? MusicId { get; set; }
+
     public DateTimeOffset AddedAt { get; set; }
     public string AddedBy { get; set; } = "";
 }
@@ -82,6 +85,9 @@ public sealed class Release
     /// <summary>The fingerprint of the small cover.</summary>
     public string Cover { get; set; } = "";
 
+    /// <summary>Somebody reads this copy aloud.</summary>
+    public bool HasVoice { get; set; }
+
     /// <summary>Everything a phone needs to show the book (<see cref="ReleaseContent"/>).</summary>
     public string ContentJson { get; set; } = "{}";
     public string ContentHash { get; set; } = "";
@@ -104,6 +110,7 @@ public sealed class ReleaseFile
     public Guid ReleaseId { get; set; }
     public string Hash { get; set; } = "";
     public int Bytes { get; set; }
+    public string Type { get; set; } = "image/webp";
 }
 
 /// <summary>A picture in two sizes, as fingerprints, with the shape of the large one.</summary>
@@ -115,7 +122,7 @@ public sealed record KidsPage(int Number, string? Heading, string Text, KidsPict
 
 /// <summary>The inside of a copy, as the phone gets it.</summary>
 /// <param name="Ai">How AI was used, in a sentence for parents.</param>
-public sealed record ReleaseContent(string Ai, KidsPicture Cover, IReadOnlyList<KidsPage> Pages, long Bytes);
+public sealed record ReleaseContent(string Ai, KidsPicture Cover, IReadOnlyList<KidsPage> Pages, long Bytes, IReadOnlyList<KidsNarration>? Voices = null, string? Music = null);
 
 /// <summary>Something the owner asked for that can't be done, in words for the owner.</summary>
 public sealed class KidsRuleException(string message) : InvalidOperationException(message);

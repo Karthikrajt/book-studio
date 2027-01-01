@@ -11,6 +11,8 @@ import 'data/pictures.dart';
 import 'data/remote_settings.dart';
 import 'data/server.dart';
 import 'data/session.dart';
+import 'listen/ears.dart';
+import 'listen/listening.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,12 +27,19 @@ void main() {
     server,
     PictureBox(server, getApplicationSupportDirectory),
   );
+  final shelf = MyShelf(database, server)..start();
   runApp(
     KidsApp(
       settings: settings,
       session: session,
       library: library,
-      shelf: MyShelf(database, server)..start(),
+      shelf: shelf,
+      player: ListenPlayer(
+        database,
+        library,
+        shelf,
+        RealEars(library.pictures),
+      ),
     ),
   );
 }

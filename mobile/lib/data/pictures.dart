@@ -7,7 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
-/// The books' pictures on this phone. Each is named by the fingerprint of what is in it, so it never changes and never needs to be asked for twice.
+/// The books' pictures and sounds on this phone. Each is named by the fingerprint of what is in it, so it never changes and never needs to be asked for twice.
 class PictureBox {
   PictureBox(this._server, this._folder);
 
@@ -31,11 +31,36 @@ class PictureBox {
     }
   }
 
-  Future<File> _file(String hash) async {
+  /// Where the picture is on the phone, for other parts of the phone that show it.
+  Future<File> picture(String hash) async {
+    await keep([hash]);
+    return _file(hash);
+  }
+
+  /// Where the sound is on the phone, after fetching it if it must.
+  Future<File> sound(String hash) async {
+    final file = await _file(hash, 'sounds', '');
+    if (!await file.exists()) await _fetch(hash, file);
+    return file;
+  }
+
+  Future<void> keepSounds(Iterable<String> hashes) async {
+    for (final hash in hashes) {
+      await sound(hash);
+    }
+  }
+
+  Future<File> _file(
+    String hash, [
+    String kind = 'pictures',
+    String ending = '.webp',
+  ]) async {
     // The name comes from outside, and it becomes a place on this phone.
-    if (!_hash.hasMatch(hash)) throw const FormatException('Not a picture');
+    if (!_hash.hasMatch(hash)) {
+      throw const FormatException('Not a file of a book');
+    }
     return File(
-      '${(await _folder()).path}/pictures/${hash.substring(0, 2)}/$hash.webp',
+      '${(await _folder()).path}/$kind/${hash.substring(0, 2)}/$hash$ending',
     );
   }
 
@@ -43,14 +68,20 @@ class PictureBox {
     final file = await _file(hash);
     if (await file.exists()) {
       final kept = await file.readAsBytes();
-      if (_isIt(kept, hash)) return kept;
+      if (_isIt(kept, hash)) {
+        return kept;
+      }
     }
+    return _fetch(hash, file);
+  }
+
+  Future<Uint8List> _fetch(String hash, File file) async {
     final answer = await _server.get<List<int>>(
       '/files/$hash',
       options: Options(responseType: ResponseType.bytes),
     );
     final bytes = Uint8List.fromList(answer.data!);
-    if (!_isIt(bytes, hash)) throw const FormatException('A damaged picture');
+    if (!_isIt(bytes, hash)) throw const FormatException('A damaged file');
     // Written beside it first: a phone that is switched off now never leaves half a picture.
     final half = File('${file.path}.part');
     await half.parent.create(recursive: true);

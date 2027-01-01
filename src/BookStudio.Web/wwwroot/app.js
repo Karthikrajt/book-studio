@@ -16,6 +16,59 @@ window.bookStudio = {
         }
     },
 
+    // Records a voice, or takes a sound file the owner chose. "take" hands over what was heard last.
+    sound: {
+        // "on", "no" (the owner said no to the microphone) or "none" (this browser can't record).
+        start: async function () {
+            if (!navigator.mediaDevices || !window.MediaRecorder) {
+                return "none";
+            }
+            let line;
+            try {
+                line = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+            } catch {
+                return "no";
+            }
+            const type = ["audio/webm;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+            const recorder = new MediaRecorder(line, { mimeType: type, audioBitsPerSecond: 64000 });
+            const parts = [];
+            recorder.ondataavailable = e => parts.push(e.data);
+            recorder.start();
+            this.now = { recorder, parts, line };
+            return "on";
+        },
+
+        // Ends the recording. Returns its length in milliseconds.
+        stop: async function () {
+            const { recorder, parts, line } = this.now;
+            await new Promise(done => { recorder.onstop = done; recorder.stop(); });
+            line.getTracks().forEach(t => t.stop());
+            this.now = null;
+            return await this.keep(new Blob(parts, { type: recorder.mimeType }));
+        },
+
+        // The file in this input. Returns its length, or 0 when it isn't a sound or there is none.
+        file: async function (input) {
+            return input.files.length ? await this.keep(input.files[0]) : 0;
+        },
+
+        keep: async function (blob) {
+            this.blob = blob;
+            const ears = new AudioContext();
+            try {
+                return Math.round((await ears.decodeAudioData(await blob.arrayBuffer())).duration * 1000);
+            } catch {
+                return 0;
+            } finally {
+                ears.close();
+            }
+        },
+
+        take: function () {
+            return this.blob;
+        }
+    },
+
     // How wide and high something is on the screen now.
     size: element => [element.clientWidth, element.clientHeight],
 

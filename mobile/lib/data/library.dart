@@ -127,6 +127,9 @@ class BookPage {
       ],
       picture = PagePicture.fromJson(json['picture'] as Json);
 
+  /// What is read aloud, the same as in the studio.
+  late final words = '${heading ?? ''}\n$text'.trim();
+
   final int number;
   final String? heading;
   final String text;
@@ -136,6 +139,23 @@ class BookPage {
   final String? motion;
   final List<Spot> spots;
   final PagePicture picture;
+}
+
+/// Somebody who reads a book aloud: a sound for each page with words.
+class Voice {
+  Voice.fromJson(Json json)
+    : id = json['id'] as String,
+      name = json['name'] as String,
+      ai = json['ai'] == true,
+      clips = {
+        for (final clip in json['clips'] as List)
+          if (clip case {'page': final int page, 'file': final String file})
+            page: file,
+      };
+
+  final String id, name;
+  final bool ai;
+  final Map<int, String> clips;
 }
 
 /// One fixed copy of a book, as the owner published it.
@@ -159,6 +179,11 @@ class Book {
             language: id,
       },
       cover = PagePicture.fromJson(json['cover'] as Json),
+      voices = [
+        for (final voice in json['voices'] as List? ?? const [])
+          Voice.fromJson(voice as Json),
+      ],
+      music = json['music'] as String?,
       pages = [
         for (final page in json['pages'] as List)
           BookPage.fromJson(page as Json),
@@ -169,6 +194,18 @@ class Book {
   final BookKind kind;
   final PagePicture cover;
   final List<BookPage> pages;
+  final List<Voice> voices;
+
+  /// A sound that plays quietly below the voice.
+  final String? music;
+
+  bool get hasWords =>
+      kind != BookKind.colouring && pages.any((p) => p.words.isNotEmpty);
+
+  Iterable<String> get sounds => [
+    for (final voice in voices) ...voice.clips.values,
+    ?music,
+  ];
 
   /// The same book in other languages.
   final Map<String, String> languages;
@@ -293,20 +330,26 @@ class Kept<T> extends Cubit<Shown<T>> {
 
 /// One kind of books, page after page. Only the first page is kept for a day without a network.
 class BooksOfAKind extends Kept<BookList> {
-  BooksOfAKind(Library library, String kind, {int? age, String words = ''})
-    : _searches = words.isNotEmpty,
-      super(
-        library,
-        Uri(
-          path: '/books',
-          queryParameters: {
-            'kind': kind,
-            if (age != null) 'age': '$age',
-            if (words.isNotEmpty) 'q': words,
-          },
-        ).toString(),
-        BookList.fromJson,
-      );
+  BooksOfAKind(
+    Library library,
+    String kind, {
+    int? age,
+    String words = '',
+    bool voice = false,
+  }) : _searches = words.isNotEmpty,
+       super(
+         library,
+         Uri(
+           path: '/books',
+           queryParameters: {
+             'kind': kind,
+             if (voice) 'voice': 'true',
+             if (age != null) 'age': '$age',
+             if (words.isNotEmpty) 'q': words,
+           },
+         ).toString(),
+         BookList.fromJson,
+       );
 
   final bool _searches;
 
@@ -375,11 +418,16 @@ class Library {
 
   late final home = Kept(this, '/home', BookRow.list);
   late final stories = BooksOfAKind(this, 'story');
+  late final recorded = BooksOfAKind(this, 'story', voice: true);
   late final colouring = BooksOfAKind(this, 'colouring');
 
   /// Books for an age, or with these words in their name.
-  BooksOfAKind some(String kind, {int? age, String words = ''}) =>
-      BooksOfAKind(this, kind, age: age, words: words);
+  BooksOfAKind some(
+    String kind, {
+    int? age,
+    String words = '',
+    bool voice = false,
+  }) => BooksOfAKind(this, kind, age: age, words: words, voice: voice);
 
   OneBook book(String id) => OneBook(this, id);
 }

@@ -28,6 +28,9 @@ public sealed class KidsSettings
     public bool IsTooOld(string? appVersion) =>
         Version.TryParse(MinAppVersion, out var least) && Version.TryParse(appVersion, out var has) && has < least;
 
+    /// <summary>A story nobody has read aloud yet may be read by the phone's own voice, without a server and without cost.</summary>
+    public bool PhoneVoice { get; set; } = true;
+
     public bool AdsOn { get; set; }
     public List<string> AdsIn { get; set; } = [];
     public int SecondsBetweenAds { get; set; } = 120;

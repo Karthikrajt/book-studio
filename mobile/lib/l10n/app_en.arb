@@ -89,6 +89,25 @@
   "language": "Language",
   "found": "You found it: {thing}!",
   "done": "Done",
+  "hearPlay": "Play",
+  "hearPause": "Pause",
+  "hearStuck": "This page isn't on the phone yet. Try again when there is a network.",
+  "hearNoVoice": "This phone has no voice for this language. You can read the book instead.",
+  "hearEnd": "The end. Sleep well, or hear it once more.",
+  "hearSettings": "Voice and sound",
+  "hearVoice": "Who reads",
+  "hearPhone": "The phone",
+  "hearAi": "{name} (computer voice)",
+  "hearSpeed": "How fast",
+  "hearSlow": "Slow",
+  "hearNormal": "Normal",
+  "hearFast": "Fast",
+  "hearVoiceVolume": "Voice",
+  "hearMusicVolume": "Music",
+  "hearSleep": "Stop by itself",
+  "hearMinutes": "After {count} minutes",
+  "hearTillEnd": "At the end of the story",
+  "hearLeave": "Stop listening",
   "@signedInAs": {
     "placeholders": {
       "name": {
@@ -148,6 +167,20 @@
     "placeholders": {
       "thing": {
         "type": "String"
+      }
+    }
+  },
+  "@hearAi": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@hearMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

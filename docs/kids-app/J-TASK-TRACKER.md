@@ -1,7 +1,7 @@
 # J. Task tracker
 
 States: **Not Started**, **In Progress**, **Blocked**, **Under Review**, **Completed**. A task is completed only when its "accepted when" was seen to be true and its pull request is merged.
-The tracker is updated in the same pull request as the work. On 2027-01-01: 16 Under Review, 1 In Progress, 28 Not Started, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
+The tracker is updated in the same pull request as the work. On 2027-01-01: 19 Under Review, 1 In Progress, 24 Not Started, 1 Blocked, 45 in all. K2 is built; it waits for a try on a real phone and, for Gmail, an Android client in Google Cloud.
 
 Effort: S, M, L (one pull request each; an L may become two). Paths starting with `Core`, `Infrastructure`, `Web` or `Components` are below `src/BookStudio.…`; `…/games` is below `mobile/lib/features`. New names are proposals.
 D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do all the phase. do not wait for me"). Numbers such as STO-1 are in [B](B-SOFTWARE-REQUIREMENTS.md), journeys in [I](I-TESTING-AND-RELEASE.md#the-nine-journeys).
@@ -27,10 +27,10 @@ D2 is answered, and the owner approved all phases up to K12 on 2027-01-01 ("Do a
 | [K4-02](#k4-02) | Spots: studio editor and app | M | K4-01, K3-04 | Under Review |
 | [K4-03](#k4-03) | Progress, favourites and syncing of both | M | K4-01, K2-02 | Under Review |
 | [K4-04](#k4-04) | Story home: rows, search, history, the end | M | K4-03 | Under Review |
-| [K5-01](#k5-01) | Voices and sounds in the studio | M | K3-04 | Not Started |
-| [K5-02](#k5-02) | AI voice | L | K5-01, D5 | Not Started |
-| [K5-03](#k5-03) | Player and lit words | L | K5-01, K4-01 | Not Started |
-| [K5-04](#k5-04) | Listen library, sleep timer, carry on | S | K5-03 | Not Started |
+| [K5-01](#k5-01) | Voices and sounds in the studio | M | K3-04 | Under Review |
+| [K5-02](#k5-02) | AI voice | L | K5-01, D5 | Blocked |
+| [K5-03](#k5-03) | Player and lit words | L | K5-01, K4-01 | Under Review |
+| [K5-04](#k5-04) | Listen library, sleep timer, carry on | S | K5-03 | Under Review |
 | [K6-01](#k6-01) | Try the canvas on a cheap phone | S | K2-03, a test phone | Not Started |
 | [K6-02](#k6-02) | Lines and area map | M | K6-01, K3-02 | Not Started |
 | [K6-03](#k6-03) | Canvas | L | K6-02 | Not Started |
@@ -392,7 +392,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Upload for each page, consent, licence, marks, approval, fingerprint of the words |
 | Tests | No consent; wrong file type; words changed |
 | Accepted when | AUD-8; no voice without approval |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k5-02"></a>
 
@@ -410,7 +410,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | `IAudioModel`; sentence by sentence; limits and cost row before use; 3 redos; estimate first |
 | Tests | With the stand-in: limit reached, refusal, busy, stopped halfway; Cost row for every call |
 | Accepted when | AUD-7 |
-| State | Not Started |
+| State | Blocked: the owner chooses a voice service (D5) |
 
 <a id="k5-03"></a>
 
@@ -428,7 +428,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | Clips without a gap, page follows voice, speed, two volumes, lock screen, calls |
 | Tests | Jump, call, headphones out, screen off |
 | Accepted when | AUD-1, 2, 3, 5, 6 |
-| State | Not Started |
+| State | Under Review |
 
 <a id="k5-04"></a>
 
@@ -446,7 +446,7 @@ The plan of this phase is [`specs/073-kids-library`](../../specs/073-kids-librar
 | How | 10, 20, 30 minutes or end of story, fading |
 | Tests | Timer with the screen off; carry on after killing |
 | Accepted when | AUD-4; journey J4 |
-| State | Not Started |
+| State | Under Review |
 
 ## K6: Colouring
 

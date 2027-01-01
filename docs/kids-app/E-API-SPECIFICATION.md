@@ -88,7 +88,7 @@ The phone never sends an email address. Wrong statement: 401 `signed_out`. An ad
 GET /api/mobile/v1/config
 
 200
-{ "accountRule": "optional", "googleClientId": "1234….apps.googleusercontent.com", "minAppVersion": "1.0.0", "serverTime": "2027-03-01T08:00:00Z",
+{ "accountRule": "optional", "googleClientId": "1234….apps.googleusercontent.com", "minAppVersion": "1.0.0", "phoneVoice": true, "serverTime": "2027-03-01T08:00:00Z",
   "features": ["standard"], "filesUrl": "https://dhiruvs.in/kids-files/",
   "ads": { "on": true, "places": ["stories_list", "colouring_list"], "minSecondsBetween": 120 },
   "badges": [{ "key": "stories_5", "count": "stories_finished", "at": 5 }] }
@@ -111,12 +111,11 @@ If-None-Match: "9f2c…"
       "spots": [{ "x": 0.72, "y": 0.55, "r": 0.09, "kind": "speak", "label": "Bear", "say": "Hello!", "sound": "e5…" }],
       "colouring": { "book": "0196…", "page": 4 }, "activity": null }
   ],
-  "voices": [{ "id": "0197…", "name": "Grandpa", "language": "English", "ai": false,
-    "pages": [{ "number": 1, "clips": [{ "file": "f6…", "ms": 2310, "from": 0, "to": 26 }] }] }],
-  "files": [{ "hash": "a1…", "type": "image/webp", "bytes": 24110 }], "totalBytes": 6120334 }
+  "voices": [{ "id": "0197…", "name": "Grandpa", "ai": false, "clips": [{ "page": 1, "file": "f6…", "ms": 2310 }] }],
+  "music": "a7…", "bytes": 6120334 }
 ```
 
-`from` and `to` are places in the page's text, so the sentence can be lit up.
+Sounds come from `/files/{hash}` like pictures, also in parts (`Range`). A book without `voices` can be read by the phone's own voice when `phoneVoice` in `/config` is true.
 
 ### A page to colour
 

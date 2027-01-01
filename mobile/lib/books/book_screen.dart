@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/library.dart';
 import '../data/my_shelf.dart';
+import '../data/remote_settings.dart';
 import '../l10n/words.dart';
 import '../look/look.dart';
 import '../parts/part.dart';
@@ -160,6 +161,22 @@ class _About extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         start,
+        if (book.hasWords &&
+            (book.voices.isNotEmpty ||
+                context.select((SettingsCubit s) => s.state.phoneVoice)))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: FilledButton.icon(
+              onPressed: () => context.push('/hear/${book.id}'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Part.listen.crayon,
+                foregroundColor: Part.listen.onCrayon,
+                minimumSize: const Size.fromHeight(touch),
+              ),
+              icon: Icon(Part.listen.icon),
+              label: Text(words.listen),
+            ),
+          ),
         if (goesOn)
           TextButton(
             onPressed: () => context.push('/read/${book.id}'),

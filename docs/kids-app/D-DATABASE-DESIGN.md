@@ -129,17 +129,16 @@ ReleaseId + Hash, PK both. Role (`Picture`, `Cover`, `Lines`, `Map`, `Voice`, `S
 
 ## Sound
 
-### Narrators
-Id, Name, Kind (`Recorded`, `Ai`), Language, Provider?, Voice?, Style?, Speed numeric(3,2), ConsentBy?, ConsentAt?, Active. Check: a recorded voice has its consent.
+Built in phase K5, simpler than the first design: a voice belongs to one book, and it goes out only with a copy that the owner publishes.
 
-### Narrations
-Id, TitleId FK, NarratorId FK, Language, BookVersionNumber, State (`Draft`, `Making`, `Ready`, `Approved`, `Stopped`), Problem varchar(300)?, ApprovedBy?, ApprovedAt?, CreatedAt. UQ: TitleId + NarratorId + BookVersionNumber.
+### Voices
+Id, TitleId FK, Name, Ai, ConsentAt, ConsentBy.
 
-### NarrationClips
-Id, NarrationId FK, PageNumber, Sentence, Words text, WordsHash char(64), FilePath varchar(500), DurationMs, RedoCount (check 0 to 3). UQ: NarrationId + PageNumber + Sentence. A recorded page is one clip with `Sentence` 0 and optional `MarksJson`.
+### VoiceClips
+VoiceId FK + PageNumber PK, Hash, Type, Bytes, Ms, WordsHash char(64): the fingerprint of the words that were read. Other words now mean that the page has to be read again.
 
 ### Sounds
-Music and effects. Id, Name, Kind (`Music`, `Effect`), FilePath, DurationMs, Source, Licence, Active. **Source and licence must be filled in.**
+Music. Id, Name, Hash, Type, Bytes, Ms, **Source and Licence (must be filled in)**. A title points to its music (`Titles.MusicId`).
 
 ## Activities
 

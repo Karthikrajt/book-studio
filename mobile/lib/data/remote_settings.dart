@@ -13,6 +13,7 @@ class RemoteSettings {
     this.minAppVersion = '',
     this.features = const ['standard'],
     this.adPlaces = const [],
+    this.phoneVoice = true,
   });
 
   factory RemoteSettings.fromJson(Map<String, dynamic> json) => RemoteSettings(
@@ -25,11 +26,15 @@ class RemoteSettings {
       {'on': true, 'places': final List<dynamic> places} => _texts(places)!,
       _ => const [],
     },
+    phoneVoice: json['phoneVoice'] != false,
   );
 
   /// Signing in is offered in Grown-ups when this is there. It is Google's public number of our website, no secret.
   final String? googleClientId;
   final String minAppVersion;
+
+  /// The phone's own voice may read books nobody recorded.
+  final bool phoneVoice;
   final List<String> features, adPlaces;
 
   bool get updateNeeded => isOlder(appVersion, minAppVersion);

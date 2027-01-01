@@ -101,6 +101,15 @@ else
                 </section>
             }
 
+            @if (title is not null && content is not null && title.Kind != TitleKind.Colouring)
+            {
+                <section class="card stack" aria-labelledby="voices">
+                    <h2 id="voices">Read aloud</h2>
+                    <p class="muted">@(content.Voices is { Count: > 0 } read ? $"In this copy: {string.Join(", ", read.Select(v => v.Name))}." : "Nobody reads this copy aloud yet. Until somebody does, the phone's own voice can read it.")</p>
+                    <a class="button button-secondary" href="books/kids/@BookId/voices">Voices and music</a>
+                </section>
+            }
+
             <section class="card" aria-labelledby="details">
                 <h2 id="details">@(Look is null ? "Details for the app" : "Change something")</h2>
                 <div class="form">
