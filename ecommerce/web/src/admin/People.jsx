@@ -1,5 +1,5 @@
 import { call, drop, post, put } from '../api.js';
-import { Card, Field, Form, Head, Input, List, Load, Open, Problem, Stars, Sure, Table, Tag, date, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
+import { Card, Facts, Field, Form, Head, Input, List, Load, Open, Problem, Stars, Sure, Table, Tag, Wait, date, money, options, time, useAnswer, useDesk, words } from './kit.jsx';
 
 export function Customers({ query }) {
   const { may } = useDesk();
@@ -8,10 +8,40 @@ export function Customers({ query }) {
       <Head title="Customers" />
       <List path="/admin/customers" label="Customers" search="Name, email or phone" query={query} empty="Nobody has made an account yet. People can also order without one."
         columns={[
-          ['Name', c => <><b>{c.displayName}</b><small>since {date(c.createdAt)}</small></>], ['Email', c => <>{c.email}{!c.emailConfirmed && <small>not confirmed</small>}</>], ['Phone', c => c.phoneNumber ?? '–'], ['Orders', c => (may('orders.view') ? <a href={`#/orders?customer=${c.id}`}>{c.orders}</a> : c.orders), 'num'], ['Spent', c => money(c.spent), 'num'],
+          ['Name', c => <><a href={`#/customers/${c.id}`}><b>{c.displayName || c.email}</b></a><small>since {date(c.createdAt)}</small></>], ['Email', c => <>{c.email}{!c.emailConfirmed && <small>not confirmed</small>}</>], ['Phone', c => c.phoneNumber ?? '–'], ['Orders', c => (may('orders.view') ? <a href={`#/orders?customer=${c.id}`}>{c.orders}</a> : c.orders), 'num'], ['Spent', c => money(c.spent), 'num'],
           ['Account', c => <Tag of={c.blocked ? 'Rejected' : 'Active'}>{c.blocked ? 'Closed' : 'Open'}</Tag>],
-          ['Do', (c, reload) => may('customers.edit') && <Sure className="button small line" label={c.blocked ? 'Open it again' : 'Close the account'} text={c.blocked ? undefined : 'They are signed out at once and can’t sign in. Their orders stay.'} work={async () => { await post(`/admin/customers/${c.id}/${c.blocked ? 'unblock' : 'block'}`); reload(); }} />],
         ]} />
+    </>
+  );
+}
+
+/** The server gives customers as a list only, so this looks for the one in it. */
+async function findCustomer(id) {
+  for (let page = 1; ; page += 1) {
+    const { items, total, size } = await call(`/admin/customers?size=100&page=${page}`);
+    const one = items.find(c => c.id === id);
+    if (one || page * size >= total) return one ?? null;
+  }
+}
+export function Customer({ id }) {
+  const { may } = useDesk();
+  const [c, error, reload] = useAnswer(() => findCustomer(id), [id]);
+  if (error) return <><Head title="Customer" back={['#/customers', 'Customers']} /><Problem error={error} /></>;
+  if (c === null) return <Head title="There is no such customer" back={['#/customers', 'Customers']} />;
+  if (!c) return <Wait />;
+  return (
+    <>
+      <Head title={c.displayName || c.email} back={['#/customers', 'Customers']} tag={<Tag of={c.blocked ? 'Rejected' : 'Active'}>{c.blocked ? 'Closed' : 'Open'}</Tag>} />
+      <div className="cols">
+        <Card title="Who"><Facts rows={[['Email', <span key="e"><a href={`mailto:${c.email}`}>{c.email}</a>{!c.emailConfirmed && ' (not confirmed)'}</span>], ['Phone', c.phoneNumber && <a key="p" href={`tel:${c.phoneNumber}`}>{c.phoneNumber}</a>], ['Customer since', date(c.createdAt)], ['Last signed in', c.lastSignInAt && date(c.lastSignInAt)]]} /></Card>
+        <Card title="Orders"><Facts rows={[['Paid orders', c.orders], ['Spent', money(c.spent)]]} />{may('orders.view') && <p><a href={`#/orders?customer=${c.id}`}>See the orders</a></p>}</Card>
+        {may('customers.edit') && (
+          <Card title="Account">
+            <p>{c.blocked ? 'This account is closed: they can’t sign in.' : 'If you close the account, they are signed out at once and can’t sign in. Their orders stay.'}</p>
+            <div><Sure className="button small line" label={c.blocked ? 'Open it again' : 'Close the account'} text={c.blocked ? undefined : 'They are signed out at once and can’t sign in. Their orders stay.'} work={async () => { await post(`/admin/customers/${c.id}/${c.blocked ? 'unblock' : 'block'}`); reload(); }} /></div>
+          </Card>
+        )}
+      </div>
     </>
   );
 }

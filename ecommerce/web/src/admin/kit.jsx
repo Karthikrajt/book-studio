@@ -41,8 +41,8 @@ export const Head = ({ title, children, back, tag }) => (
 );
 export const Tile = ({ icon, area }) => <span className="tile" data-area={area}><Icon name={icon} /></span>;
 /** A few choices as buttons, instead of a list that has to be opened. */
-export const Chips = ({ label, options: list, value, onChange }) => (
-  <div className="chips" role="group" aria-label={label}>{list.map(([id, name]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => onChange(id)}>{name}</button>)}</div>
+export const Chips = ({ label, options: list, value, onChange, children }) => (
+  <div className="chips" role="group" aria-label={label}>{list.map(([id, name]) => <button key={id} type="button" className="chip" aria-pressed={id === value} onClick={() => onChange(id)}>{name}</button>)}{children}</div>
 );
 export const Empty = ({ children, picture = 'friend-girl' }) => <div className="empty"><img src={`../pictures/${picture}.webp`} alt="" /><p>{children}</p></div>;
 export const Card = ({ title, children, className = '', ...rest }) => <section className={`card ${className}`} {...rest}>{title && <h2>{title}</h2>}{children}</section>;
@@ -167,6 +167,7 @@ export function List({ path, columns, filters = [], search, empty = 'Nothing her
   const rows = plain ? data.filter(r => !ask.q || JSON.stringify(r).toLowerCase().includes(ask.q.toLowerCase())) : data?.items ?? [];
   const pages = plain || !data ? 1 : Math.max(1, Math.ceil(data.total / data.size));
   const narrowed = ask.q || filters.some(f => ask[f[0]]);
+  // A filter's fourth part: its rarer choices, behind "More".
   const [first, ...others] = filters[0]?.[3] || filters[0]?.[2].length <= 6 ? filters : [null, ...filters];
   const pick = key => v => setAsk({ ...ask, [key]: v, page: 1 });
   return (
@@ -174,7 +175,7 @@ export function List({ path, columns, filters = [], search, empty = 'Nothing her
       {(search || filters.length > 0 || top) && (
         <search className="tools">
           {search && <div className="find"><Icon name="search" /><input type="search" aria-label={search} placeholder={search} value={typed} onChange={e => setTyped(e.target.value)} /></div>}
-          {first && <Chips label={first[1]} options={first[2]} value={ask[first[0]]} onChange={pick(first[0])} />}
+          {first && <Chips label={first[1]} options={first[2]} value={ask[first[0]]} onChange={pick(first[0])}>{first[3]?.length && <Choose pill label="More" options={first[3]} value={first[3].some(([id]) => id === ask[first[0]]) ? ask[first[0]] : ''} onChange={pick(first[0])} />}</Chips>}
           {others.map(([key, name, list]) => <Choose key={key} pill label={name} options={list} value={ask[key]} onChange={pick(key)} />)}
           {top?.(reload)}
         </search>

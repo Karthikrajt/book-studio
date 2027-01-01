@@ -59,7 +59,7 @@ export function Choose({ label, options, value, onChange, error, hint, free, pil
 
   const more = error || hint;
   return (
-    <div className={pill ? 'pill' : 'field'}>
+    <div className={pill ? `pill${now ? ' on' : ''}` : 'field'}>
       <label htmlFor={id}>{label}</label>
       <input {...rest} id={id} ref={input} className="choose" role="combobox" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-autocomplete="list" aria-expanded={open} aria-controls={open ? `${id}-list` : undefined} aria-activedescendant={open && shown.length ? `${id}-${here}` : undefined}
         aria-invalid={error ? true : undefined} aria-describedby={more ? `${id}-more` : undefined} placeholder={none ?? rest.placeholder} value={typed ?? chosen}

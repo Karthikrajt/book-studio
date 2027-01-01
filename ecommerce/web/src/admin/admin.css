@@ -176,6 +176,8 @@ dialog::backdrop { background: #14234f8c; }
 .pill { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-left: 16px; border: 2px solid var(--sky-deep); border-radius: 22px; background: #fff; font-weight: 700; }
 .pill input:not([type=checkbox]) { width: auto; min-width: 84px; max-width: 200px; field-sizing: content; min-height: 40px; padding: 4px 34px 4px 10px; border: 0; border-radius: 20px; background-color: transparent; font-weight: 600; }
 @media (width >= 768px) { .find { flex: 1 1 300px; max-width: 420px; } .tools .chips { flex: 0 1 auto; margin: 0; padding-inline: 2px; } }
+.pill.on { border-color: var(--sun); background: var(--sun); }
+.chips:has(.pill) { flex-wrap: wrap; overflow: visible; }
 .table-box { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 10px 12px; color: var(--muted); font-size: 14px; text-align: left; white-space: nowrap; }
@@ -283,6 +285,15 @@ button.job { width: 100%; border: 0; text-align: left; }
 .track .done { color: var(--navy); font-weight: 700; }
 .track .done::before { background: #1d6f33; }
 .track .done i { border-color: #1d6f33; background: #1d6f33; color: #fff; }
+
+/* Where it is, and what comes next */
+.next h2 { margin-bottom: 2px; }
+.next .rare { padding-top: 14px; border-top: 2px dashed var(--line); }
+@media (width < 640px) { .next > .actions:not(.rare) > .button { flex: 1 1 100%; } }
+@media (width >= 900px) {
+  .next { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .next > :is(.rare, .error) { grid-column: 1 / -1; }
+}
 
 /* Pictures of a product */
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
