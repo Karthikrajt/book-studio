@@ -36,14 +36,15 @@ Fredoka (600) for titles, buttons, labels and menus; Nunito (500 to 800) for eve
 
 | Component | Use |
 | --- | --- |
-| `.button` | Primary action, a toy block that goes down when pressed. Variants: `.button-secondary`, `.button-ghost`, `.button-danger`, `.button-danger-solid`; sizes `.button-small`, `.button-wide`. Add `aria-busy="true"` while its action runs: it shows a spinner and stops clicks. |
+| `.button` | Primary action, a toy block that goes down when pressed. Variants: `.button-secondary`, `.button-soft` (the next ones in a list whose first is primary), `.button-ghost`, `.button-danger`, `.button-danger-solid`; sizes `.button-small`, `.button-wide`. Add `aria-busy="true"` while its action runs: it shows a spinner and stops clicks. |
 | `ConfirmButton` | Any destructive action (reject, retire, store rejected): asks in the page first. |
 | `.field` + `.field-hint` | Label, control and help text. `.checkbox` for a tick box, `.mode-switch` for a segmented choice, `.upload` for a file picker. |
 | `.card`, `.card-soft`, `.card-head` | Sections. |
 | `.chip-*`, `StatusChip` | Status. |
 | `.tabs` / `.tab` | Filters, and the neighbours of a page (`NavItem.Pages`). The chosen one has the colour of its part. |
-| `.jobs` / `.job` + `.tile` | Rows that lead somewhere: a coloured tile with an icon, a name, a short line. Used on Today, Ideas and Settings. |
-| `.front` | The picture at the top of Today. |
+| `.jobs` / `.job` + `.tile` | Rows that lead somewhere: a coloured tile with an icon, a name, a short line. Used on Ideas and Settings. |
+| `.front` | The greeting at the top of Today, kept low so that the waiting books start on the first screen. |
+| `.decide` | A book waiting for the owner: cover, which decision, and a button that says what to do (`Ui.Decision`). |
 | `Notice` | Error (with optional "Try again") and success messages. |
 | `EmptyState` | Nothing here yet: icon, title, text, next action. |
 | `Skeleton` | Loading a screen (`page`), a page grid (`pages`) or text (`lines`). |

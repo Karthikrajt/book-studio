@@ -71,6 +71,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 56 | Puzzle books (word search, 9 × 9 sudoku, mazes; large print for adults or ages 8 to 12) | **Approved** 2026-12-31, for the owner's second account | [`specs/056-puzzle-books`](../specs/056-puzzle-books/spec.md) | M |
 | 57 | Kids' journals and trackers (happy days, reading, week, travel) | **Planned**, advised for later | [`specs/057-kids-journals`](../specs/057-kids-journals/spec.md) | S |
 | 60 | The shop's gift lists and product page redesigned (first page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/060-shop-product-pages`](../specs/060-shop-product-pages/spec.md) | S |
+| 61 | Book Studio's Today page redesigned: waiting books first (second page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/061-today-page`](../specs/061-today-page/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -613,3 +614,7 @@ production-readiness report.
 
 - The owner asked on 2027-01-01 for a design audit of the whole website and a redesign one page at a time, with a yes before each page. This is the
   first page. No server or database change, no new package. Spec: `specs/060-shop-product-pages`.
+
+### Phase 61 – Book Studio's Today page
+
+- The second page of the website redesign, chosen by the owner on 2027-01-01. No change to books, gates or the database. Spec: `specs/061-today-page`.
