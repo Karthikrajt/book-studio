@@ -13,6 +13,9 @@ public static partial class LibraryStars
     /// <summary>Characters in one drawing book, where each has pages of its own.</summary>
     public const int MaxInDrawingBook = 30;
 
+    /// <summary>In the address of New book (<c>as=</c>): start a How to draw book with these characters.</summary>
+    public const string AsDrawing = "drawing";
+
     /// <summary>The longest list of character IDs kept with a book.</summary>
     public const int MaxIdsLength = 400;
 
@@ -46,14 +49,8 @@ public static partial class LibraryStars
             return $"Choose at most {MaxIn(type)} characters from the library for this kind of book.";
         }
 
-        if (characters.FirstOrDefault(c => WhyNot(c, safety) is not null) is { } notAllowed)
-        {
-            return $"{notAllowed.Name} can't star in a book: {WhyNot(notAllowed, safety)}.";
-        }
-
-        // Every step of the lesson is printed, so a sacred figure would be shown half-drawn.
-        return type == BookType.HowToDraw && characters.Where(c => c.Sacred).Select(c => c.Name).ToList() is { Count: > 0 } sacred
-            ? $"Take out {string.Join(" and ", sacred)}: How to draw books don't have gods and sacred figures, because the steps would show them half-drawn."
+        return characters.FirstOrDefault(c => WhyNot(c, safety) is not null) is { } notAllowed
+            ? $"{notAllowed.Name} can't star in a book: {WhyNot(notAllowed, safety)}."
             : null;
     }
 

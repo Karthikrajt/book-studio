@@ -83,6 +83,17 @@
             }
         </section>
 
+        @if (whyNot is null)
+        {
+            <section class="card" aria-labelledby="draw-heading">
+                <h2 id="draw-heading">Learn to draw @god.Name</h2>
+                <p class="muted small">A new pose on every page, in easy steps.@(god.Sacred ? $" Books for children show a child-like {god.Name}." : "")</p>
+                <div class="row">
+                    <a class="button button-secondary" href="ideas/new?characters=@god.Id&as=@LibraryStars.AsDrawing"><Icon Name="pencil" />How to draw book</a>
+                </div>
+            </section>
+        }
+
         <div class="action-bar">
             @if (whyNot is not null)
             {

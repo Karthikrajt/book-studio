@@ -73,6 +73,11 @@ public sealed class GodsTests
     }
 
     [Fact]
-    public void Gods_are_never_taught_in_drawing_steps() =>
-        Assert.NotNull(LibraryStars.Problem(BookType.HowToDraw, [God("Ganesha")], Safety));
+    public void Gods_can_be_taught_in_drawing_steps_without_weapons()
+    {
+        var murugan = God("Murugan");
+        Assert.Null(LibraryStars.Problem(BookType.HowToDraw, [murugan], Safety));
+        Assert.Equal("Murugan", Assert.Single(LibraryStars.NamedIn("learn to draw Murugan", BookType.HowToDraw, Characters, Safety)).Name);
+        Assert.DoesNotContain("spear", LibraryStars.Cast([murugan], Safety)[0].Describe());
+    }
 }

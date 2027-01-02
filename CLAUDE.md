@@ -80,7 +80,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Stories of the story library** (`Book.LibraryStoryIds`, rules in `StoryLibrary`): one old story for a picture story, comic or colouring book,
   or up to 15 for a story collection, only those marked free to use. True stories go into history books only.
 - **Gods** (`Gods`, `specs/087-god-library`): the page Ideas > Gods groups the gods of the character library with their stories. A colouring book about
-  one god may take up to 15 stories, when that god is in all of them. Never in how to draw books, and never with weapons.
+  one god may take up to 15 stories, when that god is in all of them. In how to draw books every step shows
+  the whole figure, and children's books draw them child-like (the owner's decision of 2027-01-02). Never with weapons.
 - **Things of the thing library** (`Book.LibraryThingIds`, rules in `ThingRules`): animals, plants, places, countries and more. Up to 5 get a part
   in a picture story or comic; up to 30, together with characters, get their own pages in a colouring or how to draw book. A flag page
   is made by the app from fixed artwork (`FlagPicture`), never by the AI. Flags and real people go into colouring books only.

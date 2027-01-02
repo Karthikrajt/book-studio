@@ -88,7 +88,7 @@ public sealed partial class ColouringGenerator(
                 values["HeroPlan"] = ColourExample.PlanText(book.HeroPresence, book.PageCount);
             }
 
-            var grownUp = await GrownUpAsync(book, "grownup.plan", cancellationToken);
+            var grownUp = await GrownUpAsync(book, book.Type == BookType.HowToDraw ? "grownup.steps-plan" : "grownup.plan", cancellationToken);
 
             if (book.KiteSquad)
             {
@@ -862,7 +862,8 @@ public sealed partial class ColouringGenerator(
         // The locked characters' pictures (none for a book without them: the request is then as before).
         var references = withHeroes ? await characters.ForBookAsync(book, forCover: false, cancellationToken, book.KiteSquad ? page.Subject : null) : BookReferences.None;
         values["References"] = references.WhoIsWho;
-        var prompt = template.Render(values).Trim() + await library.AllowedAsync(book, tale, cancellationToken) + await GrownUpAsync(book, "grownup.style", cancellationToken);
+        var prompt = template.Render(values).Trim() + await library.AllowedAsync(book, tale, cancellationToken)
+            + await GrownUpAsync(book, howToDraw ? "grownup.steps-style" : "grownup.style", cancellationToken) + await library.SacredStepsAsync(book, tale, "howtodraw.sacred", cancellationToken);
         var request = new ImageRequest(template.Key, prompt, example ? ColourExample.PictureSize : ImageWidth, example ? ColourExample.PictureSize : ImageHeight, ImageQuality.Medium, References: references.ForRequest);
         var result = await ai.ImageAsync(book.Id, $"line art page {page.Number}" + CostReport.RedrawMark(origin), request, cancellationToken, mayWait: origin != AssetOrigins.Owner);
 
@@ -1286,7 +1287,8 @@ public sealed partial class ColouringGenerator(
         var approved = await ApprovedAsync(book, page, template, cancellationToken);
         var clothes = example && ClothesOn(book, tale, HasHeroes(book, page), await PageLookAsync(page.Number, cancellationToken)) is { Length: > 0 } worn ? " " + worn : "";
         values["References"] = approved.Words;
-        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(book, tale, cancellationToken) + clothes + await GrownUpAsync(book, "grownup.check", cancellationToken), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
+        var vision = await ai.VisionAsync(book.Id, $"vision check page {page.Number}", new VisionRequest(template.Key, template.Render(values).Trim() + await library.CheckAsync(book, tale, cancellationToken) + clothes 
+            + await GrownUpAsync(book, book.Type == BookType.HowToDraw ? "grownup.steps-check" : "grownup.check", cancellationToken) + await library.SacredStepsAsync(book, tale, "howtodraw.sacred-check", cancellationToken), small, approved.Pictures, example ? PictureIssues.ForColourExample : PictureIssues.ForLineArt), cancellationToken);
         checks.Add(Verdict(vision));
         return checks;
     }

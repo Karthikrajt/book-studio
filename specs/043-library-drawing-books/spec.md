@@ -24,7 +24,7 @@ and look at the drawings before building more.
 - **FR-002** The app shares the pages equally and checks the AI's list, so every chosen character has a page.
 - **FR-003** Every drawing and every picture check gets the look of the character on that page only, and people are allowed when they are the character.
 - **FR-004** Every age range works. In how to draw books: 4 steps and dots to trace when the youngest reader is 5 or under, 6 steps for older ones.
-- **FR-005** Only characters that are ready to use. Gods and sacred figures can be in colouring books, with respect. They are left out of how to draw books, because the steps would show them half-drawn.
+- **FR-005** Only characters that are ready to use. Gods and sacred figures can be in colouring books, with respect. They were left out of how to draw books until 2027-01-02 (see spec 087).
 - **FR-006** Dishu and Ruva stay on the cover, with up to three of the characters.
 - **FR-007** The idea can't be approved while a page shows nobody from the book, such as after a new page list failed.
 - **FR-008** Books without library characters are planned, drawn and checked as before. The three gates and spending guards stay.
