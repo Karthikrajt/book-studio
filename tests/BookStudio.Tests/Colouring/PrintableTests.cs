@@ -52,17 +52,41 @@ public sealed class PrintableTests
         Assert.Equal(7, PageSizes(ColouringBookLayout.Printable(book, PrintableSize.Letter)).Count);
     }
 
+    /// <summary>The owner's wish: parents see at once for which ages the book is, and the logo stays. Both stand on the picture's corners.</summary>
+    [Theory]
+    [InlineData("3-6")]
+    [InlineData(GrownUps.AgeRange)]
+    public void The_cover_shows_the_logo_and_the_age_badge_on_a_painted_picture(string ages)
+    {
+        var picture = new GreyBitmap(400, 600).ToPng();
+        var painted = Book() with { AgeRange = ages, CoverArt = picture, FullPicture = true, WordsInPicture = true, Author = string.Join(' ', Enumerable.Repeat("Longname", 6)) };
+        var logo = PngWriter.WriteRgb(1, 1, [255, 0, 0], 72);
+        foreach (var size in new[] { PrintableSize.A4, PrintableSize.Letter })
+        {
+            Assert.Equal(GrownUps.Are(ages) ? 6 : 7, PageSizes(ColouringBookLayout.Printable(painted with { Logo = logo }, size)).Count);
+
+            var paper = new QuestPDF.Helpers.PageSize((float)size.WidthInches, (float)size.HeightInches, QuestPDF.Infrastructure.Unit.Inch);
+            var cover = StbImageSharp.ImageResult.FromMemory(
+                Assert.Single(ColouringBookLayout.PreviewImages(doc => ColouringBookLayout.PrintableCover(doc, painted with { Logo = logo }, paper), 50)), StbImageSharp.ColorComponents.RedGreenBlue);
+            (int R, int G, int B) At(double fromLeft, double fromBottom)
+            {
+                var i = ((cover.Height - (int)(fromBottom * 50)) * cover.Width + (int)(fromLeft * 50)) * 3;
+                return (cover.Data[i], cover.Data[i + 1], cover.Data[i + 2]);
+            }
+
+            // The picture (2:3) is as high as the paper lets it, inside the 0.4 in margin; both marks stand 0.15 in from its corners.
+            var side = (size.WidthInches - (size.HeightInches - 0.8) * 2 / 3) / 2;
+            Assert.Equal((255, 0, 0), At(side + 0.7, 1.1));
+            Assert.Equal((0x5B, 0x2A, 0x86), At(size.WidthInches - side - 0.15 - 0.625, 0.4 + 0.15 + 0.15));
+        }
+    }
+
     [Fact]
     public void A_book_for_adults_gets_no_certificate()
     {
         var book = Book() with { AgeRange = GrownUps.AgeRange };
         Assert.Equal(6, PageSizes(ColouringBookLayout.Printable(book, PrintableSize.A4)).Count);
-        Assert.StartsWith("A4 PRINTABLE • FOR ADULTS • 3 COLOURING PAGES", ColouringBookLayout.CoverLine(book, PrintableSize.A4));
     }
-
-    [Fact]
-    public void The_cover_line_says_what_is_inside() =>
-        Assert.Equal("A4 PRINTABLE • AGES 3–7 • 3 COLOURING PAGES + FUN FACTS", ColouringBookLayout.CoverLine(Book(), PrintableSize.A4));
 
     [Fact]
     public void The_plan_brings_the_books_own_words_but_never_sources()

@@ -388,7 +388,7 @@ public static class ColouringBookLayout
         var pages = 2 + book.Drawings.Count + book.AnswerPages + (certificate ? 1 : 0) + 1;
         return Document.Create(doc =>
         {
-            PrintableCover(doc, book, size, paper);
+            PrintableCover(doc, book, paper);
             PrintableEndPage(doc, book, paper, e => WelcomePage(e, book, size, pages));
             for (var i = 0; i < book.Drawings.Count; i++)
             {
@@ -406,10 +406,10 @@ public static class ColouringBookLayout
     }
 
     /// <summary>The printable's cover. A picture with the words painted in is shown whole, in a white margin that every home
-    /// printer can print, with the facts about the book below it, so nothing covers the picture. Any other cover keeps
-    /// its own design, edge to edge.</summary>
+    /// printer can print, with the logo, the author and the round age badge on its foot. Any other cover keeps its own design,
+    /// edge to edge.</summary>
     /// <param name="front">The finished front as a picture, for a book whose cover has another shape than the paper (stories).</param>
-    internal static void PrintableCover(IDocumentContainer doc, LayoutBook book, PrintableSize size, PageSize paper, byte[]? front = null) => doc.Page(page =>
+    internal static void PrintableCover(IDocumentContainer doc, LayoutBook book, PageSize paper, byte[]? front = null) => doc.Page(page =>
     {
         var picture = book.FullPictureFront && book.WordsInPicture ? book.CoverArt : front;
         if (picture is null)
@@ -422,30 +422,24 @@ public static class ColouringBookLayout
 
         Setup(page, 0.4f, paper);
         page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Navy));
-        page.Content().AlignCenter().AlignMiddle().Image(picture).FitArea();
-        page.Footer().PaddingTop(8).Column(col =>
+        var content = page.Content().AlignCenter().AlignMiddle();
+        if (ReferenceEquals(picture, book.CoverArt))
         {
-            col.Spacing(3);
-            col.Item().AlignCenter().Text(CoverLine(book, size)).FontSize(10.5f).Bold().AlignCenter();
-            if (!string.IsNullOrWhiteSpace(book.Author))
-            {
-                col.Item().AlignCenter().Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontSize(12).Bold();
-            }
+            var (width, height) = ColourPicture.Size(picture);
+            content.AspectRatio((float)width / height, AspectRatioOption.FitArea).Element(e => FullFront(e, book, 0, PrintableCornerInset));
+            return;
+        }
 
-            if (book.Words.Website.Length > 0)
-            {
-                col.Item().AlignCenter().Text(book.Words.Website).FontSize(10);
-            }
-        });
+        content.Image(picture).FitArea();
+        if (!book.FullPictureFront && !string.IsNullOrWhiteSpace(book.Author))
+        {
+            // This design has no place for the author.
+            page.Footer().PaddingTop(8).AlignCenter().Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontSize(14).Bold().AlignCenter();
+        }
     });
 
-    /// <summary>"A4 PRINTABLE • AGES 3–6 • 10 COLOURING PAGES + FUN FACTS".</summary>
-    internal static string CoverLine(LayoutBook book, PrintableSize size)
-    {
-        var ages = GrownUps.Are(book.AgeRange) ? "for adults" : $"ages {book.AgeRange.Replace('-', '–')}";
-        var facts = !book.Activity && book.Pages.Any(p => p.Fact is not null) ? " + fun facts" : "";
-        return $"{size.Name} printable • {ages} • {PagesText(book)}{facts}".ToUpperInvariant();
-    }
+    /// <summary>Distance of the logo and the ages badge from the picture's corners, which lie inside the white margin.</summary>
+    private const float PrintableCornerInset = 0.15f;
 
     private static string PagesText(LayoutBook book) =>
         book.Words.PagesLabel.Replace("{count}", book.Drawings.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
@@ -1137,18 +1131,18 @@ public static class ColouringBookLayout
     /// <summary>The front as in the brand's sample covers: the colour picture fills it edge to edge, with the
     /// brand name and series ribbon at the top, the title on a wooden sign, the logo in the bottom-left corner and
     /// a round ages badge in the bottom-right corner. Every word is printed as sharp text over the picture.</summary>
-    private static void FullFront(IContainer container, LayoutBook book, float bleed)
+    private static void FullFront(IContainer container, LayoutBook book, float bleed, float corner = CornerInset)
     {
         container.Background(book.CoverColour).Layers(layers =>
         {
             layers.Layer().Image(book.CoverArt!).FitUnproportionally();
             if (book.Logo is not null)
             {
-                layers.Layer().PaddingBottom(CornerInset + bleed, Unit.Inch).PaddingLeft(CornerInset, Unit.Inch)
+                layers.Layer().PaddingBottom(corner + bleed, Unit.Inch).PaddingLeft(corner, Unit.Inch)
                     .AlignLeft().AlignBottom().Element(e => CornerLogo(e, book));
             }
 
-            layers.Layer().PaddingBottom(CornerInset + bleed, Unit.Inch).PaddingRight(CornerInset + bleed, Unit.Inch)
+            layers.Layer().PaddingBottom(corner + bleed, Unit.Inch).PaddingRight(corner + bleed, Unit.Inch)
                 .AlignRight().AlignBottom().Element(e => PlumAgeBadge(e, book));
             layers.PrimaryLayer()
                 .PaddingTop(0.3f + bleed, Unit.Inch).PaddingBottom(0.45f + bleed, Unit.Inch)
