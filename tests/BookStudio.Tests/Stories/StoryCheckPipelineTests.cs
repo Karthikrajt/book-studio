@@ -130,6 +130,34 @@ public sealed class StoryCheckPipelineTests : IAsyncLifetime
         await ApproveAsync(services, book.Id);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_mild_moment_is_a_note_but_a_real_problem_still_holds_the_story(bool safe)
+    {
+        var model = new CheckingModel
+        {
+            Instead = ("check.text-safety", JsonSerializer.Serialize(new { safe, issues = safe ? [] : new[] { "A knife" }, pages = safe ? [] : new[] { 2 }, notes = new[] { "Page 3: the stepsisters leave her behind." }, spelling = Array.Empty<string>() })),
+        };
+        await using var services = Services(model);
+        var book = await StoryAsync(services);
+        var version = book.CurrentVersion!;
+        var review = version.StoryReviews.For(null)!;
+        Assert.Equal(["Page 3: the stepsisters leave her behind."], review.SafetyNotes);
+
+        var report = new ReviewScoring().Report(review, version.StoryPages(null).Select(PageText.Of).ToList(), []);
+        Assert.Equal(!safe, report.SafetyFailed);
+        Assert.Equal(safe ? StoryResult.PassedWithWarnings : StoryResult.Failed, report.Result);
+        if (safe)
+        {
+            await ApproveAsync(services, book.Id);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ApproveAsync(services, book.Id));
+        }
+    }
+
     [Fact]
     public async Task Weak_pages_are_improved_once_in_a_new_version_and_never_twice()
     {

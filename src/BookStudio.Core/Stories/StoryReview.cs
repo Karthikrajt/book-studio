@@ -47,6 +47,10 @@ public sealed record StoryReview
     /// <summary>The pages the safety check named.</summary>
     public List<int> UnsafePages { get; init; } = [];
 
+    /// <summary>Mild moments, such as an unkind stepmother, that the owner may want to read again: a warning, never a safety
+    /// failure.</summary>
+    public List<string> SafetyNotes { get; init; } = [];
+
     /// <summary>Likely spelling mistakes: a warning, never a safety failure.</summary>
     public List<string> Spelling { get; init; } = [];
 
@@ -143,6 +147,7 @@ public sealed record StoryReview
             Safe = node["safe"] is JsonValue v && v.TryGetValue<bool>(out var safe) && safe,
             SafetyIssues = Lines(node["issues"]),
             UnsafePages = Pages(node["pages"], pages),
+            SafetyNotes = Lines(node["notes"]),
             Spelling = Lines(node["spelling"]),
         };
     }

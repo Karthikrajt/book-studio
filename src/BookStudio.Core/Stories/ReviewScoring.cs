@@ -49,7 +49,7 @@ public sealed record ReviewScoring
         var factsFailed = !outOfDate && review is { FactsOk: false, FactsByOwner: false };
         var result = safetyFailed || factsFailed || findings.Any(f => f.Name is StoryChecks.MissingWords or StoryChecks.PageOrder) || (!outOfDate && score < FailBelow) ? StoryResult.Failed
             : outOfDate || review is not { Complete: true } ? StoryResult.ManualReview
-            : score < PassFrom || review.Spelling.Count > 0 || findings.Any(f => f.Warning) ? StoryResult.PassedWithWarnings
+            : score < PassFrom || review.Spelling.Count > 0 || review.SafetyNotes.Count > 0 || findings.Any(f => f.Warning) ? StoryResult.PassedWithWarnings
             : StoryResult.Passed;
         return new StoryReport(review, result, score, outOfDate, safetyFailed);
     }
