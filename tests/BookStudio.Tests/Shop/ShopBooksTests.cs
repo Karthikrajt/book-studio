@@ -68,6 +68,23 @@ public sealed class ShopBooksTests(ShopWorld shop) : IClassFixture<ShopWorld>
     }
 
     [Fact]
+    public async Task A_book_deleted_in_Book_Studio_goes_off_sale()
+    {
+        var book = await BookAsync();
+        await SyncAsync();
+        var id = await ApproveAsync(book);
+        await shop.DbAsync(db => db.Products.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProductStatus.Active)));
+        await shop.RunAsync(sp => sp.GetRequiredService<BookWorkflow>().ArchiveAsync(book, "owner"));
+        await SyncAsync();
+        Assert.Equal(ProductStatus.Inactive, (await ProductAsync(id)).Status);
+        await Assert.ThrowsAsync<ShopRuleException>(() => ApproveAsync(book));
+
+        await shop.RunAsync(sp => sp.GetRequiredService<BookWorkflow>().BringBackAsync(book));
+        await SyncAsync();
+        Assert.True(await shop.DbAsync(db => db.BookOffers.AnyAsync(o => o.BookId == book && o.Published)));
+    }
+
+    [Fact]
     public async Task A_book_turned_down_later_goes_off_sale_and_its_orders_stay()
     {
         var book = await BookAsync();

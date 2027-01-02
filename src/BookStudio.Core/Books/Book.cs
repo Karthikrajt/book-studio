@@ -103,6 +103,27 @@ public sealed class Book
     /// <summary>A short reason shown on the book, such as why checks failed or why it is waiting.</summary>
     public string? StatusNote { get; set; }
 
+    /// <summary>When the owner deleted the book, or null. A deleted book is in the archive: it keeps its status, pages, files,
+    /// costs and sales, but no work or publishing happens on it until the owner brings it back.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+    public string? ArchivedBy { get; private set; }
+
+    /// <summary>The reason shown on a book whose work stopped because it was deleted.</summary>
+    public const string ArchiveReason = "it was deleted while it was being made. Press “Try the current step again” to go on.";
+
+    public void Archive(string by, DateTimeOffset at) => (ArchivedAt, ArchivedBy) = (at, by);
+
+    /// <summary>Takes the book out of the archive, in the status it had. Work that was going on waits for the owner.</summary>
+    public void BringBack()
+    {
+        (ArchivedAt, ArchivedBy) = (null, null);
+        var waits = StatusNote?.StartsWith("Waiting", StringComparison.Ordinal) == true || StatusNote?.StartsWith("Stopped", StringComparison.Ordinal) == true;
+        if (!waits && Status is (BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved))
+        {
+            StatusNote = "Waiting: " + ArchiveReason;
+        }
+    }
+
     public List<BookVersion> Versions { get; set; } = [];
     public List<Approval> Approvals { get; set; } = [];
     public List<Listing> Listings { get; set; } = [];
@@ -111,9 +132,14 @@ public sealed class Book
     public BookVersion? CurrentVersion => Versions.OrderByDescending(v => v.Number).FirstOrDefault();
 
     /// <summary>Moves the book to a new status, or throws when the move is not allowed.
-    /// A book can only be queued for publishing after the owner approved it at all three gates.</summary>
+    /// A book can only be queued for publishing after the owner approved it at all three gates, and a deleted book doesn't move.</summary>
     public void MoveTo(BookStatus next, string? note = null)
     {
+        if (ArchivedAt is not null)
+        {
+            throw new InvalidOperationException("This book is in the archive. Bring it back first.");
+        }
+
         BookStatusRules.EnsureCanMove(Status, next);
         if (next == BookStatus.Queued && !HasPassedAllGates())
         {

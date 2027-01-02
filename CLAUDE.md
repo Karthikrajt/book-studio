@@ -52,6 +52,8 @@ deploy/                        VPS setup script, systemd units, nginx config
   - Loops: `Generating → ChecksFailed → Generating` when automatic checks fail; `DraftReady → Generating` when the owner asks for redos.
   - Rejection: the owner can reject at `Idea`, `DraftReady` or `ListingReady`, and a store can reject at `InStoreReview`. Each of these moves the book to `Rejected`, which can only move on to `Retired`.
   - Nothing reaches `Queued` without passing all three approvals.
+- **Deleted books** (`Book.ArchivedAt`, `specs/089-book-archive`): deleting moves a book to the archive (Books > Archive), never out of the database. It keeps its
+  status; until the owner brings it back it can't move, work, spend or publish. A new list of books must leave out the ones with `ArchivedAt`.
 - **BookVersion**: every regeneration or edit creates a new version. Old versions are never overwritten.
   A story's version also keeps its outline and AI rewrite counts (`StoryPlanJson`) and its review (`StoryReviewJson`).
   A history story also keeps its real people and facts, with their sources and the owner's ticks (`StoryPart.HistoryJson`).

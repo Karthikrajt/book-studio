@@ -57,6 +57,7 @@ public static class Ui
     /// <summary>Where the owner should go next for a book.</summary>
     public static string NextLink(Book book) => book.Status switch
     {
+        _ when book.ArchivedAt is not null => $"books/{book.Id}",
         BookStatus.Idea => $"books/{book.Id}/idea",
         BookStatus.DraftReady => $"books/{book.Id}/review",
         BookStatus.ListingReady => $"books/{book.Id}/listing",

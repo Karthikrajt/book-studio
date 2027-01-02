@@ -3088,6 +3088,9 @@ button.wizard-step:hover {
     .next-card .row > .confirm > .button:only-child { width: 100%; }
 }
 
+/* Far from the other buttons, at the end of the book's page. */
+.delete-book { margin-top: var(--space-4); }
+
 /* What is looked up now and then: closed cards that say on their own line what is in them. */
 .folds {
     display: grid;

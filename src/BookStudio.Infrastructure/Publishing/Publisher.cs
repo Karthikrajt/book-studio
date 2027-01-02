@@ -86,6 +86,11 @@ public sealed class Publisher(
         {
             var listing = job.Listing!;
             var book = await db.Books.Include(b => b.Versions).FirstAsync(b => b.Id == listing.BookId, cancellationToken);
+            if (book.ArchivedAt is not null)
+            {
+                continue; // Deleted after this round began.
+            }
+
             if (book.Status == BookStatus.Queued)
             {
                 book.MoveTo(BookStatus.Publishing);
@@ -407,6 +412,43 @@ public sealed class Publisher(
         var book = await db.Books.FirstAsync(b => b.Id == listing.BookId, cancellationToken);
         await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A deleted book gives up its slots, so other books can use them. What a store already has stays as it is.
+    /// A release that goes live by itself is also put on hold: it stops an upload that is running now, and the owner lets
+    /// it go again after bringing the book back.</summary>
+    public async Task GiveUpSlotsAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var jobs = await db.PublishJobs.Include(j => j.Listing).Where(j => j.Listing!.BookId == bookId).ToListAsync(cancellationToken);
+        if (jobs.Find(j => j is { Status: PublishJobStatus.Live, AutoRelease: true, HeldAt: null, StoreId: not null }) is { } onSale)
+        {
+            throw new InvalidOperationException($"This book is on sale on {StoreName(onSale.Listing!.Store)}. Take it off sale first, under Publishing on the book's page.");
+        }
+
+        foreach (var job in jobs.Where(j => j.Status is PublishJobStatus.Scheduled or PublishJobStatus.InProgress))
+        {
+            job.Status = PublishJobStatus.Cancelled;
+            job.HeldAt = job.AutoRelease ? job.HeldAt ?? clock.GetUtcNow() : job.HeldAt;
+            await RecountQuotaAsync(job.Listing!.Store, job.Listing.Format, job.Id, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>A book that came back from the archive gets new slots, the first free ones within each store's weekly limit.
+    /// The same jobs are used again, so a draft that a store already has is finished instead of made twice.</summary>
+    public async Task TakeSlotsAgainAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        foreach (var job in await db.PublishJobs.Include(j => j.Listing).Where(j => j.Listing!.BookId == bookId && j.Status == PublishJobStatus.Cancelled).ToListAsync(cancellationToken))
+        {
+            if (!stores.Value.For(job.Listing!.Store).Offers(job.Listing.Format))
+            {
+                continue; // Skipped by the owner: the app has no file for this format.
+            }
+
+            (job.Status, job.Attempts, job.Error) = (PublishJobStatus.Scheduled, 0, null);
+            await RescheduleAsync(job, job.Listing, clock.GetUtcNow(), cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     /// <summary>The store accepted the book.</summary>

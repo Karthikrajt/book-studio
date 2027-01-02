@@ -434,6 +434,7 @@ else
                     }
                     <hr />
                     <ConfirmButton Label="Reject idea" Question="Reject this idea? It moves to Rejected and nothing more is spent on it." ConfirmLabel="Yes, reject it" Disabled="@Busy" OnConfirm="RejectAsync" />
+                    <DeleteBook Book="book" />
                 </ChangeIt>
             }
 
@@ -556,9 +557,10 @@ else
     {
         book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image).Include(b => b.Approvals)
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
-        if (book is null)
+        if (book is not { ArchivedAt: null })
         {
-            Navigation.NavigateTo("ideas");
+            Navigation.NavigateTo(book is null ? "ideas" : $"books/{Id}");
+            book = null;
             return;
         }
 

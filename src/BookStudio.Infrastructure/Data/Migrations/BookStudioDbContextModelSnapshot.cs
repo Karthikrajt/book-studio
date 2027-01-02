@@ -215,6 +215,13 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<bool>("AnimeStyle")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ArchivedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

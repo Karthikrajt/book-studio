@@ -445,6 +445,11 @@ public sealed class AiGateway(
         var monthStart = SpendRules.MonthStart(clock.GetUtcNow());
         Book? book = null;
         SpendVerdict verdict;
+        // Asked fresh each time: the owner can delete a book while a job draws it.
+        if (await db.Books.AnyAsync(b => b.Id == bookId && b.ArchivedAt != null, cancellationToken))
+        {
+            throw new SpendLimitException(SpendVerdict.BookArchived, Book.ArchiveReason);
+        }
 
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {

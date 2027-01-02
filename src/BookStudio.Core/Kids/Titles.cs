@@ -164,6 +164,7 @@ public static partial class ReleaseRules
     /// <summary>Why this book may not be in the app, or null when it may. Needs the approvals, and the pages of the newest version.</summary>
     public static string? WhyNot(Book? book) =>
         book is null ? "This book is no longer in Book Studio."
+        : book.ArchivedAt is not null ? "This book was deleted in Book Studio. Bring it back from the archive there first."
         : KindOf(book.Type) is null ? $"The app can't show this kind of book yet: {book.TypeLabel.ToLowerInvariant()}."
         : Ages(book.AgeRange) is null ? "This book is for adults."
         : !BookStatusRules.Finished.Contains(book.Status) || !book.HasPassedAllGates() ? "This book hasn't passed all three approvals, or was turned down or retired since."

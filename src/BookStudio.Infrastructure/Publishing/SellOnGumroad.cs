@@ -28,7 +28,7 @@ public sealed class SellOnGumroad(
 
     /// <summary>Whether the book can be added now. The book needs its listings, approvals and versions loaded.</summary>
     public async Task<bool> CanAddAsync(Book book, CancellationToken cancellationToken = default) =>
-        Ready.Contains(book.Status) && book.HasPassedAllGates()
+        book.ArchivedAt is null && Ready.Contains(book.Status) && book.HasPassedAllGates()
         && book.Listings.All(l => l.Store != Store.Gumroad)
         && stores.Value.Rules.Any(r => r.Store == Store.Gumroad && r.Offers(BookFormat.PrintablePdf))
         && book.CurrentVersion?.PrintablePdfPath is { } pdf && files.Exists(pdf)

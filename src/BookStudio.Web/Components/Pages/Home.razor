@@ -181,7 +181,7 @@
     {
         alerts = await QueryAsync(db => db.Alerts.Where(a => !a.Dismissed).OrderByDescending(a => a.At).Take(12).ToListAsync());
         var books = await QueryAsync(db => db.Books
-            .Where(b => b.Status != BookStatus.Retired && b.Status != BookStatus.Rejected)
+            .Where(b => b.ArchivedAt == null && b.Status != BookStatus.Retired && b.Status != BookStatus.Rejected)
             .Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
             .AsSplitQuery().OrderBy(b => b.StatusChangedAt).ToListAsync());
         waiting = books.Where(b => b.Status is BookStatus.Idea or BookStatus.DraftReady or BookStatus.ListingReady).ToList();

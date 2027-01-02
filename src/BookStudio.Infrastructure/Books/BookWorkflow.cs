@@ -143,12 +143,12 @@ public sealed class BookWorkflow(
     public async Task<IReadOnlyList<string>> EditionLanguagesAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await db.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
-        if (book is null || book.EditionOfId is not null || !BookTypes.IsStory(book.Type) || !EditionStatuses.Contains(book.Status))
+        if (book is not { ArchivedAt: null } || book.EditionOfId is not null || !BookTypes.IsStory(book.Type) || !EditionStatuses.Contains(book.Status))
         {
             return [];
         }
 
-        var taken = await db.Books.Where(b => b.EditionOfId == bookId && b.Status != BookStatus.Rejected && b.Status != BookStatus.Retired)
+        var taken = await db.Books.Where(b => b.EditionOfId == bookId && b.ArchivedAt == null && b.Status != BookStatus.Rejected && b.Status != BookStatus.Retired)
             .Select(b => b.Language).ToListAsync(cancellationToken);
         return [.. BookLanguages.Offered.Where(l => l != book.Language && !taken.Contains(l))];
     }
@@ -806,6 +806,44 @@ public sealed class BookWorkflow(
         }
 
         return true;
+    }
+
+    /// <summary>The owner deletes a book: it goes to the archive with everything in it. Work on it stops, its publishing slots
+    /// are free for other books, and the shop and the kids' app stop offering it on their next round.</summary>
+    public async Task ArchiveAsync(Guid bookId, string by, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var book = await db.Books.FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken) ?? throw new InvalidOperationException("Book not found.");
+        if (book.ArchivedAt is not null)
+        {
+            return;
+        }
+
+        await publisher.GiveUpSlotsAsync(bookId, cancellationToken);
+        book.Archive(by, clock.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+        await db.Alerts.Where(a => a.BookId == bookId && !a.Dismissed).ExecuteUpdateAsync(s => s.SetProperty(a => a.Dismissed, true), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Takes a book out of the archive, as it was. Nothing is paid for and nothing goes live by this alone.</summary>
+    public async Task BringBackAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var book = await db.Books.FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken) ?? throw new InvalidOperationException("Book not found.");
+        if (book.ArchivedAt is null)
+        {
+            return;
+        }
+
+        book.BringBack();
+        await db.SaveChangesAsync(cancellationToken);
+        if (BookStatusRules.Finished.Contains(book.Status))
+        {
+            await publisher.TakeSlotsAgainAsync(bookId, cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private void Log(Book book, int gate, ApprovalDecision decision, string by, string? note)
