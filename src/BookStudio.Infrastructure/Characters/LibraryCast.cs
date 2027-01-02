@@ -53,11 +53,11 @@ public sealed class LibraryCast(ClassicCharacters library, ClassicStories storie
 
     /// <summary>The story IDs to keep with a new book, or null when there are none. A collection keeps the stories its lines still
     /// name. Throws, in words for the owner, when a story can't be in this kind of book.</summary>
-    public string? ChooseStories(BookType type, string? storyKind, string? concepts, IReadOnlyList<string>? ids)
+    public string? ChooseStories(BookType type, string? storyKind, string? concepts, IReadOnlyList<string>? ids, IReadOnlyList<string>? characterIds = null)
     {
         var chosen = (ids ?? []).Distinct(StringComparer.OrdinalIgnoreCase).Select(id => stories.Find(id) ?? throw new InvalidOperationException("One of the stories isn't in the library any more. Take it out and try again."))
             .Where(s => type != BookType.StoryCollection || StoryLibrary.In(concepts, [s]) is not null).ToList();
-        if (StoryLibrary.Problem(type, storyKind, chosen) is { } problem)
+        if (StoryLibrary.Problem(type, storyKind, chosen, characterIds) is { } problem)
         {
             throw new InvalidOperationException(problem);
         }
@@ -80,6 +80,11 @@ public sealed class LibraryCast(ClassicCharacters library, ClassicStories storie
     public async Task<string> RetellingAsync(Book book, string? concept, CancellationToken cancellationToken = default)
     {
         var told = Stories(book);
+        if (LibraryStars.HasOwnPages(book.Type) && told.Count > 1)
+        {
+            return await StoriesOfOneAsync(book, told, cancellationToken);
+        }
+
         if ((book.Type == BookType.StoryCollection ? StoryLibrary.In(concept, told) : told.FirstOrDefault()) is not { } story || (story.True && story.Care.Length == 0))
         {
             return "";
@@ -101,6 +106,14 @@ public sealed class LibraryCast(ClassicCharacters library, ClassicStories storie
         return book.Type != BookType.StoryCollection || cast.Count == 0 ? text
             : $"{text} How they look: {string.Join(" ", cast.Select(c => c.Describe()))}{await CharactersAllowedAsync(cast, cancellationToken)}";
     }
+
+    /// <summary>For a colouring book about one god or hero: the old stories its scenes come from.</summary>
+    private async Task<string> StoriesOfOneAsync(Book book, IReadOnlyList<ClassicStory> told, CancellationToken cancellationToken) =>
+        " " + (await prompts.GetAsync("library.stories-pages", cancellationToken)).Render(new Dictionary<string, string>
+        {
+            ["stories"] = string.Join(" ", told.Select((s, i) => $"{i + 1}. \"{s.Name}\": {s.Story}{(s.Care.Length == 0 ? "" : $" (Be careful with: {s.Care}.)")}")),
+            ["names"] = string.Join(" and ", Characters(book).Select(c => c.Name)),
+        }).Trim();
 
     /// <summary>Characters that the idea names but the book doesn't have, for the owner to put in. None in a book with a cast
     /// of its own.</summary>

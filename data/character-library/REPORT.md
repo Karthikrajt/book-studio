@@ -2,11 +2,11 @@
 
 Written by `build.py`. Don't edit it by hand.
 
-- **3,339 different characters** in 34 batches of 100 and 13 categories.
+- **3,520 different characters** in 36 batches of 100 and 13 categories.
 - **8 names shared by two characters.** Characters known by several names are one entry with other names.
-- **3,020 ready to use** in stories.
-- Online check with Wikipedia: the character was found for 2,896, only its story for 212, and nothing for 231.
-- 1017 need a gentle retelling, 385 are gods or sacred figures, and 131 are based on real people of long ago.
+- **3,201 ready to use** in stories.
+- Online check with Wikipedia: the character was found for 3,077, only its story for 212, and nothing for 231.
+- 1037 need a gentle retelling, 515 are gods or sacred figures, and 132 are based on real people of long ago.
 
 ## Categories
 
@@ -15,22 +15,22 @@ Written by `build.py`. Don't edit it by hand.
 | Fairy Tale Characters | 300 | 398 | 364 |
 | Animal Story Characters | 250 | 268 | 212 |
 | Indian Folklore Characters | 200 | 208 | 157 |
-| Indian Mythology Characters | 200 | 353 | 343 |
-| Greek and Roman Mythology | 200 | 289 | 288 |
-| Asian Folklore | 150 | 320 | 299 |
+| Indian Mythology Characters | 200 | 472 | 462 |
+| Greek and Roman Mythology | 200 | 303 | 302 |
+| Asian Folklore | 150 | 330 | 309 |
 | Arabian and Persian Stories | 100 | 140 | 125 |
-| African Folklore | 100 | 157 | 121 |
-| European Folklore | 150 | 335 | 326 |
+| African Folklore | 100 | 171 | 135 |
+| European Folklore | 150 | 344 | 335 |
 | Classic Children's Literature | 150 | 301 | 282 |
 | Adventure and Fantasy | 100 | 185 | 182 |
-| American and Latin American Folklore | 100 | 171 | 127 |
-| Other World Traditional Stories | 100 | 214 | 194 |
+| American and Latin American Folklore | 100 | 172 | 128 |
+| Other World Traditional Stories | 100 | 228 | 208 |
 
 ## Copyright positions
 
 | Position | Characters |
 | --- | --- |
-| Traditional Folklore | 2,349 |
+| Traditional Folklore | 2,530 |
 | Verified Public Domain | 671 |
 | Copyright Status Requires Verification | 277 |
 | Trademark or Design Risk | 38 |
@@ -50,11 +50,11 @@ Nothing was invented to fill a gap. These characters have no entry for:
 
 | Field | Characters |
 | --- | --- |
-| Accessories | 580 |
-| Abilities | 1,027 |
-| Weaknesses | 2,048 |
-| Other names | 1,406 |
-| Known relationships | 1,113 |
+| Accessories | 608 |
+| Abilities | 1,208 |
+| Weaknesses | 2,229 |
+| Other names | 1,410 |
+| Known relationships | 1,146 |
 | Gender (not stated in the source) | 85 |
 | Age (not stated in the source) | 510 |
 

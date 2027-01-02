@@ -127,10 +127,13 @@ The characters are in `data/character-library`, where the README says how to cor
 
 ### Story library
 
-Ideas → Stories has 1,369 old and true stories. A book made from one sends the writer our own short summary, the names it may keep and the care
+Ideas → Stories has 1,446 old and true stories. A book made from one sends the writer our own short summary, the names it may keep and the care
 note, with the prompt `library.tale` (`library.tale-pages` for the page list of a colouring book, `library.true-story` for the care note in a
 history book). This adds a few hundred words to the text calls and no new call. The stories are in `data/story-library`, where the README says
 how to correct one or clear one marked CHECK.
+
+Ideas → Gods shows the gods of the character library with their stories. A colouring book about one god sends up to 15 of its stories with the
+prompt `library.stories-pages`, in the same page list call. With 15 stories that is roughly 1,500 more words in that call, and no new call.
 
 ### Thing library
 

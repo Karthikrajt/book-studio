@@ -2,9 +2,13 @@
 
 **Asked by the owner on 2027-01-02:** "god story and coloring book need to add libary like story and thing".
 
-**Status:** waits for the owner's approval. Nothing is built yet.
+**Status:** approved by the owner on 2027-01-02: "bring all the god.. max we can..". Built, not tried with the real drawing AI.
 
-## What is there today
+**What changed with that answer:** the gods of old myths (Greek, Roman, Egyptian, Norse and others) are on the page too, in groups by part of the
+world. 181 gods and 77 stories were added. The page shows 690 gods and sacred figures, 677 of them ready for books, and 287 stories have one of them.
+21 of the new stories are marked CHECK: they can be read but not made into a book until a printed source from before 1931 is found.
+
+## What was there before
 
 - The character library holds 169 Hindu gods, goddesses, avatars, devotees and epic heroes (168 ready to use). They stand among 3,339 characters.
 - The story library holds 138 stories with them (134 ready). They stand among 1,369 stories.
@@ -34,8 +38,7 @@
 
 ## Left out
 
-- Gods of old myths (Greek, Norse, Egyptian and others) stay where they are, in Characters and Stories.
-- Stories of other living religions. Bible stories, such as Noah's ark, could come next if the owner wants them. Prophets of Islam are never drawn.
+- Bible stories and the sacred figures of other religions of today, as a group of their own. Bible stories, such as Noah's ark, could come next if the owner wants them. Prophets of Islam are never drawn.
 
 ## Vision check
 

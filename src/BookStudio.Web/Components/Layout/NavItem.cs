@@ -23,7 +23,7 @@ public static class MainMenu
         new("", "Today", "home", true, "today"),
         new("ideas", "Ideas", "idea", true, "ideas")
         {
-            Pages = [new("ideas", "Waiting"), new("ideas/daily", "Daily"), new("ideas/planner", "Planner"), new("ideas/stories", "Stories"), new("ideas/characters", "Characters"), new("ideas/things", "Things")],
+            Pages = [new("ideas", "Waiting"), new("ideas/daily", "Daily"), new("ideas/planner", "Planner"), new("ideas/stories", "Stories"), new("ideas/gods", "Gods"), new("ideas/characters", "Characters"), new("ideas/things", "Things")],
         },
         new("books", "Books", "books", true, "books") { Pages = [new("books", "All books"), new("books/kids", "Kids app")] },
         new("calendar", "Calendar", "calendar", false, "calendar"),

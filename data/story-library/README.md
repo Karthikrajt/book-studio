@@ -1,13 +1,13 @@
 # Story library
 
-1,369 old stories that can be retold in our own words and sold in India and the USA ([Phase 50](../../specs/050-story-library/spec.md)
-and [Phase 52](../../specs/052-more-stories/spec.md)): 401 Indian, 928 from the rest of the world and 40 true ones. 1,309 are free to use and 60 are
-marked CHECK. The app reads `stories.json`; it is packed into the app when it is built.
+1,446 old stories that can be retold in our own words and sold in India and the USA ([Phase 50](../../specs/050-story-library/spec.md)
+[Phase 52](../../specs/052-more-stories/spec.md) and [Phase 87](../../specs/087-god-library/spec.md)): 478 Indian, 928 from the rest of the world and
+40 true ones. 1,365 are free to use and 81 are marked CHECK. The app reads `stories.json`; it is packed into the app when it is built.
 
 | File | What it is |
 | --- | --- |
-| `source/01-epics.psv` to `16-classics.psv` | One line for each story. **Correct mistakes here.** |
-| `source/looked-up.txt` | Stories whose facts or first source were looked up online on 28 December 2026 |
+| `source/01-epics.psv` to `17-god-stories.psv` | One line for each story. **Correct mistakes here.** |
+| `source/looked-up.txt` | Stories whose facts or first source were looked up online on 28 December 2026 or 2 January 2027 |
 | `source/in-character-library.txt` | Stories whose main characters were already checked online for the character library |
 | `build.py` | Checks every line and writes `stories.json` |
 
