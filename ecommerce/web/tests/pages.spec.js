@@ -67,6 +67,13 @@ test('G. a gift pack: 26 books open the own design, 25 close it, and the enquiry
   await page.getByRole('radio', { name: /^Space/ }).check();
   await next.click();
   await page.getByLabel(/Little wooden train/).check();
+  // Every step has its name, and one price is always in sight: in the bar of a phone, or beside the form.
+  for (const name of ['Books', 'Design', 'Add-ons', 'Packing', 'Dates', 'Check']) await expect(page.locator('.steps-bar').getByText(name, { exact: true })).toBeVisible();
+  await expect(page.locator('.steps-bar')).toBeInViewport();
+  const price = page.locator('.pack-bar .price, .sum-up .all').filter({ visible: true }).first();
+  await expect(price).toBeInViewport();
+  await expect(price).toContainText('26 packs');
+  await expect(next).toBeInViewport();
   await next.click();
   await page.getByRole('radio', { name: 'Wrap: Little wooden train' }).check();
   await next.click();
