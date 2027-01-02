@@ -749,6 +749,7 @@ public sealed partial class ColouringGenerator(
         var front = ColouringBookLayout.FrontCoverImage(layoutBook);
         var preview = ColouringBookLayout.FullCoverImage(layoutBook);
 
+        version.LookRevision = BookLook.Current;
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
         version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
         version.PrintablePdfPath = BookFiles.Printable(book.Id, version.Number);
@@ -958,10 +959,7 @@ public sealed partial class ColouringGenerator(
 
         try
         {
-            // A picture story's cover is painted from its own prompt, with the story chart so it matches the pages.
-            var art = BookTypes.IsStory(book.Type)
-                ? await PaintCoverAsync(book, version, note, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", await StoryChartAsync(version, cancellationToken))
-                : await PaintCoverAsync(book, version, note, cancellationToken);
+            var art = await PaintAnotherCoverAsync(book, version, note, cancellationToken);
             book.StatusNote = art.CheckPassed == false
                 ? $"The new cover picture failed its check ({art.CheckNotes}), so it can't be used."
                 : "A new cover option is ready. Pick it under \"Picture on the front\" in the cover editor.";
@@ -989,6 +987,13 @@ public sealed partial class ColouringGenerator(
             throw;
         }
     }
+
+    /// <summary>One more cover picture of a finished draft. A picture story's cover is painted from its own prompt, with the
+    /// story chart so it matches the pages.</summary>
+    internal async Task<Asset> PaintAnotherCoverAsync(Book book, BookVersion version, string? note, CancellationToken cancellationToken) =>
+        BookTypes.IsStory(book.Type)
+            ? await PaintCoverAsync(book, version, note, cancellationToken, book.Type == BookType.Comic ? "comic.cover-art" : "story.cover-art", await StoryChartAsync(version, cancellationToken))
+            : await PaintCoverAsync(book, version, note, cancellationToken);
 
     /// <summary>One page's own view and colours in a "colouring with example" book. <paramref name="Clothes"/> is the colour a
     /// library character wears there.</summary>
@@ -1485,7 +1490,7 @@ public sealed partial class ColouringGenerator(
 
     /// <summary>The words for the printable's welcome page, certificate and goodbye page. One that is too long is left out.
     /// Sources are never taken from the AI.</summary>
-    private static PrintableWords Extras(JsonNode? node)
+    internal static PrintableWords Extras(JsonNode? node)
     {
         if (node is not JsonObject extras)
         {

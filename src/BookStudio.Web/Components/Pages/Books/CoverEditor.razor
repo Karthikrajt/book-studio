@@ -13,7 +13,7 @@
 else
 {
     var pages = version.Pages.OrderBy(p => p.Number).Where(p => p.Image is not null).ToList();
-    var canEdit = book.Status == BookStatus.DraftReady;
+    var canEdit = book.Status == BookStatus.DraftReady && !BookLook.IsUpdating(book);
     var laidOut = version.InteriorPdfPath is not null;
     var full = laidOut ? BookFiles.CoverPreview(book.Id, version.Number) : null;
     var front = laidOut ? BookFiles.FrontCover(book.Id, version.Number) : null;

@@ -69,6 +69,63 @@ public sealed class Publisher(
         await CountQuotaAsync(rule, listing.Format, slot, taken, cancellationToken);
     }
 
+    /// <summary>After an updated book is approved again: slots that passed meanwhile move to the next free one, and the book goes
+    /// back to where its stores already are. A store that has the book keeps its earlier files until the owner replaces them.</summary>
+    public async Task SettleUpdateAsync(Guid bookId, BookStatus before, IReadOnlyCollection<Store> goesLive, CancellationToken cancellationToken = default)
+    {
+        var book = await db.Books.FirstAsync(b => b.Id == bookId, cancellationToken);
+        var jobs = await JobsOfAsync(bookId, cancellationToken);
+        foreach (var job in jobs.Where(j => j.Status == PublishJobStatus.Scheduled))
+        {
+            // Gate 3 showed the owner what happens on each store now, so that is what counts.
+            job.AutoRelease = goesLive.Contains(job.Listing!.Store);
+        }
+
+        foreach (var job in jobs.Where(j => j.Status == PublishJobStatus.InProgress))
+        {
+            job.StepsDone = null; // The pack has new files, so its steps start again.
+        }
+
+        await MoveMissedSlotsAsync(bookId, cancellationToken);
+        if (jobs.Any(j => j.Status != PublishJobStatus.Scheduled))
+        {
+            book.MoveTo(BookStatus.Publishing);
+            await MoveToReviewIfAllSubmittedAsync(book, cancellationToken);
+            if (before == BookStatus.Live && book.Status == BookStatus.InStoreReview)
+            {
+                book.MoveTo(BookStatus.Live);
+            }
+
+            var atStores = jobs.Where(j => j.Status is PublishJobStatus.Submitted or PublishJobStatus.Live).Select(j => StoreName(j.Listing!.Store)).Distinct().ToList();
+            if (atStores.Count > 0)
+            {
+                book.StatusNote = $"The new files are ready. {string.Join(" and ", atStores)} still {(atStores.Count == 1 ? "has" : "have")} the earlier ones: open the book there and upload the new files.";
+                db.Alerts.Add(new Alert { Level = AlertLevel.Info, BookId = book.Id, At = clock.GetUtcNow(), Message = $"{book.Title}: {book.StatusNote}" });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Gives a book's slots that passed while it was open for an update the next free ones, so a store's weekly cap holds.</summary>
+    public async Task MoveMissedSlotsAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var job in (await JobsOfAsync(bookId, cancellationToken)).Where(j => j.Status == PublishJobStatus.Scheduled && j.HeldAt is null && j.ScheduledFor < now))
+        {
+            await RescheduleAsync(job, job.Listing!, now, cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A store upload of this book that began but isn't finished: the files must not change under it.</summary>
+    public async Task<bool> IsUploadingAsync(Guid bookId, CancellationToken cancellationToken = default) =>
+        (await JobsOfAsync(bookId, cancellationToken)).Any(j => j is { Status: PublishJobStatus.Scheduled, StoreId: not null });
+
+    private Task<List<PublishJob>> JobsOfAsync(Guid bookId, CancellationToken cancellationToken) =>
+        db.PublishJobs.Include(j => j.Listing).Where(j => j.Listing!.BookId == bookId && j.Status != PublishJobStatus.Cancelled).ToListAsync(cancellationToken);
+
     /// <summary>The first time one more new title fits under the store's weekly cap.</summary>
     public async Task<DateTimeOffset> NextFreeSlotAsync(Store store, BookFormat format, CancellationToken cancellationToken = default) =>
         PublishScheduler.NextSlot(stores.Value.For(store), format, clock.GetUtcNow(), await TakenSlotsAsync(store, format, cancellationToken));
@@ -86,6 +143,11 @@ public sealed class Publisher(
         {
             var listing = job.Listing!;
             var book = await db.Books.Include(b => b.Versions).FirstAsync(b => b.Id == listing.BookId, cancellationToken);
+            if (book.UpdatingFrom is not null)
+            {
+                continue; // Open for an update: the slot waits until the owner has approved the book again.
+            }
+
             if (book.Status == BookStatus.Queued)
             {
                 book.MoveTo(BookStatus.Publishing);

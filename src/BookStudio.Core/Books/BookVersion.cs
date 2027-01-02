@@ -22,6 +22,9 @@ public sealed class BookVersion
     public string? CoverPdfPath { get; set; }
     public string? PrintablePdfPath { get; set; }
 
+    /// <summary>The <see cref="BookLook"/> these files were laid out in. 0 for files made before looks were counted.</summary>
+    public int LookRevision { get; set; }
+
     /// <summary>Which page's drawing goes on the front cover. Null means page 1.</summary>
     public int? CoverPageNumber { get; set; }
 

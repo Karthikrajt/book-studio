@@ -68,6 +68,27 @@ public sealed class ShopBooksTests(ShopWorld shop) : IClassFixture<ShopWorld>
     }
 
     [Fact]
+    public async Task A_book_open_for_an_update_stays_on_sale_in_its_approved_version()
+    {
+        var book = await BookAsync();
+        await SyncAsync();
+        var id = await ApproveAsync(book);
+        await shop.DbAsync(db => db.Products.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProductStatus.Active)));
+        await shop.RunAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudioDbContext>();
+            (await db.Books.FirstAsync(b => b.Id == book)).OpenForUpdate();
+            db.BookVersions.Add(new BookVersion { BookId = book, Number = 2 });
+            await db.SaveChangesAsync();
+        });
+        await SyncAsync();
+
+        var product = await ProductAsync(id);
+        Assert.Equal((ProductStatus.Active, BookFiles.Printable(book, 1)), (product.Status, product.Variants[0].DigitalFile));
+        await Assert.ThrowsAsync<ShopRuleException>(() => ApproveAsync(book)); // The new version isn't approved yet.
+    }
+
+    [Fact]
     public async Task A_book_turned_down_later_goes_off_sale_and_its_orders_stay()
     {
         var book = await BookAsync();

@@ -608,6 +608,14 @@ public sealed class BookWorkflow(
 
         Log(book, 2, ApprovalDecision.Approved, by, note);
         book.MoveTo(BookStatus.DraftApproved, "Writing the listing");
+        if (book.UpdatingFrom is not null && book.Listings.Count > 0)
+        {
+            // An updated book keeps the listing the owner approved before. Gate 3 can still ask for a new one.
+            book.MoveTo(BookStatus.ListingReady, "Your listing is as you left it. Check it, then approve.");
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         jobs.Enqueue<BookJobs>(j => j.BuildListing(book.Id, null));
     }
@@ -669,10 +677,16 @@ public sealed class BookWorkflow(
         }
 
         Log(book, 3, ApprovalDecision.Approved, by, note);
+        var updatedFrom = book.UpdatingFrom;
         book.MoveTo(BookStatus.ListingApproved);
         book.MoveTo(BookStatus.Queued, "Waiting for a publishing slot");
         await db.SaveChangesAsync(cancellationToken);
         await publisher.ScheduleAsync(book.Id, shown, cancellationToken);
+        if (updatedFrom is { } from)
+        {
+            await publisher.SettleUpdateAsync(book.Id, from, shown, cancellationToken);
+        }
+
         jobs.Enqueue<BookJobs>(j => j.PublishDue());
     }
 

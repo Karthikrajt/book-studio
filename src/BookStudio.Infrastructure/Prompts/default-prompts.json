@@ -2629,5 +2629,113 @@
       "ageRange": "3-5",
       "pictures": "1 apple, 2 bee, 3 cat"
     }
+  },
+  {
+    "key": "book.printable-words",
+    "category": "Planning",
+    "outputFormat": "json",
+    "notes": "When a finished book gets the newest look: the words of its welcome page, certificate and goodbye page, and new page names for a drawing book. {pages} lists the pages to name, or says none. Nothing is drawn.",
+    "text": "A finished book for ages {ageRange} gets a welcome page, a certificate and a goodbye page. Title: {title}. Theme: {theme}. Write their words, all about this book's theme: hello: one excited line (at most 8 words), such as \"Get ready for a ROAR-some adventure!\"; welcome: 2 or 3 short sentences (at most 45 words) that invite the child in and say there are no wrong colours; note: one sentence for parents when real life needs care, such as \"Real tigers are wild animals: always watch from a safe distance.\", otherwise empty; award: the child's title on the certificate (2 to 4 words), such as \"Junior Tiger Explorer\"; learned: the end of the sentence \"for completing all the pages…\" (at most 10 words), such as \"and discovering amazing facts about Bengal tigers!\"; cheer: a short cheer (at most 6 words), such as \"ROAR-some work, little explorer!\"; farewell: 1 or 2 sentences (at most 35 words) of praise and a wish to keep learning; promiseHeading: 2 to 5 words, such as \"My little wildlife promise\"; promise: 2 short lines the child promises (at most 14 words each), kind and doable. Pages to name: {pages}. If pages are listed, also give each of them a name: 2 to 6 simple words that say what its picture shows, printed as the page heading exactly as you write them, such as \"Tiger on a Big Rock\" or \"Busy Bee in the Garden\"; no \"Colour the\", not the book's title again, and keep the name of a character who is in it. If it says none, return an empty pages list. Never use known characters, brands, logos or real people that are not in the list above. Nothing scary, violent, sad or romantic. Write every word in {{Language}}. Return JSON: {\"extras\": {\"hello\": string, \"welcome\": string, \"note\": string, \"award\": string, \"learned\": string, \"cheer\": string, \"farewell\": string, \"promiseHeading\": string, \"promise\": [string]}, \"pages\": [{\"number\": number, \"name\": string}]}.",
+    "schema": {
+      "type": "object",
+      "required": [
+        "extras"
+      ],
+      "properties": {
+        "extras": {
+          "type": "object",
+          "properties": {
+            "hello": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "welcome": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "award": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "learned": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cheer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "farewell": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "promiseHeading": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "promise": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "pages": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "name"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "samples": {
+      "ageRange": "3-6",
+      "title": "Happy Farm Friends",
+      "theme": "farm animals",
+      "pages": "1: a cow by a gate; 2: three ducks on a pond",
+      "Language": "English"
+    }
   }
 ]

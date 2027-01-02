@@ -22,6 +22,7 @@ public sealed class BookJobs(
     BookStudio.Infrastructure.Stories.StoryImprover improver,
     BookStudio.Infrastructure.Books.PictureTest pictureTest,
     BookStudio.Infrastructure.Books.DraftEditor drafts,
+    BookStudio.Infrastructure.Books.BookUpdater updater,
     ListingBuilder listings,
     Publisher publisher,
     DatabaseBackup backup,
@@ -111,11 +112,16 @@ public sealed class BookJobs(
     public Task RebuildDraftFiles(Guid bookId, CancellationToken cancellationToken) =>
         ForBookAsync(bookId, nameof(RebuildDraftFiles), ShortJob, async () =>
         {
-            if (await db.Books.AnyAsync(b => b.Id == bookId && b.Status == BookStatus.DraftReady, cancellationToken))
+            if (await db.Books.AnyAsync(b => b.Id == bookId && b.Status == BookStatus.DraftReady && b.StatusNote != BookLook.UpdatingNote, cancellationToken))
             {
                 await drafts.RebuildFilesAsync(bookId, cancellationToken);
             }
         }, cancellationToken);
+
+    /// <summary>The newest look on a book that is already made, with the paid parts the owner chose.</summary>
+    [AutomaticRetry(Attempts = 1)]
+    public Task UpdateBook(Guid bookId, bool words, bool cover, CancellationToken cancellationToken) =>
+        ForBookAsync(bookId, nameof(UpdateBook), ShortJob, () => updater.RunAsync(bookId, words, cover, cancellationToken), cancellationToken);
 
     /// <summary>A picture story's chart, redrawn with the owner's note before any page is drawn.</summary>
     [AutomaticRetry(Attempts = 1)]

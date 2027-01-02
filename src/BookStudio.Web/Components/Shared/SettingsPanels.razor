@@ -216,7 +216,7 @@
     private static async Task<int> RebuildDraftsAsync(IServiceProvider sp)
     {
         var db = sp.GetRequiredService<BookStudio.Infrastructure.Data.BookStudioDbContext>();
-        var drafts = await db.Books.Where(b => b.Status == BookStatus.DraftReady).Select(b => b.Id).ToListAsync();
+        var drafts = await db.Books.Where(b => b.Status == BookStatus.DraftReady && b.StatusNote != BookLook.UpdatingNote).Select(b => b.Id).ToListAsync();
         foreach (var id in drafts)
         {
             await using var scope = sp.CreateAsyncScope();
