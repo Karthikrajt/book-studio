@@ -1,4 +1,5 @@
 @page "/calendar"
+@using BookStudio.Core.Books
 @using BookStudio.Core.Publishing
 @using BookStudio.Infrastructure.Books
 @using Microsoft.Extensions.Options
@@ -8,63 +9,128 @@
 <PageTitle>Calendar · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="Publishing" Title="Calendar" Description="When each approved book goes to its store, within each store's weekly limit." />
+    <PageHeader Eyebrow="Publishing" Title="Calendar" Description="When each approved book goes to its store." />
 
-    <section class="card">
-        <h2>Weekly limits</h2>
-        <ul class="list">
-            @foreach (var rule in Stores.Value.Rules)
-            {
-                foreach (var (format, cap) in rule.WeeklyCaps)
-                {
-                    var week = rule.WeekStart(DateTimeOffset.UtcNow);
-                    var used = jobs.Count(j => j.Listing!.Store == rule.Store && j.Listing.Format == format && rule.WeekStart(j.ScheduledFor) == week);
-                    <li class="spread">
-                        <span>@Ui.StoreName(rule.Store) · @Ui.FormatName(format)<br /><small class="muted">Week from @Ui.When(week)</small></span>
-                        <span class="number">@used / @cap this week</span>
-                    </li>
-                }
-            }
-        </ul>
-    </section>
-
-    @if (jobs.Count == 0)
+    @if (waiting.Count > 0)
     {
-        <section class="card">
-            <EmptyState IconName="calendar" Title="Nothing is scheduled" Text="Books get a publishing slot when you approve them at Gate 3. The slots keep within each store's weekly limit." />
-        </section>
-    }
-    @foreach (var day in jobs.GroupBy(j => Ui.ToIndia(j.ScheduledFor).Date).OrderBy(g => g.Key))
-    {
-        <section class="card">
-            <h2>@day.Key.ToString("dddd d MMMM", System.Globalization.CultureInfo.InvariantCulture)</h2>
+        <section class="card next-card" aria-labelledby="waiting-heading">
+            <h2 id="waiting-heading">Waiting for you</h2>
             <ul class="list">
-                @foreach (var job in day)
+                @foreach (var job in waiting)
                 {
-                    var title = titles.GetValueOrDefault(job.Listing!.BookId, "");
-                    <li>
-                        <a class="list-link" href="books/@job.Listing.BookId">
-                            <span><strong>@title</strong><br /><span class="muted">@Ui.StoreName(job.Listing.Store) · @Ui.FormatName(job.Listing.Format) · @Ui.When(job.ScheduledFor)</span></span>
-                            <span class="chip @(job.Status switch { PublishJobStatus.Live => "chip-live", PublishJobStatus.Failed => "chip-rejected", PublishJobStatus.InProgress => "chip-review", _ => "chip-listing" })">@job.Status</span>
-                        </a>
-                    </li>
+                    <li>@Row(job, Ui.Day(job.ScheduledFor))</li>
                 }
             </ul>
         </section>
     }
+
+    <section class="card" aria-labelledby="coming-heading">
+        <h2 id="coming-heading">Coming up</h2>
+        @if (coming.Count == 0)
+        {
+            <EmptyState IconName="calendar" Title="Nothing is scheduled" Text="Books get a publishing slot when you approve them at Gate 3. The slots keep within each store's weekly limit." />
+        }
+        @foreach (var day in coming.GroupBy(j => Ui.ToIndia(j.ScheduledFor).Date).OrderBy(g => g.Key))
+        {
+            <div class="day">
+                <h3>@(day.Key == today ? "Today, " : "")@day.Key.ToString("dddd d MMMM", System.Globalization.CultureInfo.InvariantCulture)</h3>
+                <ul class="list">
+                    @foreach (var job in day)
+                    {
+                        <li>@Row(job, Ui.ToIndia(job.ScheduledFor).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture))</li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+
+    <div class="folds">
+        <details class="card fold">
+            <summary><Icon Name="check" /><h2>Past two weeks</h2><span class="fold-note">@(past.Count == 0 ? "Nothing" : past.Count == 1 ? "1 listing" : $"{past.Count} listings")</span></summary>
+            @if (past.Count == 0)
+            {
+                <p>Books that went to a store in the past two weeks are listed here.</p>
+            }
+            else
+            {
+                <ul class="list">
+                    @foreach (var job in past)
+                    {
+                        <li>@Row(job, Ui.Day(job.ScheduledFor))</li>
+                    }
+                </ul>
+            }
+        </details>
+
+        <details class="card fold">
+            <summary><Icon Name="calendar" /><h2>Weekly limits</h2><span class="fold-note">@(full == 0 ? "Room in every store" : full == 1 ? "1 is full" : $"{full} are full")</span></summary>
+            <p class="small">The app keeps to what each store allows. A book that doesn't fit gets a slot in a later week.</p>
+            <ul class="list">
+                @foreach (var limit in limits)
+                {
+                    <li class="spread">
+                        <span>@limit.Name<br /><small class="muted">Week from @Ui.When(limit.Week)</small></span>
+                        <span class="number">@limit.Used of @limit.Cap used</span>
+                    </li>
+                }
+            </ul>
+        </details>
+    </div>
 </div>
 
 @code {
-    private List<PublishJob> jobs = [];
-    private Dictionary<Guid, string> titles = [];
+    private List<PublishJob> waiting = [];
+    private List<PublishJob> coming = [];
+    private List<PublishJob> past = [];
+    private List<Limit> limits = [];
+    private Dictionary<Guid, Book> books = [];
+    private DateTime today;
+    private int full;
+
+    private RenderFragment Row(PublishJob job, string when) =>
+        @<a class="book-row sale-row" href="@Link(job)">
+            @if (books.GetValueOrDefault(job.Listing!.BookId) is { } book)
+            {
+                <BookCover Book="book" />
+            }
+            <span class="book-row-text">
+                <strong>@(books.TryGetValue(job.Listing.BookId, out var named) ? Ui.BookName(named) : "A book")</strong>
+                <span class="muted small">@when · @Ui.StoreName(job.Listing.Store) · @Ui.FormatName(job.Listing.Format)</span>
+            </span>
+            <span class="chip @Ui.JobChip(job)">@Ui.JobText(job)</span>
+        </a>;
+
+    /// <summary>A book to paste into KDP opens its upload pack, everything else the book.</summary>
+    private static string Link(PublishJob job) =>
+        $"books/{job.Listing!.BookId}" + (job is { Status: PublishJobStatus.InProgress, Listing.Store: Store.Kdp } ? "/kdp" : "");
 
     protected override async Task OnInitializedAsync()
     {
-        var from = DateTimeOffset.UtcNow.AddDays(-14);
-        jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing)
-            .Where(j => j.ScheduledFor >= from && j.Status != PublishJobStatus.Cancelled)
+        var now = DateTimeOffset.UtcNow;
+        var from = now.AddDays(-14);
+        today = Ui.ToIndia(now).Date;
+
+        // What is still in progress stays on the page, however old its slot is.
+        var jobs = await QueryAsync(db => db.PublishJobs.Include(j => j.Listing)
+            .Where(j => (j.ScheduledFor >= from && j.Status != PublishJobStatus.Cancelled) || j.Status == PublishJobStatus.InProgress)
             .OrderBy(j => j.ScheduledFor).ToListAsync());
         var ids = jobs.Select(j => j.Listing!.BookId).Distinct().ToList();
-        titles = await QueryAsync(db => db.Books.Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Title));
+        books = await QueryAsync(db => db.Books.Include(b => b.Versions).Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id));
+
+        waiting = jobs.Where(Ui.NeedsOwner).ToList();
+        var others = jobs.Except(waiting).ToLookup(j => Ui.ToIndia(j.ScheduledFor).Date >= today || j.Status is PublishJobStatus.Scheduled or PublishJobStatus.InProgress);
+        coming = others[true].ToList();
+        past = others[false].Reverse().ToList();
+
+        // A failed upload never reached the store, so it doesn't count, as in the scheduler.
+        limits = Stores.Value.Rules.SelectMany(rule => rule.WeeklyCaps.Select(cap =>
+        {
+            var week = rule.WeekStart(now);
+            var used = jobs.Count(j => j.Status != PublishJobStatus.Failed && j.Listing!.Store == rule.Store && j.Listing.Format == cap.Key && rule.WeekStart(j.ScheduledFor) == week);
+            return new Limit($"{Ui.StoreName(rule.Store)} · {Ui.FormatName(cap.Key)}", week, used, cap.Value);
+        })).ToList();
+        full = limits.Count(l => l.Used >= l.Cap);
     }
+
+    private sealed record Limit(string Name, DateTimeOffset Week, int Used, int Cap);
 }

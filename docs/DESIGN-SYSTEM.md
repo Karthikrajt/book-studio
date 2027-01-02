@@ -45,6 +45,8 @@ Fredoka (600) for titles, buttons, labels and menus; Nunito (500 to 800) for eve
 | `.jobs` / `.job` + `.tile` | Rows that lead somewhere: a coloured tile with an icon, a name, a short line. Used on Ideas and Settings. |
 | `.kinds` / `.kind` + `BookKindPicture` | Choose one kind of book: a tile with a small page of it and its name; the chosen one is mint with a tick. Used on New book. The list is in `BookKinds`. |
 | `FilterSelect`, `.library-search` / `.filters`, `.list-tight` | A search with every filter in sight, mint when one is used, and a list with low rows. Used on the three libraries. |
+| `Ui.JobText` + `Ui.JobChip`, `.sale-row` | One sale in a store: cover, title, and how it stands in plain words with its colour. Never show a `PublishJobStatus` itself. `Ui.NeedsOwner` says which ones wait for the owner. |
+| `.month`, `Ui.Balance` | The one large figure of Money with what it is made of beside it. A loss has the minus in front of the ₹. |
 | `.folds` / `.fold` + `.fold-note` | What is looked up now and then: closed cards, each with a short word about what is in it. Used on the book page. |
 | `.next-card-yours` | The one thing that waits for the owner. Without it the card only says what the app is doing. |
 | `.front` | The greeting at the top of Today, kept low so that the waiting books start on the first screen. |

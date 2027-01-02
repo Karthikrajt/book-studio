@@ -12,137 +12,177 @@
 <PageTitle>Money · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="Business" Title="Money" Description="What the AI costs, per book and per month, and what the books earn." />
+    <PageHeader Eyebrow="Business" Title="Money" Description="What the books earn and what the AI costs." />
 
     <Notice Error="@Error" Message="@Message" />
 
-    <div class="stat-row">
-        <div class="stat"><span>AI spend this month</span><span class="big-number">@Ui.Rupees(monthCost)</span></div>
-        <div class="stat"><span>Monthly AI limit</span><span class="big-number">@Ui.Rupees(limits.MonthlyInr)</span></div>
-        <div class="stat"><span>Sales this month</span><span class="big-number">@Ui.Rupees(monthSales)</span></div>
-        <div class="stat"><span>Live books</span><span class="big-number">@liveBooks</span></div>
-    </div>
-    <SpendMeter Dark="true" />
+    <section class="card" aria-labelledby="month-heading">
+        <div class="month">
+            <div>
+                <h2 id="month-heading">@monthName</h2>
+                <p class="month-left">@Ui.Balance(monthSales - monthCost)</p>
+                <p class="muted small">Sales minus AI cost</p>
+            </div>
+            <dl class="month-parts">
+                <div><dt>Sales</dt><dd>@Ui.Rupees(monthSales)</dd></div>
+                <div><dt>AI cost</dt><dd>@Ui.Rupees(monthCost)</dd></div>
+                <div><dt>Live books</dt><dd>@liveBooks</dd></div>
+            </dl>
+        </div>
+        <SpendMeter />
+        @if (!recording)
+        {
+            <button type="button" class="button month-record" @onclick="() => recording = true"><Icon Name="plus" Class="icon-sm" />Record a sale</button>
+        }
+    </section>
 
-    <section class="card">
-        <h2>AI cost per book</h2>
+    @if (recording)
+    {
+        <section class="card" aria-labelledby="sale-heading">
+            <h2 id="sale-heading">Record a sale</h2>
+            <p>Etsy and Gumroad sales are imported every morning once they are connected in Settings. Add KDP and other sales from the store's report here.</p>
+            <EditForm Model="sale" OnValidSubmit="AddSaleAsync" class="form" FormName="sale">
+                <DataAnnotationsValidator />
+                <label class="field">
+                    <span>Book</span>
+                    <InputSelect @bind-Value="sale.BookId">
+                        <option value="">Choose a book</option>
+                        @foreach (var (id, title) in books)
+                        {
+                            <option value="@id">@title</option>
+                        }
+                    </InputSelect>
+                </label>
+                <div class="grid">
+                    <label class="field">
+                        <span>Store</span>
+                        <InputSelect @bind-Value="sale.Store">
+                            @foreach (var store in Enum.GetValues<Store>())
+                            {
+                                <option value="@store">@Ui.StoreName(store)</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <label class="field"><span>Date</span><InputDate @bind-Value="sale.Date" /></label>
+                    <label class="field"><span>Units</span><InputNumber @bind-Value="sale.Units" min="1" /></label>
+                    <label class="field"><span>Royalty earned</span><InputNumber @bind-Value="sale.Revenue" step="0.01" /></label>
+                    <label class="field">
+                        <span>Currency</span>
+                        <InputSelect @bind-Value="sale.Currency"><option>USD</option><option>INR</option><option>GBP</option><option>EUR</option></InputSelect>
+                    </label>
+                </div>
+                <ValidationSummary />
+                <div class="row">
+                    <button type="submit" class="button" disabled="@Busy" aria-busy="@(Busy ? "true" : null)">Add sale</button>
+                    <button type="button" class="button button-secondary" @onclick="() => recording = false">Close</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+
+    <section class="card" aria-labelledby="books-heading">
+        <h2 id="books-heading">Each book so far</h2>
         @if (perBook.Count == 0)
         {
-            <p>No AI spending yet.@(AiService.Current.UsesFake ? " The app is using the stand-in AI, which costs nothing." : "")</p>
+            <p>No sales or AI spending yet.@(AiService.Current.UsesFake ? " The app is using the stand-in AI, which costs nothing." : "")</p>
         }
         else
         {
             <div class="table-wrap">
-                <table class="table">
-                    <thead><tr><th>Book</th><th>Calls</th><th>Cost</th><th>Sales</th></tr></thead>
+                <table class="table book-money">
+                    <thead><tr><th>Book</th><th>Sales</th><th>AI cost</th><th>Left</th></tr></thead>
                     <tbody>
-                        @foreach (var row in perBook)
+                        @foreach (var row in allBooks ? perBook : perBook.Take(FirstBooks))
                         {
                             <tr>
-                                <td><a href="books/@row.BookId">@row.Title</a></td>
-                                <td class="number">@row.Calls</td>
+                                <td><a href="books/@row.BookId">@row.Title</a><br /><span class="muted small">@(row.Calls == 1 ? "1 AI call" : $"{row.Calls} AI calls")</span></td>
+                                <td class="number">@(row.Sales == 0 ? "–" : Ui.Rupees(row.Sales))</td>
                                 <td class="number">@Ui.Rupees(row.Cost)</td>
-                                <td class="number">@Ui.Rupees(row.Sales)</td>
+                                <td class="number">@Ui.Balance(row.Sales - row.Cost)</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+            @if (!allBooks && perBook.Count > FirstBooks)
+            {
+                <button type="button" class="button button-secondary" @onclick="() => allBooks = true">Show all @perBook.Count books</button>
+            }
         }
         @if (otherCost > 0)
         {
-            <p>Not tied to a book (idea suggestions): @Ui.Rupees(otherCost)</p>
+            <p class="small">AI cost not tied to a book (idea suggestions): @Ui.Rupees(otherCost)</p>
+        }
+        @if (otherSales > 0)
+        {
+            <p class="small">Sales not tied to a book: @Ui.Rupees(otherSales)</p>
         }
     </section>
 
-    <section class="card">
-        <h2>Record a sale</h2>
-        <p>Etsy and Gumroad sales are imported every morning once they are connected in Settings. Add KDP and other sales from the store's report here.</p>
-        <EditForm Model="sale" OnValidSubmit="AddSaleAsync" class="form" FormName="sale">
-            <DataAnnotationsValidator />
-            <label class="field">
-                <span>Book</span>
-                <InputSelect @bind-Value="sale.BookId">
-                    <option value="">Choose a book</option>
-                    @foreach (var (id, title) in books)
-                    {
-                        <option value="@id">@title</option>
-                    }
-                </InputSelect>
-            </label>
-            <div class="grid">
-                <label class="field">
-                    <span>Store</span>
-                    <InputSelect @bind-Value="sale.Store">
-                        @foreach (var store in Enum.GetValues<Store>())
-                        {
-                            <option value="@store">@Ui.StoreName(store)</option>
-                        }
-                    </InputSelect>
-                </label>
-                <label class="field"><span>Date</span><InputDate @bind-Value="sale.Date" /></label>
-                <label class="field"><span>Units</span><InputNumber @bind-Value="sale.Units" min="1" /></label>
-                <label class="field"><span>Royalty earned</span><InputNumber @bind-Value="sale.Revenue" step="0.01" /></label>
-                <label class="field">
-                    <span>Currency</span>
-                    <InputSelect @bind-Value="sale.Currency"><option>USD</option><option>INR</option><option>GBP</option><option>EUR</option></InputSelect>
-                </label>
-            </div>
-            <ValidationSummary />
-            <button type="submit" class="button" disabled="@Busy">Add sale</button>
-        </EditForm>
-    </section>
-
-    @if (report is not null && report.ByOperation.Count > 0)
-    {
-        <section class="card">
-            <h2>AI cost report (this month)</h2>
-            <div class="stat-row">
-                <div class="stat"><span>Actual</span><span class="big-number">@Ui.Rupees(report.TotalInr)</span></div>
-                <div class="stat"><span>Estimated before the calls</span><span class="big-number">$@report.EstimatedUsd.ToString("0.00")</span></div>
-                <div class="stat"><span>Redraws</span><span class="big-number">@Ui.Rupees(report.RedrawInr)</span></div>
-                <div class="stat"><span>Per published book</span><span class="big-number">@(report.PerPublishedBookInr is { } per ? Ui.Rupees(per) : "–")</span></div>
-            </div>
-            @foreach (var (heading, column, lines) in new[] { ("By step", "Step", report.ByOperation), ("By model", "Model", report.ByModel) })
-            {
-                <h3>@heading</h3>
-                <div class="table-wrap">
-                    <table class="table">
-                        <thead><tr><th>@column</th><th>Calls</th><th>Cost</th><th>Estimate</th></tr></thead>
-                        <tbody>
-                            @foreach (var line in lines)
-                            {
-                                <tr><td>@line.Name</td><td class="number">@line.Calls</td><td class="number">@Ui.Rupees(line.Inr)</td><td class="number">$@line.EstimateUsd.ToString("0.000")</td></tr>
-                            }
-                        </tbody>
-                    </table>
+    <div class="folds money-folds">
+        @if (report is not null && report.ByOperation.Count > 0)
+        {
+            <details class="card fold">
+                <summary><Icon Name="money" /><h2>Where the AI money went</h2><span class="fold-note">This month</span></summary>
+                <div class="stat-row">
+                    <div class="stat"><span>Spent</span><span class="big-number">@Ui.Rupees(report.TotalInr)</span></div>
+                    <div class="stat"><span>Estimated before</span><span class="big-number">@Estimate(report.EstimatedUsd)</span></div>
+                    <div class="stat"><span>Redraws</span><span class="big-number">@Ui.Rupees(report.RedrawInr)</span></div>
+                    <div class="stat"><span>Per published book</span><span class="big-number">@(report.PerPublishedBookInr is { } per ? Ui.Rupees(per) : "–")</span></div>
                 </div>
-            }
-            <p class="muted small">You get a warning when this month's spending passes @SpendRules.WarnAtShare.ToString("P0") of the limit. Redraws count both automatic redraws after a failed check and yours.</p>
-        </section>
-    }
+                @foreach (var (heading, column, lines) in new[] { ("By step", "Step", report.ByOperation), ("By model", "Model", report.ByModel) })
+                {
+                    <h3>@heading</h3>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th>@column</th><th>Calls</th><th>Cost</th><th>Estimate</th></tr></thead>
+                            <tbody>
+                                @foreach (var line in lines)
+                                {
+                                    <tr><td>@Ui.Capital(line.Name)</td><td class="number">@line.Calls</td><td class="number">@Ui.Rupees(line.Inr)</td><td class="number">@Estimate(line.EstimateUsd)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <p class="muted small">Estimates are in rupees at ₹@AiService.Current.UsdToInr.ToString("0.##") for a dollar. You get a warning when this month's spending passes @SpendRules.WarnAtShare.ToString("P0") of the limit. Redraws count both automatic redraws after a failed check and yours.</p>
+            </details>
+        }
 
-    <section class="card">
-        <h2>Recent AI calls</h2>
-        <div class="table-wrap">
-            <table class="table">
-                <thead><tr><th>When</th><th>What</th><th>Model</th><th>Cost</th></tr></thead>
-                <tbody>
+        <details class="card fold">
+            <summary><Icon Name="clock" /><h2>Recent AI calls</h2><span class="fold-note">@(recent.Count == 0 ? "None yet" : $"The latest {recent.Count}")</span></summary>
+            @if (recent.Count == 0)
+            {
+                <p>Each paid AI call is listed here with its cost.</p>
+            }
+            else
+            {
+                <ul class="list list-tight">
                     @foreach (var c in recent)
                     {
-                        <tr><td>@Ui.When(c.At)</td><td>@c.Purpose</td><td>@c.Model</td><td class="number">@Ui.Rupees(c.AmountInr)</td></tr>
+                        <li class="spread">
+                            <span class="book-row-text"><span>@Ui.Capital(c.Purpose)</span><span class="muted small">@Ui.When(c.At) · @c.Model</span></span>
+                            <span class="number">@Ui.Rupees(c.AmountInr)</span>
+                        </li>
                     }
-                </tbody>
-            </table>
-        </div>
-    </section>
+                </ul>
+            }
+        </details>
+    </div>
 </div>
 
 @code {
+    /// <summary>How many books the table starts with.</summary>
+    private const int FirstBooks = 8;
+
     private SpendLimits limits = new();
     private decimal monthCost;
     private decimal monthSales;
     private decimal otherCost;
+    private decimal otherSales;
+    private string monthName = "";
+    private bool recording;
+    private bool allBooks;
     private int liveBooks;
     private List<BookRow> perBook = [];
     private List<Cost> recent = [];
@@ -160,10 +200,12 @@
         }
 
         var monthStart = SpendRules.MonthStart(DateTimeOffset.UtcNow);
+        monthName = monthStart.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
         var monthDay = DateOnly.FromDateTime(monthStart.UtcDateTime);
         monthCost = await QueryAsync(db => db.Costs.Where(c => c.At >= monthStart).SumAsync(c => c.AmountInr));
         monthSales = await QueryAsync(db => db.Sales.Where(s => s.Date >= monthDay).SumAsync(s => s.RevenueInr));
         otherCost = await QueryAsync(db => db.Costs.Where(c => c.BookId == null).SumAsync(c => c.AmountInr));
+        otherSales = await QueryAsync(db => db.Sales.Where(s => s.BookId == null).SumAsync(s => s.RevenueInr));
         liveBooks = await QueryAsync(db => db.Books.CountAsync(b => b.Status == BookStudio.Core.Books.BookStatus.Live));
         recent = await QueryAsync(db => db.Costs.OrderByDescending(c => c.At).Take(20).ToListAsync());
         var bookList = await QueryAsync(db => db.Books.OrderByDescending(b => b.CreatedAt).Select(b => new { b.Id, b.Title }).ToListAsync());
@@ -176,14 +218,19 @@
         var monthRows = await QueryAsync(db => db.Costs.Where(c => c.At >= monthStart).ToListAsync());
         var published = await QueryAsync(db => db.Books.Where(b => b.Status == BookStudio.Core.Books.BookStatus.Live || b.Status == BookStudio.Core.Books.BookStatus.InStoreReview).Select(b => b.Id).ToListAsync());
         report = CostReport.Build(monthRows, published, costs.ToDictionary(c => c.BookId, c => c.Cost));
-        perBook = costs.Select(c => new BookRow(c.BookId, titles.GetValueOrDefault(c.BookId, "?"), c.Calls, c.Cost, sales.GetValueOrDefault(c.BookId)))
-            .OrderByDescending(r => r.Cost).ToList();
+        // A book with sales and no AI cost counts too; the books that earn stand first.
+        var costOf = costs.ToDictionary(c => c.BookId);
+        perBook = costOf.Keys.Union(sales.Keys)
+            .Select(id => new BookRow(id, titles.GetValueOrDefault(id, "?"), costOf.GetValueOrDefault(id)?.Calls ?? 0, costOf.GetValueOrDefault(id)?.Cost ?? 0, sales.GetValueOrDefault(id)))
+            .OrderByDescending(r => r.Sales).ThenByDescending(r => r.Cost).ToList();
     }
+
+    private string Estimate(decimal usd) => Ui.Rupees(usd * AiService.Current.UsdToInr);
 
     private async Task AddSaleAsync()
     {
         var rate = AiService.Current.UsdToInr;
-        await ActAsync(async sp =>
+        var added = await ActAsync(async sp =>
         {
             if (sale.BookId is null)
             {
@@ -204,7 +251,13 @@
             });
             await db.SaveChangesAsync();
         }, "Sale added.");
+        if (!added)
+        {
+            return; // The form stays open with what was typed.
+        }
+
         sale = new();
+        recording = false;
         await LoadAsync();
     }
 
