@@ -153,5 +153,5 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 
 ## 2 January 2027: the printable PDF looks like the owner's tiger sample
 
-- The owner sent the app's printable of the tiger book and a better one made by hand. Every printable now follows the better one (`specs/085-printable-look`).
+- The owner sent the app's printable of the tiger book and a better one made by hand. Every printable now follows the better one (`specs/086-printable-look`).
 - Its pages use black only and Nunito, so customers need no colour ink. The KDP paperback keeps Fredoka and its colours.

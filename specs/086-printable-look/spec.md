@@ -1,4 +1,4 @@
-# Spec 085: The printable PDF, after the owner's tiger sample
+# Spec 086: The printable PDF, after the owner's tiger sample
 
 **Asked for by the owner on 2027-01-02**, with two files: the printable A4 that the app made of "Bengal Tiger Colouring Adventure",
 and the same book the way it should be.

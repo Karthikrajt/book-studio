@@ -7,7 +7,7 @@ import { CHARGES, CUSTOM_FROM, EMPTY_GIFT, MOST_BOOKS, THEMES, addOns, fit, gift
 import { Field, Head, Pick, Problem, Safe, Tick, day, toMistake } from './bits.jsx';
 
 const DRAFT = 'dhiruv-gift';
-const STEPS = ['Books', 'Your design', 'Add-ons', 'Packing', 'Dates', 'Check'];
+const STEPS = ['Books', 'Design', 'Add-ons', 'Packing', 'Dates', 'Check'];
 const readDraft = () => {
   try { return fit({ ...EMPTY_GIFT, ...JSON.parse(sessionStorage.getItem(DRAFT)) }).gift; } catch { return EMPTY_GIFT; }
 };
@@ -29,13 +29,14 @@ export default function Builder({ shop }) {
   const [who, setWho] = useState({});
   const [mistakes, setMistakes] = useState({});
   const top = useRef(null);
+  const bar = useRef(null);
   const form = useRef(null);
   const moved = useRef(false);
   const [sending, setSending] = useState(false);
   const [refused, setRefused] = useState(null);
   const [done, setDone] = useState(null);
   useEffect(() => { try { sessionStorage.setItem(DRAFT, JSON.stringify(gift)); } catch { /* the pack then lasts until the page closes */ } }, [gift]);
-  useEffect(() => { if (moved.current) { top.current.scrollIntoView(); top.current.focus({ preventScroll: true }); } }, [at]);
+  useEffect(() => { if (moved.current) { bar.current.scrollIntoView(); top.current.focus({ preventScroll: true }); } }, [at]);
 
   const books = giftBooks();
   if (!books.length) return <><Head title="Build a gift pack">Our gift books are not ready yet.</Head><a className="button" href="#/request/other">Tell us what you need</a></>;
@@ -75,11 +76,15 @@ export default function Builder({ shop }) {
   };
   const person = (id, label, more) => <Field label={label} value={who[id] ?? ''} error={mistakes[id]} onChange={e => setWho({ ...who, [id]: e.target.value })} {...more} />;
 
+  const look = <div className="pack-look" aria-hidden="true">
+    {gift.pouch && <img src="./pictures/mini-potli.webp" alt="" />}<img src={picture(byId(gift.book))} alt="" />{gift.addons.map(id => <img key={id} src={picture(byId(id))} alt="" />)}
+  </div>;
+
   if (done) return <Sent number={done}>We check the things and the date, then send you an offer with the real price. You pay only when you accept it.</Sent>;
   return (
     <>
       <Head title="Build a gift pack">One pack for every guest. You see the price change as you choose.</Head>
-      <ol className="steps-bar" aria-label="Steps">
+      <ol ref={bar} className="steps-bar" aria-label="Steps">
         {STEPS.map((name, i) => <li key={name} data-done={i < at}><button aria-current={i === at ? 'step' : undefined} disabled={i > at} onClick={() => go(i)}><i>{i + 1}</i><span>{name}</span></button></li>)}
       </ol>
       <div className="builder">
@@ -89,7 +94,7 @@ export default function Builder({ shop }) {
           {at === 0 && <>
             <Field label="Number of books, one for each guest" type="number" inputMode="numeric" min="1" max={MOST_BOOKS} key={gift.books} defaultValue={gift.books} onBlur={e => Number(e.target.value) !== gift.books && set({ books: Number(e.target.value) })} onKeyDown={e => e.key === 'Enter' && set({ books: Number(e.target.value) })} />
             <div className="quick">{[10, 20, 26, 30, 50].map(n => <button type="button" key={n} aria-pressed={gift.books === n} onClick={() => set({ books: n })}>{n}</button>)}</div>
-            <Pick legend="Which book?" name="book" value={gift.book} onChange={book => set({ book })} options={books.map(b => [b.id, b.name, `${rupees(b.price)} each`])} />
+            <Pick wide legend="Which book?" name="book" value={gift.book} onChange={book => set({ book })} options={books.map(b => [b.id, b.name, `${rupees(b.price)} each`, picture(b)])} />
             <details className="help-me"><summary>Help me choose by budget</summary>
               <Field label="Budget for one pack, in rupees" type="number" inputMode="numeric" min="1" value={budget} onChange={e => setBudget(e.target.value)} />
               <button type="button" className="button small line" disabled={!(Number(budget) > 0)} onClick={help}>Choose for me</button>
@@ -113,11 +118,9 @@ export default function Builder({ shop }) {
           </fieldset>}
           {at === 3 && <>
             <Pick legend="Packing" name="pouch" value={gift.pouch} onChange={pouch => set({ pouch })} options={[[true, CHARGES.pouch[0], `+ ${rupees(shop.charges.pouch)}`], [false, CHARGES.cover[0], `+ ${rupees(shop.charges.cover)}`]]} />
-            <div className="pack-look" aria-hidden="true">
-              {gift.pouch && <img src="./pictures/mini-potli.webp" alt="" />}<img src={picture(byId(gift.book))} alt="" />{gift.addons.map(id => <img key={id} src={picture(byId(id))} alt="" />)}
-            </div>
+            {look}
             <p className="hint">{packing(gift)} The real packing may look a little different.</p>
-            <Pick legend={`${CHARGES.wrap[0]} (+ ${rupees(shop.charges.wrap)})`} name="surprise" value={gift.surprise} onChange={surprise => set({ surprise })} options={[['none', 'No surprise'], ['us', 'Dhi-Ruv chooses'], ...[gift.book, ...gift.addons].map(id => [id, `Wrap: ${byId(id).name}`])]} />
+            <Pick wide legend={`${CHARGES.wrap[0]} (+ ${rupees(shop.charges.wrap)})`} name="surprise" value={gift.surprise} onChange={surprise => set({ surprise })} options={[['none', 'No surprise'], ['us', 'Dhi-Ruv chooses'], ...[gift.book, ...gift.addons].map(id => [id, `Wrap: ${byId(id).name}`])]} />
             <p className="hint">We wrap one thing that is already in the pack. It is not an extra gift.</p>
           </>}
           {at === 4 && <>
@@ -127,24 +130,29 @@ export default function Builder({ shop }) {
           </>}
           {at === 5 && <>
             <dl className="facts">
-              {[['Books', `${gift.books} × ${byId(gift.book).name}`], ['Design', gift.theme || 'Standard design'], ['Printed on it', [gift.name && 'name', gift.photo && 'photo'].filter(Boolean).join(' and ') || 'Blank lines for the names'], ['Add-ons', gift.addons.map(id => byId(id).name).join(', ') || 'None'], ['Packing', packing(gift)], ['Surprise', surpriseText(gift)], ['Party', gift.event ? day(gift.event) : 'No date'], ['Needed by', gift.need ? day(gift.need) : '']].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+              {[['Books', `${gift.books} × ${byId(gift.book).name}`], ['Design', gift.theme || 'Standard design'], ['Printed on it', ['', 'Name', 'Photo', 'Name and photo'][gift.name + 2 * gift.photo] || 'Blank lines for the names'], ['Add-ons', gift.addons.map(id => byId(id).name).join(', ') || 'None'], ['Packing', packing(gift)], ['Surprise', surpriseText(gift)], ['Party', gift.event ? day(gift.event) : 'No date'], ['Needed by', gift.need ? day(gift.need) : '']].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
             </dl>
             <Safe>We use your details only to answer you and to make the offer.</Safe>
-            {person('name', 'Your name', { autoComplete: 'name' })}
-            {person('contact', 'Phone number or email', { autoComplete: 'tel' })}
+            <div className="grid-fields">
+              {person('name', 'Your name', { autoComplete: 'name' })}
+              {person('contact', 'Phone number or email', { autoComplete: 'tel' })}
+            </div>
             {person('address', 'Address', { as: 'textarea', rows: 3, autoComplete: 'street-address' })}
             {person('pin', 'PIN code', { inputMode: 'numeric', maxLength: 6, autoComplete: 'postal-code' })}
             <p className="hint">This is an enquiry, not an order. You pay nothing now. We check the stock and the date, then make you an offer.</p>
           </>}
           <Problem error={refused} />
           {mistakes.stock && <p className="error" role="alert">{mistakes.stock}</p>}
-          <div className="actions">
+          {/* On a phone this stays at the bottom of the screen, with the price; on a computer the price stands on the right. */}
+          <div className="buy-bar pack-bar">
+            <p className="price"><span><b>{rupees(price.each)}</b> a pack</span>{gift.books} packs {rupees(price.goods)}</p>
             {at > 0 && <button type="button" className="button line" onClick={() => go(at - 1)}>Back</button>}
             <button className="button" disabled={sending} aria-busy={sending}>{at < 5 ? 'Next' : 'Send enquiry'}</button>
           </div>
         </form>
         <aside className="panel sum-up" aria-label="Price">
           <h2>One pack{!isLive() && <> <span className="sample">Sample prices</span></>}</h2>
+          {look}
           <ul>{price.rows.map(([name, each]) => <li key={name}><span>{name}</span><b>{rupees(each)}</b></li>)}</ul>
           <p className="row"><span>One pack</span><b>{rupees(price.each)}</b></p>
           <p className="row all" role="status"><span>{gift.books} packs</span><b>{rupees(price.goods)}</b></p>

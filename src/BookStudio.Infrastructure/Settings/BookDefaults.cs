@@ -478,7 +478,7 @@ public sealed record BookTexts
     /// <summary>The starting licence before the owner's tiger sample (revision 4).</summary>
     public const string FirstPrintableLicence = "For personal use only: print as many copies as you like for your family or classroom; please don't resell or share the file.";
 
-    // ---- The printable PDF, after the owner's tiger sample (specs/085-printable-look) ----
+    // ---- The printable PDF, after the owner's tiger sample (specs/086-printable-look) ----
 
     /// <summary>The shop's address, in the foot of every printable page and as the QR code on the last one.</summary>
     public string Website { get; set; } = "dhiruvs.in";

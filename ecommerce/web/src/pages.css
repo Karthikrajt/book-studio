@@ -37,7 +37,8 @@
 .tickbox input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--toys); }
 .page fieldset:disabled { opacity: 0.55; }
 .ticks { display: grid; gap: 4px; }
-.pictures { gap: 10px; }
+.pictures { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.pictures legend { margin-bottom: 8px; }
 .pictures .tickbox { padding: 8px 14px; border-radius: 16px; box-shadow: inset 0 0 0 2px var(--sky); }
 .pictures .tickbox:has(:checked) { background: #fff6dc; box-shadow: inset 0 0 0 3px var(--sun); }
 .pictures .tickbox span { display: grid; grid-template-columns: 58px 1fr; flex: 1; gap: 0 14px; }
@@ -51,6 +52,10 @@
 .pick input:checked + span { translate: 0 3px; background: var(--sun); box-shadow: 0 1px 0 #d99a12; }
 .pick input:checked + span em { color: var(--navy); }
 .pick input:focus-visible + span { outline: 3px solid var(--navy); outline-offset: 3px; }
+.pick.wide > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.pick span:has(> img) { grid-template-columns: 54px 1fr; gap: 0 14px; }
+.pick span > img { grid-row: 1 / 3; align-self: center; width: 54px; height: 58px; object-fit: contain; }
+.pick img + b { align-self: end; }
 .quick { display: flex; flex-wrap: wrap; gap: 10px; }
 .quick button { min-width: 52px; min-height: 48px; border: 0; border-radius: 14px; background: #eef6fb; box-shadow: 0 4px 0 #c3dae8; font: 600 var(--m)/1 var(--display); }
 .quick [aria-pressed=true] { translate: 0 3px; background: var(--sun); box-shadow: 0 1px 0 #d99a12; }
@@ -128,6 +133,7 @@
 .steps-bar i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: #fff; box-shadow: 0 4px 0 #c3dae8; font: 600 var(--m)/1 var(--display); }
 .steps-bar [data-done=true] i { background: #cdebd5; box-shadow: 0 4px 0 #93c7a1; }
 .steps-bar [aria-current] i { background: var(--sun); box-shadow: 0 4px 0 #d99a12; rotate: -5deg; }
+.pack-bar { display: flex; gap: 12px; }
 .pack-look { display: flex; align-items: end; justify-content: center; gap: 4px; min-height: 130px; padding: 14px; border-radius: 18px; background: var(--sky); }
 .pack-look img { max-height: 108px; width: auto; min-width: 0; flex: 0 1 auto; object-fit: contain; }
 .sum-up ul, .mini-lines { display: grid; gap: 8px; }
@@ -225,8 +231,9 @@
 .none { padding: 22px 0; }
 
 @media (max-width: 599px) {
-  .steps-bar span { display: none; }
-  .steps-bar [aria-current] span { display: block; }
+  .steps-bar { gap: 2px; }
+  .steps-bar button { font-size: 13px; }
+  .steps-bar i { width: 36px; height: 36px; }
 }
 @media (max-width: 599px) {
   /* Where the kinds have buttons, the ages wait under "More filters", so that the products start on the first screen. */
@@ -253,17 +260,24 @@
   .buy-bar .stepper { flex: none; }
   .buy-bar .stepper button { width: 44px; }
   .buy-bar .stepper b { min-width: 1.5em; }
+  .pack-bar .button { padding-inline: 16px; }
+  .pack-bar .button.line { flex: none; }
+  .pack-bar .price { margin-right: auto; white-space: nowrap; }
+  .pack-bar .button:not(.line) { max-width: 260px; }
+  .sum-up .pack-look { display: none; }
   html:has(.buy-bar) { scroll-padding-bottom: 96px; }
   body:has(.buy-bar) { --bar: calc(70px + max(15px, env(safe-area-inset-bottom))); }
   body:has(.buy-bar) :is(.chat, .note) { bottom: calc(var(--bar) + 4px); }
   body:has(.buy-bar) footer { padding-bottom: calc(var(--bar) + 76px); }
 }
 @media (max-width: 479px) { .checkout form > .button:not(.small) { justify-self: stretch; } }
+@media (max-width: 389px) { .pack-bar { gap: 8px; } .pack-bar .button { padding-inline: 10px; } .pack-bar .price b { font-size: 22px; } }
 @media (max-width: 479px) { .buy-bar .stepper + .button .icon { display: none; } }
 @media (min-width: 860px) {
   .page { padding-top: 34px; }
   .builder { grid-template-columns: 1.45fr 1fr; gap: 28px; }
   .sum-up { position: sticky; top: 100px; }
+  .pack-bar .price, .builder form .pack-look { display: none; }
   /* On a phone the order comes first; beside the address it stands on the right, where its total stays in sight. */
   .checkout > .sum-up { order: 1; }
   .checkout .again { display: none; }
