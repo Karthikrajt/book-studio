@@ -3,7 +3,7 @@
    is advice. *@
 @if (Report is { } report)
 {
-    <details class="quality-report" open="@(report.Result != StoryResult.Passed)">
+    <details class="quality-report" id="story-review" open="@(report.Result != StoryResult.Passed)">
         <summary>
             <span>Story review</span>
             <span class="chip @ChipClass(report)">@ResultText(report)@(report.Score is { } score && !report.OutOfDate ? $" · {score} of 100" : "")</span>
@@ -45,6 +45,15 @@
                             {
                                 <br /><span class="small">@(problem.Page is { } onPage ? $"Page {onPage}: " : "")@problem.Text</span>
                             }
+                        }
+                    </li>
+                }
+                @if (report.Review.SafetyNotes.Count > 0)
+                {
+                    <li class="check-bad"><strong>Mild moments to read yourself</strong><span class="muted small"> · These don't hold the story: you decide.</span>
+                        @foreach (var note in report.Review.SafetyNotes)
+                        {
+                            <br /><span class="small">@note</span>
                         }
                     </li>
                 }

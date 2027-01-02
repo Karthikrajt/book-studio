@@ -7,9 +7,17 @@
 {
     <div class="improve-words">
         <Notice Error="@Error" Message="@Message" />
-        @if (unsafePage)
+        @if (unsafeReview is not null)
         {
-            <p class="small form-error">The children's safety check named this page. If the problem is in the picture, change its description here, save it, then check the story again.</p>
+            <p class="small form-error"><strong>The children's safety check named @(unsafeReview.UnsafePages.Count > 1 ? $"pages {string.Join(", ", unsafeReview.UnsafePages)}" : "this page"):</strong> @string.Join("; ", unsafeReview.SafetyIssues.DefaultIfEmpty("it gave no reason"))</p>
+            @if (changedSince)
+            {
+                <p class="small">The story changed after that check. When you are done, tap "Check this story" in the <a href="books/@Book.Id/idea#story-review">Story review</a>: when nothing is found, you can approve it.</p>
+            }
+            else
+            {
+                <p class="small">If this is about the picture, change its description here. If it is about the words, change the words of the page. Save, then tap "Check this story" in the <a href="books/@Book.Id/idea#story-review">Story review</a>.</p>
+            }
         }
         <details class="quality-report" open="@open">
             <summary @onclick="Toggle" @onclick:preventDefault="true"><span>Change the picture description (free)</span></summary>
@@ -41,7 +49,12 @@
     private Page? current;
     private List<string> saved = [];
     private List<string> scenes = [];
-    private bool unsafePage;
+
+    /// <summary>The safety check that holds the story, when it named this page.</summary>
+    private StoryReview? unsafeReview;
+
+    /// <summary>The words or a picture description changed after that check.</summary>
+    private bool changedSince;
     private bool open;
     private DateTimeOffset openedAt;
 
@@ -58,7 +71,8 @@
             return;
         }
 
-        unsafePage = version.StoryReviews.For(null) is { Safe: false } review && review.UnsafePages.Contains(PageNumber);
+        unsafeReview = version.StoryReviews.For(null) is { Safe: false } review && review.UnsafePages.Contains(PageNumber) ? review : null;
+        changedSince = unsafeReview is not null && (unsafeReview.PicturesChanged || unsafeReview.Words != StoryReview.Fingerprint(version.StoryPages(null).Select(PageText.Of)));
         // The page reloads by itself: what the owner is typing stays, unless the description itself changed.
         var now = StoryWords.Scenes(current);
         if (!now.SequenceEqual(saved))

@@ -142,3 +142,11 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - They only guide Claude. `CLAUDE.md` and `docs/DESIGN-SYSTEM.md` win over them, so the colours, fonts and logo stay.
 - Impeccable came without its program, which is downloaded ready-built and contacts its maker's website. Taste Skill came as
   its small package, without 120 MB of photos and a script that ran each time Claude stopped.
+
+## 2 January 2027: the story safety check and old tales
+
+- A page of Cinderella was held by the children's safety check. The prompt `check.text-safety` called anything "unkind that
+  is not put right" unsafe, which a tale with an unkind stepmother can hardly pass. The prompt now names what holds a story
+  (hard rule 5, cruelty, danger to copy), and lists mild moments of old tales as notes (`StoryReview.SafetyNotes`).
+- Notes give "passed with warnings": the owner reads them and decides. A failed safety check still can't be approved.
+- A page that the check named shows the reason where the owner changes the picture description.
