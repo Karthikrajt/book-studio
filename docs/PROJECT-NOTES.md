@@ -155,3 +155,17 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 
 - The owner sent the app's printable of the tiger book and a better one made by hand. Every printable now follows the better one (`specs/086-printable-look`).
 - Its pages use black only and Nunito, so customers need no colour ink. The KDP paperback keeps Fredoka and its colours.
+
+## 2 January 2027: Tamil comics come out right
+
+- The owner's first Tamil comic had broken letters, words outside their bubbles, bubbles over faces and two pictures in one
+  panel. The comic words are no longer SVG text, which doesn't join Tamil letters with their vowel signs: `ComicSheet` holds
+  the drawing and the words apart, and the PDF sets the words itself.
+- `LetterWidths` has the real letter widths of the two lettering fonts (made with HarfBuzz from the font files). Change it
+  when a font changes; a test compares it with a drawn line.
+- `BusyAreas` finds open sky by colour, without AI, and `BubblePlacer` puts bubbles there. A place chosen by the owner wins.
+- `PanelCutter` notices a white band inside a panel (the service drew one scene twice), keeps the bigger picture, and the
+  check "Panels found" fails, so that the page or the panel is drawn again.
+- In a Tamil book the headings left as they were in Settings are printed in Tamil (`StoryTexts.For`). Comics on home paper
+  fill the sheet up to the printer's margin.
+- "Lay out the files again" at Gate 2 applies all this to a finished comic for free.

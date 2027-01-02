@@ -397,6 +397,30 @@ public sealed record StoryTexts
         ClosingHeading = Award, AwardLine = AwardLine, FarewellLine = FarewellLine,
     };
 
+    /// <summary>The wording inside a book in another language: in a Tamil book every line the owner left as it was is
+    /// printed in Tamil. A line the owner wrote stays as written.</summary>
+    public StoryTexts For(string? language)
+    {
+        if (Core.Books.BookLanguages.Normalise(language) != Core.Books.BookLanguages.Tamil)
+        {
+            return this;
+        }
+
+        var start = new StoryTexts();
+        return this with
+        {
+            Dedication = Dedication == start.Dedication ? "நல்ல கதைகளை விரும்பும் ஒவ்வொரு குட்டி வாசகருக்கும்." : Dedication,
+            MeetHeading = MeetHeading == start.MeetHeading ? "கதை மாந்தர்கள்" : MeetHeading,
+            TheEnd = TheEnd == start.TheEnd ? "முற்றும்" : TheEnd,
+            TalkHeading = TalkHeading == start.TalkHeading ? "கதையைப் பற்றிப் பேசலாம்" : TalkHeading,
+            HelpsHeading = HelpsHeading == start.HelpsHeading ? "இந்தப் புத்தகம் குழந்தைகளுக்கு:" : HelpsHeading,
+            ContentsHeading = ContentsHeading == start.ContentsHeading ? "உள்ளடக்கம்" : ContentsHeading,
+            MakeYourOwnHeading = MakeYourOwnHeading == start.MakeYourOwnHeading ? "நீங்களே ஒரு காமிக்ஸ் உருவாக்குங்கள்!" : MakeYourOwnHeading,
+            FactsHeading = FactsHeading == start.FactsHeading ? "இந்தக் கதையில் எவை உண்மை" : FactsHeading,
+            FactsNote = FactsNote == start.FactsNote ? "டிஷு, ருவா, அவர்களின் தாத்தா பாட்டி, அவர்களின் பேச்சு ஆகியவை கற்பனை. மேலே உள்ள தகவல்கள் உண்மை." : FactsNote,
+        };
+    }
+
     public IEnumerable<string> All => [WelcomeHeading, Award, AwardLine, FarewellLine, CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading, FactsHeading, FactsNote];
 
     public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;

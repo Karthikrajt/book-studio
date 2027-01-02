@@ -1,4 +1,5 @@
 using BookStudio.Core.Books;
+using BookStudio.Core.Comics;
 using BookStudio.Infrastructure.Layout;
 using BookStudio.Infrastructure.Imaging;
 using BookStudio.Tests.Support;
@@ -52,6 +53,18 @@ public sealed class LongPageLayoutTests
         // Cover, welcome page, characters, contents, two stories, what it helps with, certificate and goodbye page.
         var story = new CollectionLayoutStory("A story", [new CollectionLayoutPart(Picture, ["Goodnight, stars."])], "Goodnight");
         Assert.Equal(9, PdfInspector.Read(StoryBookLayout.CollectionInterior(book with { Paper = PrintableSize.A4, Pages = [] }, [story, story])).PageCount);
+    }
+
+    /// <summary>Cover, welcome page, characters, the comic pages, "The End", the questions, make your own, what it helps with, certificate and goodbye page.</summary>
+    [Theory]
+    [InlineData("a4")]
+    [InlineData("letter")]
+    public void A_printable_comic_keeps_every_page_on_one_sheet(string paper)
+    {
+        var spec = new ComicPageSpec { Layout = ComicLayouts.Four, Panels = [.. Enumerable.Range(0, 4).Select(_ => new ComicPanel { Scene = "A scene" })] };
+        var sheet = ComicSvg.Page(new ComicLayoutPage(spec, [Picture, Picture, Picture, Picture])).Sheet;
+        var pdf = StoryBookLayout.Interior(Printable("3-6", "") with { Paper = PrintableSize.ForKey(paper), Pages = [], ComicPages = [sheet, sheet, sheet] });
+        Assert.Equal(3 + 9, PdfInspector.Read(pdf).PageCount);
     }
 
     private static StoryLayoutBook Printable(string ages, string text) =>

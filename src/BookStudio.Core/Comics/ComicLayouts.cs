@@ -40,7 +40,7 @@ public sealed record ComicLayout(string Name, string Label, IReadOnlyList<int> C
         }
 
         var rows = Columns.Select((n, i) =>
-            $"row {i + 1} ({Math.Round(Heights[i] * 100)}% of the height): " + (n == 1 ? "one wide scene" : $"{n} scenes side by side"));
+            $"row {i + 1} ({Math.Round(Heights[i] * 100)}% of the height): " + (n == 1 ? Heights[i] > 0.4 ? "one big scene, a single picture that is never split in two" : "one wide scene" : $"{n} scenes side by side"));
         return $"{PanelCount} separate scenes in {Columns.Count} rows, " + string.Join("; ", rows);
     }
 }

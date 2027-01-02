@@ -501,7 +501,7 @@ public sealed partial class StoryGenerator(
             Chart = chart,
             Talk = TalkQuestions(version.ManuscriptJson),
             Helps = helps.ToList(),
-            Texts = options.Story ?? new(),
+            Texts = (options.Story ?? new()).For(book.Language),
             CopyrightNote = "No part of this book may be copied or sold without permission.",
         };
 

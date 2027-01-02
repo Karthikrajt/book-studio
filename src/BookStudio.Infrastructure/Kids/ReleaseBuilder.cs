@@ -173,8 +173,8 @@ public sealed class ReleaseBuilder(KidsDbContext db, BookStudioDbContext studio,
         {
             // The app letters the bubbles into the picture, as in the printed comic. The words go along for reading aloud.
             var spec = ComicPageSpec.Parse(page.Text) ?? throw new KidsRuleException($"The comic page {page.Number} can't be read.");
-            var (svg, _) = ComicSvg.Page(new ComicLayoutPage(spec, await stories.ComicPanelsAsync(page, spec, cancellationToken)));
-            return (spec.PlainText(), ComicSvg.Preview(svg, ComicDpi));
+            var (sheet, _) = ComicSvg.Page(new ComicLayoutPage(spec, await stories.ComicPanelsAsync(page, spec, cancellationToken)));
+            return (spec.PlainText(), ComicSvg.Preview(sheet, ComicDpi));
         }
 
         return ((BookTypes.IsStory(book.Type) ? page.Text : page.Fact ?? "").Trim(), await files.ReadAsync(image.FilePath, cancellationToken));
