@@ -7,66 +7,34 @@
 <PageTitle>Story library · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="Old stories to tell again" Title="Story library" Description="@($"{Library.All.Count:N0} old stories from India and the world, and true stories. Every old story that is free to use can be a story book or a colouring book. Looking around is free: no AI is used.")" />
+    <PageHeader Eyebrow="Old stories to tell again" Title="Story library" Description="@($"{Library.All.Count:N0} stories. Looking around is free.")" />
 
-    <section class="card form" aria-label="Find a story">
-        <label class="field">
-            <span>Search by name, person or group</span>
-            <input type="search" value="@Text" @oninput="Typed" placeholder="For example: Hanuman, or Panchatantra" />
-        </label>
-        <div class="grid">
-            <label class="field">
-                <span>Size</span>
-                <select value="@Size" @onchange="@(e => { Size = Value(e); Narrow(); })">
-                    <option value="">Big and small</option>
-                    <option value="@StoryLibrary.Big">Big: a whole book of its own</option>
-                    <option value="@StoryLibrary.Small">Small: a short book, or several together</option>
-                </select>
-            </label>
-            <label class="field">
-                <span>Kind of story</span>
-                <select value="@Part" @onchange="@(e => { Part = Value(e); Narrow(); })">
-                    <option value="">All stories</option>
-                    @foreach (var (value, label) in StoryLibrary.Parts)
-                    {
-                        <option value="@value">@label</option>
-                    }
-                </select>
+    <section class="card library-search" aria-label="Find a story">
+        <input class="input" type="search" value="@Text" @oninput="Typed" aria-label="Search by name, person or group" placeholder="Search by name, person or group" />
+        <div class="filters">
+            <FilterSelect Label="Kind of story" Any="Any story" Value="@Part" ValueChanged="v => { Part = v; Narrow(); }" Options="StoryLibrary.Parts" />
+            <FilterSelect Label="Size" Any="Big and small" Value="@Size" ValueChanged="v => { Size = v; Narrow(); }" Options="Sizes" />
+            <FilterSelect Label="Age of the reader" Any="Any age" Value="@Age" ValueChanged="v => { Age = v; Narrow(); }" Options="StoryLibrary.Ages.Select(a => (a, AgeLabel(a)))" />
+            <FilterSelect Label="Best as" Any="Any book" Value="@Kind" ValueChanged="v => { Kind = v; Narrow(); }" Options="StoryLibrary.Kinds.Select(k => (k, Ui.Capital(k)))" />
+            <label class="filter filter-tick @(ReadyOnly ? "filter-on" : "")">
+                <input type="checkbox" checked="@ReadyOnly" @onchange="@(e => { ReadyOnly = e.Value is true; Narrow(); })" />
+                <span>Free to use</span>
             </label>
         </div>
-        <details open="@filtersOpen">
-            <summary>Age, book and rights</summary>
-            <div class="grid">
-                <label class="field">
-                    <span>Age of the reader</span>
-                    <select value="@Age" @onchange="@(e => { Age = Value(e); Narrow(); })">
-                        <option value="">All ages</option>
-                        @foreach (var age in StoryLibrary.Ages)
-                        {
-                            <option value="@age">@AgeLabel(age)</option>
-                        }
-                    </select>
-                </label>
-                <label class="field">
-                    <span>Best as</span>
-                    <select value="@Kind" @onchange="@(e => { Kind = Value(e); Narrow(); })">
-                        <option value="">Any book</option>
-                        @foreach (var kind in StoryLibrary.Kinds)
-                        {
-                            <option value="@kind">@Ui.Capital(kind)</option>
-                        }
-                    </select>
-                </label>
-            </div>
-            <label class="checkbox">
-                <input type="checkbox" checked="@ReadyOnly" @onchange="@(e => { ReadyOnly = e.Value is true; Narrow(); })" />
-                <span><strong>Only stories that are free to use</strong><br /><span class="muted small">Free in India and the USA, with their source on record.</span></span>
-            </label>
-        </details>
+        @if (ReadyOnly)
+        {
+            <p class="field-hint">Only stories that are free in India and the USA, with their source on record.</p>
+        }
     </section>
 
     <section class="card" aria-labelledby="found-heading">
-        <h2 id="found-heading" role="status">@found.Count.ToString("N0") @(found.Count == 1 ? "story" : "stories")</h2>
+        <div class="card-head">
+            <h2 id="found-heading"><span role="status">@found.Count.ToString("N0") @(found.Count == 1 ? "story" : "stories")</span></h2>
+            @if (Filtered && found.Count > 0)
+            {
+                <button type="button" class="button button-ghost button-small" @onclick="ShowAll">Show every story</button>
+            }
+        </div>
         @if (found.Count == 0)
         {
             <EmptyState IconName="books" Title="No story found" Text="Try fewer letters, another spelling, or all stories.">
@@ -75,19 +43,18 @@
         }
         else
         {
-            <p class="muted small">Tap a story to read it and make a story book or colouring book. Tap the plus beside small stories or true stories to put several in one book.</p>
-            <ul class="list">
+            <p class="muted small">Tap a story to read it or make its book, or the plus to put several small or true stories in one.</p>
+            <ul class="list list-tight">
                 @foreach (var story in found.Take(shown))
                 {
                     var picked = chosen.Contains(story);
                     <li class="pick-row" @key="story.Id">
                         <a class="list-link" href="ideas/stories/@story.Id">
                             <span class="book-row-text">
-                                <strong>@story.Name</strong>
+                                <span class="row-name"><strong>@story.Name</strong><StoryMarks Story="story" Books="BooksOf(story)" Short /></span>
                                 <span class="muted small">@story.Group · @AgeLabel(story.Age).ToLowerInvariant() · @(story.Big ? "big" : "small") · @(story.True ? "history" : story.Kind)</span>
                             </span>
                             <span class="row-cta">
-                                <StoryMarks Story="story" Books="BooksOf(story)" Short />
                                 <Icon Name="chevron-right" Class="icon-sm" />
                             </span>
                         </a>
@@ -120,6 +87,8 @@
 @code {
     private const int PageSize = 40;
 
+    private static readonly (string, string)[] Sizes = [(StoryLibrary.Big, "Big: a whole book of its own"), (StoryLibrary.Small, "Small: a short book, or several together")];
+
     // The search is kept in the address, so going back from a story shows the same list.
     [SupplyParameterFromQuery(Name = "q")] public string? Text { get; set; }
     [SupplyParameterFromQuery(Name = "size")] public string? Size { get; set; }
@@ -137,14 +106,8 @@
     private List<Book> books = [];
     private int shown = PageSize;
 
-    // On a phone the results would start below the screen, so these stay folded until they are used.
-    private bool filtersOpen;
-
-    protected override async Task OnInitializedAsync()
-    {
-        filtersOpen = (Age ?? Kind) is not null || ReadyOnly;
+    protected override async Task OnInitializedAsync() =>
         books = await QueryAsync(db => StoryMarks.MadeFromStories(db.Books.AsNoTracking()).ToListAsync());
-    }
 
     protected override void OnParametersSet()
     {
@@ -172,13 +135,14 @@
         SaveAddress();
     }
 
-    private static string? Value(ChangeEventArgs e) => e.Value is string { Length: > 0 } value ? value : null;
-
     private void Typed(ChangeEventArgs e)
     {
-        Text = Value(e);
+        Text = e.Value is string { Length: > 0 } value ? value : null;
         Narrow();
     }
+
+    /// <summary>The list shows less than everything.</summary>
+    private bool Filtered => (Text ?? Size ?? Part ?? Age ?? Kind) is not null || ReadyOnly;
 
     private void ShowAll()
     {

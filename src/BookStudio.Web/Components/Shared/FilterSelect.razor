@@ -1,0 +1,23 @@
+@* One filter of a library: a short list that says by itself what it filters, mint when something is chosen. *@
+<select class="filter @(string.IsNullOrEmpty(Value) ? "" : "filter-on")" aria-label="@Label" value="@Value" @onchange="ChooseAsync">
+    <option value="">@Any</option>
+    @foreach (var (value, label) in Options)
+    {
+        <option value="@value">@label</option>
+    }
+</select>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The first line, for no filter: "Any country".</summary>
+    [Parameter, EditorRequired] public string Any { get; set; } = "";
+
+    [Parameter, EditorRequired] public IEnumerable<(string Value, string Label)> Options { get; set; } = [];
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>The chosen value, or null for no filter.</summary>
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    private Task ChooseAsync(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value is string { Length: > 0 } value ? value : null);
+}

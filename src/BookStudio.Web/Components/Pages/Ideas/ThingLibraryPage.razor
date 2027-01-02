@@ -7,42 +7,27 @@
 <PageTitle>Thing library · Book Studio</PageTitle>
 
 <div class="page">
-    <PageHeader Eyebrow="Things to draw, colour and put in stories" Title="Thing library" Description="@($"{Library.All.Count:N0} animals, flowers, vehicles, festivals, countries, flags, national leaders and more. Looking around is free: no AI is used.")" />
+    <PageHeader Eyebrow="Things to draw, colour and put in stories" Title="Thing library" Description="@($"{Library.All.Count:N0} things. Looking around is free.")" />
 
-    <section class="card form" aria-label="Find a thing">
-        <label class="field">
-            <span>Search by name</span>
-            <input type="search" value="@Text" @oninput="Typed" placeholder="For example: elephant, or yaanai" />
-        </label>
-        <div class="grid">
-            <label class="field">
-                <span>Group</span>
-                <select value="@Group" @onchange="@(e => { Group = Value(e); Kind = null; Narrow(); })">
-                    <option value="">All groups</option>
-                    @foreach (var name in Library.Groups)
-                    {
-                        <option value="@name">@name</option>
-                    }
-                </select>
-            </label>
+    <section class="card library-search" aria-label="Find a thing">
+        <input class="input" type="search" value="@Text" @oninput="Typed" aria-label="Search by name, also in Tamil" placeholder="Search by name, also in Tamil" />
+        <div class="filters">
+            <FilterSelect Label="Group" Any="Any group" Value="@Group" ValueChanged="v => { Group = v; Kind = null; Narrow(); }" Options="Library.Groups.Select(g => (g, g))" />
             @if (Library.KindsIn(Group) is { Count: > 1 } kinds)
             {
-                <label class="field">
-                    <span>Kind</span>
-                    <select value="@Kind" @onchange="@(e => { Kind = Value(e); Narrow(); })">
-                        <option value="">All of them</option>
-                        @foreach (var name in kinds)
-                        {
-                            <option value="@name">@name</option>
-                        }
-                    </select>
-                </label>
+                <FilterSelect Label="Kind" Any="Any kind" Value="@Kind" ValueChanged="v => { Kind = v; Narrow(); }" Options="kinds.Select(k => (k, k))" />
             }
         </div>
     </section>
 
     <section class="card" aria-labelledby="found-heading">
-        <h2 id="found-heading" role="status">@found.Count.ToString("N0") @(found.Count == 1 ? "thing" : "things")</h2>
+        <div class="card-head">
+            <h2 id="found-heading"><span role="status">@found.Count.ToString("N0") @(found.Count == 1 ? "thing" : "things")</span></h2>
+            @if (Filtered && found.Count > 0)
+            {
+                <button type="button" class="button button-ghost button-small" @onclick="ShowAll">Show everything</button>
+            }
+        </div>
         @if (found.Count == 0)
         {
             <EmptyState IconName="books" Title="Nothing found" Text="Try fewer letters, another spelling, or all groups.">
@@ -51,12 +36,12 @@
         }
         else
         {
-            <p class="muted small">Tap the plus to choose. A colouring book gives each one its own page (up to @ThingRules.MaxIn(BookType.Colouring)); a story can have up to @ThingRules.MaxInStory.</p>
+            <p class="muted small">Tap the plus to choose: up to @ThingRules.MaxIn(BookType.Colouring) for a colouring book, up to @ThingRules.MaxInStory for a story.</p>
             @if (CanTickAll)
             {
                 <button type="button" class="button button-secondary button-small" @onclick="TickAll"><Icon Name="plus" Class="icon-sm" />Choose the first @ToTick().Count</button>
             }
-            <ul class="list">
+            <ul class="list list-tight">
                 @foreach (var thing in found.Take(shown))
                 {
                     var picked = chosen.Contains(thing);
@@ -152,13 +137,14 @@
         SaveAddress();
     }
 
-    private static string? Value(ChangeEventArgs e) => e.Value is string { Length: > 0 } value ? value : null;
-
     private void Typed(ChangeEventArgs e)
     {
-        Text = Value(e);
+        Text = e.Value is string { Length: > 0 } value ? value : null;
         Narrow();
     }
+
+    /// <summary>The list shows less than everything.</summary>
+    private bool Filtered => (Text ?? Group ?? Kind) is not null;
 
     private void ShowAll()
     {
