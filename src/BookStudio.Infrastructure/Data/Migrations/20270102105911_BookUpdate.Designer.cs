@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BookStudio.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(BookStudioDbContext))]
-    [Migration("20270102105842_BookArchive")]
-    partial class BookArchive
+    [Migration("20270102105911_BookUpdate")]
+    partial class BookUpdate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -218,13 +218,6 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<bool>("AnimeStyle")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTimeOffset?>("ArchivedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ArchivedBy")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -338,6 +331,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("UpdatingFrom")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EditionOfId");
@@ -388,6 +385,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
 
                     b.Property<string>("InteriorPdfPath")
                         .HasColumnType("text");
+
+                    b.Property<int>("LookRevision")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ManuscriptJson")
                         .HasColumnType("jsonb");

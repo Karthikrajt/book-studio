@@ -142,6 +142,18 @@ public sealed class CostEstimator(ITextModel text, IVisionModel vision, AiGatewa
         return gateway.ToInr(calls * translate + cover + AnswerRoom());
     }
 
+    /// <summary>One more cover picture and its check.</summary>
+    public decimal EstimateCoverInr(Book book, int referencesOnCover = 0)
+    {
+        var check = vision.EstimateCostUsd(new VisionRequest("colouring.cover-check", new string('x', 600), []));
+        var request = new ImageRequest("colouring.cover-art", new string('x', 600), 1024, 1536, References: Pictures(referencesOnCover + (BookTypes.IsStory(book.Type) ? 1 : 0)));
+        return gateway.ToInr(DrawnUsd(book.FinerPictures, request with { PromptKey = BookTypes.IsStory(book.Type) ? "story.cover-art" : request.PromptKey }, book.DrawingService) + check);
+    }
+
+    /// <summary>The words of a finished book's welcome page and certificate, with new page names.</summary>
+    public decimal EstimatePrintableWordsInr() =>
+        gateway.ToInr(text.EstimateCostUsd(new TextRequest("book.printable-words", new string('x', 5000), new Dictionary<string, string>())));
+
     /// <summary>What redrawing one story page costs: a picture with the heroes' pictures and the chart, and its check.</summary>
     public decimal EstimateStoryRedrawInr(int pages, int referencesPerPage = 0, bool finer = false, string? drawer = null)
     {

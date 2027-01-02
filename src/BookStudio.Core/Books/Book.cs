@@ -93,6 +93,13 @@ public sealed class Book
     public static bool CanWaitForPictures(BookType type) => type != BookType.StoryCollection;
 
     public BookStatus Status { get; private set; } = BookStatus.Idea;
+
+    /// <summary>While an approved book is open for an update: the status it had before. Null for every other book.</summary>
+    public BookStatus? UpdatingFrom { get; private set; }
+
+    /// <summary>The book was finished before this update, so what is on sale is the earlier, approved version.</summary>
+    public bool UpdatesFinishedBook => UpdatingFrom is { } from && BookStatusRules.Finished.Contains(from);
+
     public DateTimeOffset StatusChangedAt { get; private set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public string CreatedBy { get; set; } = "";
@@ -135,17 +142,57 @@ public sealed class Book
     /// A book can only be queued for publishing after the owner approved it at all three gates, and a deleted book doesn't move.</summary>
     public void MoveTo(BookStatus next, string? note = null)
     {
-        if (ArchivedAt is not null)
-        {
-            throw new InvalidOperationException("This book is in the archive. Bring it back first.");
-        }
-
+        EnsureNotArchived();
         BookStatusRules.EnsureCanMove(Status, next);
         if (next == BookStatus.Queued && !HasPassedAllGates())
         {
             throw new InvalidOperationException("A book cannot be queued before it is approved at Gate 1, Gate 2 and Gate 3.");
         }
 
+        if (next is BookStatus.Queued or BookStatus.Rejected)
+        {
+            UpdatingFrom = null; // The update is approved, or given up with the book.
+        }
+
+        SetStatus(next, note);
+    }
+
+    /// <summary>Takes an approved book back to Gate 2, to be changed and approved again.</summary>
+    public void OpenForUpdate(string? note = null)
+    {
+        EnsureNotArchived();
+        if (!BookStatusRules.CanUpdate.Contains(Status))
+        {
+            throw new InvalidOperationException("Only a book you have already approved can be opened for an update.");
+        }
+
+        UpdatingFrom ??= Status;
+        SetStatus(BookStatus.DraftReady, note);
+    }
+
+    /// <summary>Ends an update without any change: the book is again where it was. The caller puts back the version.</summary>
+    public void TakeBackUpdate()
+    {
+        EnsureNotArchived();
+        if (UpdatingFrom is not { } from || Status != BookStatus.DraftReady)
+        {
+            throw new InvalidOperationException("This book isn't open for an update.");
+        }
+
+        UpdatingFrom = null;
+        SetStatus(from, null);
+    }
+
+    private void EnsureNotArchived()
+    {
+        if (ArchivedAt is not null)
+        {
+            throw new InvalidOperationException("This book is in the archive. Bring it back first.");
+        }
+    }
+
+    private void SetStatus(BookStatus next, string? note)
+    {
         Status = next;
         StatusChangedAt = DateTimeOffset.UtcNow;
         StatusNote = note;

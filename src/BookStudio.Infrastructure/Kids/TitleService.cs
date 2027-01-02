@@ -182,6 +182,11 @@ public sealed partial class TitleService(KidsDbContext db, BookStudioDbContext s
         foreach (var title in await db.Titles.AsNoTracking().Where(t => db.Releases.Any(r => r.TitleId == t.Id && r.State == ReleaseState.Published)).ToListAsync(cancellationToken))
         {
             var book = await Books().FirstOrDefaultAsync(b => b.Id == title.BookId, cancellationToken);
+            if (book is { ArchivedAt: null, UpdatesFinishedBook: true })
+            {
+                continue; // Open for an update: the app keeps its fixed copy of the version that passed all three gates.
+            }
+
             if (ReleaseRules.WhyNot(book) is { } why && await TakeOutAsync(title.Id, why, "Book Studio", cancellationToken))
             {
                 studio.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book?.Id, At = clock.GetUtcNow(), Message = $"“{title.Name}” was taken out of the kids' app. {why}" });

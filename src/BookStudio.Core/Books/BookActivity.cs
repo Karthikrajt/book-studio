@@ -40,6 +40,12 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
                 new ActivityStage("Writing the store listing", StepState.Working, "Description, keywords and categories for each store"),
                 new ActivityStage("Ready for you at Gate 3", StepState.Pending),
             ],
+            BookStatus.DraftReady when BookLook.IsUpdating(book) =>
+            [
+                new ActivityStage("Your pictures and words kept", StepState.Done),
+                new ActivityStage("Putting the newest look on the cover and the pages", StepState.Working),
+                new ActivityStage("Ready for your review at Gate 2", StepState.Pending),
+            ],
             _ => null,
         };
 
@@ -62,6 +68,7 @@ public sealed record BookActivity(string Title, IReadOnlyList<ActivityStage> Sta
         {
             BookStatus.Idea => "Planning your book",
             BookStatus.DraftApproved => "Writing the listing",
+            BookStatus.DraftReady => "Updating your book",
             _ when version is not null && IsOwnerRedo(version) => "Redrawing your pages",
             _ => "Making your book",
         };

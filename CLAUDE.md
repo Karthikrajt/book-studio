@@ -50,6 +50,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Book status** moves only along these paths, enforced by `BookStatusRules` in Core and covered by tests:
   - Main path: `Idea → IdeaApproved → Generating → DraftReady → DraftApproved → ListingReady → ListingApproved → Queued → Publishing → InStoreReview → Live → Retired`.
   - Loops: `Generating → ChecksFailed → Generating` when automatic checks fail; `DraftReady → Generating` when the owner asks for redos.
+  - Update (`specs/088-update-books`): the owner can open an approved book (`ListingReady` up to `Live`) again. It goes back to `DraftReady`,
+    remembers where it was (`Book.UpdatingFrom`) and passes Gates 2 and 3 once more. Meanwhile the shop and the kids' app keep the approved version.
   - Rejection: the owner can reject at `Idea`, `DraftReady` or `ListingReady`, and a store can reject at `InStoreReview`. Each of these moves the book to `Rejected`, which can only move on to `Retired`.
   - Nothing reaches `Queued` without passing all three approvals.
 - **Deleted books** (`Book.ArchivedAt`, `specs/089-book-archive`): deleting moves a book to the archive (Books > Archive), never out of the database. It keeps its
@@ -57,6 +59,7 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **BookVersion**: every regeneration or edit creates a new version. Old versions are never overwritten.
   A story's version also keeps its outline and AI rewrite counts (`StoryPlanJson`) and its review (`StoryReviewJson`).
   A history story also keeps its real people and facts, with their sources and the owner's ticks (`StoryPart.HistoryJson`).
+  `LookRevision` says which look its files have: raise `BookLook.Current` with every layout change that finished books should get too.
 - **Page**: number, text, image asset, a Locked flag and check results.
 - **Colouring with example** (ColourByExample): one AI colour picture per page, printed small at the top; the large drawing to
   colour is traced from its black outlines and the colour guide is read from its colours, both by the app (`ColourTrace`,

@@ -51,6 +51,13 @@ public sealed class BookSync(ShopDbContext db, BookStudioDbContext studio, IFile
             log.Notice("New book", $"“{book!.Title}” is finished in Book Studio. Decide whether the shop sells it.", "#/books");
         }
 
+        if (book is { ArchivedAt: null, UpdatesFinishedBook: true })
+        {
+            // Open for an update: the shop goes on selling the version that passed all three gates, in its own saved file.
+            (offer.BookStatus, offer.SyncError, offer.SyncedAt) = (book.Status.ToString(), null, clock.GetUtcNow());
+            return;
+        }
+
         var version = book?.CurrentVersion?.Number ?? offer.VersionNumber;
         if (offer.Decision == BookDecision.Approved && version > offer.ApprovedVersion && version > offer.VersionNumber)
         {

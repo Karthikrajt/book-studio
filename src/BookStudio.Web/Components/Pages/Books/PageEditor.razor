@@ -14,7 +14,7 @@
 else
 {
     var pages = version.Pages.OrderBy(p => p.Number).ToList();
-    var canEdit = book.Status == BookStatus.DraftReady && !BookStudio.Core.Stories.WordImprovement.IsWorking(book);
+    var canEdit = book.Status == BookStatus.DraftReady && !BookLook.IsUpdating(book) && !BookStudio.Core.Stories.WordImprovement.IsWorking(book);
     var previous = pages.LastOrDefault(p => p.Number < current.Number);
     var next = pages.FirstOrDefault(p => p.Number > current.Number);
     var picture = PictureStates.Of(book, current);

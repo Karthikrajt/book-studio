@@ -65,7 +65,7 @@ else
                     case BookStatus.Idea:
                         <a class="button" href="books/@book.Id/idea">Open Gate 1<Icon Name="arrow-right" Class="icon-sm" /></a>
                         break;
-                    case BookStatus.DraftReady:
+                    case BookStatus.DraftReady when !BookLook.IsUpdating(book):
                         <a class="button" href="books/@book.Id/review">Review the pages<Icon Name="arrow-right" Class="icon-sm" /></a>
                         <a class="button button-secondary" href="books/@book.Id/cover"><Icon Name="palette" Class="icon-sm" />Edit the cover</a>
                         break;
@@ -127,6 +127,7 @@ else
         }
 
         <BookActivityCard Book="book" Changed="LoadAsync" />
+        <BookUpdateCard Book="book" Changed="AfterUpdateAsync" />
 
         @if (version is not null && book.Type != BookType.StoryCollection && book.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed && !(book.Type is BookType.PictureStory or BookType.Comic && version.StoryChartApprovedAt is null))
         {
@@ -344,7 +345,15 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
-        PollWhile(() => book?.ArchivedAt is null && book?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved, LoadAsync, 5);
+        PollWhile(() => Working(book), LoadAsync, 5);
+    }
+
+    private static bool Working(Book? b) => b is { ArchivedAt: null } && (b.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved || BookLook.IsUpdating(b));
+
+    private async Task AfterUpdateAsync()
+    {
+        await LoadAsync();
+        PollWhile(() => Working(book), LoadAsync, 5);
     }
 
     private async Task LoadAsync()
@@ -405,8 +414,9 @@ else
 
     /// <summary>The book waits for the owner, not for the app or a store's slot.</summary>
     private static bool YourTurn(Book book, bool stopped) => stopped
-        || book.Status is BookStatus.Idea or BookStatus.DraftReady or BookStatus.ListingReady or BookStatus.Publishing or BookStatus.InStoreReview
-        || book.StatusNote?.StartsWith("Waiting for you", StringComparison.Ordinal) == true;
+        || (!BookLook.IsUpdating(book)
+            && (book.Status is BookStatus.Idea or BookStatus.DraftReady or BookStatus.ListingReady or BookStatus.Publishing or BookStatus.InStoreReview
+                || book.StatusNote?.StartsWith("Waiting for you", StringComparison.Ordinal) == true));
 
     private static string NowText(Book book) => book.Status switch
     {
@@ -418,6 +428,7 @@ else
             : book.StatusNote?.StartsWith("Waiting for you: story", StringComparison.Ordinal) == true ? book.StatusNote + "."
             : "Drawings are being made and checked.",
         BookStatus.ChecksFailed => "Some pages failed the automatic checks and are being redrawn.",
+        BookStatus.DraftReady when BookLook.IsUpdating(book) => "The newest look is being put on the book.",
         BookStatus.DraftReady => "The draft is ready for your review at Gate 2.",
         BookStatus.DraftApproved => "The listing text is being written.",
         BookStatus.ListingReady => "The listing is ready for your approval at Gate 3.",
@@ -468,7 +479,7 @@ else
     }
 
     private Task BringBackAsync() => Do(sp => sp.GetRequiredService<BookWorkflow>().BringBackAsync(Id), "It is back, as it was."
-        + (BookStatusRules.Finished.Contains(book!.Status) ? " It has new publishing slots below, and a release that goes live by itself waits for you to press Release. To sell it again in your own shop or show it in the kids' app, switch it on there." : ""));
+        + (book!.UpdatesFinishedBook || BookStatusRules.Finished.Contains(book.Status) ? " It has new publishing slots below, and a release that goes live by itself waits for you to press Release. To sell it again in your own shop or show it in the kids' app, switch it on there." : ""));
 
     private Task RetireAsync() => Do(async sp =>
     {

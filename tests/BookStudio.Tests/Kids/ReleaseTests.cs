@@ -213,6 +213,19 @@ public sealed class ReleaseTests : IAsyncLifetime
         var release = await GetAsync(sp => KidsBooks.PublishAsync(sp, book));
         await RunAsync(sp => sp.GetRequiredService<KidsJobs>().WatchBooks(default));
         Assert.Empty(await GetAsync(sp => sp.GetRequiredService<BookStudioDbContext>().Alerts.ToListAsync()));
+
+        // Open for an update (spec 088), the app keeps its fixed copy.
+        async Task ChangeAsync(Action<Book> change) => await RunAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<BookStudioDbContext>();
+            change(await db.Books.SingleAsync(b => b.Id == book));
+            await db.SaveChangesAsync();
+        });
+        await ChangeAsync(b => b.OpenForUpdate());
+        await RunAsync(sp => sp.GetRequiredService<KidsJobs>().WatchBooks(default));
+        Assert.Empty(await GetAsync(sp => sp.GetRequiredService<BookStudioDbContext>().Alerts.ToListAsync()));
+        await ChangeAsync(b => b.TakeBackUpdate());
+
         await RunAsync(async sp =>
         {
             var db = sp.GetRequiredService<BookStudioDbContext>();

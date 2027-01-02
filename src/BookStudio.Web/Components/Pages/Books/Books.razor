@@ -79,6 +79,7 @@
         ("making", "Being made"),
         ("listing", "Publishing"),
         ("live", "Live"),
+        ("old", "Older look"),
         ("rejected", "Rejected"),
         ("archive", "Archive"),
     ];
@@ -99,6 +100,7 @@
         "making" => Ui.Status(book.Status).Css == "chip-making",
         "listing" => Ui.Status(book.Status).Css == "chip-listing",
         "live" => book.Status == BookStatus.Live,
+        "old" => BookLook.IsOld(book.CurrentVersion) && BookStudio.Infrastructure.Books.BookUpdater.CanUpdate(book),
         "rejected" => book.Status is BookStatus.Rejected or BookStatus.Retired,
         _ => true,
     };

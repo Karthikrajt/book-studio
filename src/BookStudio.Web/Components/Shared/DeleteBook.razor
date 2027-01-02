@@ -17,7 +17,7 @@
     private string Question => "Delete this book? It moves to the archive with all its pages, and you can bring it back any time." + Book.Status switch
     {
         BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved => " The work on it stops. A picture being drawn right now is still paid for.",
-        var status when BookStatusRules.Finished.Contains(status) => " It gives up its publishing slots and leaves your own shop and the kids' app. A copy that Amazon, Etsy or Gumroad already has stays there until you take it down in that store.",
+        var status when Book.UpdatesFinishedBook || BookStatusRules.Finished.Contains(status) => " It gives up its publishing slots and leaves your own shop and the kids' app. A copy that Amazon, Etsy or Gumroad already has stays there until you take it down in that store.",
         _ => "",
     };
 

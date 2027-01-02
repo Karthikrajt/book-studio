@@ -99,6 +99,7 @@ public static class DependencyInjection
         services.AddScoped<Branding>();
         services.AddScoped<BookDefaultsStore>();
         services.AddScoped<DraftEditor>();
+        services.AddScoped<BookUpdater>();
         services.AddScoped<BookStudio.Infrastructure.Layout.PrintChecker>();
         services.AddScoped<QualityReporter>();
         services.AddScoped<BookStudio.Infrastructure.Publishing.PublishingPackage>();

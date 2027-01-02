@@ -16,6 +16,7 @@
   A release that goes live by itself then waits on hold until the owner presses Release.
 - A listing the app itself put on sale (Etsy, Gumroad) must be taken off sale first. What the owner put into a store by hand stays there; the page says so.
 - The shop takes the book off sale and the kids' app takes it out on their next round. Bringing it back doesn't put it on sale again by itself.
+- A deleted book can't be updated (spec 088). Deleted before its update ran, it gets the free part when it is back; paid parts must be ticked again.
 - Money keeps counting its costs and sales.
 
 Cost: no AI calls.
