@@ -77,6 +77,11 @@ public sealed class StoreRelease(
     public async Task<ReleasePlan> PlanAsync(Book book, Store store, CancellationToken cancellationToken = default)
     {
         var name = Publisher.StoreName(store);
+        if (book.UpdatingFrom is not null && book.Listings.Any(l => l.Store == store && l.StoreListingId is not null))
+        {
+            return new(false, $"{name} already has this book. After you approve, upload the new files there yourself.");
+        }
+
         if (!(await GetSwitchAsync(store, cancellationToken)).On)
         {
             return new(false, $"Automatic release is off in Settings → {name}.");

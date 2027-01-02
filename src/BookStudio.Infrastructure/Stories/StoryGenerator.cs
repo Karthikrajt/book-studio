@@ -556,6 +556,7 @@ public sealed partial class StoryGenerator(
             SpinePerPage = StoryRules.SpinePerPagePremiumColour,
         };
 
+        version.LookRevision = BookLook.Current;
         version.InteriorPdfPath = BookFiles.Interior(book.Id, version.Number);
         version.CoverPdfPath = BookFiles.Cover(book.Id, version.Number);
         version.PrintablePdfPath = BookFiles.Printable(book.Id, version.Number);

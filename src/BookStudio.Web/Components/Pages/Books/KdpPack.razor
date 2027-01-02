@@ -12,6 +12,16 @@
 {
     <Skeleton />
 }
+else if (book.UpdatingFrom is not null)
+{
+    <div class="page">
+        <section class="card">
+            <EmptyState IconName="refresh" Title="This book is open for an update" Text="The upload pack comes back, with the new files, after you approve the pages and the listing again.">
+                <a class="button button-secondary" href="books/@book.Id">Back to the book</a>
+            </EmptyState>
+        </section>
+    </div>
+}
 else if (listing is null)
 {
     <div class="page">

@@ -399,6 +399,11 @@ public sealed class DraftEditor(
         if (title != book.Title)
         {
             Edit(book, version, null, "Title", book.Title, title, by, seconds);
+            foreach (var listing in book.Listings.Where(l => l.Title == book.Title))
+            {
+                listing.Title = title; // An updated book keeps its listing, so the two must not drift apart.
+            }
+
             book.Title = title;
         }
 
