@@ -671,6 +671,70 @@
     }
   },
   {
+    "key": "grownup.steps-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a \"how to draw\" book for adults, in place of the planning rules for a colouring book.",
+    "text": "IMPORTANT: this book is for ADULTS who want to learn to draw. Each page still teaches one subject alone, with no scene and no background. Choose calm, graceful poses that a beginner can follow. Leave hero empty. The title, subtitle, page names, facts and blurb speak to adults in a warm, calm, intelligent voice. The blurb says who the book is for: adults who want to learn to draw step by step. The four helps lines say what an adult gets from it, such as \"Learn a new skill calmly\".",
+    "samples": {}
+  },
+  {
+    "key": "grownup.steps-style",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the step sheets of a \"how to draw\" book for adults, in place of the style of a colouring book.",
+    "text": "IMPORTANT: this drawing lesson is for ADULTS. Draw in an elegant, clear line style: natural adult proportions with a small head, normal-sized almond eyes and a calm face, and flowing cloth with a few simple folds and a little ornament. Keep the lines few enough for a beginner to copy. Every panel stays on plain white with no background. If the look of the book given above says something else about faces, eyes, heads or backgrounds, follow this instead.",
+    "samples": {}
+  },
+  {
+    "key": "grownup.steps-check",
+    "category": "Checks",
+    "outputFormat": "text",
+    "notes": "Added to the check of the step sheets of a \"how to draw\" book for adults.",
+    "text": "This book is for adults. The sheet also fails when the finished drawing looks made for small children: a toy-like or chubby body, a very big head or huge round eyes. A plain white background is right.",
+    "samples": {}
+  },
+  {
+    "key": "howtodraw.sacred-plan",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a \"how to draw\" book with gods or sacred figures. {names} are those figures.",
+    "text": "{names} are gods or sacred figures, and every step of the lesson is printed. Give them only calm, dignified poses seen whole from head to feet: standing, sitting or blessing. Never asleep, funny, running away or seen from behind. Their page names and facts are respectful.",
+    "samples": {
+      "names": "Murugan and Ganesha"
+    }
+  },
+  {
+    "key": "howtodraw.sacred",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the step sheet of a god or sacred figure in a \"how to draw\" book, so that no step shows the figure in parts. {names} are the figures on the page.",
+    "text": "IMPORTANT: {names} is a god or sacred figure, so no panel may show the figure in parts. Panel 1 already shows one simple, whole outline of the complete figure in its final pose, from the top of the crown or head to the feet, with the head, body, arms and legs all joined, and with a calm face lightly marked. It is not made of loose circles or boxes. Every next panel keeps that whole figure and only adds detail: first the face, hands and feet, then the clothes, then the crown and jewellery, then the last fine lines. No panel shows a head without a body, a body without a head, a missing arm or leg, a blank face or an undressed body. This replaces what is said above about panel 1. Nobody holds a weapon.",
+    "samples": {
+      "names": "Murugan"
+    }
+  },
+  {
+    "key": "howtodraw.sacred-check",
+    "category": "Checks",
+    "outputFormat": "text",
+    "notes": "Added to the check of the step sheet of a god or sacred figure. {names} are the figures on the page.",
+    "text": "{names} is a god or sacred figure. Panel 1 must already show the whole figure as one simple outline with a calm face, and that is right here: don't fail it for starting with more than a few shapes. The sheet fails when any panel shows the figure in parts (loose circles or boxes, a head without a body, a body without a head, a missing arm or leg, a blank face), undressed, silly or holding a weapon.",
+    "samples": {
+      "names": "Murugan"
+    }
+  },
+  {
+    "key": "howtodraw.child-gods",
+    "category": "Drawing",
+    "outputFormat": "text",
+    "notes": "Added to the page list, the step sheets, the cover and the checks of a children's \"how to draw\" book with gods or sacred figures: they are drawn as sweet children. {names} are those figures. A book for adults doesn't get it.",
+    "text": "In this children's book {names} are drawn as sweet, child-like versions of themselves, the way families know little Krishna or little Ganesha: a small child's body, a round, smiling face with big kind eyes, and simple shapes that a child can draw. They keep the colours, clothes, crown and signs that people know them by, made simple, with no beard. They are always fully dressed, gentle and treated with respect, never silly. Where the look given above says young man, woman, tall, strong or old, follow this instead: a child-like figure is right here and never a mistake.",
+    "samples": {
+      "names": "Murugan"
+    }
+  },
+  {
     "key": "activity.page-list",
     "category": "Planning",
     "outputFormat": "json",

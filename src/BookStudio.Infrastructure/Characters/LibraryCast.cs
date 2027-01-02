@@ -191,7 +191,28 @@ public sealed class LibraryCast(ClassicCharacters library, ClassicStories storie
 
         var values = new Dictionary<string, string> { ["steps"] = HowToDraw.Steps(book.AgeRange).ToString(System.Globalization.CultureInfo.InvariantCulture), ["pages"] = string.Join(" ", pages) };
         var key = (book.LibraryThingIds is null ? "library." : "things.") + (book.Type == BookType.HowToDraw ? "draw-plan" : "colouring-plan");
-        return $"{(await prompts.GetAsync(key, book, cancellationToken)).Render(values).Trim()}{await AllowedAsync(book, cancellationToken)}";
+        return $"{(await prompts.GetAsync(key, book, cancellationToken)).Render(values).Trim()}{await AllowedAsync(book, cancellationToken)}{await SacredStepsAsync(book, Characters(book), "howtodraw.sacred-plan", cancellationToken)}";
+    }
+
+    /// <summary>For a how to draw book: what the plan, a step sheet or its check must know about the gods and sacred figures
+    /// among these characters, so that no step shows one in parts, and in a children's book that they are drawn as children (the
+    /// owner's decision of 2027-01-02). Without a prompt key only the second. Empty when there are none.</summary>
+    public async Task<string> SacredStepsAsync(Book book, IReadOnlyList<BibleCharacter> shown, string? promptKey, CancellationToken cancellationToken = default)
+    {
+        if (book.Type != BookType.HowToDraw)
+        {
+            return "";
+        }
+
+        var chosen = Chosen(book);
+        var names = LibraryStars.Cast(chosen, safety).Where((_, i) => chosen[i].Sacred).Select(c => c.Name).Intersect(shown.Select(c => c.Name)).ToList();
+        var text = "";
+        foreach (var key in names.Count == 0 ? [] : new[] { promptKey, GrownUps.Are(book.AgeRange) ? null : "howtodraw.child-gods" }.OfType<string>())
+        {
+            text += " " + (await prompts.GetAsync(key, cancellationToken)).Render(new Dictionary<string, string> { ["names"] = string.Join(" and ", names) }).Trim();
+        }
+
+        return text;
     }
 
     /// <summary>The things that one page of a drawing book shows, by the names in its words.</summary>
@@ -246,6 +267,7 @@ public sealed class LibraryCast(ClassicCharacters library, ClassicStories storie
     /// <summary>For the cover: the characters that are allowed, and that no flag and no real person is on it.</summary>
     public async Task<string> CoverAllowedAsync(Book book, CancellationToken cancellationToken) =>
         await CharactersAllowedAsync(Named(book), cancellationToken)
+        + await SacredStepsAsync(book, Characters(book), null, cancellationToken)
         + (Things(book).All(ThingRules.OnCover) ? "" : " " + (await prompts.GetAsync("things.cover", cancellationToken)).Text.Trim());
 
     private async Task<string> CharactersAllowedAsync(IReadOnlyList<BibleCharacter> members, CancellationToken cancellationToken) =>

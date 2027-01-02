@@ -32,7 +32,8 @@ world. 181 gods and 77 stories were added. The page shows 690 gods and sacred fi
 ## Rules that stay
 
 - Gods are shown with respect: never silly, beaten or mocked (constitution V).
-- No gods in How to draw books, because the steps would show them half-drawn.
+- ~~No gods in How to draw books.~~ Changed by the owner on 2027-01-02 ("but adule and try it..", then "yes need it.. they can draw child looking god"):
+  they are allowed for every age. Every step shows the whole figure and adds detail. Books for children draw a sweet, child-like version.
 - No weapons in pictures, also for gods: Rama without his bow, Murugan without his spear. A change would be a change of the safety rule, and the owner's to ask for.
 - Each drawing is a new design, never a copy of a television series, film or calendar picture.
 

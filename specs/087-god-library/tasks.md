@@ -8,3 +8,4 @@
 - [ ] The owner makes one real book about a god
 
 Both parts went into one pull request, because the page's tests need the new data.
+- [x] Gods in How to draw books, with the whole figure in every step, and child-like in books for children (the owner, 2027-01-02)

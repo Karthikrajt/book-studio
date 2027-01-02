@@ -48,7 +48,7 @@ public sealed class LibraryStarsTests
     }
 
     [Fact]
-    public void A_drawing_book_can_have_many_characters_but_no_sacred_ones()
+    public void A_drawing_book_can_have_many_characters_also_sacred_ones()
     {
         var some = Enumerable.Range(1, 31).Select(i => new ClassicCharacter { Id = $"CHAR-{i:0000}", Name = $"Hero {i}", ReadyToUse = true }).ToList();
 
@@ -56,7 +56,7 @@ public sealed class LibraryStarsTests
         Assert.NotNull(LibraryStars.Problem(BookType.HowToDraw, some, Safety));
         Assert.NotNull(LibraryStars.Problem(BookType.PictureStory, [.. some.Take(5)], Safety));
         Assert.InRange(string.Join(',', some.Take(30).Select(c => c.Id)).Length, 1, LibraryStars.MaxIdsLength);
-        Assert.Contains("Ganesha", LibraryStars.Problem(BookType.HowToDraw, [some[0], new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
+        Assert.Null(LibraryStars.Problem(BookType.HowToDraw, [some[0], new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
         Assert.Null(LibraryStars.Problem(BookType.Colouring, [new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
         Assert.Null(LibraryStars.Problem(BookType.PictureStory, [new ClassicCharacter { Name = "Ganesha", ReadyToUse = true, Sacred = true }], Safety));
     }
@@ -72,8 +72,8 @@ public sealed class LibraryStarsTests
         var library = ClassicCharacterFile.Load();
 
         Assert.Equal(names, string.Join(", ", LibraryStars.NamedIn(idea, BookType.ColourByExample, library, Safety).Select(c => c.Name).Order(StringComparer.Ordinal)));
-        // A god is not taught in half-drawn steps, and a story is written from its idea in another way.
-        Assert.Empty(LibraryStars.NamedIn(idea, BookType.HowToDraw, library, Safety));
+        Assert.Equal(names, string.Join(", ", LibraryStars.NamedIn(idea, BookType.HowToDraw, library, Safety).Select(c => c.Name).Order(StringComparer.Ordinal)));
+        // A story is written from its idea in another way.
         Assert.Empty(LibraryStars.NamedIn(idea, BookType.PictureStory, library, Safety));
     }
 
@@ -256,6 +256,52 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
         Assert.All(drawings, i => Assert.DoesNotContain(ColourExample.OwnCharacterLine, i.Prompt));
         Assert.All(checks, c => Assert.DoesNotContain(HeroPresenceRules.NoPeopleRule, c.Question));
         Assert.Contains(look, models.Images.Single(i => i.PromptKey == "colouring.cover-art").Prompt);
+    }
+
+    [Theory]
+    [InlineData("4-8")]
+    [InlineData(GrownUps.AgeRange)]
+    public async Task A_how_to_draw_book_shows_a_god_whole_in_every_step_and_as_a_child_to_children(string ages)
+    {
+        var models = new RecordingModels();
+        await using var services = Services(models);
+        var god = Library.All.Single(c => c.Name == "Murugan");
+        var idea = new NewIdea(BookType.HowToDraw, "Learn to draw", "", "old tales", ages, 10, null, null, LibraryCharacters: [god.Id, Id("Cinderella")]);
+        Guid id;
+        using (var scope = services.Scope())
+        {
+            await services.Get<PromptLibrary>(scope).SeedAsync();
+            id = (await services.Get<BookWorkflow>(scope).CreateIdeaAsync(idea, "owner")).Id;
+            await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(id, null);
+            await services.Get<BookWorkflow>(scope).ApproveIdeaAsync(id, "owner", null);
+        }
+
+        using (var scope = services.Scope())
+        {
+            await services.Get<ColouringGenerator>(scope).GenerateAsync(id);
+        }
+
+        var plan = models.Texts.First(t => t.PromptKey == "colouring.page-list").Prompt;
+        Assert.Contains("Murugan are gods or sacred figures", plan);
+        Assert.Equal(GrownUps.Are(ages), plan.Contains("ADULTS who want to learn to draw"));
+        Assert.DoesNotContain("ornate architecture", plan);
+
+        var sheets = models.Images.Where(i => i.PromptKey == "howtodraw.steps").ToList();
+        Assert.Equal(5, sheets.Count(i => i.Prompt.Contains("Murugan is a god or sacred figure")));
+        Assert.Equal(5, sheets.Count(i => !i.Prompt.Contains("sacred figure")));
+        // A step sheet is on plain white, so the patterned style of a colouring book and its check are not for it.
+        Assert.All(sheets, i => Assert.DoesNotContain("decorated background", i.Prompt));
+        Assert.All(sheets, i => Assert.Equal(GrownUps.Are(ages), i.Prompt.Contains("drawing lesson is for ADULTS")));
+        // Little Murugan for children, on his pages, the cover and in the checks.
+        const string child = "Murugan are drawn as sweet, child-like versions";
+        var children = GrownUps.Are(ages) ? 0 : 1;
+        Assert.Equal(children * 5, sheets.Count(i => i.Prompt.Contains(child)));
+        Assert.Equal(children * 5, models.Checks.Count(c => c.PromptKey == "howtodraw.vision-check" && c.Question.Contains(child)));
+        Assert.Equal(children, models.Images.Count(i => i.PromptKey == "colouring.cover-art" && i.Prompt.Contains(child)));
+        Assert.Equal(children == 1, plan.Contains(child));
+        var checks = models.Checks.Where(c => c.PromptKey == "howtodraw.vision-check").ToList();
+        Assert.Equal(5, checks.Count(c => c.Question.Contains("Murugan is a god or sacred figure")));
+        Assert.All(checks, c => Assert.DoesNotContain("nearly empty, plain background", c.Question));
     }
 
     [Fact]

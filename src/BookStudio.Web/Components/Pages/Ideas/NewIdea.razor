@@ -754,8 +754,8 @@
         if (LibraryStars.Ids(CharacterIds).Select(Library.Find).OfType<ClassicCharacter>().Where(c => LibraryStars.WhyNot(c, Safety) is null).ToList() is { Count: > 0 } chosen)
         {
             stars.AddRange(chosen.Take(LibraryStars.MaxInDrawingBook));
-            // A sacred figure can be coloured, but not taught in half-drawn steps.
-            form.Type = LibraryStars.Problem(BookType.HowToDraw, stars, Safety) is null ? BookType.HowToDraw : BookType.Colouring;
+            // A book of gods starts as a colouring book, unless the owner asked for a drawing book.
+            form.Type = StoryAs == LibraryStars.AsDrawing || !stars.Any(s => s.Sacred) ? BookType.HowToDraw : BookType.Colouring;
             form.PageCount = stars.Count == 1 ? defaultPageCount : MinCount;
             form.Idea = LibraryStars.DrawingIdea(form.Type, stars);
             form.Theme = LibraryStars.DrawingTheme(stars);
