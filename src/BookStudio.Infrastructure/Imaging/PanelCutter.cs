@@ -11,13 +11,18 @@ public static class PanelCutter
     /// <summary>A pixel counts as gutter when all three colours are at least this light.</summary>
     private const int Light = 222;
 
+    /// <summary>The gutters are painted pure white; a sky or a wall seldom is.</summary>
+    private const int White = 244;
+
     /// <summary>A line is a gutter when this share of its pixels is light.</summary>
     private const double GutterShare = 0.9;
 
     /// <summary>How far from the expected place a gutter is looked for, as a share of the page.</summary>
     private const double Window = 0.12;
 
-    public sealed record Panel(byte[] Png, int Width, int Height);
+    /// <param name="Doubled">The picture model had put two pictures, with a white band between them, where the layout has
+    /// one panel. Only the bigger one is kept.</param>
+    public sealed record Panel(byte[] Png, int Width, int Height, bool Doubled = false);
 
     public sealed record Cut(IReadOnlyList<Panel> Panels, bool Found);
 
@@ -87,12 +92,57 @@ public static class PanelCutter
                     }
                 }
 
-                panels.Add(Crop(data, w, Trim(data, w, left, y0, right, y1), dpi));
+                var whole = Trim(data, w, left, y0, right, y1);
+                var one = Bigger(data, w, whole);
+                panels.Add(Crop(data, w, Trim(data, w, one.X0, one.Y0, one.X1, one.Y1), dpi) with { Doubled = one != whole });
                 left = next;
             }
         }
 
         return new Cut(panels, found && panels.All(p => p.Width > w / 8 && p.Height > h / 12));
+    }
+
+    /// <summary>The bigger side of a plain white band that runs right across a panel, or the panel itself when it has no
+    /// such band. The band is thin, pure white and has a sharp edge on both sides, which a pale sky does not.</summary>
+    private static (int X0, int Y0, int X1, int Y1) Bigger(byte[] data, int w, (int X0, int Y0, int X1, int Y1) r)
+    {
+        if (Band(y => Share(data, w, r.X0, r.X1, y, y + 1, White), r.Y0, r.Y1) is { } across)
+        {
+            return across.Start - r.Y0 >= r.Y1 - across.End ? (r.X0, r.Y0, r.X1, across.Start) : (r.X0, across.End, r.X1, r.Y1);
+        }
+
+        if (Band(x => Share(data, w, x, x + 1, r.Y0, r.Y1, White), r.X0, r.X1) is { } down)
+        {
+            return down.Start - r.X0 >= r.X1 - down.End ? (r.X0, r.Y0, down.Start, r.Y1) : (down.End, r.Y0, r.X1, r.Y1);
+        }
+
+        return r;
+    }
+
+    private static (int Start, int End)? Band(Func<int, double> share, int from, int to)
+    {
+        var length = to - from;
+        var start = -1;
+        for (var i = from + length / 6; i < to - length / 6; i++)
+        {
+            var white = share(i) >= 0.985;
+            if (white && start < 0)
+            {
+                start = i;
+            }
+            else if (!white && start >= 0)
+            {
+                // A few lines of blending are fine; a slow fade is a sky.
+                if (i - start >= 4 && i - start <= length * 0.1 && share(start - 5) < 0.6 && share(i + 4) < 0.6)
+                {
+                    return (start, i);
+                }
+
+                start = -1;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The light band (at least 3 lines thick) nearest to <paramref name="expected"/>, within the window.</summary>
@@ -129,7 +179,7 @@ public static class PanelCutter
     }
 
     /// <summary>The share of light pixels in a rectangle.</summary>
-    private static double Share(byte[] data, int w, int x0, int x1, int y0, int y1)
+    private static double Share(byte[] data, int w, int x0, int x1, int y0, int y1, int level = Light)
     {
         var light = 0;
         var all = 0;
@@ -140,7 +190,7 @@ public static class PanelCutter
             {
                 var i = (y * w + x) * 3;
                 all++;
-                if (data[i] >= Light && data[i + 1] >= Light && data[i + 2] >= Light)
+                if (data[i] >= level && data[i + 1] >= level && data[i + 2] >= level)
                 {
                     light++;
                 }

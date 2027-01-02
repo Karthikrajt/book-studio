@@ -150,3 +150,17 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
   (hard rule 5, cruelty, danger to copy), and lists mild moments of old tales as notes (`StoryReview.SafetyNotes`).
 - Notes give "passed with warnings": the owner reads them and decides. A failed safety check still can't be approved.
 - A page that the check named shows the reason where the owner changes the picture description.
+
+## 2 January 2027: Tamil comics come out right
+
+- The owner's first Tamil comic had broken letters, words outside their bubbles, bubbles over faces and two pictures in one
+  panel. The comic words are no longer SVG text, which doesn't join Tamil letters with their vowel signs: `ComicSheet` holds
+  the drawing and the words apart, and the PDF sets the words itself.
+- `LetterWidths` has the real letter widths of the two lettering fonts (made with HarfBuzz from the font files). Change it
+  when a font changes; a test compares it with a drawn line.
+- `BusyAreas` finds open sky by colour, without AI, and `BubblePlacer` puts bubbles there. A place chosen by the owner wins.
+- `PanelCutter` notices a white band inside a panel (the service drew one scene twice), keeps the bigger picture, and the
+  check "Panels found" fails, so that the page or the panel is drawn again.
+- In a Tamil book the headings left as they were in Settings are printed in Tamil (`StoryTexts.For`). Comics on home paper
+  fill the sheet up to the printer's margin.
+- "Lay out the files again" at Gate 2 applies all this to a finished comic for free.

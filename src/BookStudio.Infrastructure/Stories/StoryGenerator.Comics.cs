@@ -280,6 +280,7 @@ public sealed partial class StoryGenerator
 
         var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
         var cut = PanelCutter.Panels(picture, layout);
+        var doubled = Enumerable.Range(1, cut.Panels.Count).Where(i => cut.Panels[i - 1].Doubled && spec.Panels[i - 1].PictureAssetId is null).ToList();
         var template = await prompts.GetAsync("comic.vision-check", cancellationToken);
         var approved = await ApprovedAsync(book, version, string.Join(" ", spec.Panels.Select(p => PanelScene(p, null))), Planned(version, page), template, cancellationToken);
         var values = new Dictionary<string, string>
@@ -300,16 +301,30 @@ public sealed partial class StoryGenerator
             new PageCheck
             {
                 Name = PanelsCheck,
-                Passed = cut.Found,
-                Detail = cut.Found ? $"Cut into {cut.Panels.Count} panels" : $"The white gutters between the {layout.PanelCount} scenes could not be found; the page is cut where the layout puts them",
+                Passed = cut.Found && doubled.Count == 0,
+                Detail = doubled.Count > 0 ? Doubled(doubled, "").Detail : cut.Found ? $"Cut into {cut.Panels.Count} panels" : $"The white gutters between the {layout.PanelCount} scenes could not be found; the page is cut where the layout puts them",
             },
         ];
     }
 
     /// <summary>The panel pictures of a comic page, each cut to its frame: from the page picture, or a panel drawn
     /// alone.</summary>
-    internal async Task<IReadOnlyList<byte[]>> ComicPanelsAsync(Page page, ComicPageSpec spec, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<byte[]>> ComicPanelsAsync(Page page, ComicPageSpec spec, CancellationToken cancellationToken) =>
+        (await CutPanelsAsync(page, spec, cancellationToken)).Panels;
+
+    private const string DoubledPanel = "Two pictures were drawn in ";
+
+    private static PageCheck Doubled(IReadOnlyList<int> panels, string fine) => new()
     {
+        Name = PanelsCheck,
+        Passed = panels.Count == 0,
+        Detail = panels.Count == 0 ? fine : $"{DoubledPanel}panel {string.Join(" and ", panels)}; only the bigger one is shown. Redraw that panel to get the whole scene",
+    };
+
+    /// <summary>The panel pictures, and the numbers of the panels in which the drawing service had put two pictures.</summary>
+    private async Task<(IReadOnlyList<byte[]> Panels, IReadOnlyList<int> Doubled)> CutPanelsAsync(Page page, ComicPageSpec spec, CancellationToken cancellationToken)
+    {
+        var doubled = new List<int>();
         var layout = ComicLayouts.For(spec.Layout, spec.Panels.Count);
         var frames = ComicSvg.Frames(layout);
         var asset = page.Image ?? (page.ImageAssetId is { } id ? await db.Assets.FindAsync([id], cancellationToken) : null);
@@ -327,12 +342,16 @@ public sealed partial class StoryGenerator
             else if (i < cut.Count)
             {
                 picture = cut[i].Png;
+                if (cut[i].Doubled)
+                {
+                    doubled.Add(i + 1);
+                }
             }
 
             panels.Add(picture is null ? PngWriter.WriteRgb(1, 1, [255, 255, 255], 72) : ComicSvg.FitPanel(picture, frames[i].Width, frames[i].Height));
         }
 
-        return panels;
+        return (panels, doubled);
     }
 
     /// <summary>Lays out a comic: every page lettered by the app (and a small preview for Gate 2), the 8.5 × 11 in
@@ -340,7 +359,7 @@ public sealed partial class StoryGenerator
     private async Task LayoutComicAsync(Book book, BookVersion version, CancellationToken cancellationToken)
     {
         var options = await defaults.GetAsync(cancellationToken);
-        var pages = new List<string>();
+        var pages = new List<ComicSheet>();
         var pictures = new List<byte[]>();
         var coverIndex = 0;
         foreach (var page in version.Pages.OrderBy(p => p.Number))
@@ -351,10 +370,10 @@ public sealed partial class StoryGenerator
                 continue;
             }
 
-            var panels = await ComicPanelsAsync(page, spec, cancellationToken);
-            var (svg, problems) = ComicSvg.Page(new ComicLayoutPage(spec, panels));
-            pages.Add(svg);
-            await files.SaveAsync(BookFiles.ComicPage(book.Id, version.Number, page.Number), ComicSvg.Preview(svg), cancellationToken);
+            var (panels, doubled) = await CutPanelsAsync(page, spec, cancellationToken);
+            var (sheet, problems) = ComicSvg.Page(new ComicLayoutPage(spec, panels));
+            pages.Add(sheet);
+            await files.SaveAsync(BookFiles.ComicPage(book.Id, version.Number, page.Number), ComicSvg.Preview(sheet), cancellationToken);
             page.Checks =
             [
                 .. page.Checks.Where(c => c.Name != BubblesCheck),
@@ -365,6 +384,12 @@ public sealed partial class StoryGenerator
                     Detail = problems.Count == 0 ? "Every bubble and box fits" : ColouringGenerator.Truncate(string.Join("; ", problems), 300),
                 }], changed: false),
             ];
+            if (doubled.Count > 0 || page.Checks.Any(c => c.Name == PanelsCheck && c.Detail?.StartsWith(DoubledPanel, StringComparison.Ordinal) == true))
+            {
+                // A panel redrawn alone since puts this right.
+                page.Checks = [.. page.Checks.Where(c => c.Name != PanelsCheck), .. KeepAccepted(page, [Doubled(doubled, $"Cut into {panels.Count} panels")], changed: false)];
+            }
+
             if (page.Number == (version.CoverPageNumber ?? 1))
             {
                 coverIndex = pictures.Count;
@@ -393,7 +418,7 @@ public sealed partial class StoryGenerator
         var helps = string.IsNullOrWhiteSpace(version.HelpsKids)
             ? options.BackBulletsFor(pages.Count, book.Theme, book.AgeRange)
             : [.. version.HelpsKids.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
-        var texts = options.Story ?? new();
+        var texts = (options.Story ?? new()).For(book.Language);
         var comic = new StoryLayoutBook(book.Title, book.Subtitle, penName, book.AgeRange, clock.GetUtcNow().Year, disclosure, [])
         {
             Author = options.AuthorName.Length > 0 ? options.AuthorName : null,

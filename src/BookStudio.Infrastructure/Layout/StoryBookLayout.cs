@@ -53,9 +53,9 @@ public sealed record StoryLayoutBook(
     /// <summary>The front cover picture, printed as the first page of a printable. Ignored for the KDP interior.</summary>
     public byte[]? FrontCover { get; init; }
 
-    /// <summary>A comic's pages, lettered by the app as SVG (Phase 22): the book is then 8.5 × 11 in, with a
+    /// <summary>A comic's pages, lettered by the app (Phase 22): the book is then 8.5 × 11 in, with a
     /// "Make your own comic" page after "The End". Null for picture stories.</summary>
-    public IReadOnlyList<string>? ComicPages { get; init; }
+    public IReadOnlyList<ComicSheet>? ComicPages { get; init; }
 }
 
 /// <summary>The KDP interior of a picture story book: square 8.5 in pages with bleed, in full colour. Front matter
@@ -109,7 +109,7 @@ public static class StoryBookLayout
                 {
                     col.Spacing(6);
                     col.Item().AlignCenter().Text(book.Texts.MakeYourOwnHeading).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(26).FontColor(Primary);
-                    col.Item().ExtendVertical().AlignCenter().Svg(ComicSvg.MakeYourOwn()).FitArea();
+                    col.Item().ExtendVertical().AlignCenter().Draw(ComicSvg.MakeYourOwn());
                 }));
             }
 
@@ -144,15 +144,15 @@ public static class StoryBookLayout
     private static void StorySheets(IDocumentContainer doc, StoryLayoutBook book)
     {
         var safe = SafeFor(book);
-        foreach (var svg in book.ComicPages ?? [])
+        foreach (var sheet in book.ComicPages ?? [])
         {
-            // A comic page is drawn whole by the app; on home paper it is scaled to fit inside the margin.
+            // A comic page is drawn whole by the app; on home paper the panels fill the space inside the printer's margin.
             doc.Page(p =>
             {
                 p.Size(SizeFor(book));
                 p.Margin(book.Paper is null ? 0 : PrinterMargin, Unit.Inch);
                 p.PageColor(Colors.White);
-                p.Content().AlignCenter().AlignMiddle().Svg(svg).FitArea();
+                p.Content().AlignCenter().AlignMiddle().Draw(book.Paper is null ? sheet : sheet.WithoutMargin());
             });
         }
 
