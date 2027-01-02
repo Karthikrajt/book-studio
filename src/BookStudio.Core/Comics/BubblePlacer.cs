@@ -23,7 +23,8 @@ public sealed record LetteredBox(
 
 /// <summary>Where a panel's words go, worked out by the app (no AI): the narration box in a top corner, bubbles in
 /// the empty top of the scene above their speakers, in reading order and never on top of each other, and the sound
-/// word in the middle. Text is wrapped and shrunk to fit, down to a minimum size; what still can't fit is reported.</summary>
+/// word in the middle. With a <see cref="BusyMap"/> of the picture, a box moves to an open spot nearby instead of
+/// hiding a face. Text is wrapped and shrunk to fit, down to a minimum size; what still can't fit is reported.</summary>
 public static class BubblePlacer
 {
     public const double EnglishSize = 11.5;
@@ -32,12 +33,13 @@ public static class BubblePlacer
     public const double TamilMinimum = 10;
     public const double SoundSize = 26;
     private const double Pad = 7;
+    private const double BubblePad = Pad * 1.9;
     private const double LineHeight = 1.25;
 
     public sealed record Result(IReadOnlyList<LetteredBox> Boxes, IReadOnlyList<string> Problems);
 
     /// <summary>Places the words of <paramref name="panel"/> inside the rectangle (points).</summary>
-    public static Result Place(ComicPanel panel, double x, double y, double width, double height, bool tamil = false)
+    public static Result Place(ComicPanel panel, double x, double y, double width, double height, bool tamil = false, BusyMap? busy = null)
     {
         var boxes = new List<LetteredBox>();
         var problems = new List<string>();
@@ -53,21 +55,23 @@ public static class BubblePlacer
             }
 
             var box = new LetteredBox(LetteredBox.Narration, x + inset, y + inset, fit.Width, fit.Height, fit.Lines, fit.Size);
-            boxes.Add(box);
+            boxes.Add(busy is null ? box : Open([box], [], busy, x, y, width, height, inset)?[0] ?? box);
         }
 
-        var order = 0;
-        foreach (var bubble in panel.Bubbles.Where(b => !string.IsNullOrWhiteSpace(b.Words)))
+        var spoken = panel.Bubbles.Where(b => !string.IsNullOrWhiteSpace(b.Words)).ToList();
+        var usual = new List<LetteredBox>();
+        foreach (var bubble in spoken)
         {
-            var fit = Fit(bubble.Words.Trim(), Math.Min(width * 0.46, 200), height * 0.42, size, minimum, tamil, bubble: true);
+            // A long word (Tamil has many) may need more than its share of a narrow panel.
+            var longest = bubble.Words.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Max(w => Measure(w, minimum, tamil)) + 2 * BubblePad;
+            var most = Math.Clamp(longest, Math.Min(width * 0.46, 200), width - 2 * inset);
+            var fit = Fit(bubble.Words.Trim(), most, height * 0.42, size, minimum, tamil, bubble: true);
             if (!fit.Fits)
             {
                 problems.Add($"{bubble.Speaker}'s bubble is too full; shorten the words");
             }
 
-            var side = ComicRules.Side(bubble.Side);
-            var place = ComicRules.Place(bubble.Place) ?? DefaultPlace(side, order, panel.Bubbles.Count);
-            var (col, row) = Cell(place);
+            var (col, row) = Cell(ComicRules.Place(bubble.Place) ?? DefaultPlace(ComicRules.Side(bubble.Side), usual.Count, panel.Bubbles.Count));
             var bx = col switch
             {
                 0 => x + inset,
@@ -88,8 +92,17 @@ public static class BubblePlacer
                 by += row == 0 ? fit.Height * 0.2 : row == 2 ? -fit.Height * 0.2 : 0;
             }
 
-            var box = new LetteredBox(LetteredBox.Bubble, bx, by, fit.Width, fit.Height, fit.Lines, fit.Size, bubble.Kind);
-            box = Settle(box, boxes, y + height - inset, row == 2);
+            usual.Add(new LetteredBox(LetteredBox.Bubble, bx, by, fit.Width, fit.Height, fit.Lines, fit.Size, bubble.Kind));
+        }
+
+        // A bubble the owner placed stays there, and so do the others of that panel.
+        var open = busy is null || spoken.Any(b => ComicRules.Place(b.Place) is not null) ? null : Open(usual, boxes, busy, x, y, width, height, inset);
+        for (var i = 0; i < spoken.Count; i++)
+        {
+            var bubble = spoken[i];
+            var side = ComicRules.Side(bubble.Side);
+            var atBottom = ComicRules.Place(bubble.Place) is { } chosen && Cell(chosen).Row == 2;
+            var box = open?[i] ?? Settle(usual[i], boxes, y + height - inset, atBottom);
             if (box.Y < y + inset - 0.5 || box.Y + box.Height > y + height - inset + 0.5)
             {
                 problems.Add($"there is no room for {bubble.Speaker}'s bubble");
@@ -108,8 +121,20 @@ public static class BubblePlacer
                 tailY = Math.Min(box.Y + box.Height + 14, y + height - 2);
             }
 
-            boxes.Add(box with { TailX = tailX, TailY = Math.Min(tailY, y + height - 2) });
-            order++;
+            tailY = Math.Min(tailY, y + height - 2);
+            if (busy is not null && reach > 0)
+            {
+                // The tail stops where the picture gets busy: it points at a head instead of crossing the face.
+                var end = Math.Min(fromY + 12, tailY);
+                while (end < tailY && busy.At((tailX - x) / width, (end + 3 - y) / height) < 0.6)
+                {
+                    end += 2;
+                }
+
+                tailY = Math.Min(end, tailY);
+            }
+
+            boxes.Add(box with { TailX = tailX, TailY = tailY });
         }
 
         if (!string.IsNullOrWhiteSpace(panel.Sound))
@@ -126,6 +151,47 @@ public static class BubblePlacer
 
         return new Result(boxes, problems);
     }
+
+    /// <summary>Spots for the boxes that together hide the least of the picture, each near the top and near its usual
+    /// place. Every box comes after the ones before it in reading order: below them, or beside them and no higher.
+    /// Null when there is no such set of spots.</summary>
+    private static IReadOnlyList<LetteredBox>? Open(IReadOnlyList<LetteredBox> usual, List<LetteredBox> placed, BusyMap busy, double x, double y, double width, double height, double inset)
+    {
+        const int kept = 60;
+        List<(LetteredBox[] Boxes, double Score)> best = [([], 0)];
+        foreach (var box in usual)
+        {
+            var spots = Spots(box, busy, x, y, width, height, inset).ToList();
+            best = [.. best
+                .SelectMany(b => spots.Where(s => placed.Concat(b.Boxes).All(p => Follows(s.Box, p))).Select(s => (Boxes: (LetteredBox[])[.. b.Boxes, s.Box], Score: b.Score + s.Score)))
+                .OrderBy(b => b.Score).Take(kept)];
+        }
+
+        return best.Count == 0 ? null : best[0].Boxes;
+    }
+
+    /// <summary>The places in the upper half of the panel where a box can stand, each with what is against it.</summary>
+    private static IEnumerable<(LetteredBox Box, double Score)> Spots(LetteredBox box, BusyMap busy, double x, double y, double width, double height, double inset)
+    {
+        // A shout's spikes reach past its box.
+        var (sideRoom, endRoom) = box.Kind == BubbleKind.Shout ? (box.Width * 0.12, box.Height * 0.2) : (0, 0);
+        var (left, right) = (x + inset + sideRoom, x + width - inset - sideRoom - box.Width);
+        var top = y + inset + endRoom;
+
+        // The narration is read first, so it stays at the top.
+        var bottom = box.Role == LetteredBox.Narration ? top : Math.Min(y + height * 0.5, y + height - inset - endRoom - box.Height);
+        const int steps = 16;
+        for (var n = 0; n < (steps + 1) * (steps + 1) && right >= left && bottom >= top; n++)
+        {
+            var spot = box with { X = left + (right - left) * (n % (steps + 1)) / steps, Y = top + (bottom - top) * (n / (steps + 1)) / steps };
+            var area = (spot.Width + 2 * sideRoom) / width * (spot.Height + 2 * endRoom) / height;
+            var hidden = busy.Average((spot.X - sideRoom - x) / width, (spot.Y - endRoom - y) / height, (spot.Width + 2 * sideRoom) / width, (spot.Height + 2 * endRoom) / height);
+            yield return (spot, 5 * hidden * Math.Sqrt(area / 0.08) + 2 * Math.Abs(spot.X - box.X) / width + 0.9 * (spot.Y - top) / height);
+        }
+    }
+
+    private static bool Follows(LetteredBox box, LetteredBox before) =>
+        box.Y >= before.Y + before.Height + 5 || (box.X >= before.X + before.Width + 5 && box.Y >= before.Y - 1);
 
     /// <summary>The first speaker's bubble above them; with two, the first top-left and the second top-right
     /// (reading order), unless they stand on the same side.</summary>
@@ -166,7 +232,7 @@ public static class BubblePlacer
         for (var s = size; s >= minimum - 0.01; s -= 0.5)
         {
             // A bubble is oval: its words need more room around them than a box's.
-            var padX = bubble ? Pad * 1.9 : Pad;
+            var padX = bubble ? BubblePad : Pad;
             var padY = bubble ? Pad * 1.5 : Pad;
             var lines = Wrap(words, maxWidth - 2 * padX, s, tamil);
             var textWidth = lines.Max(l => Measure(l, s, tamil));
@@ -210,27 +276,8 @@ public static class BubblePlacer
         return lines.Count == 0 ? [""] : lines;
     }
 
-    /// <summary>An estimate of the width of a line in points: Nunito Bold letters average a little over half the
-    /// type size; Tamil letters are wider, and their vowel signs take no room of their own.</summary>
-    public static double Measure(string text, double size, bool tamil)
-    {
-        double units = 0;
-        foreach (var c in text)
-        {
-            units += c switch
-            {
-                ' ' => 0.28,
-                >= '\u0BBE' and <= '\u0BCD' => tamil ? 0.35 : 0.3,
-                >= '\u0B80' and <= '\u0BFF' => 0.78,
-                'm' or 'w' or 'M' or 'W' => 0.85,
-                'i' or 'l' or 'j' or '!' or '.' or ',' or '\'' or 'I' => 0.3,
-                >= 'A' and <= 'Z' => 0.66,
-                _ => 0.55,
-            };
-        }
-
-        return units * size;
-    }
+    /// <summary>The width of a line in points, from the lettering fonts' own letter widths.</summary>
+    public static double Measure(string text, double size, bool tamil) => LetterWidths.Of(text, tamil) * size / 1000;
 
     /// <summary>True when the words have Tamil letters.</summary>
     public static bool IsTamil(string? text) => text?.Any(c => c is >= '\u0B80' and <= '\u0BFF') == true;

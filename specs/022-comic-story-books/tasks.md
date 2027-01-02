@@ -29,3 +29,4 @@ Built 2026-12-21 (owner approved "as planned"). Notes below say where the build 
   the fonts stay embedded; Fredoka is not used inside comic pages.
 - Gate 2: the bubble editor is free (no AI call); "What to redraw" picks the whole page or one panel (one AI
   picture either way, counts towards the page's 3 redraws).
+- 2027-01-02: the words are no longer SVG text (Tamil letters were not joined); see `docs/PROJECT-NOTES.md`.
