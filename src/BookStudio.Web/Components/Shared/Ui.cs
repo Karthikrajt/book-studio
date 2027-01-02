@@ -79,6 +79,21 @@ public static class Ui
         _ => (Status(book.Status).Label, "Open"),
     };
 
+    /// <summary>How one sale in a store stands, in words.</summary>
+    public static string JobText(PublishJob job) => job switch
+    {
+        { Status: PublishJobStatus.Scheduled, AutoRelease: true, HeldAt: not null } => "On hold",
+        { Status: PublishJobStatus.Scheduled, AutoRelease: true } => "Goes live by itself",
+        { Status: PublishJobStatus.Live, HeldAt: not null } => "Taken off sale",
+        { Status: PublishJobStatus.Scheduled } => "Waiting for its slot",
+        { Status: PublishJobStatus.InProgress, Listing.Store: Store.Kdp } => "Ready for you to paste into KDP",
+        { Status: PublishJobStatus.InProgress } => "Being sent to the store",
+        { Status: PublishJobStatus.Submitted } => "The store is reviewing it",
+        { Status: PublishJobStatus.Live } => "On sale",
+        { Status: PublishJobStatus.Failed } => "It didn't work",
+        _ => job.Status.ToString(),
+    };
+
     public static string StoreName(Store store) => store switch
     {
         Store.Kdp => "Amazon KDP",
