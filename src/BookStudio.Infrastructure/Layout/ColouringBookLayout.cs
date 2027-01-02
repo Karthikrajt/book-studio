@@ -408,9 +408,11 @@ public static class ColouringBookLayout
     /// <summary>The printable's cover. A picture with the words painted in is shown whole, in a white margin that every home
     /// printer can print, with the facts about the book below it, so nothing covers the picture. Any other cover keeps
     /// its own design, edge to edge.</summary>
-    private static void PrintableCover(IDocumentContainer doc, LayoutBook book, PrintableSize size, PageSize paper) => doc.Page(page =>
+    /// <param name="front">The finished front as a picture, for a book whose cover has another shape than the paper (stories).</param>
+    internal static void PrintableCover(IDocumentContainer doc, LayoutBook book, PrintableSize size, PageSize paper, byte[]? front = null) => doc.Page(page =>
     {
-        if (!book.FullPictureFront || !book.WordsInPicture)
+        var picture = book.FullPictureFront && book.WordsInPicture ? book.CoverArt : front;
+        if (picture is null)
         {
             page.Size(paper);
             page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
@@ -420,7 +422,7 @@ public static class ColouringBookLayout
 
         Setup(page, 0.4f, paper);
         page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Navy));
-        page.Content().AlignCenter().AlignMiddle().Image(book.CoverArt!).FitArea();
+        page.Content().AlignCenter().AlignMiddle().Image(picture).FitArea();
         page.Footer().PaddingTop(8).Column(col =>
         {
             col.Spacing(3);
@@ -456,7 +458,7 @@ public static class ColouringBookLayout
     });
 
     /// <summary>A page of words in the printable, made smaller when long words need it, so it is always one page.</summary>
-    private static void PrintableEndPage(IDocumentContainer doc, LayoutBook book, PageSize paper, Action<IContainer> content) => doc.Page(page =>
+    internal static void PrintableEndPage(IDocumentContainer doc, LayoutBook book, PageSize paper, Action<IContainer> content) => doc.Page(page =>
     {
         Setup(page, PrintableMargin, paper);
         page.Content().Element(content);
@@ -467,7 +469,10 @@ public static class ColouringBookLayout
 
     /// <summary>The brand and the website on the left and the page number on the right, under a thin line.</summary>
     private static void PrintableFooter(PageDescriptor page, LayoutBook book, int? number) =>
-        page.Footer().PaddingTop(8).BorderTop(1).BorderColor(Black).PaddingTop(4).DefaultTextStyle(t => t.FontSize(8.5f).FontColor(Black)).Row(row =>
+        Footer(page.Footer().PaddingTop(8), book, number);
+
+    internal static void Footer(IContainer container, LayoutBook book, int? number = null) =>
+        container.BorderTop(1).BorderColor(Black).PaddingTop(4).DefaultTextStyle(t => t.FontSize(8.5f).FontColor(Black)).Row(row =>
         {
             row.RelativeItem().Text(book.Words.Website.Length > 0 ? $"{book.PenName} • {book.Words.Website}" : book.PenName).Bold();
             row.AutoItem().Text(t =>
@@ -507,7 +512,7 @@ public static class ColouringBookLayout
 
     /// <summary>The printable's second page, as in the owner's tiger sample: a welcome, the name box, a note for grown-ups and
     /// the licence. In black, so it can be printed without colour ink.</summary>
-    private static void WelcomePage(IContainer container, LayoutBook book, PrintableSize size, int pages)
+    internal static void WelcomePage(IContainer container, LayoutBook book, PrintableSize size, int pages)
     {
         var (words, own) = (book.Words, book.Printable);
         container.PaddingHorizontal(0.25f, Unit.Inch).ScaleToFit().Column(col =>
@@ -554,7 +559,7 @@ public static class ColouringBookLayout
     }
 
     /// <summary>The certificate at the end of a children's printable, with the book's own title for the child.</summary>
-    private static void CertificatePage(IContainer container, LayoutBook book)
+    internal static void CertificatePage(IContainer container, LayoutBook book)
     {
         var (words, own) = (book.Words, book.Printable);
         // A puzzle or a step sheet says nothing on a certificate; a drawing does.
@@ -600,7 +605,7 @@ public static class ColouringBookLayout
     }
 
     /// <summary>The printable's last page: goodbye, the child's promise, where to find more, and the sources of the facts.</summary>
-    private static void GoodbyePage(IContainer container, LayoutBook book)
+    internal static void GoodbyePage(IContainer container, LayoutBook book)
     {
         var (words, own) = (book.Words, book.Printable);
         var children = !GrownUps.Are(book.AgeRange);

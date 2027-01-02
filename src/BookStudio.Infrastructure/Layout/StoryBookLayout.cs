@@ -50,6 +50,10 @@ public sealed record StoryLayoutBook(
     /// blank pages.</summary>
     public PrintableSize? Paper { get; init; }
 
+    /// <summary>The book's cover and words, for the printable's cover, welcome page, certificate, goodbye page and foot, as in every
+    /// other printable (specs/086-printable-look). Ignored for the KDP interior.</summary>
+    public LayoutBook? Cover { get; init; }
+
     /// <summary>The front cover picture, printed as the first page of a printable. Ignored for the KDP interior.</summary>
     public byte[]? FrontCover { get; init; }
 
@@ -133,6 +137,8 @@ public static class StoryBookLayout
                 }
             }));
 
+            BackMatter(doc, book);
+
             for (var i = used; i < total; i++)
             {
                 Page(doc, book, Colors.White, _ => { });
@@ -151,6 +157,7 @@ public static class StoryBookLayout
             {
                 p.Size(SizeFor(book));
                 p.Margin(book.Paper is null ? 0 : PrinterMargin, Unit.Inch);
+                Foot(p, book);
                 p.PageColor(Colors.White);
                 p.Content().AlignCenter().AlignMiddle().Svg(svg).FitArea();
             });
@@ -166,11 +173,13 @@ public static class StoryBookLayout
                 {
                     // Home paper isn't square: the picture fills the width and the words sit above or below it.
                     p.Margin(PrinterMargin, Unit.Inch);
+                    Foot(p, book);
                     void Words(IContainer c) => c.Background(Soft).CornerRadius(14).PaddingVertical(12).PaddingHorizontal(16)
                         .Text(page.Text).FontSize(TextSize(page.Text)).LineHeight(1.3f).AlignCenter();
-                    if (StoryRules.WordCount(page.Text) > LongPageWords)
+                    if (StoryRules.WordCount(page.Text) > LongPageWords || book.Paper.HeightInches < PrintableSize.A4.HeightInches)
                     {
-                        // Long words take the room they need and the picture shrinks into the rest, so both stay on one sheet.
+                        // Long words, and all words on the shorter Letter paper, take the room they need and the picture shrinks into the
+                        // rest, so both stay on one sheet.
                         p.Content().Decoration(sheet =>
                         {
                             if (page.Placement == StoryRules.Top)
@@ -195,7 +204,7 @@ public static class StoryBookLayout
                             col.Item().Element(Words);
                         }
 
-                        col.Item().AlignCenter().MaxHeight((float)book.Paper.WidthInches - 2 * PrinterMargin + 0.2f, Unit.Inch).Image(page.Picture).FitArea();
+                        col.Item().AlignCenter().MaxHeight((float)book.Paper.WidthInches - 2 * PrinterMargin + 0.1f, Unit.Inch).Image(page.Picture).FitArea();
                         if (page.Placement != StoryRules.Top)
                         {
                             col.Item().Element(Words);
@@ -239,12 +248,15 @@ public static class StoryBookLayout
     /// with its front cover.</summary>
     private static void FrontMatter(IDocumentContainer doc, StoryLayoutBook book)
     {
-        if (book.Paper is not null && book.FrontCover is not null)
+        if (book is { Paper: { } paper, Cover: { } cover })
         {
-            Page(doc, book, Colors.White, c => c.Padding(PrinterMargin, Unit.Inch).AlignMiddle().AlignCenter().Image(book.FrontCover!).FitArea());
+            ColouringBookLayout.PrintableCover(doc, cover, paper, SizeFor(book), book.FrontCover);
+            ColouringBookLayout.PrintableEndPage(doc, cover, SizeFor(book), e => ColouringBookLayout.WelcomePage(e, cover, paper, 0));
+            MeetPage(doc, book);
+            return;
         }
 
-            Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).AlignMiddle().Column(col =>
+        Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).AlignMiddle().Column(col =>
         {
             col.Spacing(16);
             if (book.Logo is not null)
@@ -277,6 +289,39 @@ public static class StoryBookLayout
             });
         }));
 
+        MeetPage(doc, book);
+    }
+
+    /// <summary>A printable ends with the certificate and the goodbye page. Nothing for the KDP interior.</summary>
+    private static void BackMatter(IDocumentContainer doc, StoryLayoutBook book)
+    {
+        if (book is not { Paper: not null, Cover: { } cover })
+        {
+            return;
+        }
+
+        if (!GrownUps.Are(book.AgeRange))
+        {
+            ColouringBookLayout.PrintableEndPage(doc, cover, SizeFor(book), e => ColouringBookLayout.CertificatePage(e, cover));
+        }
+
+        ColouringBookLayout.PrintableEndPage(doc, cover, SizeFor(book), e => ColouringBookLayout.GoodbyePage(e, cover));
+    }
+
+    /// <summary>The brand, the website and the page number at the foot of a printable's page. Nothing for the KDP interior.</summary>
+    private static void Foot(PageDescriptor page, StoryLayoutBook book)
+    {
+        if (book is { Paper: not null, Cover: { } cover })
+        {
+            page.MarginBottom(FootMargin, Unit.Inch);
+            page.Footer().Height(FootHeight, Unit.Inch).PaddingTop(3).Element(e => ColouringBookLayout.Footer(e, cover));
+        }
+    }
+
+    private const float FootMargin = 0.3f;
+    private const float FootHeight = 0.3f;
+
+    private static void MeetPage(IDocumentContainer doc, StoryLayoutBook book) =>
         Page(doc, book, Soft, c => c.Padding(SafeFor(book), Unit.Inch).Column(col =>
         {
             col.Spacing(14);
@@ -286,7 +331,6 @@ public static class StoryBookLayout
                 col.Item().ExtendVertical().AlignMiddle().Image(book.Chart).FitArea();
             }
         }));
-    }
 
     /// <summary>The interior of a story collection (Phase 15): the front matter, a contents page with each story's
     /// page number, every story starting on a new page with its pictures between its paragraphs and the kind's
@@ -340,6 +384,8 @@ public static class StoryBookLayout
                     col.Item().Text($"• {line}").FontSize(18);
                 }
             }));
+
+            BackMatter(doc, book);
 
             for (var i = 0; i < blankPages; i++)
             {
@@ -414,11 +460,17 @@ public static class StoryBookLayout
                     });
                 }
             });
+            if (book is { Paper: not null, Cover: not null })
+            {
+                Foot(p, book);
+                return;
+            }
+
             p.Footer().AlignCenter().Text(t => t.CurrentPageNumber().FontSize(10).FontColor(Ink));
         });
 
-    /// <summary>Above this many words a home printable shrinks the picture to make room (Letter paper has little to
-    /// spare under a full-width square picture).</summary>
+    /// <summary>Above this many words an A4 printable shrinks the picture to make room. On Letter paper, which has little to spare under a
+    /// full-width square picture, it always may.</summary>
     private const int LongPageWords = 45;
 
     /// <summary>About how much of a page's height, in percent, its words cover from the edge, with a little to spare. For the

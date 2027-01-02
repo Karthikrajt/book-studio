@@ -420,8 +420,10 @@ public sealed partial class StoryGenerator
             CoverColours.For(version.CoverColour, book.Title),
             logo,
             coverIndex,
-            options.Texts with { CoverLabel = texts.ComicLabel, BackBadge = texts.BackBadge })
+            texts.On(options.Texts, texts.ComicLabel, "{count} comic pages"))
         {
+            Printable = version.PrintableWords,
+            WithHeroes = !book.KiteSquad && options.HeroesFor(book).Length > 0,
             CoverArt = coverArt,
             BackBullets = helps.ToList(),
             FullPicture = options.FullPictureCover,
@@ -445,7 +447,7 @@ public sealed partial class StoryGenerator
         await files.SaveAsync(BookFiles.FrontCover(book.Id, version.Number), front, cancellationToken);
         foreach (var size in PrintableSize.All)
         {
-            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), StoryBookLayout.Interior(comic with { Paper = size, FrontCover = front }), cancellationToken);
+            await files.SaveAsync(BookFiles.Printable(book.Id, version.Number, size), StoryBookLayout.Interior(comic with { Paper = size, Cover = cover, FrontCover = front }), cancellationToken);
         }
 
         await files.SavePreviewsAsync(book.Id, version.Number, StoryBookLayout.PrintablePreviews(comic, null, BookFiles.PreviewCount), cancellationToken);

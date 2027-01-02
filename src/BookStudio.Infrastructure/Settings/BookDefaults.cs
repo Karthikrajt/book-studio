@@ -377,7 +377,27 @@ public sealed record StoryTexts
     /// <summary>The small line under those facts.</summary>
     public string FactsNote { get; set; } = "Dishu, Ruva, their grandparents and their talk are made up. The facts above are true.";
 
-    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading, FactsHeading, FactsNote];
+    // ---- The printable PDF of a story book or comic (specs/086-printable-look) ----
+
+    public string WelcomeHeading { get; set; } = "Welcome, Little Reader!";
+
+    /// <summary>The title on the certificate, when the book has none of its own.</summary>
+    public string Award { get; set; } = "Super Story Star";
+
+    /// <summary>{pages} is the number of pages or stories, in words.</summary>
+    public string AwardLine { get; set; } = "for reading all {pages}";
+
+    public string FarewellLine { get; set; } = "Thank you for reading with us! Keep asking questions and keep telling stories.";
+
+    /// <summary>The general words of every book with a story's own in place of the colouring ones. The pages are in colour, so the
+    /// tip about black-and-white printing is left out.</summary>
+    public BookTexts On(BookTexts texts, string coverLabel, string pagesLabel) => texts with
+    {
+        CoverLabel = coverLabel, BackBadge = BackBadge, PagesLabel = pagesLabel, InkTip = "", WelcomeHeading = WelcomeHeading, WelcomeLine = Dedication,
+        ClosingHeading = Award, AwardLine = AwardLine, FarewellLine = FarewellLine,
+    };
+
+    public IEnumerable<string> All => [WelcomeHeading, Award, AwardLine, FarewellLine, CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading, FactsHeading, FactsNote];
 
     public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;
 }
