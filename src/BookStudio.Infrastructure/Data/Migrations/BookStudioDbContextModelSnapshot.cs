@@ -328,6 +328,10 @@ namespace BookStudio.Infrastructure.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("UpdatingFrom")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EditionOfId");
@@ -378,6 +382,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
 
                     b.Property<string>("InteriorPdfPath")
                         .HasColumnType("text");
+
+                    b.Property<int>("LookRevision")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ManuscriptJson")
                         .HasColumnType("jsonb");

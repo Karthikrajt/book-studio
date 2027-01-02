@@ -33,7 +33,7 @@ public sealed class StoryReviewer(
     public static bool IsChecking(Book book) => book.StatusNote == CheckingNote;
 
     /// <summary>The story is being checked, a page's words improved, or a history book's facts looked up: nothing about it can be decided or changed.</summary>
-    public static bool IsBusy(Book book) => IsChecking(book) || WordImprovement.IsWorking(book) || HistoryRules.IsLookingUp(book);
+    public static bool IsBusy(Book book) => IsChecking(book) || WordImprovement.IsWorking(book) || HistoryRules.IsLookingUp(book) || BookLook.IsUpdating(book);
 
     /// <summary>Stops a change while <see cref="IsBusy"/>.</summary>
     public static void EnsureNotBusy(Book book)
@@ -42,6 +42,7 @@ public sealed class StoryReviewer(
         {
             throw new InvalidOperationException(IsChecking(book)
                 ? "The story is still being checked. Wait a moment, then try again."
+                : BookLook.IsUpdating(book) ? "The book is still being updated. Wait a moment, then try again."
                 : HistoryRules.IsLookingUp(book) ? "The facts are still being looked up. Wait a moment, then try again."
                 : "A page's words are still being improved. Wait a moment, then try again.");
         }

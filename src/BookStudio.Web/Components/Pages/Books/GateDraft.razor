@@ -15,7 +15,7 @@ else
     var marked = pages.Count(p => p.RedoRequested);
     var flagged = pages.Count(p => p.Flagged);
     var drawn = pages.Count(p => p.Image is not null);
-    var canDecide = book.Status == BookStatus.DraftReady;
+    var canDecide = book.Status == BookStatus.DraftReady && !BookLook.IsUpdating(book);
     var coverPath = version.InteriorPdfPath is null ? null : BookFiles.FrontCover(book.Id, version.Number);
 
     <div class="page">
@@ -34,6 +34,10 @@ else
         <KeyFacts Facts="@([new($"{drawn} of {pages.Count}", "pages drawn", drawn < pages.Count), new(flagged.ToString(), "flagged by the checks", flagged > 0), new(Ui.Rupees(aiCost), "AI cost so far")])" />
 
         <BookActivityCard Book="book" Changed="AfterRetryAsync" />
+        @if (canDecide)
+        {
+            <BookUpdateCard Book="book" Changed="AfterRetryAsync" />
+        }
 
         @if (!canDecide && BookActivity.For(book) is null && book.Status != BookStatus.Generating)
         {
@@ -277,7 +281,7 @@ else
         }
     }
 
-    private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed;
+    private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed || (b is not null && BookLook.IsUpdating(b));
 
     private async Task AfterRetryAsync()
     {

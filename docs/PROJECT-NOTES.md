@@ -169,3 +169,9 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - In a Tamil book the headings left as they were in Settings are printed in Tamil (`StoryTexts.For`). Comics on home paper
   fill the sheet up to the printer's margin.
 - "Lay out the files again" at Gate 2 applies all this to a finished comic for free.
+
+## 2 January 2027: old books get the newest look
+
+- The owner wanted earlier books brought up to the new covers and pages without paying for the whole book again (`specs/088-update-books`).
+- An approved book goes back to Gate 2 instead of changing its files quietly, because what was approved must be what is sold.
+- Stores are not changed by the app: the owner uploads the new files to KDP, Etsy or Gumroad. That could be automated for Etsy and Gumroad later.

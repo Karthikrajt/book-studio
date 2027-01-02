@@ -1,0 +1,110 @@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+@* "Update this book": the newest look on a book that is already made (spec 088). The free part is always done; each paid part
+   has its own tick and its price, and the button says the total. Shows nothing when there is nothing to offer. *@
+@if (plan is not null && show)
+{
+    var open = Book.Status == BookStatus.DraftReady;
+    <section class="card update-card" aria-labelledby="update-@Book.Id">
+        <p class="eyebrow">@(plan.OldLook ? "New look ready" : "Update")</p>
+        <h2 id="update-@Book.Id">@Heading</h2>
+        <p>@Text</p>
+        @if (Offers && plan.NeedsWords)
+        {
+            <label class="checkbox">
+                <input type="checkbox" @bind="words" />
+                <span>Its own welcome page, certificate and page names, about @Ui.Rupees(plan.WordsInr)</span>
+            </label>
+        }
+        @if (Offers && plan.CanPaintCover)
+        {
+            <label class="checkbox">
+                <input type="checkbox" @bind="cover" />
+                <span>A new cover picture, about @Ui.Rupees(plan.CoverInr)@(plan.NeedsCover ? ". The cover it has is in the old style" : ". The cover it has is already in the new style")</span>
+            </label>
+        }
+        @if (!open)
+        {
+            <p class="small muted">The book comes back to you to check, and nothing goes to a store before you approve it again. Shops keep selling the version they have.</p>
+        }
+        <Notice Error="@Error" Message="@Message" />
+        <div class="row">
+            @if (Offers)
+            {
+                <button type="button" class="button @(plan.OldLook ? "" : "button-secondary")" @onclick="StartAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />@(Price > 0 ? $"Update, about {Ui.Rupees(Price)}" : plan.OldLook || open ? "Update for free" : "Open it for changes")</button>
+            }
+            @if (plan.CanTakeBack)
+            {
+                <ConfirmButton Label="Leave it as it was" Question="Undo this update? The book goes back to where it was, with the files you approved before. A cover picture you paid for stays in the cover editor." ConfirmLabel="Yes, leave it as it was" Disabled="@Busy" OnConfirm="TakeBackAsync" />
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>The book, loaded with its versions.</summary>
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>Called after the book was changed, so the page can load it again and wait for the worker.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private BookUpdatePlan? plan;
+    private bool show;
+    private bool words;
+    private bool cover;
+    private (Guid, int, BookStatus, string?) seen;
+
+    /// <summary>There is something to do. A book that is open and has it all only offers the way back.</summary>
+    private bool Offers => Book.Status != BookStatus.DraftReady || plan!.OldLook || plan.NeedsWords || (plan.NeedsCover && plan.CanPaintCover);
+
+    private string Heading => plan!.OldLook ? "This book has the older look" : plan.CanTakeBack ? "This book is open for an update" : "Update this book";
+
+    private string Text => plan!.OldLook ? "Your pictures, stories and facts stay. The cover and every page are laid out again in the newest look. That part is free."
+        : plan.CanTakeBack ? "It has the newest look now. Change what you like, then approve it. Or leave it as it was before."
+        : "It has the newest look. You can still change its cover, pages or words. What it has stays, and you only pay for what you make new.";
+
+    private decimal Price => (words ? plan!.WordsInr : 0) + (cover ? plan!.CoverInr : 0);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var now = (Book.Id, Book.CurrentVersion?.Number ?? 0, Book.Status, Book.StatusNote);
+        if (now == seen)
+        {
+            return; // The page polls: what the owner ticked stays.
+        }
+
+        seen = now;
+        if (!BookUpdater.CanUpdate(Book) || BookLook.IsUpdating(Book))
+        {
+            plan = null;
+            return;
+        }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        plan = await scope.ServiceProvider.GetRequiredService<BookUpdater>().PlanAsync(Book.Id);
+        words = plan.NeedsWords;
+        cover = plan.NeedsCover && plan.CanPaintCover;
+        show = Offers || plan.CanTakeBack;
+    }
+
+    private async Task StartAsync()
+    {
+        var by = await UserNameAsync();
+        var (id, w, c) = (Book.Id, words, cover);
+        if (await ActAsync(sp => sp.GetRequiredService<BookUpdater>().StartAsync(id, w, c, by)))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task TakeBackAsync()
+    {
+        var by = await UserNameAsync();
+        var id = Book.Id;
+        if (await ActAsync(sp => sp.GetRequiredService<BookUpdater>().TakeBackAsync(id, by)))
+        {
+            Navigation.NavigateTo($"books/{id}", forceLoad: true);
+        }
+    }
+}

@@ -9,6 +9,10 @@ public static class BookStatusRules
     /// <summary>The statuses after Gate 3: approved, and not turned down or put away since.</summary>
     public static IReadOnlyList<BookStatus> Finished { get; } = [BookStatus.ListingApproved, BookStatus.Queued, BookStatus.Publishing, BookStatus.InStoreReview, BookStatus.Live];
 
+    /// <summary>The statuses in which the owner can open an approved book again to update it. It goes back to Gate 2, so
+    /// whatever changes is approved at Gates 2 and 3 once more (see <see cref="Book.OpenForUpdate"/>).</summary>
+    public static IReadOnlyList<BookStatus> CanUpdate { get; } = [BookStatus.ListingReady, .. Finished];
+
     private static readonly IReadOnlyDictionary<BookStatus, BookStatus[]> Allowed =
         new Dictionary<BookStatus, BookStatus[]>
         {

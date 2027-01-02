@@ -33,6 +33,7 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
             "history.facts" => HistoryFacts(Get(v, "concept", "a true story")),
             "history.fact-check" => new { passed = true, problems = Array.Empty<object>() },
             "story.translate" => Translate(Get(v, "language", "Tamil"), Get(v, "source", "{}")),
+            "book.printable-words" => PrintableWords(Get(v, "theme", "animals"), Get(v, "pages", "none")),
             "book.visual-bible" => VisualBible(Get(v, "theme", "animals"), Get(v, "heroes", "none")),
             "check.text-safety" => new { safe = true, issues = Array.Empty<string>(), pages = Array.Empty<int>(), spelling = Array.Empty<string>() },
             "story.improve" => ImprovedPages(Get(v, "story", ""), Get(v, "changes", "")),
@@ -45,6 +46,14 @@ public sealed class FakeTextModel(decimal costUsd = 0m) : ITextModel
         var usage = new AiUsage(request.Prompt.Length / 4, json.Length / 4, 0, costUsd);
         return Task.FromResult(new TextResult(json, Model, usage) { Sources = !request.WebSearch ? [] : request.PromptKey == "trend.find" ? TopicPages : [HistoryPage] });
     }
+
+    /// <summary>The welcome page and certificate of a finished book, and a name for every page listed as "1: …; 2: …".</summary>
+    private static object PrintableWords(string theme, string pages) => new
+    {
+        extras = new { hello = $"Get ready for {theme}!", award = $"Junior {theme} explorer", cheer = "Wonderful work!", promise = new[] { "I will be kind." } },
+        pages = System.Text.RegularExpressions.Regex.Matches(pages, @"(?:^|; )(\d+): ")
+            .Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).Select(n => new { number = n, name = $"Happy page {n}" }),
+    };
 
     /// <summary>The asked-for pages with the same lines, slightly changed, so the improvement step can run.</summary>
     private static object ImprovedPages(string story, string changes)
