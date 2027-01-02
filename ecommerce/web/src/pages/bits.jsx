@@ -22,15 +22,15 @@ export function Field({ label, error, hint, as: Tag = 'input', children, ...rest
 
 export const Tick = ({ children, ...rest }) => <label className="tickbox"><input type="checkbox" {...rest} /><span>{children}</span></label>;
 
-/** One choice out of a few, as toy blocks. */
-export const Pick = ({ legend, name, options, value, onChange, disabled }) => (
-  <fieldset className="pick" disabled={disabled}>
+/** One choice out of a few, as toy blocks. "wide" is for long names and for choices with a picture. */
+export const Pick = ({ legend, name, options, value, onChange, disabled, wide }) => (
+  <fieldset className={wide ? 'pick wide' : 'pick'} disabled={disabled}>
     <legend>{legend}</legend>
     <div>
-      {options.map(([id, label, more]) => (
+      {options.map(([id, label, more, look]) => (
         <label key={id}>
           <input type="radio" name={name} checked={value === id} onChange={() => onChange(id)} />
-          <span><b>{label}</b>{more && <em>{more}</em>}</span>
+          <span>{look && <img src={look} alt="" />}<b>{label}</b>{more && <em>{more}</em>}</span>
         </label>
       ))}
     </div>

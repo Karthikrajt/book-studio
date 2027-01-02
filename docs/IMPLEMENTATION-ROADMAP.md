@@ -83,6 +83,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 68 | Book Studio's book page: the next step is the largest thing, the rest is folded (ninth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/068-book-page`](../specs/068-book-page/spec.md) | S |
 | 69 | Book Studio's three libraries: every filter in sight and tighter rows (tenth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/069-library-pages`](../specs/069-library-pages/spec.md) | S |
 | 84 | Book Studio's Money and Calendar: what is left first, and what waits for the owner first (eleventh page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/084-money-calendar`](../specs/084-money-calendar/spec.md) | S |
+| 85 | The shop's gift pack builder: named steps, and the price always in sight (twelfth and last page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/085-gift-pack-builder`](../specs/085-gift-pack-builder/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -674,6 +675,10 @@ production-readiness report.
 ### Phase 84 – Money and the Calendar
 
 - The eleventh page of the website redesign, chosen by the owner on 2027-01-02. The same figures, form and schedule in a better order. Spec: `specs/084-money-calendar`.
+
+### Phase 85 – The gift pack builder
+
+- The twelfth and last page of the website redesign, chosen by the owner on 2027-01-02. The same steps, rules and enquiry. Spec: `specs/085-gift-pack-builder`.
 
 ### Phases 70 to 83 – Book Studio Kids, the children's phone app (first building phase approved)
 
