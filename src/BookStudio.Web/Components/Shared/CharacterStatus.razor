@@ -2,10 +2,16 @@
 @using BookStudio.Core.Characters
 @inject ContentSafety Safety
 @* Whether a library character may star in a book. *@
-<span class="chip @(ready ? "chip-live" : "chip-idle")">@(ready ? "Ready" : "Not cleared")</span>
+@if (!Short || !ready)
+{
+    <span class="chip @(ready ? "chip-live" : "chip-idle")">@(ready ? "Ready" : "Not cleared")</span>
+}
 
 @code {
     [Parameter, EditorRequired] public ClassicCharacter Character { get; set; } = default!;
+
+    /// <summary>In a list: only what is out of the ordinary.</summary>
+    [Parameter] public bool Short { get; set; }
 
     private bool ready;
 

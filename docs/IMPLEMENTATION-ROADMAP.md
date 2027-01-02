@@ -81,6 +81,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 66 | The shop's checkout: on a phone the order and its total come first (seventh page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/066-shop-checkout`](../specs/066-shop-checkout/spec.md) | S |
 | 67 | Book Studio's New book: the kind of book is chosen from picture tiles (eighth page of the website redesign) | **Built** (approved 2027-01-01) | [`specs/067-new-book-tiles`](../specs/067-new-book-tiles/spec.md) | S |
 | 68 | Book Studio's book page: the next step is the largest thing, the rest is folded (ninth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/068-book-page`](../specs/068-book-page/spec.md) | S |
+| 69 | Book Studio's three libraries: every filter in sight and tighter rows (tenth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/069-library-pages`](../specs/069-library-pages/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 
@@ -664,6 +665,10 @@ production-readiness report.
 ### Phase 68 – The book page
 
 - The ninth page of the website redesign, chosen by the owner on 2027-01-02. Nothing is removed; files, costs, approvals and versions open with a tap. Spec: `specs/068-book-page`.
+
+### Phase 69 – The library pages
+
+- The tenth page of the website redesign, chosen by the owner on 2027-01-02: stories, characters and things. The same filters and lists. Spec: `specs/069-library-pages`.
 
 ### Phases 70 to 83 – Book Studio Kids, the children's phone app (first building phase approved)
 
