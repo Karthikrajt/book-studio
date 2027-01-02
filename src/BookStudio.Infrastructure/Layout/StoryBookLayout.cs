@@ -250,7 +250,7 @@ public static class StoryBookLayout
     {
         if (book is { Paper: { } paper, Cover: { } cover })
         {
-            ColouringBookLayout.PrintableCover(doc, cover, paper, SizeFor(book), book.FrontCover);
+            ColouringBookLayout.PrintableCover(doc, cover, SizeFor(book), book.FrontCover);
             ColouringBookLayout.PrintableEndPage(doc, cover, SizeFor(book), e => ColouringBookLayout.WelcomePage(e, cover, paper, 0));
             MeetPage(doc, book);
             return;

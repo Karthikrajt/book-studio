@@ -7,7 +7,7 @@ and the same book the way it should be.
 
 | | The app | The sample |
 | --- | --- | --- |
-| Cover | logo, ages badge and author printed over the picture | the whole picture in a white margin; below it the logo on the left, the facts and the author in the middle, the plum age badge on the right |
+| Cover | logo, ages badge and author printed over the picture | the whole picture in a white margin; on its foot the logo on the left, the author in the middle and the plum age badge on the right (the owner's choice after seeing them below the picture) |
 | Second page | welcome, name box, one small line of licence | also how to print, a note for grown-ups and a full licence, in black |
 | Page heading | "Colour the Bengal Tiger Hill!" | "Tiger on a Big Rock" |
 | Drawing page | coloured frame and fact box, standing left of the middle | black only, no frame, in the middle |
