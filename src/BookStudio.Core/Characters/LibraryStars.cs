@@ -119,6 +119,10 @@ public static partial class LibraryStars
         return $"{verb} {characters.Count} characters of old tales: {string.Join(", ", names)}{(characters.Count > names.Count ? " and more" : "")}";
     }
 
+    /// <summary>The idea that a colouring book about one god or hero starts with, when its scenes come from old stories.</summary>
+    public static string StoriesIdea(IReadOnlyList<ClassicCharacter> characters, IReadOnlyList<Stories.ClassicStory> stories) =>
+        $"Colour {string.Join(" and ", characters.Select(StoryName))} in scenes from {(stories.Count == 1 ? "the old story" : $"{stories.Count} old stories")}: {string.Join(", ", stories.Take(4).Select(s => s.Name))}{(stories.Count > 4 ? " and more" : "")}";
+
     /// <summary>What the chosen characters have in common, for the theme of a drawing book.</summary>
     public static string DrawingTheme(IReadOnlyList<ClassicCharacter> characters) =>
         characters is [var only] ? only.Story

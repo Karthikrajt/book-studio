@@ -69,35 +69,35 @@
   {
     "category": "Indian Mythology Characters",
     "target": 200,
-    "count": 353,
-    "ready_to_use": 343,
+    "count": 472,
+    "ready_to_use": 462,
     "subcategories": {
       "Ramayana": 63,
       "Mahabharata": 93,
       "Krishna stories": 44,
       "Avatars and devotees": 24,
-      "Shiva, Parvati and Ganesha": 20,
-      "Goddesses": 12,
-      "Vishnu, Brahma and other gods": 33,
+      "Shiva, Parvati and Ganesha": 29,
+      "Goddesses": 60,
+      "Vishnu, Brahma and other gods": 63,
       "Gods, sages and old kings": 47,
-      "Tamil saints and village gods": 11,
-      "Gods of regions": 6
+      "Tamil saints and village gods": 21,
+      "Gods of regions": 28
     }
   },
   {
     "category": "Greek and Roman Mythology",
     "target": 200,
-    "count": 289,
-    "ready_to_use": 288,
+    "count": 303,
+    "ready_to_use": 302,
     "subcategories": {
-      "Gods and goddesses": 59,
+      "Gods and goddesses": 70,
       "Titans and first beings": 10,
       "Heroes": 54,
       "Trojan War": 29,
       "The Odyssey": 22,
       "Creatures and monsters": 32,
       "Tales of changing": 38,
-      "Roman legends": 40,
+      "Roman legends": 43,
       "Roman tales of adventure": 1,
       "Nymphs and lesser gods": 4
     }
@@ -105,14 +105,14 @@
   {
     "category": "Asian Folklore",
     "target": 150,
-    "count": 320,
-    "ready_to_use": 299,
+    "count": 330,
+    "ready_to_use": 309,
     "subcategories": {
       "Japanese folk tales": 26,
       "Japanese spirits and heroes": 42,
-      "Japanese gods and myths": 25,
+      "Japanese gods and myths": 30,
       "Chinese classics": 22,
-      "Chinese myths and folk tales": 65,
+      "Chinese myths and folk tales": 70,
       "Korean folk tales": 35,
       "Mongolian and Tibetan tales": 5,
       "Himalayan legends": 2,
@@ -141,8 +141,8 @@
   {
     "category": "African Folklore",
     "target": 100,
-    "count": 157,
-    "ready_to_use": 121,
+    "count": 171,
+    "ready_to_use": 135,
     "subcategories": {
       "West African tales": 23,
       "Epic of Sundiata": 4,
@@ -155,15 +155,15 @@
       "Central African tales": 8,
       "East African tales": 15,
       "Horn of Africa tales": 6,
-      "North African and Egyptian tales": 44,
+      "North African and Egyptian tales": 58,
       "Malagasy tales": 1
     }
   },
   {
     "category": "European Folklore",
     "target": 150,
-    "count": 335,
-    "ready_to_use": 326,
+    "count": 344,
+    "ready_to_use": 335,
     "subcategories": {
       "Irish legends": 53,
       "Irish fairies": 7,
@@ -182,11 +182,12 @@
       "Dutch, Belgian and Swiss legends": 9,
       "German legends": 25,
       "Modern Greek, Albanian and Maltese tales": 4,
-      "Slavic house and forest spirits": 25,
+      "Slavic house and forest spirits": 29,
       "Commedia dell'arte": 9,
       "French legends": 7,
       "Charlemagne romances": 7,
-      "Greek, Albanian and Maltese tales": 1
+      "Greek, Albanian and Maltese tales": 1,
+      "Celtic and Gaulish gods": 5
     }
   },
   {
@@ -230,8 +231,8 @@
   {
     "category": "American and Latin American Folklore",
     "target": 100,
-    "count": 171,
-    "ready_to_use": 127,
+    "count": 172,
+    "ready_to_use": 128,
     "subcategories": {
       "American tall tales": 22,
       "Hudson Valley tales": 4,
@@ -240,19 +241,19 @@
       "Maya stories": 12,
       "Brazilian folklore": 21,
       "Caribbean tales": 9,
-      "Andean and South American tales": 38,
+      "Andean and South American tales": 39,
       "Fearsome critters": 8
     }
   },
   {
     "category": "Other World Traditional Stories",
     "target": 100,
-    "count": 214,
-    "ready_to_use": 194,
+    "count": 228,
+    "ready_to_use": 208,
     "subcategories": {
-      "Norse myths": 59,
+      "Norse myths": 66,
       "Sagas and heroes": 24,
-      "Mesopotamian and Near Eastern myths": 32,
+      "Mesopotamian and Near Eastern myths": 39,
       "Jewish folk tales": 6,
       "Armenian and Georgian tales": 9,
       "Nart sagas": 3,

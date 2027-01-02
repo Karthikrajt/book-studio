@@ -1,0 +1,155 @@
+@page "/ideas/gods/{Id}"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Characters
+@using BookStudio.Core.Stories
+@inherits StudioPage
+@inject Gods Library
+@inject ContentSafety Safety
+
+<PageTitle>@(god?.Name ?? "God") · Book Studio</PageTitle>
+
+<div class="page page-narrow">
+    @if (god is null)
+    {
+        <PageHeader BackHref="ideas/gods" BackLabel="Gods" Title="God not found" />
+        <section class="card">
+            <EmptyState IconName="books" Title="This god isn't in the library" Text="It may have been taken out when a mistake was corrected.">
+                <a class="button" href="ideas/gods">See all gods</a>
+            </EmptyState>
+        </section>
+    }
+    else
+    {
+        <PageHeader BackHref="ideas/gods" BackLabel="Gods" Eyebrow="@Gods.GroupOf(god)" Title="@god.Name"
+                    Description="@(god.OtherNames.Count == 0 ? null : $"Also called {string.Join(", ", god.OtherNames)}")">
+            <Info><div class="row"><CharacterStatus Character="god" /></div></Info>
+        </PageHeader>
+
+        @if (whyNot is not null)
+        {
+            <p class="form-error notice"><Icon Name="alert" Class="icon-sm" /><span class="notice-body">You can read about this god, but they can't star in a book: @whyNot.</span></p>
+        }
+
+        <section class="card" aria-labelledby="about-heading">
+            <h2 id="about-heading">About @god.Name</h2>
+            <p>@god.Summary</p>
+            <dl class="summary-list">
+                <dt>From</dt><dd>@god.Story, @god.Country</dd>
+                <dt>Looks</dt><dd>@god.Look</dd>
+                <dt>Teaches</dt><dd>@god.Lesson</dd>
+            </dl>
+            <p class="small"><a href="ideas/characters/@god.Id">Everything about @god.Name, with its source</a></p>
+        </section>
+
+        <section class="card" aria-labelledby="stories-heading">
+            <div class="card-head">
+                <h2 id="stories-heading">@(stories.Count == 0 ? "Stories" : $"{stories.Count} {(stories.Count == 1 ? "story" : "stories")}")</h2>
+                @if (ticked.Count > 0)
+                {
+                    <button type="button" class="button button-ghost button-small" @onclick="ticked.Clear">Clear @ticked.Count chosen</button>
+                }
+            </div>
+            @if (stories.Count == 0)
+            {
+                <p class="muted">No old story of its own in the library yet. You can still make a book: the app uses what is written above.</p>
+            }
+            else
+            {
+                <p class="muted small">Tap a story to read it, or the plus to choose which ones go into the book. @if (whyNot is null) {<span role="status">@Hint</span>}</p>
+                <ul class="list list-tight">
+                    @foreach (var story in stories)
+                    {
+                        var picked = ticked.Contains(story);
+                        <li class="pick-row" @key="story.Id">
+                            <a class="list-link" href="ideas/stories/@story.Id">
+                                <span class="book-row-text">
+                                    <span class="row-name"><strong>@story.Name</strong><StoryMarks Story="story" Short /></span>
+                                    <span class="muted small">@story.Lesson · @(story.Big ? "big" : "small")</span>
+                                </span>
+                                <span class="row-cta">
+                                    <Icon Name="chevron-right" Class="icon-sm" />
+                                </span>
+                            </a>
+                            @if (whyNot is null && (picked || (story.Ready && ticked.Count < StoryPartRules.MaxStories)))
+                            {
+                                <button type="button" class="button button-small @(picked ? "" : "button-secondary")" aria-pressed="@(picked ? "true" : "false")" aria-label="@($"{(picked ? "Take out" : "Choose")} {story.Name} for a book")"
+                                        @onclick="() => Tick(story)">
+                                    <Icon Name="@(picked ? "check" : "plus")" Class="icon-sm" />
+                                </button>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <div class="action-bar">
+            @if (whyNot is not null)
+            {
+                <button type="button" class="button" disabled>Make a book</button>
+            }
+            else
+            {
+                @if (StoryBook is { } storyBook)
+                {
+                    <a class="button button-secondary" href="@storyBook"><Icon Name="sparkles" />@(ticked.Count > 1 ? "Story collection" : "Story book")</a>
+                }
+                <a class="button" href="@ColouringBook"><Icon Name="palette" />Colouring book</a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private ClassicCharacter? god;
+    private IReadOnlyList<ClassicStory> stories = [];
+    private readonly List<ClassicStory> ticked = [];
+
+    /// <summary>Why the god can't star in a book, or null when it can.</summary>
+    private string? whyNot;
+
+    protected override void OnParametersSet()
+    {
+        if (god is not null && god.Id == Id)
+        {
+            return;
+        }
+
+        god = Library.Find(Id);
+        stories = god is null ? [] : Library.StoriesOf(god);
+        whyNot = god is null ? null : LibraryStars.Problem(BookType.Colouring, [god], Safety);
+        ticked.Clear();
+    }
+
+    private void Tick(ClassicStory story)
+    {
+        if (!ticked.Remove(story))
+        {
+            ticked.Add(story);
+        }
+    }
+
+    /// <summary>The colouring book takes the ticked stories, or else all that can be used.</summary>
+    private IReadOnlyList<ClassicStory> ForColouring => ticked.Count > 0 ? ticked : Library.ForColouring(god!);
+
+    private string ColouringBook => $"ideas/new?characters={god!.Id}" + (ForColouring.Count == 0 ? "" : $"&stories={Ids(ForColouring)}&as={StoryLibrary.AsColouring}");
+
+    /// <summary>A story book about the god, of one ticked story, or a collection of several. None when a big story is ticked with
+    /// others: it fills a book of its own.</summary>
+    private string? StoryBook => ticked.Count == 0 ? $"ideas/new?character={god!.Id}"
+        : ticked.Count == 1 ? $"ideas/new?stories={Ids(ticked)}&as={StoryLibrary.AsStory}"
+        : ticked.Any(s => s.Big) ? null : $"ideas/new?stories={Ids(ticked)}";
+
+    private string Hint => ticked.Count > 1 && StoryBook is null ? "A big story fills a story book of its own, so these together can only be a colouring book."
+        : ticked.Count > 0 ? "Only the chosen stories go into the book."
+        : ForColouring.Count switch
+        {
+            0 => "",
+            1 => "The colouring book takes its scenes from the story that is free to use.",
+            var n => $"With nothing chosen, the colouring book takes its scenes from {n} stories.",
+        };
+
+    private static string Ids(IEnumerable<ClassicStory> stories) => string.Join(',', stories.Select(s => s.Id));
+}

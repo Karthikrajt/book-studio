@@ -32,8 +32,15 @@ public static class StoryLibrary
     public static string? WhyNot(ClassicStory story) =>
         story.Ready ? null : story.Rights.Replace("CHECK: ", "", StringComparison.Ordinal);
 
-    /// <summary>Why these stories can't be this book, in words for the owner, or null when they can.</summary>
-    public static string? Problem(BookType type, string? storyKind, IReadOnlyList<ClassicStory> stories)
+    /// <summary>Whether these stories can be the pages of one colouring book: somebody the owner chose is in all of them, such as
+    /// Krishna (Phase 87).</summary>
+    private static bool AboutOne(BookType type, IReadOnlyList<ClassicStory> stories, IReadOnlyList<string>? characterIds) =>
+        type is BookType.Colouring or BookType.ColourByExample
+        && characterIds is not null && characterIds.Any(id => stories.All(s => s.Characters.Contains(id, StringComparer.OrdinalIgnoreCase)));
+
+    /// <summary>Why these stories can't be this book, in words for the owner, or null when they can. The chosen characters
+    /// matter for a colouring book with several stories.</summary>
+    public static string? Problem(BookType type, string? storyKind, IReadOnlyList<ClassicStory> stories, IReadOnlyList<string>? characterIds = null)
     {
         if (stories.Count == 0)
         {
@@ -61,8 +68,8 @@ public static class StoryLibrary
             return $"\"{tale.Name}\" is an old tale, not history. Choose another kind of stories, or take it out.";
         }
 
-        return OneStory(type) && stories.Count > 1 ? "This kind of book tells one story. Keep one, or make a story collection."
-            : stories.Count > StoryPartRules.MaxStories ? $"A story collection has at most {StoryPartRules.MaxStories} stories."
+        return OneStory(type) && stories.Count > 1 && !AboutOne(type, stories, characterIds) ? "This kind of book tells one story. Keep one, or make a story collection."
+            : stories.Count > StoryPartRules.MaxStories ? $"One book has at most {StoryPartRules.MaxStories} stories."
             : null;
     }
 

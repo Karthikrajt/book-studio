@@ -1,0 +1,155 @@
+@page "/ideas/gods"
+@using BookStudio.Core.Books
+@using BookStudio.Core.Characters
+@inherits StudioPage
+@inject Gods Library
+@inject ContentSafety Safety
+
+<PageTitle>Gods · Book Studio</PageTitle>
+
+<div class="page">
+    <PageHeader Eyebrow="Gods and their old stories" Title="Gods" Description="@($"{Library.All.Count:N0} gods and sacred figures. Looking around is free.")" />
+
+    <section class="card library-search" aria-label="Find a god">
+        <input class="input" type="search" value="@Text" @oninput="Typed" aria-label="Search by name, story or country" placeholder="Search by name, story or country" />
+        <div class="filters">
+            <FilterSelect Label="Group" Any="All gods" Value="@Group" ValueChanged="v => { Group = v; Narrow(); }" Options="Gods.Groups.Select(g => (g, g))" />
+            <label class="filter filter-tick @(WithStories ? "filter-on" : "")">
+                <input type="checkbox" checked="@WithStories" @onchange="@(e => { WithStories = e.Value is true; Narrow(); })" />
+                <span>Has stories</span>
+            </label>
+        </div>
+        @if (WithStories)
+        {
+            <p class="field-hint">Only gods with at least one old story that is free to use.</p>
+        }
+    </section>
+
+    <section class="card" aria-labelledby="found-heading">
+        <div class="card-head">
+            <h2 id="found-heading"><span role="status">@found.Count.ToString("N0") @(found.Count == 1 ? "god" : "gods")</span></h2>
+            @if (Filtered && found.Count > 0)
+            {
+                <button type="button" class="button button-ghost button-small" @onclick="ShowAll">Show every god</button>
+            }
+        </div>
+        @if (found.Count == 0)
+        {
+            <EmptyState IconName="books" Title="No god found" Text="Try fewer letters, another spelling, or all gods.">
+                <button type="button" class="button button-secondary" @onclick="ShowAll">Show every god</button>
+            </EmptyState>
+        }
+        else
+        {
+            <p class="muted small">Tap a god to see the stories and make a book, or the plus to put several gods in one colouring book.</p>
+            <ul class="list list-tight">
+                @foreach (var god in found.Take(shown))
+                {
+                    var picked = chosen.Contains(god);
+                    <li class="pick-row" @key="god.Id">
+                        <a class="list-link" href="ideas/gods/@god.Id">
+                            <span class="book-row-text">
+                                <span class="row-name"><strong>@god.Name</strong><CharacterStatus Character="god" Short /></span>
+                                <span class="muted small">@Gods.GroupOf(god)@StoryCount(god)</span>
+                            </span>
+                            <span class="row-cta">
+                                <Icon Name="chevron-right" Class="icon-sm" />
+                            </span>
+                        </a>
+                        @if (picked || (chosen.Count < LibraryStars.MaxInDrawingBook && LibraryStars.Problem(BookType.Colouring, [god], Safety) is null))
+                        {
+                            <button type="button" class="button button-small @(picked ? "" : "button-secondary")" aria-pressed="@(picked ? "true" : "false")" aria-label="@($"{(picked ? "Take out" : "Choose")} {god.Name} for a colouring book")"
+                                    @onclick="() => Pick(god)">
+                                <Icon Name="@(picked ? "check" : "plus")" Class="icon-sm" />
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (found.Count > shown)
+            {
+                <button type="button" class="button button-secondary" @onclick="() => shown += PageSize">Show @Math.Min(PageSize, found.Count - shown) more</button>
+            }
+        }
+    </section>
+
+    @if (chosen.Count > 0)
+    {
+        <div class="action-bar">
+            <button type="button" class="button button-secondary" @onclick="ClearChosen">Clear @chosen.Count chosen</button>
+            <a class="button" href="ideas/new?characters=@string.Join(',', chosen.Select(c => c.Id))"><Icon Name="palette" />Colouring book</a>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 40;
+
+    // The search is kept in the address, so going back from a god shows the same list.
+    [SupplyParameterFromQuery(Name = "q")] public string? Text { get; set; }
+    [SupplyParameterFromQuery(Name = "group")] public string? Group { get; set; }
+    [SupplyParameterFromQuery(Name = "stories")] public bool WithStories { get; set; }
+
+    /// <summary>The gods chosen for one colouring book, as IDs with commas. In the address too, so they stay chosen while the
+    /// owner searches or reads about a god.</summary>
+    [SupplyParameterFromQuery(Name = "chosen")] public string? Chosen { get; set; }
+
+    private List<ClassicCharacter> chosen = [];
+    private IReadOnlyList<ClassicCharacter> found = [];
+    private int shown = PageSize;
+
+    protected override void OnParametersSet()
+    {
+        chosen = [.. LibraryStars.Ids(Chosen).Select(Library.Find).OfType<ClassicCharacter>()];
+        found = Library.Search(new GodSearch(Text, Group, WithStories));
+    }
+
+    private string StoryCount(ClassicCharacter god) => Library.StoriesOf(god).Count switch { 0 => "", 1 => " · 1 story", var n => $" · {n} stories" };
+
+    private void Pick(ClassicCharacter god)
+    {
+        if (!chosen.Remove(god))
+        {
+            chosen.Add(god);
+        }
+
+        SaveAddress();
+    }
+
+    private void ClearChosen()
+    {
+        chosen = [];
+        SaveAddress();
+    }
+
+    private void Typed(ChangeEventArgs e)
+    {
+        Text = e.Value is string { Length: > 0 } value ? value : null;
+        Narrow();
+    }
+
+    /// <summary>The list shows less than everything.</summary>
+    private bool Filtered => (Text ?? Group) is not null || WithStories;
+
+    private void ShowAll()
+    {
+        Text = Group = null;
+        WithStories = false;
+        Narrow();
+    }
+
+    private void Narrow()
+    {
+        shown = PageSize;
+        SaveAddress();
+    }
+
+    private void SaveAddress() =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["q"] = Text,
+            ["group"] = Group,
+            ["stories"] = WithStories ? true : null,
+            ["chosen"] = chosen.Count > 0 ? string.Join(',', chosen.Select(c => c.Id)) : null,
+        }), replace: true);
+}

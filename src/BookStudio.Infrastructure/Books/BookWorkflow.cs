@@ -42,7 +42,7 @@ public sealed class BookWorkflow(
             ?? throw new InvalidOperationException($"Books in {idea.Language} can't be made yet. Choose {string.Join(" or ", BookLanguages.Offered)}.");
         var settings = await defaults.GetAsync(cancellationToken);
         var stars = library.Choose(idea.Type, idea.LibraryCharacters);
-        var stories = library.ChooseStories(idea.Type, idea.StoryKind, idea.StoryConcepts, idea.LibraryStories);
+        var stories = library.ChooseStories(idea.Type, idea.StoryKind, idea.StoryConcepts, idea.LibraryStories, idea.LibraryCharacters);
         var things = library.ChooseThings(idea.Type, idea.LibraryThings, LibraryStars.Ids(stars).Count);
         // In a drawing book, characters and things have the pages to themselves.
         var ownPages = LibraryStars.HasOwnPages(idea.Type) ? LibraryStars.Ids(stars).Count + LibraryStars.Ids(things).Count : 0;

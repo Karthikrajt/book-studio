@@ -23,10 +23,10 @@ public sealed class StoryLibraryTests
     [Fact]
     public void The_library_has_every_story_with_every_field()
     {
-        Assert.Equal(1369, Library.All.Count);
+        Assert.Equal(1446, Library.All.Count);
         Assert.Equal(Library.All.Count, Library.All.Select(s => s.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.Equal([401, 928, 40], StoryLibrary.Parts.Select(p => Library.All.Count(s => s.Part == p.Value)));
-        Assert.Equal(1309, Library.All.Count(s => s.Ready));
+        Assert.Equal([478, 928, 40], StoryLibrary.Parts.Select(p => Library.All.Count(s => s.Part == p.Value)));
+        Assert.Equal(1365, Library.All.Count(s => s.Ready));
         Assert.Equal(413, Library.All.Count(s => s.Big));
         Assert.All(Library.All, s =>
         {
@@ -209,6 +209,32 @@ public sealed class StoryLibraryBookTests(TestDatabase database) : IClassFixture
 
             Assert.Contains($"The pictures come from one old tale that is free to use: \"{name}\"", models.Texts.Last(t => t.PromptKey == "colouring.page-list").Prompt);
         }
+    }
+
+    [Theory]
+    [InlineData(BookType.Colouring)]
+    [InlineData(BookType.ColourByExample)]
+    public async Task A_colouring_book_about_one_god_takes_its_pages_from_all_its_stories(BookType type)
+    {
+        var models = new RecordingModels();
+        await using var services = Services(models);
+        var krishna = Characters.All.Single(c => c.Name == "Krishna");
+        var own = new Gods(Characters, Library).ForColouring(krishna);
+        using var scope = services.Scope();
+        await services.Get<PromptLibrary>(scope).SeedAsync();
+        var book = await services.Get<BookWorkflow>(scope).CreateIdeaAsync(
+            new NewIdea(type, LibraryStars.StoriesIdea([krishna], own), "", "Krishna", "4-8", 12, null, null, LibraryCharacters: [krishna.Id], LibraryStories: [.. own.Select(s => s.Id)]), "owner");
+        Assert.Equal(string.Join(',', own.Select(s => s.Id)), book.LibraryStoryIds);
+
+        await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(book.Id, null);
+
+        var prompt = models.Texts.Last(t => t.PromptKey == "colouring.page-list").Prompt;
+        Assert.All(own, s => Assert.Contains(s.Story, prompt));
+        Assert.Contains("Take a scene from every story", prompt);
+        Assert.Contains("Krishna may keep the old name", prompt);
+        // Every page is the god's own.
+        var pages = (await services.Db(scope).Books.Include(b => b.Versions).ThenInclude(v => v.Pages).FirstAsync(b => b.Id == book.Id)).CurrentVersion!.Pages;
+        Assert.NotEmpty(pages);
     }
 
     [Fact]

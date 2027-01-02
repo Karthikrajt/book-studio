@@ -2366,6 +2366,17 @@
     }
   },
   {
+    "key": "library.stories-pages",
+    "category": "Planning",
+    "outputFormat": "text",
+    "notes": "Added to the page list of a colouring book about one god or hero with several stories of the story library. {stories} are the stories with what to be careful with; {names} are the characters you chose.",
+    "text": "The scenes come from these old stories, which are free to use: {stories} Take a scene from every story before you use one a second time, and stay with the order of the stories as far as the rules above allow. When there are more stories than pages, take the first ones. Show calm or happy moments. {names} may keep the old name. Call everybody else by what they are, such as \"the king\", \"her father\" or \"the crow\". The facts are single sentences of our own about the story on the page. Never use the words, looks or scenes of a book, film or television series. Leave sad or violent parts out, and don't use words such as witch, ghost, demon, war, blood, kill, die or dead. Gods, faiths, peoples and customs are shown with respect.",
+    "samples": {
+      "stories": "1. \"Little Krishna and the butter pots\": Little Krishna loves butter. He and his friends climb on each other to reach the pot. His mother finds him with butter on his face, and laughs. 2. \"Krishna lifts the hill\": It rains for days. Krishna lifts a hill on one finger. Everybody stays dry below it.",
+      "names": "Krishna"
+    }
+  },
+  {
     "key": "library.true-story",
     "category": "Planning",
     "outputFormat": "text",

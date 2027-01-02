@@ -561,13 +561,13 @@
     private readonly List<ClassicStory> tales = [];
 
     /// <summary>Why the chosen stories don't fit this kind of book, or null when they do.</summary>
-    private string? TalesProblem => StoryLibrary.Problem(form.Type, form.StoryKind, tales);
+    private string? TalesProblem => StoryLibrary.Problem(form.Type, form.StoryKind, tales, [.. stars.Select(s => s.Id)]);
 
     /// <summary>Takes a story out, with its characters or its line in a collection.</summary>
     private void TakeOut(ClassicStory tale)
     {
         tales.Remove(tale);
-        stars.RemoveAll(s => tale.Characters.Contains(s.Id));
+        stars.RemoveAll(s => tale.Characters.Contains(s.Id) && !tales.Any(t => t.Characters.Contains(s.Id)) && !LibraryStars.Ids(CharacterIds).Contains(s.Id));
         var lines = StoryPartRules.SplitConcepts(form.StoryConcepts, StoryPartRules.MaxStories).Where(l => l.Length > 0 && StoryLibrary.In(l, [tale]) is null).ToList();
         form.StoryConcepts = string.Join('\n', lines);
         form.PageCount = form.Type == BookType.StoryCollection ? StoryPartRules.ClampStories(lines.Count) : form.PageCount;
@@ -774,9 +774,11 @@
         if (StoryLibrary.Ids(StoryIds).Select(OldStories.Find).OfType<ClassicStory>().Where(s => s.Ready).Take(StoryPartRules.MaxStories).ToList() is { Count: > 0 } told)
         {
             tales.AddRange(told);
-            form.Type = StoryLibrary.StartType(told, StoryAs);
-            form.Idea = StoryLibrary.Idea(told);
-            form.Theme = StoryLibrary.Theme(told);
+            // A colouring book about one god, with the scenes of its own stories.
+            var aboutOne = stars.Count > 0 && StoryAs == StoryLibrary.AsColouring;
+            form.Type = aboutOne ? BookType.Colouring : StoryLibrary.StartType(told, StoryAs);
+            form.Idea = aboutOne ? LibraryStars.StoriesIdea(stars, told) : StoryLibrary.Idea(told);
+            form.Theme = aboutOne ? LibraryStars.DrawingTheme(stars) : StoryLibrary.Theme(told);
             form.AgeRange = StoryLibrary.AgeRange(told);
             if (!AgeRanges.Contains(form.AgeRange))
             {
@@ -786,6 +788,10 @@
             if (form.Type == BookType.StoryCollection)
             {
                 form.StoryKind = told[0].True ? HistoryRules.Kind : collectionKinds.FirstOrDefault(k => k.Name == StoryLibrary.CollectionKind)?.Name ?? form.StoryKind;
+            }
+            else if (aboutOne)
+            {
+                form.PageCount = defaultPageCount;
             }
             else
             {

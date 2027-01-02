@@ -34,8 +34,8 @@ src/BookStudio.Infrastructure  EF Core, AI clients, file store, PDF/EPUB/image c
 src/BookStudio.Web             Blazor UI, API endpoints, auth
 src/BookStudio.Worker          Hangfire jobs: generate, check, layout, publish, import sales, backup
 tests/BookStudio.Tests         xUnit tests; uses fakes, never real AI or store calls
-data/character-library          3,300+ classic characters: source lines, build script and the files it makes
-data/story-library              1,369 old and true stories, most of them free to retell: source lines, build script and stories.json
+data/character-library          3,500+ classic characters: source lines, build script and the files it makes
+data/story-library              1,446 old and true stories, most of them free to retell: source lines, build script and stories.json
 data/thing-library              1,300 real things to draw or put in a story: animals, plants, places, countries, flags, great people of the past
 ecommerce/                     the owner's online shop: customers' pages and the admin portal (React), served at the main address and /admin.
                                Its server side is in the Shop folders of Core, Infrastructure and Web (docs/ecommerce)
@@ -74,6 +74,8 @@ deploy/                        VPS setup script, systemd units, nginx config
   each page (or one character on every page).
 - **Stories of the story library** (`Book.LibraryStoryIds`, rules in `StoryLibrary`): one old story for a picture story, comic or colouring book,
   or up to 15 for a story collection, only those marked free to use. True stories go into history books only.
+- **Gods** (`Gods`, `specs/087-god-library`): the page Ideas > Gods groups the gods of the character library with their stories. A colouring book about
+  one god may take up to 15 stories, when that god is in all of them. Never in how to draw books, and never with weapons.
 - **Things of the thing library** (`Book.LibraryThingIds`, rules in `ThingRules`): animals, plants, places, countries and more. Up to 5 get a part
   in a picture story or comic; up to 30, together with characters, get their own pages in a colouring or how to draw book. A flag page
   is made by the app from fixed artwork (`FlagPicture`), never by the AI. Flags and real people go into colouring books only.
@@ -156,6 +158,7 @@ The approved designs are mobile (390 px wide) and desktop (sidebar layout, 1280 
   - Income planner (books to make next)
   - Daily ideas (books from rising topics)
   - Story library (old and true stories, search and filters, several ticked for one collection) and the page of one story
+  - Gods (by group, search, several ticked for one colouring book) and the page of one god with its stories
   - Character library (characters of old tales, search and filters) and the page of one character
   - Things (animals, plants, places, countries, flags and more, search and filters, several ticked for one book) and the page of one thing
   - Gate 1 idea
