@@ -406,8 +406,8 @@ public static class ColouringBookLayout
     }
 
     /// <summary>The printable's cover. A picture with the words painted in is shown whole, in a white margin that every home
-    /// printer can print, with the facts about the book below it, so nothing covers the picture. Any other cover keeps
-    /// its own design, edge to edge.</summary>
+    /// printer can print. Below it stand the logo, the facts about the book with the author, and the round age badge, so
+    /// nothing covers the picture. Any other cover keeps its own design, edge to edge.</summary>
     /// <param name="front">The finished front as a picture, for a book whose cover has another shape than the paper (stories).</param>
     internal static void PrintableCover(IDocumentContainer doc, LayoutBook book, PrintableSize size, PageSize paper, byte[]? front = null) => doc.Page(page =>
     {
@@ -423,21 +423,44 @@ public static class ColouringBookLayout
         Setup(page, 0.4f, paper);
         page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Navy));
         page.Content().AlignCenter().AlignMiddle().Image(picture).FitArea();
-        page.Footer().PaddingTop(8).Column(col =>
+
+        // A finished front has the logo and the age badge on it already; a painted picture gets them below it.
+        var painted = ReferenceEquals(picture, book.CoverArt);
+        page.Footer().PaddingTop(6).Row(row =>
         {
-            col.Spacing(3);
-            col.Item().AlignCenter().Text(CoverLine(book, size)).FontSize(10.5f).Bold().AlignCenter();
-            if (!string.IsNullOrWhiteSpace(book.Author))
+            row.Spacing(8);
+            if (painted)
             {
-                col.Item().AlignCenter().Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontSize(12).Bold();
+                var logo = row.ConstantItem(StripHeight, Unit.Inch).Height(StripHeight, Unit.Inch).AlignMiddle();
+                if (book.Logo is not null)
+                {
+                    logo.Image(book.Logo).FitArea();
+                }
             }
 
-            if (book.Words.Website.Length > 0)
+            row.RelativeItem().AlignMiddle().Column(col =>
             {
-                col.Item().AlignCenter().Text(book.Words.Website).FontSize(10);
+                col.Spacing(3);
+                col.Item().AlignCenter().Text(CoverLine(book, size)).FontSize(10).Bold().AlignCenter();
+                if (!string.IsNullOrWhiteSpace(book.Author))
+                {
+                    col.Item().AlignCenter().Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontSize(14).Bold().AlignCenter();
+                }
+
+                if (book.Words.Website.Length > 0)
+                {
+                    col.Item().AlignCenter().Text(book.Words.Website).FontSize(10);
+                }
+            });
+            if (painted)
+            {
+                row.ConstantItem(StripHeight, Unit.Inch).AlignMiddle().Element(e => PlumAgeBadge(e, book, StripHeight));
             }
         });
     });
+
+    /// <summary>The height of the logo and the age badge below the picture of a printable's cover, in inches.</summary>
+    private const float StripHeight = 1.15f;
 
     /// <summary>"A4 PRINTABLE • AGES 3–6 • 10 COLOURING PAGES + FUN FACTS".</summary>
     internal static string CoverLine(LayoutBook book, PrintableSize size)
@@ -1412,9 +1435,8 @@ public static class ColouringBookLayout
     }
 
     /// <summary>A round plum badge, "Ages" over the age range, as in the brand's samples.</summary>
-    private static void PlumAgeBadge(IContainer container, LayoutBook book)
+    private static void PlumAgeBadge(IContainer container, LayoutBook book, float size = 1.25f)
     {
-        const float size = 1.25f;
         container.Width(size, Unit.Inch).Height(size, Unit.Inch).Background(Plum).Border(4).BorderColor(Colors.White).CornerRadius(size * 36)
             .AlignCenter().AlignMiddle().Column(col =>
             {

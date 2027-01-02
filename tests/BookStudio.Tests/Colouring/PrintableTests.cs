@@ -52,6 +52,33 @@ public sealed class PrintableTests
         Assert.Equal(7, PageSizes(ColouringBookLayout.Printable(book, PrintableSize.Letter)).Count);
     }
 
+    /// <summary>The owner's wish: parents see at once for which ages the book is, and the logo stays. Both stand below the picture.</summary>
+    [Theory]
+    [InlineData("3-6")]
+    [InlineData(GrownUps.AgeRange)]
+    public void The_cover_shows_the_logo_and_the_age_badge_below_a_painted_picture(string ages)
+    {
+        var picture = new GreyBitmap(400, 600).ToPng();
+        var painted = Book() with { AgeRange = ages, CoverArt = picture, FullPicture = true, WordsInPicture = true, Author = string.Join(' ', Enumerable.Repeat("Longname", 6)) };
+        var logo = PngWriter.WriteRgb(1, 1, [255, 0, 0], 72);
+        foreach (var size in new[] { PrintableSize.A4, PrintableSize.Letter })
+        {
+            Assert.Equal(GrownUps.Are(ages) ? 6 : 7, PageSizes(ColouringBookLayout.Printable(painted with { Logo = logo }, size)).Count);
+
+            var paper = new QuestPDF.Helpers.PageSize((float)size.WidthInches, (float)size.HeightInches, QuestPDF.Infrastructure.Unit.Inch);
+            var cover = StbImageSharp.ImageResult.FromMemory(
+                Assert.Single(ColouringBookLayout.PreviewImages(doc => ColouringBookLayout.PrintableCover(doc, painted with { Logo = logo }, size, paper), 50)), StbImageSharp.ColorComponents.RedGreenBlue);
+            (int R, int G, int B) At(double fromLeft, double fromBottom)
+            {
+                var i = ((cover.Height - (int)(fromBottom * 50)) * cover.Width + (int)(fromLeft * 50)) * 3;
+                return (cover.Data[i], cover.Data[i + 1], cover.Data[i + 2]);
+            }
+
+            Assert.Equal((255, 0, 0), At(1.0, 1.0));
+            Assert.Equal((0x5B, 0x2A, 0x86), At(size.WidthInches - 1.0, 0.57));
+        }
+    }
+
     [Fact]
     public void A_book_for_adults_gets_no_certificate()
     {
