@@ -37,7 +37,7 @@ public sealed class BookSync(ShopDbContext db, BookStudioDbContext studio, IFile
     private async Task OneAsync(Guid id, CancellationToken cancellationToken)
     {
         var book = await studio.Books.AsNoTracking().Include(b => b.Versions).Include(b => b.Approvals).FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
-        var ready = book is not null && Finished.Contains(book.Status) && book.HasPassedAllGates();
+        var ready = book is { ArchivedAt: null } && Finished.Contains(book.Status) && book.HasPassedAllGates();
         var offer = await db.BookOffers.FirstOrDefaultAsync(o => o.BookId == id, cancellationToken);
         if (offer is null)
         {
@@ -51,7 +51,7 @@ public sealed class BookSync(ShopDbContext db, BookStudioDbContext studio, IFile
             log.Notice("New book", $"“{book!.Title}” is finished in Book Studio. Decide whether the shop sells it.", "#/books");
         }
 
-        if (book?.UpdatesFinishedBook == true)
+        if (book is { ArchivedAt: null, UpdatesFinishedBook: true })
         {
             // Open for an update: the shop goes on selling the version that passed all three gates, in its own saved file.
             (offer.BookStatus, offer.SyncError, offer.SyncedAt) = (book.Status.ToString(), null, clock.GetUtcNow());
@@ -70,11 +70,11 @@ public sealed class BookSync(ShopDbContext db, BookStudioDbContext studio, IFile
             var stopped = offer.ProductId is { } product
                 ? await db.Products.Where(p => p.Id == product && p.Status == ProductStatus.Active).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ProductStatus.Inactive).SetProperty(p => p.UpdatedAt, clock.GetUtcNow()), cancellationToken)
                 : 0;
-            log.Notice("Book no longer finished", $"“{offer.Title}” is {(book is null ? "gone from" : $"“{book.Status}” in")} Book Studio.{(stopped > 0 ? " The shop took it off sale." : "")}", "#/books");
+            log.Notice("Book no longer finished", $"“{offer.Title}” is {(book is null ? "gone from" : book.ArchivedAt is not null ? "in the archive of" : $"“{book.Status}” in")} Book Studio.{(stopped > 0 ? " The shop took it off sale." : "")}", "#/books");
         }
 
         offer.Published = ready;
-        offer.BookStatus = book?.Status.ToString() ?? "Deleted";
+        offer.BookStatus = book is { ArchivedAt: null } ? book.Status.ToString() : "Deleted";
         if (book is not null)
         {
             (offer.Title, offer.Subtitle, offer.BookType, offer.Language, offer.AgeRange, offer.VersionNumber) =
@@ -142,7 +142,7 @@ public sealed class BookSync(ShopDbContext db, BookStudioDbContext studio, IFile
     {
         var offer = await db.BookOffers.FirstOrDefaultAsync(o => o.BookId == bookId, cancellationToken) ?? throw new ShopRuleException("There is no such book.");
         var book = await studio.Books.AsNoTracking().Include(b => b.Versions).Include(b => b.Approvals).Include(b => b.Listings).FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken);
-        return book?.CurrentVersion is { } version && Finished.Contains(book.Status) && book.HasPassedAllGates()
+        return book is { ArchivedAt: null, CurrentVersion: { } version } && Finished.Contains(book.Status) && book.HasPassedAllGates()
             ? (offer, book, version)
             : throw new ShopRuleException("This book isn't finished in Book Studio.");
     }

@@ -31,6 +31,19 @@ else
 
         <Notice Error="@Error" Message="@Message" />
 
+        @if (book.ArchivedAt is { } archivedAt)
+        {
+            <section class="card next-card" aria-labelledby="archive-heading">
+                <h2 id="archive-heading">This book is in the archive</h2>
+                <p>Deleted @Ui.When(archivedAt) by @book.ArchivedBy. Its pages, files and costs are kept, and nothing is made or published while it is here.</p>
+                <div class="row">
+                    <button type="button" class="button" @onclick="BringBackAsync" disabled="@Busy" aria-busy="@(Busy ? "true" : null)"><Icon Name="refresh" Class="icon-sm" />Bring it back</button>
+                    <a class="button button-secondary" href="books?show=archive">See the archive</a>
+                </div>
+            </section>
+        }
+        else
+        {
         <section class="card next-card @(stopped ? "next-card-stop" : YourTurn(book, stopped) ? "next-card-yours" : "")" aria-labelledby="now-heading">
             <div class="card-head">
                 <div>
@@ -184,6 +197,8 @@ else
             </section>
         }
 
+        }
+
         <div class="folds">
             <details class="card fold">
                 <summary><Icon Name="file" /><h2>Files</h2><span class="fold-note">@(version?.InteriorPdfPath is null ? "None yet" : $"Version {version.Number}, to open or print")</span></summary>
@@ -301,6 +316,11 @@ else
                 </ul>
             </details>
         </div>
+
+        @if (book.ArchivedAt is null)
+        {
+            <DeleteBook Book="book" Changed="LoadAsync" />
+        }
     </div>
 }
 
@@ -328,7 +348,7 @@ else
         PollWhile(() => Working(book), LoadAsync, 5);
     }
 
-    private static bool Working(Book? b) => b?.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved || (b is not null && BookLook.IsUpdating(b));
+    private static bool Working(Book? b) => b is { ArchivedAt: null } && (b.Status is BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved || BookLook.IsUpdating(b));
 
     private async Task AfterUpdateAsync()
     {
@@ -355,7 +375,7 @@ else
         limit = (await scope.ServiceProvider.GetRequiredService<BookStudio.Infrastructure.Settings.AppSettings>().GetSpendLimitsAsync()).BookLimitInr(book.Type);
         var sourceId = book.EditionOfId;
         source = sourceId is null ? null : await QueryAsync(db => db.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == sourceId));
-        editions = await QueryAsync(db => db.Books.AsNoTracking().Where(b => b.EditionOfId == Id).OrderBy(b => b.CreatedAt).ToListAsync());
+        editions = await QueryAsync(db => db.Books.AsNoTracking().Where(b => b.EditionOfId == Id && b.ArchivedAt == null).OrderBy(b => b.CreatedAt).ToListAsync());
         editionLanguages = await scope.ServiceProvider.GetRequiredService<BookWorkflow>().EditionLanguagesAsync(Id);
         if (editionLanguages.Count > 0 && book.CurrentVersion is { } current)
         {
@@ -457,6 +477,9 @@ else
         var by = await UserNameAsync();
         await Do(sp => sp.GetRequiredService<BookWorkflow>().RejectAsync(Id, by, "Rejected by the store"), "Marked as rejected by the store.");
     }
+
+    private Task BringBackAsync() => Do(sp => sp.GetRequiredService<BookWorkflow>().BringBackAsync(Id), "It is back, as it was."
+        + (book!.UpdatesFinishedBook || BookStatusRules.Finished.Contains(book.Status) ? " It has new publishing slots below, and a release that goes live by itself waits for you to press Release. To sell it again in your own shop or show it in the kids' app, switch it on there." : ""));
 
     private Task RetireAsync() => Do(async sp =>
     {

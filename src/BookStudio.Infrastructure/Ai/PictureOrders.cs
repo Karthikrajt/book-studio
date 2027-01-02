@@ -15,7 +15,7 @@ public sealed class PictureOrders(BookStudioDbContext db, AiGateway ai, IBackgro
     public async Task CheckAsync(CancellationToken cancellationToken = default)
     {
         var open = await db.PictureOrders
-            .Where(o => o.UsedAt == null && db.Books.Any(b => b.Id == o.BookId && b.Status == BookStatus.Generating))
+            .Where(o => o.UsedAt == null && db.Books.Any(b => b.Id == o.BookId && b.Status == BookStatus.Generating && b.ArchivedAt == null))
             .OrderBy(o => o.OrderedAt).ToListAsync(cancellationToken);
         foreach (var order in open.Where(IsWaiting))
         {

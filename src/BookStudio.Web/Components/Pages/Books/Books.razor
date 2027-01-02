@@ -39,6 +39,10 @@
                         <a class="button" href="ideas/new"><Icon Name="plus" />Start a book</a>
                     </EmptyState>
                 }
+                else if (Show == "archive")
+                {
+                    <EmptyState IconName="trash" Title="The archive is empty" Text="A book you delete comes here with all its pages. You can bring it back any time. “Delete this book” is at the bottom of each book’s page." />
+                }
                 else
                 {
                     <EmptyState IconName="books" Title="@($"No books in “{Filters.First(f => f.Item1 == Show).Item2}”")" Text="Pick another filter to see the rest of your books.">
@@ -77,6 +81,7 @@
         ("live", "Live"),
         ("old", "Older look"),
         ("rejected", "Rejected"),
+        ("archive", "Archive"),
     ];
 
     protected override async Task OnInitializedAsync()
@@ -89,6 +94,8 @@
 
     private static bool Matches(Book book, string? key) => key switch
     {
+        "archive" => book.ArchivedAt is not null,
+        _ when book.ArchivedAt is not null => false,
         "review" => Ui.Status(book.Status).Css == "chip-review",
         "making" => Ui.Status(book.Status).Css == "chip-making",
         "listing" => Ui.Status(book.Status).Css == "chip-listing",

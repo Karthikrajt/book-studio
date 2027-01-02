@@ -41,6 +41,12 @@ public sealed class BookJobs(
     {
         using var scope = logger.BeginScope(new Dictionary<string, object> { ["BookId"] = bookId, ["Job"] = job });
         await using var held = await locks.AcquireAsync(bookId, wait, cancellationToken);
+        // A deleted book: no work until the owner brings it back. Laying out its files again is free, so that carries on.
+        if (job != nameof(RebuildDraftFiles) && await db.Books.AnyAsync(b => b.Id == bookId && b.ArchivedAt != null, cancellationToken))
+        {
+            return;
+        }
+
         await step();
     }
 
@@ -230,7 +236,7 @@ public sealed class BookJobs(
     /// <summary>7 AM India time: one line about drafts waiting for review.</summary>
     public async Task MorningSummary()
     {
-        var waiting = await db.Books.CountAsync(b => b.Status == BookStatus.DraftReady || b.Status == BookStatus.ListingReady || b.Status == BookStatus.Idea);
+        var waiting = await db.Books.CountAsync(b => b.ArchivedAt == null && (b.Status == BookStatus.DraftReady || b.Status == BookStatus.ListingReady || b.Status == BookStatus.Idea));
         if (waiting > 0)
         {
             db.Alerts.Add(new Alert { Level = AlertLevel.Info, At = clock.GetUtcNow(), Message = $"Good morning: {waiting} book(s) are waiting for your decision." });

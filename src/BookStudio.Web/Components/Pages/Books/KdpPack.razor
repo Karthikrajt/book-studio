@@ -243,6 +243,13 @@ else
     {
         book = await QueryAsync(db => db.Books.Include(b => b.Listings).Include(b => b.Versions).ThenInclude(v => v.Pages).Include(b => b.Series)
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
+        if (book?.ArchivedAt is not null)
+        {
+            book = null;
+            Navigation.NavigateTo($"books/{Id}");
+            return;
+        }
+
         listing = book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp && l.Format == BookFormat.Paperback)
             ?? book?.Listings.FirstOrDefault(l => l.Store == Store.Kdp);
         series = book?.Series?.Name;

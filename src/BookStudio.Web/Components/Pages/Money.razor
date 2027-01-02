@@ -206,7 +206,7 @@
         monthSales = await QueryAsync(db => db.Sales.Where(s => s.Date >= monthDay).SumAsync(s => s.RevenueInr));
         otherCost = await QueryAsync(db => db.Costs.Where(c => c.BookId == null).SumAsync(c => c.AmountInr));
         otherSales = await QueryAsync(db => db.Sales.Where(s => s.BookId == null).SumAsync(s => s.RevenueInr));
-        liveBooks = await QueryAsync(db => db.Books.CountAsync(b => b.Status == BookStudio.Core.Books.BookStatus.Live));
+        liveBooks = await QueryAsync(db => db.Books.CountAsync(b => b.ArchivedAt == null && b.Status == BookStudio.Core.Books.BookStatus.Live));
         recent = await QueryAsync(db => db.Costs.OrderByDescending(c => c.At).Take(20).ToListAsync());
         var bookList = await QueryAsync(db => db.Books.OrderByDescending(b => b.CreatedAt).Select(b => new { b.Id, b.Title }).ToListAsync());
         books = bookList.Select(b => (b.Id, b.Title)).ToList();

@@ -75,6 +75,8 @@ public sealed class BookStudioDbContext(DbContextOptions<BookStudioDbContext> op
             b.HasIndex(x => x.EditionOfId);
             b.Property(x => x.CreatedBy).HasMaxLength(256);
             b.Property(x => x.Status);
+            b.Property(x => x.ArchivedAt);
+            b.Property(x => x.ArchivedBy).HasMaxLength(256);
             b.Property(x => x.StatusChangedAt);
             b.HasIndex(x => x.Status);
             b.HasOne(x => x.Series).WithMany().HasForeignKey(x => x.SeriesId).OnDelete(DeleteBehavior.SetNull);

@@ -46,7 +46,7 @@ public sealed class BookUpdater(
 
     /// <summary>A book that is made and can be updated now.</summary>
     public static bool CanUpdate(Book book) =>
-        book.CurrentVersion?.InteriorPdfPath is not null && (book.Status == BookStatus.DraftReady || BookStatusRules.CanUpdate.Contains(book.Status));
+        book is { ArchivedAt: null, CurrentVersion.InteriorPdfPath: not null } && (book.Status == BookStatus.DraftReady || BookStatusRules.CanUpdate.Contains(book.Status));
 
     public async Task<BookUpdatePlan> PlanAsync(Guid bookId, CancellationToken cancellationToken = default)
     {

@@ -87,6 +87,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 86 | The printable PDF after the owner's tiger sample: clean cover, black-only pages, certificate, goodbye page | **Built** (asked for 2027-01-02), not tried with the real AI | [`specs/086-printable-look`](../specs/086-printable-look/spec.md) | S |
 | 87 | A library of gods: each god with its stories, and story and colouring books from there | **Built** (approved 2027-01-02), not tried with the real AI | [`specs/087-god-library`](../specs/087-god-library/spec.md) | M |
 | 88 | Update a book that is already made: the newest look for free, new words or a new cover for a few rupees | **Built** (asked for 2027-01-02), not tried with the real AI | [`specs/088-update-books`](../specs/088-update-books/spec.md) | M |
+| 89 | Delete a book into the archive, and bring it back | **Built** (asked for 2027-01-02) | [`specs/089-book-archive`](../specs/089-book-archive/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 

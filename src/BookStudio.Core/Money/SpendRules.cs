@@ -26,6 +26,9 @@ public enum SpendVerdict
 
     /// <summary>This book would pass its own limit: it waits for the owner's OK.</summary>
     BookLimitReached,
+
+    /// <summary>The owner deleted the book: nothing more is spent on it.</summary>
+    BookArchived,
 }
 
 /// <summary>The spending guard, checked before every paid AI call.</summary>

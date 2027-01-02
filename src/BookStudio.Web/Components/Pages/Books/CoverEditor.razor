@@ -350,9 +350,10 @@ else
         book = await QueryAsync(db => db.Books.Include(b => b.Versions).ThenInclude(v => v.Pages).ThenInclude(p => p.Image)
             .AsSplitQuery().FirstOrDefaultAsync(b => b.Id == Id));
         version = book?.CurrentVersion;
-        if (book is null)
+        if (book is not { ArchivedAt: null })
         {
-            Navigation.NavigateTo("books");
+            Navigation.NavigateTo(book is null ? "books" : $"books/{Id}");
+            book = null;
             return;
         }
 

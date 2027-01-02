@@ -69,6 +69,6 @@
         var waiting = await QueryAsync(db => db.BookProposals.Where(p => p.Status == BookStudio.Core.Planning.ProposalStatus.Waiting).Select(p => p.Source).ToListAsync());
         topics = waiting.Count(s => s == BookStudio.Core.Planning.ProposalSource.Trend);
         suggested = waiting.Count - topics;
-        ideas = await QueryAsync(db => db.Books.Where(b => b.Status == BookStatus.Idea).OrderByDescending(b => b.CreatedAt).ToListAsync());
+        ideas = await QueryAsync(db => db.Books.Where(b => b.Status == BookStatus.Idea && b.ArchivedAt == null).OrderByDescending(b => b.CreatedAt).ToListAsync());
     }
 }

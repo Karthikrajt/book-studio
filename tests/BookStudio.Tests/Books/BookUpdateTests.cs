@@ -84,6 +84,32 @@ public sealed class BookUpdateTests : IAsyncLifetime
     private Task<int> CostsAsync(Guid id) => Do<Infrastructure.Data.BookStudioDbContext, int>(db => db.Costs.CountAsync(c => c.BookId == id));
 
     [Fact]
+    public async Task A_deleted_book_is_not_updated_until_it_is_back()
+    {
+        var id = await OldLiveAsync();
+        await Do<BookWorkflow>(w => w.ArchiveAsync(id, "owner"));
+        Assert.False(BookUpdater.CanUpdate(await BookAsync(id)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Do<BookUpdater>(u => u.StartAsync(id, false, false, "owner")));
+        var deleted = await BookAsync(id);
+        Assert.Throws<InvalidOperationException>(() => deleted.OpenForUpdate());
+
+        // Deleted while the update waits for the worker: the job does nothing, and the free part is done when it is back.
+        await Do<BookWorkflow>(w => w.BringBackAsync(id));
+        await Do<Publisher>(p => p.RunDueAsync());
+        await Do<BookUpdater>(u => u.StartAsync(id, false, false, "owner"));
+        await Do<BookWorkflow>(w => w.ArchiveAsync(id, "owner"));
+        await Do<BookJobs>(j => j.UpdateBook(id, false, false, CancellationToken.None));
+        var waiting = await BookAsync(id);
+        Assert.Throws<InvalidOperationException>(waiting.TakeBackUpdate);
+        Assert.True(BookLook.IsUpdating(waiting));
+        await Do<BookWorkflow>(w => w.BringBackAsync(id));
+        Assert.Equal(nameof(BookJobs.UpdateBook), services.Jobs.Names[^1]);
+        await Do<BookJobs>(j => j.UpdateBook(id, false, false, CancellationToken.None));
+        var back = await BookAsync(id);
+        Assert.Equal((BookUpdater.ReadyNote, BookLook.Current), (back.StatusNote, back.CurrentVersion!.LookRevision));
+    }
+
+    [Fact]
     public async Task A_live_book_is_laid_out_again_for_free_and_goes_back_on_sale_after_both_approvals()
     {
         var id = await OldLiveAsync();

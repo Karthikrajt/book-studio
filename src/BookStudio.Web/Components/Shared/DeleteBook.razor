@@ -1,0 +1,41 @@
+@* "Delete this book": moves it to the archive, where the owner can bring it back from. *@
+@using BookStudio.Core.Books
+@using BookStudio.Infrastructure.Books
+@inherits StudioPage
+
+<div class="delete-book">
+    <Notice Error="@Error" />
+    <ConfirmButton Label="Delete this book" Question="@Question" ConfirmLabel="Yes, delete it" BusyLabel="Deleting…" Disabled="@Busy" OnConfirm="DeleteAsync" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>Called after the book was deleted. Without it, the book's own page opens.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private string Question => "Delete this book? It moves to the archive with all its pages, and you can bring it back any time." + Book.Status switch
+    {
+        BookStatus.IdeaApproved or BookStatus.Generating or BookStatus.ChecksFailed or BookStatus.DraftApproved => " The work on it stops. A picture being drawn right now is still paid for.",
+        var status when Book.UpdatesFinishedBook || BookStatusRules.Finished.Contains(status) => " It gives up its publishing slots and leaves your own shop and the kids' app. A copy that Amazon, Etsy or Gumroad already has stays there until you take it down in that store.",
+        _ => "",
+    };
+
+    private async Task DeleteAsync()
+    {
+        var (id, by) = (Book.Id, await UserNameAsync());
+        if (!await ActAsync(sp => sp.GetRequiredService<BookWorkflow>().ArchiveAsync(id, by)))
+        {
+            return;
+        }
+
+        if (Changed.HasDelegate)
+        {
+            await Changed.InvokeAsync();
+        }
+        else
+        {
+            Navigation.NavigateTo($"books/{id}");
+        }
+    }
+}
