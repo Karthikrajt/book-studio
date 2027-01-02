@@ -32,8 +32,48 @@ public sealed class PrintableTests
         var size = PrintableSize.ForKey(key)!;
         var sizes = PageSizes(ColouringBookLayout.Printable(Book(), size));
 
-        Assert.Equal(5, sizes.Count); // cover, welcome page, 3 drawings
+        Assert.Equal(7, sizes.Count); // cover, welcome page, 3 drawings, certificate, goodbye
         Assert.All(sizes, s => Assert.True(Math.Abs(s.W - width) < 1.5 && Math.Abs(s.H - height) < 1.5, $"Page is {s.W} × {s.H} pt, not {width} × {height}."));
+    }
+
+    [Fact]
+    public void The_longest_words_still_take_one_page_each()
+    {
+        var long300 = string.Join(' ', Enumerable.Repeat("colouring", 29));
+        var book = Book() with
+        {
+            WithHeroes = true,
+            Printable = new PrintableWords
+            {
+                Hello = long300, Welcome = long300, Note = long300, Award = long300, Learned = long300, Cheer = long300, Farewell = long300,
+                PromiseHeading = long300, Promise = long300, Sources = string.Join('\n', Enumerable.Repeat("National Zoo: Tiger", 25)),
+            },
+        };
+        Assert.Equal(7, PageSizes(ColouringBookLayout.Printable(book, PrintableSize.Letter)).Count);
+    }
+
+    [Fact]
+    public void A_book_for_adults_gets_no_certificate()
+    {
+        var book = Book() with { AgeRange = GrownUps.AgeRange };
+        Assert.Equal(6, PageSizes(ColouringBookLayout.Printable(book, PrintableSize.A4)).Count);
+        Assert.StartsWith("A4 PRINTABLE • FOR ADULTS • 3 COLOURING PAGES", ColouringBookLayout.CoverLine(book, PrintableSize.A4));
+    }
+
+    [Fact]
+    public void The_cover_line_says_what_is_inside() =>
+        Assert.Equal("A4 PRINTABLE • AGES 3–7 • 3 COLOURING PAGES + FUN FACTS", ColouringBookLayout.CoverLine(Book(), PrintableSize.A4));
+
+    [Fact]
+    public void The_plan_brings_the_books_own_words_but_never_sources()
+    {
+        var plan = ColouringGenerator.ParsePageList("""
+            {"pages":[{"subject":"a tiger on a rock","name":"Tiger on a Big Rock"}],
+             "extras":{"hello":"Get ready!","note":"","award":"Junior Tiger Explorer","promise":["I will be kind.","I will keep away."],"sources":"Made up"}}
+            """, 1);
+        Assert.Equal(new PrintableWords { Hello = "Get ready!", Award = "Junior Tiger Explorer", Promise = "I will be kind.\nI will keep away." }, plan.Printable);
+        Assert.Equal(plan.Printable, PrintableWords.Parse(plan.Printable.ToJson()));
+        Assert.Null(ColouringGenerator.ParsePageList("""{"pages":["a cow"]}""", 1).Printable.ToJson());
     }
 
     [Fact]

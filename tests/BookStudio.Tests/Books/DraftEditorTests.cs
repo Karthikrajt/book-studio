@@ -150,6 +150,29 @@ public sealed class DraftEditorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_printables_own_words_are_saved_in_a_new_version_and_logged()
+    {
+        await using var services = new TestServices(database);
+        var bookId = await DraftAsync(services);
+        using var scope = services.Scope();
+        var before = (await Load(services, scope, bookId)).CurrentVersion!;
+        CoverEdit With(PrintableWords? words) => new("Happy Farm", null, null, 1, "#2F6B3A", Printable: words);
+
+        await services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, With(new PrintableWords { Award = " Junior Farmer ", Sources = "" }), "owner", 20);
+        var book = await Load(services, scope, bookId);
+        Assert.Equal(before.Number + 1, book.CurrentVersion!.Number);
+        Assert.Equal(new PrintableWords { Award = "Junior Farmer" }, book.CurrentVersion.PrintableWords);
+        Assert.Null(before.PrintableWordsJson);
+        Assert.Contains(await services.Db(scope).HumanEdits.Where(e => e.BookId == bookId).ToListAsync(), e => e.Field == "Certificate title" && e.After == "Junior Farmer");
+
+        // Saving the same words again, or none, keeps them and makes no version.
+        await services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, With(new PrintableWords { Award = "Junior Farmer" }), "owner", 20);
+        await services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, With(null), "owner", 20);
+        Assert.Equal(before.Number + 1, (await Load(services, scope, bookId)).CurrentVersion!.Number);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => services.Get<DraftEditor>(scope).SaveCoverAsync(bookId, With(new PrintableWords { Cheer = new string('x', 301) }), "owner", 5));
+    }
+
+    [Fact]
     public async Task Draft_has_a_hero_page_names_facts_and_a_colour_cover()
     {
         await using var services = new TestServices(database);

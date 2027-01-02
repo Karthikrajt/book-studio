@@ -77,6 +77,8 @@ deploy/                        VPS setup script, systemd units, nginx config
 - **Things of the thing library** (`Book.LibraryThingIds`, rules in `ThingRules`): animals, plants, places, countries and more. Up to 5 get a part
   in a picture story or comic; up to 30, together with characters, get their own pages in a colouring or how to draw book. A flag page
   is made by the app from fixed artwork (`FlagPicture`), never by the AI. Flags and real people go into colouring books only.
+- **Printable PDF** (`specs/085-printable-look`): laid out like the owner's tiger sample: black only inside, with a certificate and a goodbye page. A book's own
+  words for them are in `BookVersion.PrintableWordsJson`; the sources of facts are only ever typed by the owner, never by the AI.
 - **Asset**: kind (illustration, line art, cover, spine), file path, prompt, model, seed, size, DPI.
 - **Character**: reference image and description, reused across a series.
 - **Approval**: gate (1, 2 or 3), decision, note, who and when.

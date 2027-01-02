@@ -142,7 +142,7 @@ public sealed class LayoutTests
 
         Assert.Equal(PrintSpec.InteriorPages(30, blankBacks: false), CountPages(interior));
         Assert.Equal(34, PrintSpec.InteriorPages(30, blankBacks: false));
-        Assert.Equal(32, CountPages(printable));
+        Assert.Equal(34, CountPages(printable)); // cover, welcome page, 30 drawings, certificate, goodbye
     }
 
     private static int CountPages(byte[] pdf) =>

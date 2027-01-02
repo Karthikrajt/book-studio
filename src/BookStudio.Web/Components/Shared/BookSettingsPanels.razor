@@ -284,12 +284,27 @@
             <label class="field"><span>Books for adults: back cover checklist heading</span><input @bind="form.Texts.GrownUpBackHeading" maxlength="400" /></label>
             <label class="field"><span>Books for adults: company tagline (optional)</span><input @bind="form.Texts.GrownUpTagline" maxlength="80" /></label>
             <label class="field"><span>Colouring with example: welcome line</span><input @bind="form.Texts.ExampleIntroLine" maxlength="400" /><span class="field-hint">{count} is the number of pictures.</span></label>
+            <label class="field"><span>Printable PDF: website</span><input @bind="form.Texts.Website" maxlength="60" /><span class="field-hint">Without https://. Printed on every page and as the QR code on the last one.</span></label>
+            <label class="field"><span>Colouring book: its pages, in words</span><input @bind="form.Texts.PagesLabel" maxlength="400" /><span class="field-hint">{count} is the number of pictures. Printed on the cover and the certificate.</span></label>
+            <label class="field"><span>Printable PDF: note for grown-ups, heading</span><input @bind="form.Texts.NoteHeading" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: how to print</span><input @bind="form.Texts.PrintTip" maxlength="400" /><span class="field-hint">{paper} is A4 or US Letter.</span></label>
+            <label class="field"><span>Printable PDF: saving ink</span><input @bind="form.Texts.InkTip" maxlength="400" /><span class="field-hint">{last} is the last page's number.</span></label>
+            <label class="field"><span>Printable PDF: licence heading</span><input @bind="form.Texts.LicenceHeading" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: certificate heading</span><input @bind="form.Texts.CertificateHeading" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: certificate name line</span><input @bind="form.Texts.CertificateLine" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: what the certificate is for</span><input @bind="form.Texts.AwardLine" maxlength="400" /><span class="field-hint">{pages} is the words for the pages, such as 10 colouring pages.</span></label>
+            <label class="field"><span>Printable PDF: last page heading</span><input @bind="form.Texts.FarewellHeading" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: goodbye from the heroes</span><input @bind="form.Texts.FarewellHug" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: last page line</span><input @bind="form.Texts.FarewellLine" maxlength="400" /><span class="field-hint">Used when the book has no goodbye text of its own.</span></label>
+            <label class="field"><span>Printable PDF: above the QR code</span><input @bind="form.Texts.MoreHeading" maxlength="400" /></label>
+            <label class="field"><span>Printable PDF: fact sources heading</span><input @bind="form.Texts.SourcesHeading" maxlength="400" /></label>
             <label class="field"><span>Colour-by-number colours</span><input @bind="form.Texts.ColourWords" maxlength="400" /><span class="field-hint">In order, separated by commas: the first is colour 1.</span></label>
         </div>
         <label class="field"><span>Copyright note</span><textarea rows="2" @bind="form.Texts.CopyrightNote" maxlength="400"></textarea></label>
         <label class="field"><span>About this book</span><textarea rows="2" @bind="form.Texts.AboutBook" maxlength="400"></textarea></label>
         <label class="field"><span>Tip</span><input @bind="form.Texts.Tip" maxlength="400" /></label>
-        <label class="field"><span>Printable PDF licence</span><textarea rows="2" @bind="form.Texts.PrintableLicence" maxlength="400"></textarea></label>
+        <label class="field"><span>Printable PDF licence</span><textarea rows="4" @bind="form.Texts.PrintableLicence" maxlength="400"></textarea><span class="field-hint">{website} is the website above.</span></label>
+        <label class="field"><span>Printable PDF: social media names</span><textarea rows="2" @bind="form.Texts.SocialLines" maxlength="400"></textarea><span class="field-hint">One line each, under the QR code.</span></label>
     </section>
 
     <Notice Error="@Error" Message="@Message" />

@@ -80,6 +80,25 @@ public sealed class BookDefaultsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Settings_saved_before_the_tiger_sample_get_its_heading_and_licence_unless_the_owner_changed_them()
+    {
+        await using var services = new TestServices(database);
+        using var scope = services.Scope();
+        var (store, settings) = (services.Get<BookDefaultsStore>(scope), services.Get<AppSettings>(scope));
+        foreach (var (heading, expected) in new[] { (BookTexts.FirstPageHeading, "{name}"), ("Meet the {name}", "Meet the {name}") })
+        {
+            var old = new BookDefaults { Revision = 3, Texts = new BookTexts { PageHeading = heading, PrintableLicence = BookTexts.FirstPrintableLicence } };
+            await settings.SetAsync(BookDefaultsStore.Key, System.Text.Json.JsonSerializer.Serialize(old, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+            await settings.SaveAsync();
+            var texts = (await store.GetAsync()).Texts;
+            Assert.Equal(expected, texts.PageHeading);
+            Assert.Equal(new BookTexts().PrintableLicence, texts.PrintableLicence);
+        }
+
+        await store.ResetAsync();
+    }
+
+    [Fact]
     public async Task Bad_values_are_refused_and_reset_goes_back_to_the_start()
     {
         await using var services = new TestServices(database);

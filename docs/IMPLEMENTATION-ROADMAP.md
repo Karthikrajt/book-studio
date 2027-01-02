@@ -83,6 +83,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 68 | Book Studio's book page: the next step is the largest thing, the rest is folded (ninth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/068-book-page`](../specs/068-book-page/spec.md) | S |
 | 69 | Book Studio's three libraries: every filter in sight and tighter rows (tenth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/069-library-pages`](../specs/069-library-pages/spec.md) | S |
 | 84 | Book Studio's Money and Calendar: what is left first, and what waits for the owner first (eleventh page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/084-money-calendar`](../specs/084-money-calendar/spec.md) | S |
+| 85 | The printable PDF after the owner's tiger sample: clean cover, black-only pages, certificate, goodbye page | **Built** (asked for 2027-01-02), not tried with the real AI | [`specs/085-printable-look`](../specs/085-printable-look/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 

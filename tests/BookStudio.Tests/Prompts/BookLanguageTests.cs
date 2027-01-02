@@ -106,7 +106,7 @@ public sealed class BookLanguageTests : IAsyncLifetime
         await services.Get<ColouringGenerator>(scope).PrepareIdeaAsync(book.Id, null);
 
         var request = Assert.Single(model.Requests, r => r.PromptKey == "colouring.page-list");
-        Assert.Contains("page names and facts) in English.", request.Prompt);
+        Assert.Contains("page names, facts and extras) in English.", request.Prompt);
         Assert.DoesNotContain("{{", request.Prompt);
     }
 

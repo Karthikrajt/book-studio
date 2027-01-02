@@ -48,6 +48,12 @@ public sealed record LayoutBook(
     /// <summary>The "What's inside" checklist on the back cover, already filled in.</summary>
     public IReadOnlyList<string> BackBullets { get; init; } = [];
 
+    /// <summary>This book's own words on the printable's welcome page, certificate and goodbye page.</summary>
+    public PrintableWords Printable { get; init; } = new();
+
+    /// <summary>The brand's heroes star in the book, so they say goodbye in the printable.</summary>
+    public bool WithHeroes { get; init; }
+
     /// <summary>Leave the back of every drawing blank.</summary>
     public bool BlankBacks { get; init; } = true;
 
@@ -140,6 +146,9 @@ public static class ColouringBookLayout
     /// <summary>Used for any letter the book fonts don't have, such as Tamil (Noto Sans Tamil, SIL OFL).</summary>
     private const string TamilFont = "Noto Sans Tamil";
     private const string Ink = "#1E1B2E";
+
+    /// <summary>The printable's own pages use only this, so a home printer needs no colour ink.</summary>
+    private const string Black = "#1A1A1A";
     private const string Sun = "#FFC845";
     private const string SoftLine = "#C9C5D6";
     private const string FactPaper = "#FFF8E6";
@@ -375,40 +384,104 @@ public static class ColouringBookLayout
     public static byte[] Printable(LayoutBook book, PrintableSize size)
     {
         var paper = new PageSize((float)size.WidthInches, (float)size.HeightInches, Unit.Inch);
+        var certificate = !GrownUps.Are(book.AgeRange);
+        var pages = 2 + book.Drawings.Count + book.AnswerPages + (certificate ? 1 : 0) + 1;
         return Document.Create(doc =>
         {
-            doc.Page(page =>
-            {
-                page.Size(paper);
-                page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
-                page.Content().Element(e => Front(e, book, 0));
-            });
-            doc.Page(page =>
-            {
-                Setup(page, 0.8f, paper);
-                page.Content().Element(e => WelcomePage(e, book));
-                page.Footer().Column(col =>
-                {
-                    col.Spacing(4);
-                    col.Item().AlignCenter().Text($"Copyright © {book.Year} {book.PenName}. {book.Words.PrintableLicence}").FontSize(8.5f).FontColor("#5C5870").AlignCenter();
-                    col.Item().AlignCenter().Text(Statement(book)).FontSize(8.5f).FontColor("#5C5870").AlignCenter();
-                });
-            });
+            PrintableCover(doc, book, size, paper);
+            PrintableEndPage(doc, book, paper, e => WelcomePage(e, book, size, pages));
             for (var i = 0; i < book.Drawings.Count; i++)
             {
-                PrintableSheet(doc, book, i, paper);
+                PrintableSheet(doc, book, i, paper, i + 3);
             }
 
             AnswersPages(doc, book, paper);
+            if (certificate)
+            {
+                PrintableEndPage(doc, book, paper, e => CertificatePage(e, book));
+            }
+
+            PrintableEndPage(doc, book, paper, e => GoodbyePage(e, book));
         }).GeneratePdf();
     }
 
-    private static void PrintableSheet(IDocumentContainer doc, LayoutBook book, int index, PageSize paper) => doc.Page(page =>
+    /// <summary>The printable's cover. A picture with the words painted in is shown whole, in a white margin that every home
+    /// printer can print, with the facts about the book below it, so nothing covers the picture. Any other cover keeps
+    /// its own design, edge to edge.</summary>
+    private static void PrintableCover(IDocumentContainer doc, LayoutBook book, PrintableSize size, PageSize paper) => doc.Page(page =>
     {
-        Setup(page, 0.5f, paper);
-        page.Content().Element(e => DrawingPage(e, book, index, 0.15f));
-        page.Footer().PaddingTop(4).AlignCenter().Text($"{book.Title} · {index + 1}").FontSize(8).FontColor("#8A869A");
+        if (!book.FullPictureFront || !book.WordsInPicture)
+        {
+            page.Size(paper);
+            page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont));
+            page.Content().Element(e => Front(e, book, 0));
+            return;
+        }
+
+        Setup(page, 0.4f, paper);
+        page.DefaultTextStyle(t => t.FontFamily(TextFont, TamilFont).FontColor(Navy));
+        page.Content().AlignCenter().AlignMiddle().Image(book.CoverArt!).FitArea();
+        page.Footer().PaddingTop(8).Column(col =>
+        {
+            col.Spacing(3);
+            col.Item().AlignCenter().Text(CoverLine(book, size)).FontSize(10.5f).Bold().AlignCenter();
+            if (!string.IsNullOrWhiteSpace(book.Author))
+            {
+                col.Item().AlignCenter().Text($"{book.Words.AuthorLabel} {book.Author}".Trim()).FontSize(12).Bold();
+            }
+
+            if (book.Words.Website.Length > 0)
+            {
+                col.Item().AlignCenter().Text(book.Words.Website).FontSize(10);
+            }
+        });
     });
+
+    /// <summary>"A4 PRINTABLE • AGES 3–6 • 10 COLOURING PAGES + FUN FACTS".</summary>
+    internal static string CoverLine(LayoutBook book, PrintableSize size)
+    {
+        var ages = GrownUps.Are(book.AgeRange) ? "for adults" : $"ages {book.AgeRange.Replace('-', '–')}";
+        var facts = !book.Activity && book.Pages.Any(p => p.Fact is not null) ? " + fun facts" : "";
+        return $"{size.Name} printable • {ages} • {PagesText(book)}{facts}".ToUpperInvariant();
+    }
+
+    private static string PagesText(LayoutBook book) =>
+        book.Words.PagesLabel.Replace("{count}", book.Drawings.Count.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+
+    private static void PrintableSheet(IDocumentContainer doc, LayoutBook book, int index, PageSize paper, int number) => doc.Page(page =>
+    {
+        Setup(page, PrintableMargin, paper);
+        page.Content().Element(e => DrawingPage(e, book, index, 0.15f, printable: true));
+        PrintableFooter(page, book, number);
+    });
+
+    /// <summary>A page of words in the printable, made smaller when long words need it, so it is always one page.</summary>
+    private static void PrintableEndPage(IDocumentContainer doc, LayoutBook book, PageSize paper, Action<IContainer> content) => doc.Page(page =>
+    {
+        Setup(page, PrintableMargin, paper);
+        page.Content().Element(content);
+        PrintableFooter(page, book, null);
+    });
+
+    private const float PrintableMargin = 0.42f;
+
+    /// <summary>The brand and the website on the left and the page number on the right, under a thin line.</summary>
+    private static void PrintableFooter(PageDescriptor page, LayoutBook book, int? number) =>
+        page.Footer().PaddingTop(8).BorderTop(1).BorderColor(Black).PaddingTop(4).DefaultTextStyle(t => t.FontSize(8.5f).FontColor(Black)).Row(row =>
+        {
+            row.RelativeItem().Text(book.Words.Website.Length > 0 ? $"{book.PenName} • {book.Words.Website}" : book.PenName).Bold();
+            row.AutoItem().Text(t =>
+            {
+                if (number is { } n)
+                {
+                    t.Span(n.ToString(CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    t.CurrentPageNumber();
+                }
+            });
+        });
 
     /// <summary>A few pages of the US Letter printable as pictures, so a store listing shows what the buyer gets.</summary>
     public static IReadOnlyList<byte[]> PrintablePreviews(LayoutBook book, int count)
@@ -419,7 +492,7 @@ public static class ColouringBookLayout
         {
             foreach (var i in PreviewPages(book.Drawings.Count, count))
             {
-                PrintableSheet(doc, book, i, paper);
+                PrintableSheet(doc, book, i, paper, i + 3);
             }
         });
     }
@@ -432,45 +505,172 @@ public static class ColouringBookLayout
     internal static IReadOnlyList<byte[]> PreviewImages(Action<IDocumentContainer> pages, int dpi = 150) =>
         [.. Document.Create(pages).GenerateImages(new ImageGenerationSettings { RasterDpi = dpi, ImageFormat = ImageFormat.Png })];
 
-    /// <summary>The printable's second page, as in the brand's sample books: the logo, "Welcome, Little Artist!",
-    /// the title, a friendly line and a "This book belongs to" box. Every word comes from Settings.</summary>
-    private static void WelcomePage(IContainer container, LayoutBook book)
+    /// <summary>The printable's second page, as in the owner's tiger sample: a welcome, the name box, a note for grown-ups and
+    /// the licence. In black, so it can be printed without colour ink.</summary>
+    private static void WelcomePage(IContainer container, LayoutBook book, PrintableSize size, int pages)
     {
-        container.AlignMiddle().Column(col =>
+        var (words, own) = (book.Words, book.Printable);
+        container.PaddingHorizontal(0.25f, Unit.Inch).ScaleToFit().Column(col =>
         {
-            col.Spacing(14);
-            if (book.Logo is not null)
+            col.Spacing(9);
+            GreyLogo(col, book, 1.35f);
+            col.Item().AlignCenter().Text(words.WelcomeHeading).FontSize(28).Bold().AlignCenter();
+            col.Item().AlignCenter().Text(own.Hello ?? book.Title).FontSize(14).Bold().AlignCenter();
+            if ((own.Welcome ?? WelcomeLine(book)) is { Length: > 0 } line)
             {
-                col.Item().AlignCenter().Height(book.LogoCutOut ? 2.1f : 1.2f, Unit.Inch).Image(book.Logo).FitArea();
+                col.Item().PaddingTop(6).AlignCenter().Text(line).FontSize(13).LineHeight(1.35f).AlignCenter();
             }
 
-            col.Item().PaddingTop(6).AlignCenter().Text(book.Words.WelcomeHeading).FontFamily(TitleFont, TamilFont).Bold().FontSize(38).FontColor(book.CoverColour).AlignCenter();
-            col.Item().AlignCenter().Text(book.Title).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(24).FontColor(Ink).AlignCenter();
-            if (!string.IsNullOrWhiteSpace(book.Subtitle))
+            col.Item().PaddingTop(4).Border(1.2f).BorderColor(Black).CornerRadius(12).PaddingVertical(10).PaddingHorizontal(28).Column(name =>
             {
-                col.Item().AlignCenter().Text(book.Subtitle).FontSize(14).FontColor("#5C5870").AlignCenter();
-            }
+                name.Item().AlignCenter().Text(words.BelongsTo.TrimEnd(':') + ":").FontSize(13).Bold();
+                name.Item().Height(30).BorderBottom(1.2f).BorderColor(Black);
+            });
 
-            var line = WelcomeLine(book);
-            if (!string.IsNullOrWhiteSpace(line))
+            col.Item().PaddingTop(6).Text(words.NoteHeading).FontSize(15).Bold();
+            var tips = new[] { Fill(words.PrintTip), book.Examples.Count > 0 ? null : Fill(words.InkTip), own.Note };
+            foreach (var tip in tips.Where(t => !string.IsNullOrWhiteSpace(t)))
             {
-                col.Item().PaddingTop(8).PaddingHorizontal(0.4f, Unit.Inch).Background(FactPaper).Border(1.5f).BorderColor(Sun).CornerRadius(18)
-                    .PaddingVertical(14).PaddingHorizontal(20).Text(line).FontSize(15).LineHeight(1.35f).FontColor(Ink).AlignCenter();
-            }
-
-            col.Item().PaddingTop(22).PaddingHorizontal(0.4f, Unit.Inch)
-                .Border(2).BorderColor(book.CoverColour).CornerRadius(18).Padding(22).Column(name =>
+                col.Item().PaddingLeft(6).Row(row =>
                 {
-                    name.Spacing(18);
-                    name.Item().AlignCenter().Text(book.Words.BelongsTo).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(20).FontColor(book.CoverColour);
-                    name.Item().PaddingHorizontal(30).Height(28).BorderBottom(1.5f).BorderColor(SoftLine);
+                    row.ConstantItem(14).Text("•").FontSize(11).Bold();
+                    row.RelativeItem().Text(tip).FontSize(11).LineHeight(1.25f);
                 });
-
-            if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
-            {
-                col.Item().PaddingTop(10).AlignCenter().Text(book.Words.BrandTagline).FontFamily(TitleFont, TamilFont).SemiBold().FontSize(13).FontColor(book.CoverColour);
             }
+
+            col.Item().PaddingTop(4).LineHorizontal(1).LineColor(Black);
+            col.Item().Text(words.LicenceHeading).FontSize(13).Bold();
+            foreach (var part in (string[])[$"© {book.Year} {book.PenName}. All rights reserved.", .. PrintableWords.Lines(Fill(words.PrintableLicence)), Statement(book)])
+            {
+                col.Item().Text(part).FontSize(10).LineHeight(1.25f);
+            }
+
+            Tagline(col, book);
         });
+
+        string Fill(string text) => text.Replace("{paper}", size.Name, StringComparison.Ordinal)
+            .Replace("{last}", pages.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{website}", book.Words.Website, StringComparison.Ordinal);
+    }
+
+    /// <summary>The certificate at the end of a children's printable, with the book's own title for the child.</summary>
+    private static void CertificatePage(IContainer container, LayoutBook book)
+    {
+        var (words, own) = (book.Words, book.Printable);
+        // A puzzle or a step sheet says nothing on a certificate; a drawing does.
+        var picture = !book.Activity && book.Steps is null;
+        container.Border(1.6f).BorderColor(Black).CornerRadius(18).Padding(5).Border(0.8f).BorderColor(Black).CornerRadius(14)
+            .PaddingVertical(0.2f, Unit.Inch).PaddingHorizontal(0.45f, Unit.Inch).Decoration(page =>
+            {
+                page.Before().MaxHeight(5.6f, Unit.Inch).ScaleToFit().Column(col =>
+                {
+                    col.Spacing(10);
+                    GreyLogo(col, book, 1.45f);
+                    col.Item().AlignCenter().Text(words.CertificateHeading).FontSize(13).Bold().AlignCenter();
+                    col.Item().AlignCenter().Text(own.Award ?? words.ClosingHeading).FontSize(28).Bold().AlignCenter();
+                    col.Item().AlignCenter().Text(words.CertificateLine).FontSize(13).AlignCenter();
+                    col.Item().Height(36).BorderBottom(1.2f).BorderColor(Black);
+                    col.Item().PaddingTop(4).AlignCenter().Text(words.AwardLine.Replace("{pages}", PagesText(book), StringComparison.Ordinal)).FontSize(13).Bold().AlignCenter();
+                    col.Item().AlignCenter().Text(own.Learned ?? book.Title).FontSize(13).AlignCenter();
+                });
+                page.Content().PaddingVertical(14).AlignCenter().AlignMiddle().Element(e =>
+                {
+                    if (picture)
+                    {
+                        e.MaxWidth(3f, Unit.Inch).Image(book.Drawings[Math.Clamp(book.CoverIndex, 0, book.Drawings.Count - 1)]).FitArea();
+                    }
+                });
+                page.After().MaxHeight(2f, Unit.Inch).ScaleToFit().Column(col =>
+                {
+                    if (own.Cheer is { } cheer)
+                    {
+                        col.Item().AlignCenter().Text(cheer.ToUpperInvariant()).FontSize(13).Bold().AlignCenter();
+                    }
+
+                    col.Item().PaddingTop(34).Row(row =>
+                    {
+                        row.Spacing(1.4f, Unit.Inch);
+                        foreach (var label in (string[])["Date", "Parent / Teacher"])
+                        {
+                            row.RelativeItem().BorderTop(1.2f).BorderColor(Black).PaddingTop(6).AlignCenter().Text(label).FontSize(10);
+                        }
+                    });
+                });
+            });
+    }
+
+    /// <summary>The printable's last page: goodbye, the child's promise, where to find more, and the sources of the facts.</summary>
+    private static void GoodbyePage(IContainer container, LayoutBook book)
+    {
+        var (words, own) = (book.Words, book.Printable);
+        var children = !GrownUps.Are(book.AgeRange);
+        container.PaddingHorizontal(0.45f, Unit.Inch).ScaleToFit().Column(col =>
+        {
+            col.Spacing(10);
+            GreyLogo(col, book, 1.45f);
+            col.Item().AlignCenter().Text(words.FarewellHeading).FontSize(25).Bold().AlignCenter();
+            if (children && book.WithHeroes && !string.IsNullOrWhiteSpace(words.FarewellHug))
+            {
+                col.Item().AlignCenter().Text(words.FarewellHug).FontSize(15).Bold().AlignCenter();
+            }
+
+            col.Item().PaddingTop(4).AlignCenter().Text(own.Farewell ?? words.FarewellLine).FontSize(13).LineHeight(1.35f).AlignCenter();
+            if (children && own.Promise is not null)
+            {
+                col.Item().PaddingTop(4).Border(1.2f).BorderColor(Black).CornerRadius(12).PaddingVertical(10).PaddingHorizontal(16).Column(promise =>
+                {
+                    promise.Spacing(4);
+                    if (own.PromiseHeading is { } heading)
+                    {
+                        promise.Item().PaddingBottom(4).AlignCenter().Text(heading).FontSize(14).Bold().AlignCenter();
+                    }
+
+                    foreach (var line in PrintableWords.Lines(own.Promise))
+                    {
+                        promise.Item().AlignCenter().Text(line).FontSize(11.5f).AlignCenter();
+                    }
+                });
+            }
+
+            if (words.Website.Length > 0)
+            {
+                col.Item().PaddingTop(12).AlignCenter().Text(words.MoreHeading).FontSize(15).Bold().AlignCenter();
+                col.Item().AlignCenter().Width(1.35f, Unit.Inch).Image(QrCode.Png("https://" + words.Website)).FitWidth();
+                col.Item().AlignCenter().Text(words.Website).FontSize(13).Bold();
+                foreach (var line in PrintableWords.Lines(words.SocialLines))
+                {
+                    col.Item().AlignCenter().Text(line).FontSize(10.5f);
+                }
+            }
+
+            if (own.Sources is not null)
+            {
+                col.Item().PaddingTop(4).LineHorizontal(1).LineColor(Black);
+                col.Item().Text(words.SourcesHeading).FontSize(11).Bold();
+                foreach (var line in PrintableWords.Lines(own.Sources))
+                {
+                    col.Item().Text(line).FontSize(9);
+                }
+            }
+
+            Tagline(col, book);
+        });
+    }
+
+    private static void GreyLogo(ColumnDescriptor col, LayoutBook book, float height)
+    {
+        if (book.Logo is not null)
+        {
+            col.Item().AlignCenter().Height(book.LogoCutOut ? height : height * 0.65f, Unit.Inch).Image(ColourPicture.Grey(book.Logo)).FitArea();
+        }
+    }
+
+    private static void Tagline(ColumnDescriptor col, LayoutBook book)
+    {
+        if (!string.IsNullOrWhiteSpace(book.Words.BrandTagline))
+        {
+            col.Item().PaddingTop(4).AlignCenter().Text(book.Words.BrandTagline).FontSize(11).Bold().AlignCenter();
+        }
     }
 
     /// <summary>The welcome page's line with the number of pictures filled in.</summary>
@@ -479,7 +679,7 @@ public static class ColouringBookLayout
 
     /// <summary>A drawing page: the heading on top, the drawing in a rounded frame, and the fact in a soft box
     /// with a tab label underneath. Pages without a heading or fact give the drawing all the room.</summary>
-    private static void DrawingPage(IContainer container, LayoutBook book, int index, float framePadding)
+    private static void DrawingPage(IContainer container, LayoutBook book, int index, float framePadding, bool printable = false)
     {
         var (drawing, words) = (book.Drawings[index], book.PageAt(index));
         if (book.Examples.Count > 0)
@@ -500,7 +700,13 @@ public static class ColouringBookLayout
             return;
         }
 
-        container.Decoration(d =>
+        if (printable)
+        {
+            PrintableDrawing(container, book, drawing, words);
+            return;
+        }
+
+        container.AlignCenter().Decoration(d =>
         {
             if (words.Heading is { } heading)
             {
@@ -523,6 +729,27 @@ public static class ColouringBookLayout
             }
         });
     }
+
+    /// <summary>A drawing in the printable, as in the owner's tiger sample: a black heading, the drawing without a frame, and the
+    /// fact in a plain box across the page. No colour ink is needed.</summary>
+    private static void PrintableDrawing(IContainer container, LayoutBook book, byte[] drawing, LayoutPage words) => container.Decoration(d =>
+    {
+        if (words.Heading is { } heading)
+        {
+            d.Before().PaddingBottom(8).AlignCenter().Text(heading).FontSize(heading.Length <= 40 ? 22 : 17).Bold().FontColor(Black).AlignCenter();
+        }
+
+        d.Content().ExtendHorizontal().AlignCenter().AlignMiddle().Image(drawing).FitArea();
+        if (words.Fact is { } fact)
+        {
+            d.After().PaddingTop(10).PaddingHorizontal(4).Border(1).BorderColor(Black).CornerRadius(10).PaddingVertical(9).PaddingHorizontal(13).Column(box =>
+            {
+                box.Spacing(4);
+                box.Item().Text(book.Words.FactHeading.ToUpperInvariant()).FontSize(9.5f).Bold().FontColor(Black);
+                box.Item().Text(fact).FontSize(12.5f).LineHeight(1.25f).FontColor(Black);
+            });
+        }
+    });
 
     /// <summary>A page to colour with its example: the small finished picture at the top right, beside the page's name, the
     /// colour guide and the fact, and the drawing to colour across the rest of the page. Each page's name has its own colour.</summary>

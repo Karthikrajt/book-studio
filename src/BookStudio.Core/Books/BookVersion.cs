@@ -49,6 +49,12 @@ public sealed class BookVersion
 
     public const int MaxHelpsKidsLength = 600;
 
+    /// <summary>This book's own words on the printable's welcome page, certificate and goodbye page
+    /// (<see cref="PrintableWords"/>) as JSON. Null prints the general wording of Settings.</summary>
+    public string? PrintableWordsJson { get; set; }
+
+    public PrintableWords PrintableWords => PrintableWords.Parse(PrintableWordsJson);
+
     /// <summary>The full-colour front-cover picture, when one was made.</summary>
     public Guid? CoverArtAssetId { get; set; }
 
@@ -128,6 +134,7 @@ public sealed class BookVersion
         Hero = Hero,
         VisualBibleJson = VisualBibleJson,
         HelpsKids = HelpsKids,
+        PrintableWordsJson = PrintableWordsJson,
         CoverArtAssetId = CoverArtAssetId,
         StoryChartAssetId = StoryChartAssetId,
         StoryChartApprovedAt = StoryChartApprovedAt,
