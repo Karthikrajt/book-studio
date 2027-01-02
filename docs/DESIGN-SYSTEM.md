@@ -44,6 +44,8 @@ Fredoka (600) for titles, buttons, labels and menus; Nunito (500 to 800) for eve
 | `.tabs` / `.tab` | Filters, and the neighbours of a page (`NavItem.Pages`). The chosen one has the colour of its part. |
 | `.jobs` / `.job` + `.tile` | Rows that lead somewhere: a coloured tile with an icon, a name, a short line. Used on Ideas and Settings. |
 | `.kinds` / `.kind` + `BookKindPicture` | Choose one kind of book: a tile with a small page of it and its name; the chosen one is mint with a tick. Used on New book. The list is in `BookKinds`. |
+| `.folds` / `.fold` + `.fold-note` | What is looked up now and then: closed cards, each with a short word about what is in it. Used on the book page. |
+| `.next-card-yours` | The one thing that waits for the owner. Without it the card only says what the app is doing. |
 | `.front` | The greeting at the top of Today, kept low so that the waiting books start on the first screen. |
 | `KeyFacts` | Three numbers side by side at the top of the approval pages. Amber when the owner should look first. |
 | `DecisionBar` and `ChangeIt` | The bottom bar of the three approval pages: "Change it" beside the one main button. "Change it" opens one card with every way to change or reject. |
