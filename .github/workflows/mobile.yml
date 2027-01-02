@@ -80,6 +80,10 @@ jobs:
           echo no | "$tools/avdmanager" create avd --force -n phone -k "$IMAGE" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Open the finished app
+        run: |
+          flutter build apk --release --target-platform android-x64 --dart-define=SERVER=http://127.0.0.1:8099
+          tool/check_launch.sh build/app/outputs/flutter-apk/app-release.apk
       - run: flutter test integration_test --dart-define=SERVER=http://127.0.0.1:8099
       - if: failure()
         run: |
