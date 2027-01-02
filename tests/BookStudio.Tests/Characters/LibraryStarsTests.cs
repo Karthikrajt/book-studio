@@ -204,6 +204,10 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
 
         const string allowed = "Cinderella and Puss in Boots come from old tales";
         Assert.All(models.Texts.Where(t => t.PromptKey == "check.text-safety"), t => Assert.Contains(allowed, t.Prompt));
+
+        // Ganesha's parents and brother belong to his tale: recognising them is no safety problem, but an owned character still is.
+        Assert.All(models.Texts.Where(t => t.PromptKey == "check.text-safety"), t => Assert.Contains("such as a god's or hero's father, mother, brother", t.Prompt));
+        Assert.All(models.Texts.Where(t => t.PromptKey == "check.text-safety"), t => Assert.Contains("above all none that somebody owns", t.Prompt));
         Assert.All(models.Checks.Where(c => c.PromptKey == check || c.PromptKey == "colouring.cover-check"), c => Assert.Contains(allowed, c.Question));
         Assert.Contains(models.Checks, c => c.PromptKey == check);
         Assert.All(models.Images, i => Assert.Contains(allowed, i.Prompt));

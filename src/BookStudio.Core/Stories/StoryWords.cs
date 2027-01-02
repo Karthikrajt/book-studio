@@ -82,6 +82,13 @@ public static class StoryWords
             return $"page {page.Number} has an empty line";
         }
 
+        // A name in front of the words would be printed in the bubble, and may not be that of its speaker.
+        if (ComicPageSpec.Parse(page.Text) is not null && Lines(page) is var old
+            && lines.Where((l, i) => ComicRules.Label(l) is not null && ComicRules.Label(old.ElementAtOrDefault(i)) is null).FirstOrDefault() is { } labelled)
+        {
+            return $"page {page.Number}: a line starts with the label \"{ComicRules.Label(labelled)}:\"; write only the words, those of the speaker in its brackets";
+        }
+
         var now = Lines(page).Count;
         return page.StoryNumber is null && lines.Count != now ? $"page {page.Number} must keep exactly {now} line(s), not {lines.Count}" : null;
     }

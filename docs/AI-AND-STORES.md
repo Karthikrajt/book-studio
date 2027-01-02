@@ -121,7 +121,7 @@ the prompt `anime.style`. Dishu and Ruva are not in these books. It adds no AI c
 
 Picture story books and comics can star up to four characters of old tales, chosen under Ideas → Character library. Only
 characters marked ready to use can be chosen. The writer, the pictures and the checks are told who they are with the prompts
-`library.story-rules` and `library.allowed`. A colouring (also with example) or how to draw book can have up to 30 (choose them with the plus button in the
+`library.story-rules` and `library.allowed`; the other figures of the same tale, such as Ganesha's parents, are allowed too. A colouring (also with example) or how to draw book can have up to 30 (choose them with the plus button in the
 library): the app shares the pages between them, and the prompts `library.draw-plan` and `library.colouring-plan` ask the AI only for the poses and words. When a drawing book's idea names a well-known character that is not in the book, Gate 1 offers to put it in. A drawing that copies a film's or studio's design still fails the picture check.
 The characters are in `data/character-library`, where the README says how to correct one.
 
