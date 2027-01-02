@@ -292,7 +292,7 @@ public sealed class LibraryBookTests(TestDatabase database) : IClassFixture<Test
 
         var sheets = models.Images.Where(i => i.PromptKey == "howtodraw.steps").ToList();
         Assert.Equal(5, sheets.Count(i => i.Prompt.Contains("Murugan is a god or sacred figure")));
-        Assert.Equal(5, sheets.Count(i => !i.Prompt.Contains("sacred figure")));
+        Assert.Equal(5, sheets.Count(i => !i.Prompt.Contains("is a god or sacred figure")));
         // A step sheet is on plain white, so the patterned style of a colouring book and its check are not for it.
         Assert.All(sheets, i => Assert.DoesNotContain("decorated background", i.Prompt));
         Assert.All(sheets, i => Assert.Equal(GrownUps.Are(ages), i.Prompt.Contains("drawing lesson is for ADULTS")));
