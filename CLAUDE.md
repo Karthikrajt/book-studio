@@ -121,6 +121,7 @@ deploy/                        VPS setup script, systemd units, nginx config
    names in the Emblems and Names Act (Gandhi, Nehru, Shivaji) are never used. A story is held until its words match the ticked facts or the owner confirms them.
    A second exception (the owner's decision of 2026-12-26): a story book, comic or (from 2026-12-28) colouring (also with example) or how to draw book may star **characters of old tales** from the character
    library (`data/character-library`), only those marked ready to use. Folk-tale heroes who were real people (Birbal, Tenali Raman) are allowed.
+   The other figures of the same tale, such as Ganesha's parents and brother, may be in it beside them (2027-01-02).
    Every drawing is a new design, never a copy of a film's or studio's look.
    A third exception (the owner's wish of 2026-12-28): a **colouring book** (also with example) may show **great people of the past** from the thing
    library (`data/thing-library`), only those who died more than 60 years ago. Never on the cover, never in stories or how to draw books. The Indian

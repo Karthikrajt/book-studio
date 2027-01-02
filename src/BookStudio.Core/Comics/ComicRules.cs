@@ -1,10 +1,11 @@
+using System.Text.RegularExpressions;
 using BookStudio.Core.Books;
 
 namespace BookStudio.Core.Comics;
 
 /// <summary>The rules of comic story books (Phase 22): page counts, word limits by age, the cast, the print size
 /// and where bubbles may go.</summary>
-public static class ComicRules
+public static partial class ComicRules
 {
     public const int MinPages = 12;
     public const int MaxPages = 24;
@@ -196,6 +197,32 @@ public static class ComicRules
             Detail = silent.Count == 0 ? $"{string.Join(" and ", heroNames)} both speak" : $"Never speaks: {string.Join(", ", silent)}",
         };
     }
+
+    /// <summary>What stands before a colon at the start of a bubble or caption, such as "Mother" in "Mother: Come here!", in any
+    /// script; null when there is nothing. At most three words, so a sentence with a colon is not one.</summary>
+    public static string? Label(string? words) => LabelInFront().Match(words ?? "") is { Success: true } match ? match.Groups["label"].Value : null;
+
+    /// <summary>The comic without the speakers' names that the AI wrote in front of their words: the app already knows who
+    /// speaks, and the name would be printed in the bubble. A label is a name when it is the speaker's own or stands in front of
+    /// three lines or more, so "Look: a mango!" stays.</summary>
+    public static List<ComicPageSpec> WithoutLabels(IReadOnlyList<ComicPageSpec> pages)
+    {
+        var often = pages.SelectMany(p => p.AllWords()).Select(Label).OfType<string>().GroupBy(l => l, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() >= 3).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string Clean(string words, string? speaker) =>
+            Label(words) is { } label && (often.Contains(label) || label.Equals(speaker?.Trim(), StringComparison.OrdinalIgnoreCase)) ? LabelInFront().Replace(words, "") : words;
+        return [.. pages.Select(page => page with
+        {
+            Panels = [.. page.Panels.Select(p => p with
+            {
+                Narration = p.Narration is { } narration ? Clean(narration, null) : null,
+                Bubbles = [.. p.Bubbles.Select(b => b with { Words = Clean(b.Words, b.Speaker) })],
+            })],
+        })];
+    }
+
+    [GeneratedRegex(@"^\s*[\[(]?(?<label>[\p{L}][\p{L}\p{M}.'’-]*(?: [\p{L}][\p{L}\p{M}.'’-]*){0,2})[\])]?\s*[:：]\s*(?=\S)", RegexOptions.CultureInvariant)]
+    private static partial Regex LabelInFront();
 
     /// <summary>"left", "centre" or "right"; anything else is "centre".</summary>
     public static string Side(string? value) => value?.Trim().ToLowerInvariant() switch

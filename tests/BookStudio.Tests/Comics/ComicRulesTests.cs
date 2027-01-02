@@ -15,6 +15,28 @@ public sealed class ComicRulesTests
         Bubbles = [new ComicBubble { Speaker = speaker, Words = words }],
     };
 
+    [Fact]
+    public void Names_in_front_of_the_words_are_taken_out_of_a_new_script()
+    {
+        var clean = ComicRules.WithoutLabels([
+            Page(Panel("அம்மா: வா, கணேசா!", "Mother"), Panel("Ganesha: My bowl!", "Ganesha", "அம்மா: The sun rose.")),
+            Page(Panel("[அம்மா]: நல்லது!", "Mother"), Panel("Look: a mango!", "Ganesha"), Panel("It is 5: 30 now", "Ganesha")),
+        ]);
+
+        Assert.Equal(["வா, கணேசா!", "The sun rose.", "My bowl!"], clean[0].AllWords());
+        Assert.Equal(["நல்லது!", "Look: a mango!", "It is 5: 30 now"], clean[1].AllWords());
+        Assert.Equal("Mother", clean[0].Panels[0].Bubbles[0].Speaker);
+    }
+
+    [Fact]
+    public void An_improved_line_may_not_bring_a_speakers_name_of_its_own()
+    {
+        var page = new Page { Number = 3, Text = Page(Panel("Come here!", "Mother", "Evening: the sun sets.")).ToJson() };
+
+        Assert.Contains("\"தம்பி:\"", BookStudio.Core.Stories.StoryWords.Problem(page, ["Evening: the sky is red.", "தம்பி: நான் வந்தேன்!"]));
+        Assert.Null(BookStudio.Core.Stories.StoryWords.Problem(page, ["Evening: the sky is red.", "வா, கணேசா!"]));
+    }
+
     [Theory]
     [InlineData(ComicLayouts.ThreeRows, 3)]
     [InlineData(ComicLayouts.BigTop, 3)]
