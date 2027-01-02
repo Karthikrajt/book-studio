@@ -391,6 +391,9 @@ namespace BookStudio.Infrastructure.Data.Migrations
                     b.Property<string>("PrintablePdfPath")
                         .HasColumnType("text");
 
+                    b.Property<string>("PrintableWordsJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset?>("StoryChartApprovedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -538,8 +538,10 @@ public sealed partial class StoryGenerator(
             CoverColours.For(version.CoverColour, book.Title),
             logo,
             coverIndex,
-            options.Texts with { CoverLabel = collection ? storyTexts.CollectionLabel : storyTexts.CoverLabel, BackBadge = storyTexts.BackBadge })
+            storyTexts.On(options.Texts, collection ? storyTexts.CollectionLabel : storyTexts.CoverLabel, collection ? $"{version.StoryParts.Count(s => version.Pages.Any(p => p.StoryNumber == s.Number && p.ImageAssetId is not null))} stories" : "{count} story pages"))
         {
+            Printable = version.PrintableWords,
+            WithHeroes = !book.KiteSquad && options.HeroesFor(book).Length > 0,
             CoverArt = coverArt,
             BackBullets = helps.ToList(),
             FullPicture = options.FullPictureCover,
@@ -566,7 +568,7 @@ public sealed partial class StoryGenerator(
         // laid out on that paper.
         foreach (var size in PrintableSize.All)
         {
-            var paper = story with { Paper = size, FrontCover = front };
+            var paper = story with { Paper = size, Cover = cover, FrontCover = front };
             var printable = collection
                 ? StoryBookLayout.CollectionInterior(paper, CollectionStories(version, pages, options.KindFor(book.StoryKind).Closing))
                 : StoryBookLayout.Interior(paper);

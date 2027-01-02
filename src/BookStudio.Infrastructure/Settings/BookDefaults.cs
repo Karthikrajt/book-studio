@@ -106,7 +106,7 @@ public sealed record BookDefaults
     /// wording where they still had the old starting value. Null for settings saved before this was added.</summary>
     public int? Revision { get; set; }
 
-    public const int CurrentRevision = 3;
+    public const int CurrentRevision = 4;
     public int PageCount { get; set; } = 30;
 
     public decimal KdpPaperbackPriceUsd { get; set; } = 6.99m;
@@ -164,7 +164,7 @@ public sealed record BookDefaults
     public List<string> QuickPromptsFor(BookStudio.Core.Books.BookType type) =>
         BookStudio.Core.Books.BookTypes.IsStory(type) ? StoryQuickPrompts : QuickPrompts;
 
-    /// <summary>Print the page name as a heading above each drawing, as in "Colour the Busy Bee!".</summary>
+    /// <summary>Print the page name as a heading above each drawing, as in "Tiger on a Big Rock".</summary>
     public bool ShowPageNames { get; set; } = true;
 
     /// <summary>Print the page's fact in a "Did you know?" box under each drawing.</summary>
@@ -377,6 +377,26 @@ public sealed record StoryTexts
     /// <summary>The small line under those facts.</summary>
     public string FactsNote { get; set; } = "Dishu, Ruva, their grandparents and their talk are made up. The facts above are true.";
 
+    // ---- The printable PDF of a story book or comic (specs/086-printable-look) ----
+
+    public string WelcomeHeading { get; set; } = "Welcome, Little Reader!";
+
+    /// <summary>The title on the certificate, when the book has none of its own.</summary>
+    public string Award { get; set; } = "Super Story Star";
+
+    /// <summary>{pages} is the number of pages or stories, in words.</summary>
+    public string AwardLine { get; set; } = "for reading all {pages}";
+
+    public string FarewellLine { get; set; } = "Thank you for reading with us! Keep asking questions and keep telling stories.";
+
+    /// <summary>The general words of every book with a story's own in place of the colouring ones. The pages are in colour, so the
+    /// tip about black-and-white printing is left out.</summary>
+    public BookTexts On(BookTexts texts, string coverLabel, string pagesLabel) => texts with
+    {
+        CoverLabel = coverLabel, BackBadge = BackBadge, PagesLabel = pagesLabel, InkTip = "", WelcomeHeading = WelcomeHeading, WelcomeLine = Dedication,
+        ClosingHeading = Award, AwardLine = AwardLine, FarewellLine = FarewellLine,
+    };
+
     /// <summary>The wording inside a book in another language: in a Tamil book every line the owner left as it was is
     /// printed in Tamil. A line the owner wrote stays as written.</summary>
     public StoryTexts For(string? language)
@@ -401,7 +421,7 @@ public sealed record StoryTexts
         };
     }
 
-    public IEnumerable<string> All => [CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading, FactsHeading, FactsNote];
+    public IEnumerable<string> All => [WelcomeHeading, Award, AwardLine, FarewellLine, CoverLabel, Dedication, MeetHeading, TheEnd, TalkHeading, HelpsHeading, BackBadge, CollectionLabel, ContentsHeading, ComicLabel, MakeYourOwnHeading, FactsHeading, FactsNote];
 
     public string? Problem() => All.Any(t => t is null || t.Length > 200) ? "Each piece of story-book wording can be up to 200 characters." : null;
 }
@@ -497,10 +517,55 @@ public sealed record BookTexts
     public string ClosingHeading { get; set; } = "Well done!";
     public string ClosingLine { get; set; } = "You coloured every page of";
     public string AwardedTo { get; set; } = "Awarded to";
-    public string PrintableLicence { get; set; } = "For personal use only: print as many copies as you like for your family or classroom; please don't resell or share the file.";
+    public string PrintableLicence { get; set; } = "This PDF is licensed for personal, household or single-classroom educational use. You may print copies for your household or your own classroom.\nDo not resell, redistribute, forward, publicly upload or commercially reproduce this PDF or its illustrations without permission. For school-wide or commercial use, contact us via {website}.";
+
+    /// <summary>The starting licence before the owner's tiger sample (revision 4).</summary>
+    public const string FirstPrintableLicence = "For personal use only: print as many copies as you like for your family or classroom; please don't resell or share the file.";
+
+    // ---- The printable PDF, after the owner's tiger sample (specs/086-printable-look) ----
+
+    /// <summary>The shop's address, in the foot of every printable page and as the QR code on the last one.</summary>
+    public string Website { get; set; } = "dhiruvs.in";
+
+    /// <summary>The pages a book has, on its cover and certificate. {count} is their number.</summary>
+    public string PagesLabel { get; set; } = "{count} colouring pages";
+
+    public string NoteHeading { get; set; } = "A little note for grown-ups";
+
+    /// <summary>{paper} is the paper's name.</summary>
+    public string PrintTip { get; set; } = "Print on {paper} paper using Actual Size (100%), or Fit if your printer crops the edges.";
+
+    /// <summary>{last} is the last page's number. Left out when the pages are in colour.</summary>
+    public string InkTip { get; set; } = "Print single-sided; use black-and-white mode for pages 2–{last}. Skip the cover to save colour ink.";
+
+    public string LicenceHeading { get; set; } = "Your digital download licence";
+
+    public string CertificateHeading { get; set; } = "CERTIFICATE OF COMPLETION";
+
+    public string CertificateLine { get; set; } = "This certificate is proudly awarded to";
+
+    /// <summary>{pages} is <see cref="PagesLabel"/>, filled in.</summary>
+    public string AwardLine { get; set; } = "for completing all {pages}";
+
+    public string FarewellHeading { get; set; } = "See You on Our Next Adventure!";
+
+    /// <summary>Only in books with the brand's heroes.</summary>
+    public string FarewellHug { get; set; } = "A big hug from Dishu & Ruva!";
+
+    public string FarewellLine { get; set; } = "You worked so carefully and learned so much. Keep asking questions and keep creating!";
+
+    public string MoreHeading { get; set; } = "Find more printable adventures";
+
+    /// <summary>The social-media names under the QR code, one line each.</summary>
+    public string SocialLines { get; set; } = "Instagram: @dhiruvsadventure\nFacebook: @dhiruvsadventure";
+
+    public string SourcesHeading { get; set; } = "For curious grown-ups: fact sources";
 
     /// <summary>The heading above each drawing. {name} is the page's name.</summary>
-    public string PageHeading { get; set; } = "Colour the {name}!";
+    public string PageHeading { get; set; } = "{name}";
+
+    /// <summary>The starting heading before the owner's tiger sample (revision 4).</summary>
+    public const string FirstPageHeading = "Colour the {name}!";
 
     public string FactHeading { get; set; } = "Did you know?";
 
@@ -586,14 +651,14 @@ public sealed record BookTexts
 
     /// <summary>The words for one book. A learning book has its own label and lines on top of the activity ones.</summary>
     public BookTexts For(Book book) => BookStudio.Core.Activities.MadeBook.Of(book) == BookStudio.Core.Activities.MadeBookKind.Learning
-        ? For(book.Type) with { CoverLabel = LearningCoverLabel, WelcomeLine = LearningWelcomeLine, ClosingLine = LearningClosingLine }
+        ? For(book.Type) with { CoverLabel = LearningCoverLabel, WelcomeLine = LearningWelcomeLine, ClosingLine = LearningClosingLine, PagesLabel = "{count} pages to write on" }
         : For(book.Type);
 
     /// <summary>The words for one kind of book: the "how to draw" ones in a how-to-draw book, the activity ones in an activity book.</summary>
     public BookTexts For(BookType type) => type switch
     {
-        BookType.HowToDraw => this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine },
-        BookType.Activity => this with { CoverLabel = ActivityCoverLabel, PageHeading = ActivityHeading, WelcomeLine = ActivityWelcomeLine, ClosingLine = ActivityClosingLine },
+        BookType.HowToDraw => this with { CoverLabel = DrawCoverLabel, PageHeading = DrawHeading, WelcomeLine = DrawWelcomeLine, ClosingLine = DrawClosingLine, PagesLabel = "{count} drawing lessons" },
+        BookType.Activity => this with { CoverLabel = ActivityCoverLabel, PageHeading = ActivityHeading, WelcomeLine = ActivityWelcomeLine, ClosingLine = ActivityClosingLine, PagesLabel = "{count} puzzles" },
         BookType.ColourByExample => this with { CoverLabel = ExampleCoverLabel, PageHeading = ExampleHeading, WelcomeLine = ExampleIntroLine },
         _ => this,
     };
@@ -608,10 +673,10 @@ public sealed record BookTexts
 
     /// <summary>The words for the readers of one book: a book for adults isn't addressed to children.</summary>
     public BookTexts ForReaders(string? ageRange) => GrownUps.Are(ageRange)
-        ? this with { WelcomeHeading = GrownUpWelcomeHeading, BackHeading = GrownUpBackHeading, BrandTagline = GrownUpTagline }
+        ? this with { WelcomeHeading = GrownUpWelcomeHeading, BackHeading = GrownUpBackHeading, BrandTagline = GrownUpTagline, NoteHeading = "Before you print", FarewellHeading = "Thank you!", FarewellLine = "We hope you enjoyed every page." }
         : this;
 
-    public IEnumerable<string> All => [GrownUpWelcomeHeading, GrownUpBackHeading, GrownUpTagline, CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, LearningCoverLabel, LearningWelcomeLine, LearningClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, GuideHeading, GuideColours, ExampleIntroLine, DrawOwnHeading];
+    public IEnumerable<string> All => [GrownUpWelcomeHeading, GrownUpBackHeading, GrownUpTagline, CoverLabel, BelongsTo, CopyrightNote, AboutBook, Tip, ColourTestHeading, ColourTestLine, BackHeading, BackBadge, FollowHeading, AuthorLabel, ClosingHeading, ClosingLine, AwardedTo, PrintableLicence, Website, PagesLabel, NoteHeading, PrintTip, InkTip, LicenceHeading, CertificateHeading, CertificateLine, AwardLine, FarewellHeading, FarewellHug, FarewellLine, MoreHeading, SocialLines, SourcesHeading, PageHeading, FactHeading, BrandTagline, WelcomeHeading, WelcomeLine, DrawCoverLabel, DrawHeading, TryHeading, TraceLine, DrawWelcomeLine, DrawClosingLine, ActivityCoverLabel, ActivityHeading, ActivityWelcomeLine, ActivityClosingLine, LearningCoverLabel, LearningWelcomeLine, LearningClosingLine, AnswersHeading, AnswerLabel, ColourWords, ExampleCoverLabel, ExampleHeading, GuideHeading, GuideColours, ExampleIntroLine, DrawOwnHeading];
 
     /// <summary>The page heading with the page's name filled in.</summary>
     public string HeadingFor(string name) => (PageHeading ?? "").Replace("{name}", name, StringComparison.Ordinal);
@@ -626,6 +691,11 @@ public sealed record BookTexts
         if (BrandTagline.Length > 80 || GrownUpTagline.Length > 80)
         {
             return "The company tagline can be up to 80 characters, so it fits on the cover.";
+        }
+
+        if (Website.Length > 0 && (Website.Length > 60 || Website.Contains("//", StringComparison.Ordinal) || !Uri.TryCreate("https://" + Website, UriKind.Absolute, out _)))
+        {
+            return "Write the website without https://, such as dhiruvs.in, in up to 60 characters. Empty prints none.";
         }
 
         if (!DrawHeading.Contains("{name}", StringComparison.Ordinal))
@@ -685,6 +755,16 @@ public sealed class BookDefaultsStore(AppSettings settings, IOptions<BookStudioO
 
                     // Revision 3: the starting heroes' description, unchanged by the owner, gets the clearer one.
                     var heroes = value.Revision is null or < 3 && value.Heroes == BookDefaults.FirstHeroes ? BookDefaults.DefaultHeroes : value.Heroes;
+
+                    // Revision 4: the same for the page heading and the licence that the owner's tiger sample replaced.
+                    if (value.Revision is null or < 4)
+                    {
+                        texts = texts with
+                        {
+                            PageHeading = texts.PageHeading == BookTexts.FirstPageHeading ? new BookTexts().PageHeading : texts.PageHeading,
+                            PrintableLicence = texts.PrintableLicence == BookTexts.FirstPrintableLicence ? new BookTexts().PrintableLicence : texts.PrintableLicence,
+                        };
+                    }
 
                     return value with { PenName = penName, Heroes = heroes, Texts = texts, Disclosure = value.Disclosure ?? FromConfig().Disclosure };
                 }

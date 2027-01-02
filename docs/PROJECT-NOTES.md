@@ -151,6 +151,11 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
 - Notes give "passed with warnings": the owner reads them and decides. A failed safety check still can't be approved.
 - A page that the check named shows the reason where the owner changes the picture description.
 
+## 2 January 2027: the printable PDF looks like the owner's tiger sample
+
+- The owner sent the app's printable of the tiger book and a better one made by hand. Every printable now follows the better one (`specs/086-printable-look`).
+- Its pages use black only and Nunito, so customers need no colour ink. The KDP paperback keeps Fredoka and its colours.
+
 ## 2 January 2027: Tamil comics come out right
 
 - The owner's first Tamil comic had broken letters, words outside their bubbles, bubbles over faces and two pictures in one

@@ -354,7 +354,13 @@ public sealed class DraftEditor(
             helps = string.Join('\n', lines);
         }
 
-        if (safety.Check($"{title} {subtitle} {back} {helps}") is { Count: > 0 } problems)
+        var printable = edit.Printable?.Clean();
+        if (printable?.Problem() is { } tooLong)
+        {
+            throw new InvalidOperationException(tooLong);
+        }
+
+        if (safety.Check($"{title} {subtitle} {back} {helps} {(printable is null ? "" : string.Join(" ", printable.All.Select(w => w.Text)))}") is { Count: > 0 } problems)
         {
             throw new InvalidOperationException("That text can't be used in a children's book: " + string.Join("; ", problems));
         }
@@ -386,7 +392,8 @@ public sealed class DraftEditor(
             || artChanged
             || colour != CoverColours.For(current.CoverColour, book.Title)
             || (back is not null && back != currentBack)
-            || (helps is not null && helps != (current.HelpsKids ?? ""));
+            || (helps is not null && helps != (current.HelpsKids ?? ""))
+            || (printable is not null && printable != current.PrintableWords);
 
         var version = versionChanged ? NextVersion(book, current, "Cover changed by the owner") : current;
         if (title != book.Title)
@@ -423,6 +430,16 @@ public sealed class DraftEditor(
             {
                 Edit(book, version, null, "Back cover checklist", current.HelpsKids ?? "", helps, by, seconds);
                 version.HelpsKids = helps.Length == 0 ? null : helps;
+            }
+
+            if (printable is not null)
+            {
+                foreach (var ((name, before), (_, after)) in current.PrintableWords.All.Zip(printable.All).Where(w => w.First.Text != w.Second.Text))
+                {
+                    Edit(book, version, null, name, before ?? "", after ?? "", by, seconds);
+                }
+
+                version.PrintableWordsJson = printable.ToJson();
             }
 
             version.CoverPageNumber = edit.CoverPageNumber;
@@ -968,8 +985,9 @@ public sealed class DraftEditor(
 /// <summary>The cover fields the owner can change at Gate 2.</summary>
 /// <param name="CoverArtId">Which colour cover picture, when <paramref name="CoverPageNumber"/> is
 /// <see cref="BookVersion.CoverArtPage"/>. Null keeps the current one.</param>
+/// <param name="Printable">The printable's own words; null leaves them as they are.</param>
 /// <param name="HelpsKids">The back cover checklist, one line each; null leaves it as it is, empty uses the one in Settings.</param>
-public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour, Guid? CoverArtId = null, string? HelpsKids = null);
+public sealed record CoverEdit(string Title, string? Subtitle, string? BackCoverText, int CoverPageNumber, string CoverColour, Guid? CoverArtId = null, string? HelpsKids = null, PrintableWords? Printable = null);
 
 /// <summary>One drawing a page has had: the picture, why it was made, the description it was drawn for, its check
 /// results then, and whether it is on the page now.</summary>

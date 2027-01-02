@@ -60,6 +60,11 @@ public static class VersionDiff
             changes.Add("Cover changed");
         }
 
+        if (older.PrintableWordsJson != newer.PrintableWordsJson)
+        {
+            changes.Add("Words of the printable PDF changed");
+        }
+
         if (changes.Count == 0)
         {
             changes.Add("Same pages and cover");

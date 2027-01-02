@@ -164,6 +164,7 @@ public sealed partial class ColouringGenerator(
                 // The brand's own heroes, word for word, so every picture is drawn from the same description.
                 Hero = stars.Length > 0 ? Truncate(stars, BookVersion.MaxHeroLength) : plan.Hero is null ? null : Truncate(plan.Hero, BookVersion.MaxHeroLength),
                 HelpsKids = plan.Helps.Count == 0 ? null : Truncate(string.Join('\n', plan.Helps), BookVersion.MaxHelpsKidsLength),
+                PrintableWordsJson = safety.Check(string.Join(" ", plan.Printable.All.Select(w => w.Text))).Count == 0 ? plan.Printable.ToJson() : null,
                 BackCoverText = plan.Blurb is null ? null : Truncate(plan.Blurb, 1000),
                 Pages = plan.Pages.Select((p, i) => new Page
                 {
@@ -699,6 +700,8 @@ public sealed partial class ColouringGenerator(
             texts)
         {
             Pages = words,
+            Printable = version.PrintableWords,
+            WithHeroes = !book.KiteSquad && settings.HeroesFor(book).Length > 0,
             Activity = activityBook,
             Answers = answers,
             Steps = book.Type == BookType.HowToDraw
@@ -1230,7 +1233,7 @@ public sealed partial class ColouringGenerator(
         }
 
         // Book-level text: the title and subtitle must be safe too.
-        var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText} {version.HelpsKids}");
+        var titleProblems = safety.Check($"{book.Title} {book.Subtitle} {version.BackCoverText} {version.HelpsKids} {string.Join(" ", version.PrintableWords.All.Select(w => w.Text))}");
         if (titleProblems.Count > 0)
         {
             db.Alerts.Add(new Alert { Level = AlertLevel.Warning, BookId = book.Id, At = clock.GetUtcNow(), Message = $"Check the title of \"{book.Title}\": {string.Join("; ", titleProblems)}" });
@@ -1475,7 +1478,25 @@ public sealed partial class ColouringGenerator(
             .Where(h => h.Length <= 80)
             .Take(6)
             .ToList();
-        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), Text(node["blurb"]), pages) { Helps = helps };
+        return new PlannedBook(Text(node["title"]), Text(node["subtitle"]), Text(node["hero"]), Text(node["blurb"]), pages) { Helps = helps, Printable = Extras(node["extras"]) };
+    }
+
+    /// <summary>The words for the printable's welcome page, certificate and goodbye page. One that is too long is left out.
+    /// Sources are never taken from the AI.</summary>
+    private static PrintableWords Extras(JsonNode? node)
+    {
+        if (node is not JsonObject extras)
+        {
+            return new();
+        }
+
+        string? Of(string name) => Text(extras[name]) is { Length: <= PrintableWords.MaxLength } text ? text : null;
+        var promise = string.Join('\n', (extras["promise"] as JsonArray ?? []).Select(Text).OfType<string>().Take(3));
+        return new PrintableWords
+        {
+            Hello = Of("hello"), Welcome = Of("welcome"), Note = Of("note"), Award = Of("award"), Learned = Of("learned"), Cheer = Of("cheer"),
+            Farewell = Of("farewell"), PromiseHeading = Of("promiseHeading"), Promise = promise.Length is 0 or > PrintableWords.MaxLength ? null : promise,
+        }.Clean();
     }
 
     /// <summary>The title and subtitle that the AI gave with a page list, as they were saved with the book.</summary>
@@ -1534,6 +1555,8 @@ public sealed partial class ColouringGenerator(
     {
         /// <summary>What the book helps children with, for the back cover.</summary>
         public List<string> Helps { get; init; } = [];
+
+        public PrintableWords Printable { get; init; } = new();
     }
 
     internal static string Truncate(string text, int length) => text.Length <= length ? text : text[..length];

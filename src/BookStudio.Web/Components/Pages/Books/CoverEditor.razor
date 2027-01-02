@@ -198,6 +198,21 @@ else
                     </label>
                 </section>
 
+                <details class="card">
+                    <summary>Welcome, certificate and goodbye words</summary>
+                    <p class="small muted">Printed in the PDF that customers download and print. Empty prints the general words from <a href="settings?part=books">Settings</a>, or nothing.</p>
+                    <label class="field"><span>Under the welcome heading</span><input @bind="own.Hello" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)" /><span class="field-hint">Such as: Get ready for a ROAR-some adventure!</span></label>
+                    <label class="field"><span>Welcome text</span><textarea rows="3" @bind="own.Welcome" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)"></textarea></label>
+                    <label class="field"><span>Extra note for grown-ups</span><textarea rows="2" @bind="own.Note" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)"></textarea><span class="field-hint">Such as: Real tigers are wild animals, always watch from a safe distance.</span></label>
+                    <label class="field"><span>Title on the certificate</span><input @bind="own.Award" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)" /><span class="field-hint">Such as: Junior Tiger Explorer</span></label>
+                    <label class="field"><span>What else it is for</span><input @bind="own.Learned" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)" /><span class="field-hint">Such as: and discovering amazing facts about Bengal tigers!</span></label>
+                    <label class="field"><span>Cheer on the certificate</span><input @bind="own.Cheer" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)" /></label>
+                    <label class="field"><span>Goodbye text</span><textarea rows="3" @bind="own.Farewell" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)"></textarea></label>
+                    <label class="field"><span>Promise heading</span><input @bind="own.PromiseHeading" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)" /></label>
+                    <label class="field"><span>Promise</span><textarea rows="2" @bind="own.Promise" @bind:event="oninput" maxlength="300" disabled="@(!canEdit)"></textarea><span class="field-hint">One line each.</span></label>
+                    <label class="field"><span>Where the facts come from</span><textarea rows="4" @bind="own.Sources" @bind:event="oninput" maxlength="600" disabled="@(!canEdit)"></textarea><span class="field-hint">One line each, such as: WWF: Tiger facts. The AI never fills this in, so add only sources you looked at.</span></label>
+                </details>
+
                 <details class="card" open="@(failedChecks > 0)">
                     <summary>
                         <span>KDP cover check</span>
@@ -267,14 +282,41 @@ else
     private bool saving;
     private string authorName = "";
     private long stamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-    private (string, string?, string?, string, string, int, Guid?) saved;
+    private (string, string?, string?, string, string, int, Guid?, PrintableWords) saved;
+    private OwnWords own = new();
+
+    /// <summary>The form's copy of <see cref="PrintableWords"/>.</summary>
+    private sealed class OwnWords
+    {
+        public string? Hello { get; set; }
+        public string? Welcome { get; set; }
+        public string? Note { get; set; }
+        public string? Award { get; set; }
+        public string? Learned { get; set; }
+        public string? Cheer { get; set; }
+        public string? Farewell { get; set; }
+        public string? PromiseHeading { get; set; }
+        public string? Promise { get; set; }
+        public string? Sources { get; set; }
+
+        public static OwnWords From(PrintableWords w) => new()
+        {
+            Hello = w.Hello, Welcome = w.Welcome, Note = w.Note, Award = w.Award, Learned = w.Learned, Cheer = w.Cheer, Farewell = w.Farewell, PromiseHeading = w.PromiseHeading, Promise = w.Promise, Sources = w.Sources,
+        };
+
+        public PrintableWords Words() => new PrintableWords
+        {
+            Hello = Hello, Welcome = Welcome, Note = Note, Award = Award, Learned = Learned, Cheer = Cheer, Farewell = Farewell, PromiseHeading = PromiseHeading, Promise = Promise, Sources = Sources,
+        }.Clean();
+    }
+
     private string ReviewHref => $"books/{Id}/review";
 
     /// <summary>The form differs from what was last loaded or saved.</summary>
     private bool Dirty => saved != Snapshot();
 
-    private (string, string?, string?, string, string, int, Guid?) Snapshot() =>
-        (title.Trim(), (subtitle ?? "").Trim(), (backText ?? "").Trim(), helpsText.Trim(), colour, coverPage, coverPage == BookVersion.CoverArtPage ? coverArtId : null);
+    private (string, string?, string?, string, string, int, Guid?, PrintableWords) Snapshot() =>
+        (title.Trim(), (subtitle ?? "").Trim(), (backText ?? "").Trim(), helpsText.Trim(), colour, coverPage, coverPage == BookVersion.CoverArtPage ? coverArtId : null, own.Words());
     private string? wish;
     private bool hasLogo;
     private DateTimeOffset openedAt = DateTimeOffset.UtcNow;
@@ -290,6 +332,7 @@ else
             var defaults = await defaultsScope.ServiceProvider.GetRequiredService<BookDefaultsStore>().GetAsync();
             backText = version.BackCoverText ?? defaults.BackCoverText(version.Pages.Count, book.Theme, book.AgeRange);
             helpsText = version.HelpsKids ?? "";
+            own = OwnWords.From(version.PrintableWords);
             colour = CoverColours.For(version.CoverColour, book.Title);
             coverPage = DraftEditor.CoverNumber(version);
             coverArtId = version.CoverArtAssetId;
@@ -343,7 +386,7 @@ else
     {
         var by = await UserNameAsync();
         var seconds = (int)Math.Min(3600, (DateTimeOffset.UtcNow - openedAt).TotalSeconds);
-        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour, coverPage == BookVersion.CoverArtPage ? coverArtId : null, helpsText);
+        var edit = new CoverEdit(title, subtitle, backText, coverPage, colour, coverPage == BookVersion.CoverArtPage ? coverArtId : null, helpsText, own.Words());
         saving = true;
         if (await ActAsync(sp => sp.GetRequiredService<DraftEditor>().SaveCoverAsync(Id, edit, by, seconds), "Cover saved. The files were laid out again."))
         {

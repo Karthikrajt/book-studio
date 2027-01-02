@@ -84,6 +84,7 @@ The `/speckit-*` commands are installed for Claude Code in `.claude/skills/`. Th
 | 69 | Book Studio's three libraries: every filter in sight and tighter rows (tenth page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/069-library-pages`](../specs/069-library-pages/spec.md) | S |
 | 84 | Book Studio's Money and Calendar: what is left first, and what waits for the owner first (eleventh page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/084-money-calendar`](../specs/084-money-calendar/spec.md) | S |
 | 85 | The shop's gift pack builder: named steps, and the price always in sight (twelfth and last page of the website redesign) | **Built** (approved 2027-01-02) | [`specs/085-gift-pack-builder`](../specs/085-gift-pack-builder/spec.md) | S |
+| 86 | The printable PDF after the owner's tiger sample: clean cover, black-only pages, certificate, goodbye page | **Built** (asked for 2027-01-02), not tried with the real AI | [`specs/086-printable-look`](../specs/086-printable-look/spec.md) | S |
 
 Numbers 29 to 32 are kept for the ideas on the owner's progress page that are not approved yet.
 

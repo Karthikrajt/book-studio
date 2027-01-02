@@ -1,3 +1,4 @@
+using BookStudio.Core.Books;
 using StbImageSharp;
 
 namespace BookStudio.Infrastructure.Imaging;
@@ -44,6 +45,20 @@ public static class ColourPicture
         }
 
         return PngWriter.WriteRgb(cw, ch, output, dpi);
+    }
+
+    /// <summary>The same picture in greys, on white where it was see-through.</summary>
+    public static byte[] Grey(byte[] image, int dpi = PrintSpec.Dpi)
+    {
+        var source = ImageResult.FromMemory(image, ColorComponents.RedGreenBlueAlpha);
+        var output = new byte[source.Width * source.Height];
+        for (var i = 0; i < output.Length; i++)
+        {
+            var (r, g, b, a) = (source.Data[i * 4], source.Data[i * 4 + 1], source.Data[i * 4 + 2], source.Data[i * 4 + 3]);
+            output[i] = (byte)(255 - (255 - (r * 299 + g * 587 + b * 114) / 1000) * a / 255);
+        }
+
+        return PngWriter.WriteGrey(source.Width, source.Height, output, dpi);
     }
 
     /// <summary>Cuts out a part of a picture.</summary>
