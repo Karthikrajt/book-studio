@@ -78,7 +78,8 @@ The existing repository is the source of truth. Work extends what is there; it d
   app's character library, and only those marked ready to use there (public domain or traditional folklore, with the source
   on record). Folk-tale heroes who were real people, such as Birbal and Tenali Raman, are allowed; Gandhi, Nehru and
   Shivaji are not. Every drawing is a new design: a copy of a film, studio or modern illustrator's design still fails the
-  picture check. Gods and sacred figures are told with respect. Extended by the owner on 2026-12-28 to colouring and how to
+  picture check. Gods and sacred figures are told with respect.
+  The other figures of the same tale, such as Ganesha's parents and brother, may be in it beside the stars (2027-01-02). Extended by the owner on 2026-12-28 to colouring and how to
   draw books; how to draw books leave out gods and sacred figures, because the steps would show them half-drawn. Extended
   the same day to colouring with example, when the owner asked for Hanuman in one.
 - A third exception, asked for by the owner on 2026-12-28: a colouring book (also with example) may show great people of the past

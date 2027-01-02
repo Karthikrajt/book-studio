@@ -149,6 +149,10 @@ These are the decisions from the planning chat, for anyone (or any Claude Code s
   is not put right" unsafe, which a tale with an unkind stepmother can hardly pass. The prompt now names what holds a story
   (hard rule 5, cruelty, danger to copy), and lists mild moments of old tales as notes (`StoryReview.SafetyNotes`).
 - Notes give "passed with warnings": the owner reads them and decides. A failed safety check still can't be approved.
+- A Tamil comic about Ganesha was held next, only because his parents and brother were in it: `library.allowed` named Ganesha
+  alone. It now allows the other figures of the same tale; a character that somebody owns still holds the story.
+- In that comic many bubbles had a Tamil name in front of the words that didn't fit the app's own speaker. The prompts now ask
+  for the words only, `ComicRules.WithoutLabels` cleans a new script, and an improved line with a new label is refused.
 - A page that the check named shows the reason where the owner changes the picture description.
 
 ## 2 January 2027: the printable PDF looks like the owner's tiger sample

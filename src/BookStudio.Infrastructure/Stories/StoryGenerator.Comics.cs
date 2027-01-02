@@ -520,7 +520,7 @@ public sealed partial class StoryGenerator
         }
 
         var helps = (node["helps"] as JsonArray ?? []).Select(Text).OfType<string>().Where(h => h.Length <= 80).Take(6).ToList();
-        return new WrittenComic(Text(node["title"]), Text(node["subtitle"]), Text(node["blurb"]), Text(node["cast"]), helps, pages);
+        return new WrittenComic(Text(node["title"]), Text(node["subtitle"]), Text(node["blurb"]), Text(node["cast"]), helps, ComicRules.WithoutLabels(pages));
     }
 
     internal sealed record WrittenComic(string? Title, string? Subtitle, string? Blurb, string? Cast, List<string> Helps, List<ComicPageSpec> Pages);
