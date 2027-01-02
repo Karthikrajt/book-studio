@@ -12,6 +12,9 @@ public static class Ui
 
     public static string Rupees(decimal amount) => "₹" + amount.ToString(amount < 100 ? "N2" : "N0", IndianCulture);
 
+    /// <summary>An amount that can be below zero, with the minus in front: "−₹120".</summary>
+    public static string Balance(decimal amount) => amount < 0 ? "−" + Rupees(-amount) : Rupees(amount);
+
     public static string Money(decimal amount, string currency) => currency switch
     {
         "USD" => "$" + amount.ToString("0.00", CultureInfo.InvariantCulture),
@@ -93,6 +96,21 @@ public static class Ui
         { Status: PublishJobStatus.Failed } => "It didn't work",
         _ => job.Status.ToString(),
     };
+
+    /// <summary>The chip colour that goes with <see cref="JobText"/>.</summary>
+    public static string JobChip(PublishJob job) => job switch
+    {
+        { Status: PublishJobStatus.Failed } => "chip-rejected",
+        { Status: PublishJobStatus.Cancelled } or { HeldAt: not null } => "chip-idle",
+        { Status: PublishJobStatus.Live } => "chip-live",
+        { Status: PublishJobStatus.InProgress } when NeedsOwner(job) => "chip-review",
+        { Status: PublishJobStatus.InProgress } => "chip-making",
+        _ => "chip-listing",
+    };
+
+    /// <summary>True when a sale stands still until the owner does something: paste it into KDP, or look at a failure.</summary>
+    public static bool NeedsOwner(PublishJob job) =>
+        job is { Status: PublishJobStatus.Failed } or { Status: PublishJobStatus.InProgress, Listing.Store: Store.Kdp };
 
     public static string StoreName(Store store) => store switch
     {
